@@ -1452,6 +1452,19 @@ html[data-theme="dark"] .daily-mantra b{
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .chat-context-line[hidden]{display:none;}
+/* R8（第八轮）：输入区上方的结果追问条——单行横滑，绝不挤输入框；
+ * 视觉高度压到 36px 内（低风险投资控键，触控仍高于 WCAG 24px 底线）。 */
+.chat-followup-bar{
+  display:flex; gap:6px; align-items:center; height:36px;
+  margin:2px 3px 0; padding:2px 0; overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:none; white-space:nowrap;
+}
+.chat-followup-bar::-webkit-scrollbar{display:none;}
+.chat-followup-bar[hidden]{display:none;}
+.chat-followup-bar .chat-chip{
+  flex:0 0 auto; margin:0; min-height:32px; padding:5px 12px;
+  font-size:12px; line-height:1.2; box-shadow:none;
+}
 .chat-input-row{display:flex; gap:8px; padding:10px 0 2px; align-items:center; position:relative;}
 .chat-input-row input{
   flex:1; min-height:44px; padding:0 14px;

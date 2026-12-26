@@ -2110,6 +2110,9 @@ function _activeChatViewKey() {
     if (!key && vid.indexOf(k) !== -1) key = k;
   });
   if (!key && vid.indexOf('birth') !== -1) key = 'bazi';
+  /* R8（第八轮）：五行人格结果本就 rememberResult('bazi')——
+   * 在 renge 页聊它不该退成日签。 */
+  if (!key && vid.indexOf('renge') !== -1) key = 'bazi';
   if (key === 'xingzuo' && LAST_RESULT.xzm &&
       (!LAST_RESULT.xingzuo ||
        (LAST_RESULT.xzm.ts || 0) > (LAST_RESULT.xingzuo.ts || 0))) {
@@ -2127,6 +2130,77 @@ function _chatResultEntry(key) {
   }
   return entry || null;
 }
+/* R8（第八轮）：结果语境追问模板。只放确定性短句，不拼接用户
+ * question/梦原文/生日/昵称；完整问题进 data-ask，短标签留给窄侧栏。 */
+function _chatFollowupItems(key, entry) {
+  if (!entry || !entry.json) return [];
+  var items = {
+    bazi: [
+      ['往哪走', '我接下来的运往哪走？'],
+      ['先抓哪件事', '照着这张盘，我现在最该先抓哪件事？']],
+    taohua: [
+      ['桃花从哪来', '我的桃花更可能从哪个方向来？'],
+      ['怎么接住', '想接住这段桃花，我先做什么比较合适？']],
+    tarot: [
+      ['最要注意什么', '这组牌最要我注意什么？'],
+      ['先做哪一步', '如果把这组牌落成一件小事，第一步做什么？']],
+    liuyao: [
+      ['先做什么', '这卦让我接下来先做什么？'],
+      ['何时有动静', '这卦说的动静大概什么时候值得留意？']],
+    hehun: [
+      ['哪里容易磨', '我们最可能为什么事起摩擦？'],
+      ['怎么磨合', '照着这张合盘，我们怎么磨合更顺？']],
+    qiming: [
+      ['最推哪个', '这几个名字里你最推哪一个？'],
+      ['为什么推它', '为什么你更推这个名字？']],
+    huangli: [
+      ['做什么最顺', '今天做什么最顺？'],
+      ['避开什么', '今天最好避开什么？']],
+    daily: [
+      ['今天留意什么', '今天最需要留意什么？'],
+      ['怎么顺一点', '今天怎么做会更顺一点？']],
+    xingzuo: [
+      ['今天留意什么', '今天运势里最需要留意什么？'],
+      ['怎么顺一点', '今天怎么做会更顺一点？']],
+    xzm: [
+      ['相处注意什么', '我们俩相处最需要注意什么？'],
+      ['怎么靠近一点', '想靠近一点，我先做什么比较合适？']],
+    dream: [
+      ['提醒什么', '这个梦是在提醒我什么？'],
+      ['和最近有关吗', '梦里的画面和我最近的事情有关系吗？']]
+  };
+  var out = (items[key] || []).slice(0, 2);
+  /* 解梦可用后端白名单象征名做一点贴题化；仍不碰梦原文。 */
+  if (key === 'dream') {
+    var syms = (entry.json && entry.json.symbols) || [];
+    if (syms.length && syms[0].name) {
+      out[1] = ['和最近有关吗', '梦里那个「' + syms[0].name +
+        '」和我最近的事情有关系吗？'];
+    }
+  }
+  return out;
+}
+function _chatFollowupBarUpdate(key, entry, fresh) {
+  var bar = el('chatFollowupBar');
+  if (!bar) return;
+  if (!fresh) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  var items = _chatFollowupItems(key, entry);
+  if (!items.length) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = items.map(function (it) {
+    return '<button type="button" class="chat-chip" data-ask="' +
+      esc(it[1]) + '" aria-label="' + esc(it[1]) + '">' +
+      esc(it[0]) + '</button>';
+  }).join('');
+  bar.hidden = false;
+}
 function _chatContextLineUpdate() {
   var _cline = el('chatContextLine');   /* 避开 node 裸绑定覆盖闸误判 */
   if (!_cline) return;
@@ -2134,7 +2208,12 @@ function _chatContextLineUpdate() {
   var entry = _chatResultEntry(key);
   var fresh = !!(entry && entry.json &&
     Date.now() - (entry.ts || 0) < 30 * 60e3);
-  if (!fresh) { _cline.hidden = true; _cline.textContent = ''; return; }
+  if (!fresh) {
+    _cline.hidden = true;
+    _cline.textContent = '';
+    _chatFollowupBarUpdate(key, entry, false);
+    return;
+  }
   var labels = {
     bazi: '刚才的排盘', taohua: '刚才的桃花', tarot: '刚才的塔罗',
     liuyao: '刚才的六爻', hehun: '刚才的合婚', huangli: '今天的老黄历',
@@ -2143,6 +2222,7 @@ function _chatContextLineUpdate() {
   };
   _cline.textContent = '小满正在看：' + (labels[key] || '刚才的结果');
   _cline.hidden = false;
+  _chatFollowupBarUpdate(key, entry, true);
 }
 function rememberResult(viewKey, json, question, body) {
   /* v2：多存一份 body（含 gender 等），供 buildChatContext 拼性别。 */
@@ -2724,26 +2804,22 @@ function autoSendChatContext() {
   /* R219b（P0-2）：第一句必须带真实数据（牌名/干支/宜忌/候选名），
    * 由 buildChatContext 从 LAST_RESULT 缓存里拼出；facts 同步带结构化坐标，
    * 后端 spawn_chat_task 拿到的不再是一句空泛的「帮我看这个盘」。 */
-  var view = document.querySelector('.view.active');
-  var viewId = view ? view.id : '';
-  var viewKey = '';
-  ['taohua', 'tarot', 'liuyao', 'hehun', 'huangli', 'qiming', 'xingzuo',
-   'bazi', 'dream'].forEach(function (k) {
-    if (!viewKey && viewId.indexOf(k) !== -1) viewKey = k;
-  });
-  /* R3131：星座页内嵌速配抽屉——同页两套结果，聊天下手挑更新的
-   * 那张卡（刚测完合盘点聊聊 → xzm；刚看值宫 → xingzuo）。 */
-  if (viewKey === 'xingzuo' && LAST_RESULT.xzm &&
-      (!LAST_RESULT.xingzuo ||
-       (LAST_RESULT.xzm.ts || 0) > (LAST_RESULT.xingzuo.ts || 0))) {
-    viewKey = 'xzm';
-  }
-  /* R2349q（R82-P1-4）：首页（无 .view 壳）发「聊聊这件事」此前落
-   * 空 viewKey → 零上下文泛句；日签本就存了 rememberResult('daily')，
-   * 与 _activeViewFacts 同口径兜底 'daily'。 */
-  if (!viewKey) viewKey = 'daily';
+  /* R8（第八轮）：与上下文行共用同一把视图钥匙。此前这里另维护一份
+   * 映射，view-renge 不在名单里会退成 daily；xzm/首页兜底也不再分叉。 */
+  var viewKey = _activeChatViewKey();
   var ctx = buildChatContext(viewKey);
   var msg = ctx.msg;
+  chatBubble('me', msg);
+  /* R8（第八轮）：自动发与手发同前置闸。结果页 question 可能把敏感
+   * 原文拼进第一句；先本地接住，不记画像、不发 /api/chat。 */
+  if (feCrisis(msg)) {
+    chatBubble('ai', _CRISIS_FE_REPLY);
+    return;
+  }
+  if (feSensitive(msg)) {
+    chatBubble('ai', _SENSITIVE_CHAT_REPLY);
+    return;
+  }
   /* R3259（UX-STRATEGY-NEXT N4）：小满记忆——把她问过的事归到
    * 五个事由桶（工作/钱/感情/身体/家里）存在本机；回访时空态
    * 多一行「上次你问起X的事——还想再看看吗」，陌生人→熟人。 */
@@ -2756,7 +2832,6 @@ function autoSendChatContext() {
   } catch (eTP) {}
   /* facts 优先用本视图的结构化坐标；为空时回落到排盘时存的 CHAT_LAST_FACTS */
   var facts = (ctx.facts && ctx.facts.length) ? ctx.facts : CHAT_LAST_FACTS;
-  chatBubble('me', msg);
   /* R230t（R32-P2-16）：自动发与手发同口径计数——此前自动发不计数，
    * 同一会话两套禁用行为并存（「允许追问 1 次」的语义本就该含自动条）。 */
   _CHAT_SEND_COUNT = (_CHAT_SEND_COUNT || 0) + 1;
@@ -2934,8 +3009,7 @@ function _chatRetrySend(msg, ty, sid0) {
   ty.innerHTML = '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>';
   postJSON('/api/chat', {
     session_id: sid0, message: msg,
-    facts: _chatFacts((CHAT_LAST_FACTS && CHAT_LAST_FACTS.length)
-      ? CHAT_LAST_FACTS : _activeViewFacts()),
+    facts: _chatFacts(_chatFactsForSend(), msg),
     result_ref: _CHAT_CTX_REF || '',
     client_date: todayIso()
   }, { silent: true }).then(function (j) {
@@ -3950,6 +4024,16 @@ function _activeViewFacts() {
   return _f;
 }
 
+/* R8（第八轮）：聊天发出的 facts 必须跟输入区那行「小满正在看X」
+ * 同源。CHAT_LAST_FACTS 只是最后兜底层——此前它优先于当前视图，
+ * 测完八字再测塔罗，追问塔罗仍带旧八字坐标，界面与请求暗中分叉。 */
+function _chatFactsForSend() {
+  var active = [];
+  try { active = _activeViewFacts() || []; } catch (eA) { active = []; }
+  if (active.length) return active;
+  return (CHAT_LAST_FACTS && CHAT_LAST_FACTS.length) ? CHAT_LAST_FACTS : [];
+}
+
 /* R2343（R59-gap2）：昵称此前不进请求体，小满永远不喊名字——
  * 发送时现读 me.n（改完昵称下一轮即生效，不等刷新）。 */
 /* R2345（R61-P1-1/P1-4）：昵称是「她叫X」事实行的投递通道——
@@ -4342,10 +4426,9 @@ function chatSend() {
   var _ty0 = chatBubble('ai', '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>', {raw: true});
   postJSON('/api/chat', {
     session_id: _sid0, message: msg,
-    facts: _chatFacts((CHAT_LAST_FACTS && CHAT_LAST_FACTS.length)
-      ? CHAT_LAST_FACTS : _activeViewFacts(), msg),   /* R233r：无排盘按视图兜底 */
-    /* R3124b：判词升格信道——ref 由 _activeViewFacts 解出（facts 走
-     * CHAT_LAST_FACTS 时 ref 是上次解出的配套值，同源不串）。 */
+    facts: _chatFacts(_chatFactsForSend(), msg),   /* R8：与「小满正在看X」同源 */
+    /* R3124b：判词升格信道——ref 由 _activeViewFacts 解出；
+     * R8：facts/ref 同走当前视图，只有当前无坐标才回落旧排盘。 */
     result_ref: _CHAT_CTX_REF || '',
     client_date: todayIso()   /* R230l */
   }, { silent: true }).then(function (j) {

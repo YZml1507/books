@@ -1610,6 +1610,9 @@ try {
            读屏用户不再「发完消息等不到声音」。 -->
       <div class="chat-flow side-chat-flow" id="chatFlow" role="log" aria-live="polite" aria-label="与小满的对话"></div>
       <div class="chat-context-line" id="chatContextLine" hidden></div>
+      <!-- R8（第八轮）：结果语境有效时的轻量追问条——独立于 chatEmpty，
+           自动发首句后 chips 不再随空态一起消失。 -->
+      <div class="chat-followup-bar" id="chatFollowupBar" hidden></div>
       <div class="chat-input-row">
               <input id="chatInput" type="text" maxlength="500"
                 placeholder="说说你的心情…" aria-label="对小满说点什么">
