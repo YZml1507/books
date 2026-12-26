@@ -5747,3 +5747,45 @@ html[data-theme="dark"] .tr-liao-strip{
 
 .chat-topic-divider{margin:10px auto 8px;max-width:88%;text-align:center;font-size:11.5px;line-height:1.5;color:var(--muted);opacity:.86;}
 .chat-topic-divider::before,.chat-topic-divider::after{content:"";display:inline-block;width:26px;height:1px;background:var(--border);vertical-align:middle;margin:0 8px;}
+
+/* ── R5004（第六轮）：移动端可读性与触控目标专项 ─────────────────
+ * 口径分层：全局/高危/删除类目标尽量靠近 44px；密集次级控件至少稳定
+ * 过 WCAG 24px 底线；密集区优先真实扩大控件盒子，避免透明热区叠到相邻按钮。 */
+.wap-banner-swap{width:44px;height:44px;font-size:16px;}
+@media (orientation:landscape) and (max-height:480px){
+  /* 只缩内部视觉，不缩外层命中域；52px 全局 FAB 在横屏也要保持可点。 */
+  .recent-toggle{transform:none;opacity:.55;}
+  .recent-toggle:hover{transform:scale(1.03);opacity:.9;}
+  .recent-toggle .recent-toggle-txt{transform:scale(.78);}
+}
+.chat-fact-forget{font-size:12px;padding:8px 10px;border-radius:10px;margin:0;
+  min-width:44px;min-height:44px;box-shadow:none;font-weight:500;letter-spacing:0;}
+/* 删除/移除类小钮不用透明越界扩命中：相邻行/相邻 chip 会叠热区，
+ * 反而制造误删。直接给到真实 44px 盒子；图标视觉仍居中、不放大。 */
+.celeb-picked .cp-x{width:44px;height:44px;min-height:44px;margin:0 0 0 auto;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  box-shadow:none;font-weight:500;letter-spacing:0;}
+/* 纠正全局 button padding 与 min-width 叠加造成的椭圆/超宽心形钮：
+ * 真实盒子 44×44，视觉仍是圆心。 */
+.qm-fav{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0 0 0 8px;
+  display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  box-shadow:none;font-weight:500;letter-spacing:0;}
+.fav-chip-x{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  box-shadow:none;font-weight:500;letter-spacing:0;}
+.mem-del{min-height:44px;padding:8px 10px;margin:0;box-shadow:none;font-weight:500;letter-spacing:0;}
+button.nr-retry{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
+.mc-reroll{min-height:44px;padding:10px 4px 10px 12px;margin:0;font-size:12px;
+  box-shadow:none;font-weight:500;letter-spacing:0;}
+.hl-cal-btn{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
+.acct-tab{min-height:44px;box-shadow:none;}
+/* 关键辅助文字地板：不一刀切正文/全部标签，只抬用户需要辨认与决策的
+ * 命盘注解、场景说明、hero 标签和月历日期。 */
+.scene-chip i{font-size:11.5px;}
+@media (max-width:400px){.scene-chip i{font-size:11px;}}
+.bp-cell > i{font-size:11px;}
+.bp-gods span{font-size:11px;}
+.bp-gods span i{font-size:10.5px;}
+.wap-banner-tag{font-size:11px;}
+@media (max-width:400px){.wap-banner-tag{font-size:10.5px;}}
+.mw-cal-cell{font-size:11.5px;}
