@@ -5,7 +5,12 @@
 import json, os, sys, time, urllib.request
 from io import BytesIO
 
-AGNES_KEY = "sk-TV10dfgIYvTBziFZ1pga9RY6JZeYTJ74wbwHSIq2I3lUTKDh"
+def _agnes_key():
+    key = os.environ.get("BOOKS_AGNES_API_KEY") or os.environ.get("AGNES_API_KEY")
+    if not key:
+        raise RuntimeError("BOOKS_AGNES_API_KEY 未设置")
+    return key
+
 OUT = "/opt/books/app/web/static/wallpapers/"
 BASE = "https://apihub.agnes-ai.com/v1/images/generations"
 
@@ -30,7 +35,7 @@ def gen(name, prompt):
         "n": 1, "size": "1024x1024",
         "extra_body": {"response_format": "url"}}).encode()
     req = urllib.request.Request(BASE, data=payload, method="POST", headers={
-        "Authorization": "Bearer " + AGNES_KEY, "Content-Type": "application/json"})
+        "Authorization": "Bearer " + _agnes_key(), "Content-Type": "application/json"})
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=120) as r:
         body = json.loads(r.read())
