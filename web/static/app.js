@@ -511,9 +511,23 @@ function failWithRetry(id, text, retryFn) {
 function fail(id, text) {
   /* R233h：失败态播报说人话，不报「结果出来了」。
    * R233k（R45-Top5-5）：is-working 容器有旧结果——错误改置顶行+
-   * toast，旧卡保留可回看；空容器维持整清。 */
+   * toast，旧卡保留可回看；空容器维持整清。
+   * R9（第九轮表单）：校验错发生在 busy 之前也同口径保卡——
+   * 桃花/合婚/起名已有结果后手滑改错一个格子，不能把整张结果
+   * 覆盖成一行错误。空态/旧错误行仍允许整清，不越攒越脏。 */
   var _n = el(id);
-  if (_n && _n.classList.contains('is-working')) {
+  var _keepable = false;
+  if (_n) {
+    for (var _ki = 0; _ki < _n.children.length; _ki++) {
+      var _kc = _n.children[_ki].classList;
+      if (!_kc.contains('ph-empty') && !_kc.contains('no-evidence') &&
+          !_kc.contains('fail-line') && !_kc.contains('res-loading-tag')) {
+        _keepable = true;
+        break;
+      }
+    }
+  }
+  if (_n && (_n.classList.contains('is-working') || _keepable)) {
     _n.classList.remove('is-working');
     var _tg = _n.querySelector('.res-loading-tag'); if (_tg) _tg.remove();
     var _oe = _n.querySelector('.fail-line'); if (_oe) _oe.remove();
@@ -547,16 +561,63 @@ function _badRange(fid, min, max) {
   var n = num(fid);
   return n != null && (n < min || n > max);
 }
+function _clearFieldError(f) {
+  if (!f) return;
+  f.removeAttribute('aria-invalid');
+  var host = f.closest('.field') || f.parentNode;
+  if (host) {
+    var old = host.querySelector('.field-error[data-for="' + f.id + '"]');
+    if (old) old.remove();
+  }
+  var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
+    .filter(function (x) { return x && x !== f.id + '_err'; });
+  if (desc.length) f.setAttribute('aria-describedby', desc.join(' '));
+  else f.removeAttribute('aria-describedby');
+}
 function _failField(fId, boxId, text) {
   var f = fId && el(fId);
   if (f) {
+    /* R9（第九轮表单）：错误要贴在出错字段旁边，而不是只在屏外
+     * 结果区出现。先展开祖先 details——折叠里的时辰/农历格此前
+     * focus 静默失败，用户看到报错却找不到该改哪里。 */
+    var dd = f.closest ? f.closest('details') : null;
+    while (dd) {
+      dd.open = true;
+      dd = dd.parentElement && dd.parentElement.closest
+        ? dd.parentElement.closest('details') : null;
+    }
+    _clearFieldError(f);
     f.setAttribute('aria-invalid', 'true');
+    var host = f.closest('.field') || f.parentNode;
+    if (host) {
+      var msg = document.createElement('div');
+      msg.className = 'field-error';
+      msg.id = f.id + '_err';
+      msg.setAttribute('data-for', f.id);
+      msg.textContent = _humanizeErr(text);
+      host.insertBefore(msg, f.nextSibling);
+      var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
+        .filter(function (x) { return x; });
+      if (desc.indexOf(msg.id) < 0) desc.push(msg.id);
+      f.setAttribute('aria-describedby', desc.join(' '));
+    }
     var _clr = function () {
-      f.removeAttribute('aria-invalid');
+      _clearFieldError(f);
+      /* R9：结果顶部的同文案错误也是“这一条字段错”的副本——
+       * 用户一开始修正就撤掉，不让过期警告压在看好的结果卡上。 */
+      if (boxId) {
+        var _bn = el(boxId);
+        var _fl = _bn && _bn.querySelector('.fail-line');
+        if (_fl && _fl.textContent === _humanizeErr(text)) _fl.remove();
+      }
       f.removeEventListener('input', _clr);
+      f.removeEventListener('change', _clr);
     };
     f.addEventListener('input', _clr);
-    try { f.focus(); } catch (e) {}
+    f.addEventListener('change', _clr);
+    try { f.scrollIntoView({ block: 'center' }); } catch (eS) {}
+    try { f.focus({ preventScroll: true }); }
+    catch (eF) { try { f.focus(); } catch (eF2) {} }
   }
   if (boxId) fail(boxId, text);
   /* R2341（R57-P2-10）：字段提示已挂在卡内，toast 同文案双出即复读——
@@ -2768,10 +2829,13 @@ function _hourZhi(h) {
 }
 function _hourCheatAttach(inputId) {
   var inp = el(inputId);
-  if (!inp || !inp.parentNode ||
-      inp.parentNode.querySelector('.hour-cheat')) return;
+  var _row = inp && inp.closest ? inp.closest('.row') : null;
+  if (!inp || !_row ||
+      _row.querySelector('.hour-cheat[data-for="' + inputId + '"]')) return;
   var d = document.createElement('details');
   d.className = 'hour-cheat';
+  d.id = inputId + '_cheat';
+  d.setAttribute('data-for', inputId);
   var rows = '';
   for (var i = 0; i < _HOUR_CHEAT.length; i++) {
     rows += '<button type="button" class="hour-pick" data-h="' +
@@ -2787,9 +2851,14 @@ function _hourCheatAttach(inputId) {
     inp.value = b.getAttribute('data-h');
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     inp.dispatchEvent(new Event('change', { bubbles: true }));
+    /* R9（第九轮表单）：对照表展开可达 405px——点选已完成后
+     * 不收起会把提交钮整段顶出 667px 首屏。 */
+    d.open = false;
     try { inp.focus(); } catch (e) {}
   });
-  inp.parentNode.appendChild(d);
+  /* R9：对照条不能再塞在窄字段里——132px 宽时 summary 折三行，
+   * 整排被撑到 164px。放成行尾通栏，44px 触控高度仍在但不挤同行。 */
+  _row.appendChild(d);
 }
 
 /* R217a：点击「聊聊这件事」自动发送当前排盘上下文，无需用户手动输入 */
@@ -4284,7 +4353,7 @@ function _chatFacts(facts, msg) {
     /* R3115（specs/011 P1-2）：me 档案进上下文——昵称之外，
      * 小满此前对「她是谁」零感知。生日行服务端确定性展开成
      * 日主/星座（chat_profile_facts）；只传公历（me 档全存公历）。 */
-    if (_me && _me.g) _f.push('性别：' + _me.g);
+    if (_me && _me.g) _f.push('性别：' + (_genderCn(_me.g) || _me.g));
     if (_me && _me.y && _me.m && _me.d) {
       var _mm = ('0' + _me.m).slice(-2), _dd = ('0' + _me.d).slice(-2);
       _f.push('生日：' + _me.y + '-' + _mm + '-' + _dd);
@@ -16271,6 +16340,23 @@ async function doRenge() {
       year: y, month: m, day: d, hour: 12, gender: '女', scope: 'day',
       ask_date: todayIso()
     });
+    /* R9（第九轮表单）：人格页是很多人的第一入口——主动改过生日
+     * 并测算成功后写回 me，后面排盘/桃花不再重填。只认 data-touched：
+     * 档案自动回填后的自动开测不得把 lunar 标注冲掉，默认示例值也不落档。 */
+    var _rgTouched = ['rg_year', 'rg_month', 'rg_day'].some(function (id) {
+      var _n = el(id);
+      return _n && _n.dataset.touched === '1';
+    });
+    if (_rgTouched && !_fieldsUntouched(['rg_year', 'rg_month', 'rg_day'])) {
+      /* 人格页只有公历输入：生日一旦改了，旧档案上的农历标注不能
+       * 继续贴在新公历生日上；同一坐标自动回填/重测则原样保留。 */
+      var _rgOld = _meGet('me');
+      var _rgSame = !!(_rgOld && Number(_rgOld.y) === y &&
+        Number(_rgOld.m) === m && Number(_rgOld.d) === d);
+      var _rgRec = { y: y, m: m, d: d };
+      if (!_rgSame) _rgRec.lunar = null;
+      _meSave('me', _rgRec);
+    }
     var w = j.warm || {};
     var pts = Array.isArray(w.reply) ? w.reply : [];
     /* R3251（用户实测「五行人格要形象一点，展示出一个大树或者
@@ -16426,7 +16512,10 @@ async function doRenge() {
  * 口径，但 _NO_BACKUP_RE 拦在云备份外（未发送心事不该上云）。 */
 var DRAFT_FIELD_IDS = {
   chatInput: 1, hlAskInput: 1, tr_question: 1, hh_question: 1,
-  dm_text: 1, orText: 1, ly_question: 1, qm_avoid: 1
+  dm_text: 1, orText: 1, ly_question: 1, qm_avoid: 1,
+  /* R9（第九轮表单）：八字问句也是未发送心事——与塔罗/合婚同口径
+   * 只留本机，不进云备份。 */
+  question: 1
 };
 function _draftKey(id) { return 'draft:' + id; }
 function _draftSaveField(f) {
@@ -16441,7 +16530,12 @@ function _draftRestoreField(f) {
   if (!f || !f.id || !DRAFT_FIELD_IDS[f.id]) return;
   try {
     var v = localStorage.getItem(_draftKey(f.id));
-    if (v && !String(f.value || '')) f.value = v;
+    if (v && !String(f.value || '')) {
+      f.value = v;
+      /* R9：恢复值要视同一次输入——解梦字数条等 input 监听
+       * 不能停在 0/400 的假初始态。 */
+      try { f.dispatchEvent(new Event('input', { bubbles: true })); } catch (eI) {}
+    }
   } catch (e) {}
 }
 function _draftClear(id) {
@@ -17308,6 +17402,10 @@ function initDivination() {
       var c = el('dmCount');
       if (c) c.textContent = _dmTa.value.length + '/400';
     });
+    /* R9：草稿在监听器注册前就可能已恢复——初始化先同步一次，
+     * 不让写了 100 字的梦境显示 0/400。 */
+    var _dmC0 = el('dmCount');
+    if (_dmC0) _dmC0.textContent = _dmTa.value.length + '/400';
     var _dmView = document.getElementById('view-dream');
     if (_dmView) _dmView.addEventListener('click', function (ev) {
       var b = ev.target && ev.target.closest
@@ -17780,9 +17878,51 @@ function initDivination() {
       h: num(_p+'hour'), g: val(_p+'gender') || '女',
       leap: checked(_p+'leap')
     };
+    /* R9（第九轮表单）：这颗「先存 TA」此前无校验裸写——2 月 31 日、
+     * 25 点也弹“存好啦”。先就地拦，折叠 details 会自动展开到出错格。 */
+    if (_opts.y == null || _opts.m == null || _opts.d == null) {
+      _failField(_opts.y == null ? _p+'year'
+        : (_opts.m == null ? _p+'month' : _p+'day'),
+        'hhResult', 'TA 的年月日都填上才能存哦');
+      return;
+    }
+    var _pyId = _p+'year', _pmId = _p+'month', _pdId = _p+'day', _phId = _p+'hour';
+    if (_opts.y < 1900 || _opts.y > 2100) {
+      _failField(_pyId, 'hhResult', '年份要在 1900–2100 之间');
+      return;
+    }
+    if (_opts.lunar) {
+      if (_opts.m < 1 || _opts.m > 12 || _opts.d < 1 || _opts.d > 30) {
+        _failField((_opts.m < 1 || _opts.m > 12) ? _pmId : _pdId,
+          'hhResult', '农历月要在 1–12，农历日要在 1–30');
+        return;
+      }
+    } else {
+      var _pb = _badYmdField(_pyId, _pmId, _pdId);
+      if (_pb) {
+        _failField(_pb, 'hhResult',
+          '这一天不存在。' + _opts.m + ' 月没有 ' + _opts.d + ' 号');
+        return;
+      }
+      var _dt = new Date(_opts.y, _opts.m - 1, _opts.d);
+      var _today = new Date();
+      _today.setHours(0, 0, 0, 0);
+      if (_dt > _today) {
+        _failField(_pyId, 'hhResult', '这个生日还没到呢');
+        return;
+      }
+    }
+    if (_opts.h != null && (_opts.h < 0 || _opts.h > 23)) {
+      _failField(_phId, 'hhResult', '小时是 0–23 之间的数字');
+      return;
+    }
     if (val(_p+'name')) _opts.n = val(_p+'name');
-    await _meSaveFromBirth('me:partner', _opts);
-    showToast('TA 的生日存好啦：只留在这台设备上。之后聊感情，小满能对上 TA 的盘', 'ok');
+    var _saved = await _meSaveFromBirth('me:partner', _opts);
+    if (_saved) {
+      showToast('TA 的生日存好啦：只留在这台设备上。之后聊感情，小满能对上 TA 的盘', 'ok');
+    } else {
+      _failField(_pyId, 'hhResult', 'TA 的生日没存上，先看看日期对不对');
+    }
   });
   /* R3247：明星合盘选择器——抽屉首次拉开才拉名单（vendored 小文件，
    * 本地即发）；搜索框按 名字/tag/note 过滤；点 chip 填 B 侧。 */
@@ -26138,6 +26278,19 @@ function _hlAgoWord(dstr) {
   } catch (e) { dd = 1; }
   return dd <= 1 ? '昨天' : (dd < 8 ? '前几天' : '之前');
 }
+/* R9（第九轮表单）：档案性别有 f/m（注册分段钮）与 女/男（测算
+ * 表单）两套历史写法。内部不强行迁移旧档；读取/展示时统一兼容，
+ * 回填到 <select> 必须映射成中文 option，否则浏览器会把值置空，
+ * 男生提交时被 ||'女' 静默按女盘排。 */
+function _genderCode(v) {
+  if (v === 'm' || v === '男') return 'm';
+  if (v === 'f' || v === '女') return 'f';
+  return '';
+}
+function _genderCn(v) {
+  var c = _genderCode(v);
+  return c === 'm' ? '男' : (c === 'f' ? '女' : '');
+}
 function _meGet(key) {
   try {
     var j = null;
@@ -26227,6 +26380,7 @@ function _meSave(key, rec) {
     /* R2345（R63-P2-4）：checkin 写坏有 toast——me 是同原则更重的
      * 字段（生辰），写失败不能再静默。 */
     try { showToast('档案没存上：再试一次看看', 'warn'); } catch (e3) {}
+    return false;
   }
   try {
     (window.__meSessionMap = window.__meSessionMap || {})[key] = _merged;
@@ -26251,6 +26405,7 @@ function _meSave(key, rec) {
    * __syncMeName 惯例走 window 桥，不引入第二份实现）。 */
   try { if (window.__acctDirtyPush) window.__acctDirtyPush(); }
   catch (eDP) {}
+  return true;
 }
 /* R3239：档案落档统一器——此前各表单「农历不落档」（R3206 防农历数
  * 进公历坐标系）遍地开花；换算端点上线后统一成：农历→换算公历坐标+
@@ -26270,9 +26425,9 @@ async function _meSaveFromBirth(key, opts) {
       var cj = await postJSON('/api/lunar/convert',
         { y: opts.y, m: opts.m, d: opts.d,
           leap: (opts.leap ? 1 : 0) });
-      if (!cj || !cj.solar) return;
+      if (!cj || !cj.solar) return false;
       try {
-        if (localStorage.getItem('wipeAt') !== _w0) return;
+        if (localStorage.getItem('wipeAt') !== _w0) return false;
       } catch (eW2) {}
       rec.y = cj.year; rec.m = cj.month; rec.d = cj.day;
       rec.lunar = '农历' + opts.y + '年' + opts.m + '月' + opts.d + '日' +
@@ -26295,8 +26450,8 @@ async function _meSaveFromBirth(key, opts) {
     }
     /* R3320-P1-2：未来年由 _meSave 统一收口（含农历换算后的
      * 公历坐标）——此处不再重复判，直接落。 */
-    _meSave(key, rec);
-  } catch (e) {}
+    return _meSave(key, rec) === true;
+  } catch (e) { return false; }
 }
 /* ids = {y:'th_year', m:'th_month', d:'th_day', h:'th_hour', g:'th_gender'} *
  * 字段表用字面量不用模块级 var——init() 的调用点在本块之前，var 赋值
@@ -26318,6 +26473,14 @@ function _meFill(key, ids) {
      * R3247：data-celeb=明星自动填——档案回填不得盖掉公开生日。 */
     if (e.dataset.invite === '1' || e.dataset.touched === '1' ||
         e.dataset.celeb === '1') return;
+    if (k === 'g') {
+      v = _genderCn(v);
+      if (!v) return;
+      /* select 没有匹配 option 时直接赋值会把 selectedIndex 置 -1；
+       * 那不是“没填”，而是把男生档案静默吞成空。匹配不到就不动表单。 */
+      if (e.tagName === 'SELECT' && !Array.prototype.some.call(
+          e.options, function (o) { return o.value === v; })) return;
+    }
     var _untouched = (e.tagName === 'SELECT') ? (e.selectedIndex <= 0)
       : (e.value === '' || e.value === e.defaultValue);
     if (_untouched || e.dataset.me === '1') {
@@ -26394,6 +26557,9 @@ function _meFillAll() {
   _meFill('me', { y: 'year', m: 'month', d: 'day', h: 'hour', g: 'gender' });
   _meFill('me', { y: 'b_year', m: 'b_month', d: 'b_day', h: 'b_hour', g: 'b_gender', n: 'b_nick' });
   _meFill('me', { y: 'th_year', m: 'th_month', d: 'th_day', h: 'th_hour', g: 'th_gender' });
+  /* R9（第九轮表单）：五行人格是同人生日轻测试——此前只靠进页
+   * _rgEnter 手动补，同 tab 存档后不在本页就不同步。纳入统一回填。 */
+  _meFill('me', { y: 'rg_year', m: 'rg_month', d: 'rg_day' });
   /* R2348（R66-P2）：邀请链落地时受邀者=B 侧=本人——档案源要翻成 me
    * （原写死 me:partner，受邀者存的伴侣档多半就是发起人自己→两侧同盘）。 */
   if (window.__hhInviteMode) {
@@ -26466,7 +26632,7 @@ function _renderMeStrip() {
   var _av = '';
   try { _av = __avatarOf(); } catch (eA) {}
   if (!_av && me.n) {
-    try { _av = __avatarPick(me.n, me.g === 'm' ? 'm' : 'f'); } catch (eP) {}
+    try { _av = __avatarPick(me.n, _genderCode(me.g) || 'f'); } catch (eP) {}
   }
   _av = String(_av).replace(/[^a-z0-9.\-_]/gi, '');
   /* R73（用户实测 2026-11-18）：档案行整块可点→账号页。此前头像
@@ -26579,7 +26745,7 @@ function __avatarOf() {
     if (_m) {
       _av = _m.av ? String(_m.av).replace(/[^a-z0-9.\-_]/gi, '') : '';
       _n = _m.n ? String(_m.n) : '';
-      if (_m.g === 'm' || _m.g === 'f') _g = _m.g;
+      _g = _genderCode(_m.g) || 'f';
     }
   } catch (e) {}
   return _av || __avatarPick(_n, _g);
@@ -30015,7 +30181,7 @@ function baziPersonaCard(j) {
         }
         /* R28-e：m.g 是内部码（f/m），直接拼进摘要就是「· f ·」——
            用户在原话里点过这类裸码难看，转成中文再出。 */
-        if (m.g) b.push(m.g === 'm' ? '男生' : '女生');
+        if (m.g) b.push(_genderCode(m.g) === 'm' ? '男生' : '女生');
         if (m.y && (m.h == null || m.h === '')) b.push('时辰不知道');
         return b.join(' · ');
       } },
@@ -30183,7 +30349,7 @@ function baziPersonaCard(j) {
         L.push('生辰：' + m.y + ' 年 ' + m.m + ' 月 ' + m.d + ' 日' +
           (m.lunar ? '（' + m.lunar + '）' : '（公历）'));
       }
-      L.push('性别：' + (m.g === 'm' ? '男生' : '女生'));
+      L.push('性别：' + (_genderCode(m.g) === 'm' ? '男生' : '女生'));
       L.push('时辰：' + ((m.h == null || m.h === '') ?
         '不知道' : m.h + ' 时'));
       return L;
@@ -30194,7 +30360,7 @@ function baziPersonaCard(j) {
       if (p) {
         L.push('TA：' + (p.n || '没起名') +
           (p.y && p.m && p.d ? ' · ' + p.y + '-' + p.m + '-' + p.d : '') +
-          (p.g === 'm' ? ' · 男生' : p.g === 'f' ? ' · 女生' : ''));
+          (_genderCode(p.g) === 'm' ? ' · 男生' : _genderCode(p.g) === 'f' ? ' · 女生' : ''));
       }
       try {
         var b = JSON.parse(localStorage.getItem('mochi:board') || '[]');
@@ -33419,6 +33585,11 @@ function baziPersonaCard(j) {
     }
     if (_bLunar && (d < 1 || d > 30)) {
       _failField('b_day', 'birthResult', '农历的日填 1–30'); return;
+    }
+    /* R9：时辰格写着 0–23，本地先拦，不让错值白跑一轮后端。 */
+    if (hv !== '' && (Number(hv) < 0 || Number(hv) > 23)) {
+      _failField('b_hour', 'birthResult', '小时是 0–23 之间的数字');
+      return;
     }
     busy('birthResult', '正在排你的本命盘…');
     try {

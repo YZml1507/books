@@ -712,23 +712,25 @@ try {
         </div>
         <!-- 时辰可选：不知道就留空（后端 hour 必填 → baziBody 里空则给默认 12，
              并附 not_hour_known 提示语义；契约零改动）。 -->
-        <div class="row">
+        <div class="row compact-mixed">
           <div class="field"><label for="hour">出生时辰（可留空）</label>
             <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
-          <!-- R230f（R18-P1-1）：节气当小时内出生会被整点截到节前一侧——
-               可选分钟字段只在需要时填（不填按 :00）。 -->
-          <div class="field"><label for="minute">分钟（可选）</label>
-            <input id="minute" type="number" inputmode="numeric" min="0" max="59" placeholder="如 30"></div>
           <div class="field"><label for="question">想问什么？（可选）</label>
             <input id="question" type="text" maxlength="200" placeholder="例如：最近感情怎么样？"></div>
-          <!-- R4939（外部评测）：出生地从「更多设置·问事组」挪进主表单——
-               排盘记录里它就是出生地，藏抽屉里没人填。目前仅随盘记录
-               展示，不参与真太阳时校正（后端没这功能，不装）。 -->
+          <!-- R4939（外部评测）：出生地留在主表单——排盘记录里它就是出生地，
+               藏抽屉里没人填。目前仅随盘记录展示，不参与真太阳时校正
+               （后端没这功能，不装）。 -->
           <div class="field"><label for="location" title="随盘记录展示，暂不参与真太阳时校正">出生地（可选）</label>
             <input id="location" type="text" maxlength="100" placeholder="例如：北京"></div>
         </div>
         <details class="pro-drawer" id="baziAdvanced">
           <summary><span aria-hidden="true">⚙️</span> 更多设置（历法 · 看多久 · 问事时间）</summary>
+          <!-- R9（第九轮表单）：分钟是少数准校时场景才需要的精度信息，
+               主表单先压低频控件；出生地按 R4939 外部评测继续留在主表单。ID 不变。 -->
+          <div class="row" style="margin-top:8px;">
+            <div class="field"><label for="minute">分钟（可选）</label>
+              <input id="minute" type="number" inputmode="numeric" min="0" max="59" placeholder="如 30"></div>
+          </div>
           <div class="row" style="margin-top:8px;">
             <div class="field"><label for="calendar_type">历法</label>
               <select id="calendar_type"><option value="solar">公历（阳历）</option><option value="lunar">农历（阴历）</option></select></div>
@@ -1041,7 +1043,7 @@ try {
   <div class="view" id="view-qiming">
     <div class="card">
       <h2><span aria-hidden="true">🌸</span> 五行起名 <span class="card-sub">补五行 · 起好名</span></h2>
-      <div class="row">
+      <div class="row compact-birth">
         <div class="field"><label for="qm_surname">姓氏</label>
           <!-- R230t（R33-P3-13）：后端恰好单字，前端 maxlength=8 放行复姓
              撞 400——对齐到 1。 -->
@@ -1053,7 +1055,7 @@ try {
           <input id="qm_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
         <div class="field"><label for="qm_day">日</label>
           <input id="qm_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-        <div class="field"><label for="qm_hour">时辰</label>
+        <div class="field"><label for="qm_hour">时辰（可留空）</label>
           <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="qm_gender">性别</label>
             <select id="qm_gender"><option>女</option><option>男</option></select></div>
@@ -1081,14 +1083,14 @@ try {
   <div class="view" id="view-taohua">
     <div class="card">
       <h2><span aria-hidden="true">🌺</span> 桃花运 <span class="card-sub">看桃花 · 知缘分</span></h2>
-      <div class="row">
+      <div class="row compact-birth compact-birth-4">
         <div class="field"><label for="th_year">年</label>
           <input id="th_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
         <div class="field"><label for="th_month">月</label>
           <input id="th_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
         <div class="field"><label for="th_day">日</label>
           <input id="th_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-        <div class="field"><label for="th_hour">时辰</label>
+        <div class="field"><label for="th_hour">时辰（可留空）</label>
           <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
       </div>
       <!-- R3232：与合婚/本命盘同拆——生辰本体一行，补充项一行。 -->
@@ -1281,7 +1283,7 @@ try {
   <div class="view" id="view-renge">
     <div class="card">
       <h2><span aria-hidden="true">✨</span> 五行人格 <span class="card-sub">填个生日 · 看你是哪一型</span></h2>
-      <div class="row">
+      <div class="row compact-birth">
         <div class="field"><label for="rg_year">出生年</label>
           <input id="rg_year" type="number" inputmode="numeric" min="1900" max="2100" value="2000" autocomplete="bday-year"></div>
         <div class="field"><label for="rg_month">月</label>
@@ -1321,7 +1323,7 @@ try {
       <details class="pro-drawer" style="margin-top:8px;">
         <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">填全更准（时辰 · 性别 · 昵称 · 农历，都可空）</summary>
       <div class="row" style="margin-top:10px;">
-        <div class="field"><label for="hh_a_hour">我的时辰</label>
+        <div class="field"><label for="hh_a_hour">我的时辰（可留空）</label>
           <input id="hh_a_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="hh_a_gender">我的性别</label>
             <!-- R231d（R37-F12）：甲侧=我，默认女——与主受众一致 -->
@@ -1336,7 +1338,7 @@ try {
           <input id="hh_a_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
       </div>
       <div class="row" style="margin-top:6px;">
-        <div class="field"><label for="hh_b_hour">TA 的时辰</label>
+        <div class="field"><label for="hh_b_hour">TA 的时辰（可留空）</label>
           <input id="hh_b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="hh_b_gender">TA 的性别</label>
           <!-- R231d（R37-F12）：乙侧=TA，默认男 -->

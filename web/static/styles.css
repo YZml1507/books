@@ -1727,6 +1727,13 @@ label{display:block; font-size:14px; color:var(--secondary); margin:12px 0 4px; 
 .row.compact-birth .field > label{min-height:1.4em; margin:6px 0 3px;
   font-size:12px; line-height:1.2;}
 .row.compact-birth input,.row.compact-birth select{padding-left:8px; padding-right:8px;}
+/* R9：紧凑生辰栅格里的短文本（如姓氏）不能沿用自由文本 150px
+ * 最小宽——390px 三列会压住旁边格。grid 已负责分配宽度。 */
+.row.compact-birth .field:has(> input[type=text]){min-width:0;}
+/* R9：时辰/问句/出生地混排行只是换行分组，不是三块独立内容；
+ * 行距压到 6px，390×667 下主按钮回到首屏。 */
+.row.compact-mixed{row-gap:6px;}
+#baziAdvanced{margin-top:14px;}
 @media (max-width:340px){
   .row.compact-birth,.row.compact-birth-4{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
@@ -3767,7 +3774,12 @@ button.is-working{opacity:.62;cursor:progress}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.res-loading-tag::before{animation:none}}
 .fail-line{margin-bottom:8px;padding:8px 12px;border-radius:12px;background:#FDF1EC;color:#A15B3F;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-input[aria-invalid="true"],select[aria-invalid="true"]{border-color:#D4735E !important;outline-color:#D4735E}
+input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:#D4735E !important;outline-color:#D4735E}
+/* R9（第九轮表单）：字段旁错误——错误说明贴着出错格，不再只藏在
+ * 屏外结果区。小字但保持 12px+暖红，深棕纸面可读。 */
+.field-error{margin:4px 0 0;color:#A15B3F;font-size:12px;line-height:1.35;}
+.field-error:empty{display:none;}
+html[data-theme="dark"] .field-error{color:#E8A08D;}
 .func-card:active,.work-card:active,#dailyCover:active{transform:scale(.96)}
 .work-card:focus-visible{outline:2px solid var(--primary-bg,#7A5FB8);outline-offset:2px}
 /* R2350c（R97 连带修）：toast 文案区不再拦截点击——浮层在顶栏 3.5s
@@ -4550,7 +4562,7 @@ html[data-theme="dark"] .dm-panel .dm-chip:hover{background:rgba(60,50,75,.7);}
 html[data-theme="dark"] .dm-panel .dm-count{color:#A99DBD;}
 
 /* R3207：时辰对照表——出生时辰输入框下的可展开快查 */
-.hour-cheat{margin-top:6px;font-size:12px;}
+.hour-cheat{margin-top:6px;font-size:12px;flex-basis:100%;width:100%;box-sizing:border-box;grid-column:1/-1;}
 .hour-cheat summary{cursor:pointer;color:var(--secondary);list-style:none;}
 .hour-cheat summary::before{content:'⏰ ';font-size:11px;}
 .hour-cheat summary::after{content:'▾';margin-left:4px;color:var(--muted);}
