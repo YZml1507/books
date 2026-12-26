@@ -318,8 +318,10 @@ button, input, select, textarea{ font-family:var(--font-sans); }
  * 只剩一只熊，功能宫格全沉。封面态把卡高封顶，揭开后恢复自然高度。 */
 .daily-card:has(> .daily-cover:not(.open):not(.mini)){
   /* R2349p：58vh→54vh——390×844 下让功能宫格上缘探出折叠线
-   * （完整露出约需 -26px），给用户「下面还有东西」的信号。 */
-  max-height:min(54vh, 500px); overflow:hidden;
+   * （完整露出约需 -26px），给用户「下面还有东西」的信号。
+   * R4941：54vh 仍吃 454px、第一张功能卡到 954px 才出现；收 44vh，
+   * 仪式感保留但不把入口压出首屏。 */
+  max-height:min(44vh, 430px); overflow:hidden;
 }
 @media (min-width:768px){
   /* R2349p：桌面视口更高但顶栏也更占——同逻辑再收一档让宫格露头。 */
@@ -395,8 +397,11 @@ button, input, select, textarea{ font-family:var(--font-sans); }
   .daily-card:has(> .daily-cover:not(.open):not(.mini)) .daily-cover img{
     width:112px;}
 }
-.daily-cover-txt{font-size:15px; color:var(--secondary); font-weight:600;
-  letter-spacing:.04em; padding:0 24px; text-align:center;}
+.daily-cover-txt{font-size:15px; color:#fff; font-weight:700;
+  letter-spacing:.04em; padding:10px 18px; text-align:center;
+  border-radius:999px; background:var(--cta-grad);
+  box-shadow:0 5px 16px rgba(194,90,78,.24);}
+.daily-cover-txt::after{content:" →";}
 .daily-cover-sub{font-size:12px; color:var(--muted); letter-spacing:.06em;
   margin-top:-6px; text-align:center;}
 /* R3232（用户实测）：礼物旁输入框——封套内的生日表单。
@@ -1686,6 +1691,19 @@ body{
 label{display:block; font-size:14px; color:var(--secondary); margin:12px 0 4px; font-weight:500;}
 .row{display:flex; gap:12px; flex-wrap:wrap;}
 .field{flex:1; min-width:96px;}
+/* R4941（2026-12-26 第二轮功能打磨）：生辰年月日是同一组短数字，
+ * 两列 flex 会让「日」掉成孤零零的整行、主 CTA 被挤出手机首屏。
+ * 紧凑生辰行改 grid：合婚 3 列、八字 4 列；只在窄屏 fallback。 */
+.row.compact-birth{display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;}
+.row.compact-birth-4{grid-template-columns:1.25fr .8fr .8fr 1fr;}
+.row.compact-birth .field{min-width:0;}
+.row.compact-birth .field > label{min-height:1.4em; margin:6px 0 3px;
+  font-size:12px; line-height:1.2;}
+.row.compact-birth input,.row.compact-birth select{padding-left:8px; padding-right:8px;}
+@media (max-width:340px){
+  .row.compact-birth,.row.compact-birth-4{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 /* R3232（用户实测）：混排行参差——label 有长有短折行高度不一，
  * 输入框上下对不齐。label 统一预留两行行高（1 行的也按 2 行占位），
  * 输入框起点齐平；字段改列向 flex 让下方细节（时辰对照表）不顶同行。 */
@@ -2742,9 +2760,10 @@ html[data-theme="dark"] .tr-xfest-strip{
 @media (max-width:360px){.tr-quick-btn b{font-size:13px;}}
 /* R3249g（UX-AUDIT B4）：场景快捷条——按「现在的状态」分流，
  * 四枚横排小卡，在学科九宫格上方。 */
-.scene-bar{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;
-  margin-bottom:12px;}
-.scene-chip{padding:10px 4px; border-radius:12px;
+.scene-bar{display:flex; gap:8px; margin-bottom:12px;
+  overflow-x:auto; scrollbar-width:none; padding-bottom:2px;}
+.scene-bar::-webkit-scrollbar{display:none;}
+.scene-chip{flex:0 0 76px; padding:10px 4px; border-radius:12px;
   border:1px solid var(--border); background:var(--card);
   color:var(--text); font-family:var(--font-sans); cursor:pointer;
   min-height:var(--tap); line-height:1.3;
@@ -4271,7 +4290,10 @@ html[data-theme="dark"] .hl-festival{color:#EAC39A;}
   padding:8px 14px; background:var(--accent-soft,#fdf2ea);
   border:1px dashed var(--accent); margin-top:10px;}
 .daily-cover.mini img{width:26px; animation:none; filter:none;}
-.daily-cover.mini .daily-cover-txt{font-size:13px; padding:0; text-align:left;}
+.daily-cover.mini .daily-cover-txt{font-size:13px; padding:0; text-align:left;
+  color:var(--secondary); font-weight:600; background:none; box-shadow:none;
+  border-radius:0;}
+.daily-cover.mini .daily-cover-txt::after{content:"";}
 .daily-cover.mini .daily-cover-sub{display:none;}
 
 /* R2349l（R73-obs3）：宫卡三运展开（移动端替代悬停 title） */

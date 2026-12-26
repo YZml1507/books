@@ -8243,18 +8243,18 @@ function buildBaziResult(j) {
   // R3217：两枚分享钮原都吃 .fav-btn absolute 同点位，第二枚只右移
   // 60px 根本不够（「年度运势图」~110px 宽）——实测互叠点不到。
   // 套 .share-row 横排容器，内部按钮改 static 不再算 right 偏移。
-  html += '<div class="share-row">' +
+  let shareHtml = '<div class="share-row">' +
     '<button class="ghost fav-btn" type="button" id="shareBazi" ' +
     'title="生成分享图">📸 分享图</button>';
   /* R3165：年度运势图——年底/生日季晒图格式（年度干支+顺劲/使劲月
    * 榜），calc.yearly 在才出钮（兜底防空卡）。 */
   if (j.calc && j.calc.yearly && j.calc.yearly.ganzhi) {
-    html += '<button class="ghost fav-btn" type="button" id="shareBaziYear" ' +
+    shareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziYear" ' +
       'title="生成今年运势图">📅 年度运势图</button>';
   }
   /* R3393：人生K线分享钮——流年走势图可晒件。 */
   if (j.calc && j.calc.kline && j.calc.kline.candles) {
-    html += '<button class="ghost fav-btn" type="button" id="shareBaziKline" ' +
+    shareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziKline" ' +
       'title="生成人生K线图">📈 人生K线</button>';
   }
   /* R3456：旺你的方位——喜用→方位可晒件（中式版 astrocartography，
@@ -8267,11 +8267,11 @@ function buildBaziResult(j) {
     /* R3485-P2-1：id 改 saZoneToggle——share 前缀会撞上
      * button.fav-btn[id^="share"] 的 CTA 渐变（展开钮长了一张
      * 「生成海报」脸，与真分享钮同排语义混淆）。 */
-    html += '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
+    shareHtml += '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
       'aria-expanded="false" aria-controls="saZone" ' +
       'title="盘里还藏着几件小惊喜">✨ 盘里小惊喜</button>';
   }
-  html += '</div>' +
+  shareHtml += '</div>' +
     '<div class="sa-zone" id="saZone" hidden>' +
     '<button class="ghost fav-btn" type="button" id="shareFortuneDir" ' +
       'title="看看哪个方向旺你">🧭 旺你的方位</button>' +
@@ -8319,6 +8319,9 @@ function buildBaziResult(j) {
     /* R218a-03：人设卡——按日主五行分支从 copy_bank.gan_persona 选一套。
      * 视觉锚点：左条+人设短句+1-2 关键词气泡。让「我是什么命格」秒级可达。 */
     html += baziPersonaCard(j);
+    /* R4941：分享/小惊喜不再压在解读前面——先让人读到
+     * 一句话结论与「你是哪型」，分享动作作为读完后的下一步。 */
+    html += shareHtml;
     if (LAST_BAZI_LUNAR) {
       /* R216b 续5（U-021）：农历输入时告知已换算，用户可核对。 */
       html += '<p class="nayin">🗓 你输入的是农历生日，四柱按公历换算得出' +

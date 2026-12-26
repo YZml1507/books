@@ -691,7 +691,7 @@ try {
         <!-- R206b（specs/009 US3 表单减负）：小满只填生日+性别即可提交。
              历法默认公历、范围默认单日、时辰默认 12——全部有确定默认值，
              高级字段（农历/推算范围/问事日期地点）收进「更多设置」折叠。 -->
-        <div class="row">
+        <div class="row compact-birth compact-birth-4">
           <div class="field" id="f_year"><label for="year">出生年份</label>
             <input id="year" type="number" inputmode="numeric" min="1900" max="2100" value="1990" required autocomplete="bday-year"></div>
           <div class="field" id="f_month"><label for="month">月</label>
@@ -705,7 +705,7 @@ try {
              并附 not_hour_known 提示语义；契约零改动）。 -->
         <div class="row">
           <div class="field"><label for="hour">出生时辰（可留空）</label>
-            <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19；子时填23"></div>
+            <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
           <!-- R230f（R18-P1-1）：节气当小时内出生会被整点截到节前一侧——
                可选分钟字段只在需要时填（不填按 :00）。 -->
           <div class="field"><label for="minute">分钟（可选）</label>
@@ -1045,7 +1045,7 @@ try {
         <div class="field"><label for="qm_day">日</label>
           <input id="qm_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
         <div class="field"><label for="qm_hour">时辰</label>
-          <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
+          <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="qm_gender">性别</label>
             <select id="qm_gender"><option>女</option><option>男</option></select></div>
       </div>
@@ -1059,7 +1059,7 @@ try {
           <input id="qm_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
         <!-- R3340（审-P3）：排除字输入——家里钦定不要的字直接不进候选 -->
         <div class="field"><label for="qm_avoid">不想用的字</label>
-          <input id="qm_avoid" type="text" maxlength="20" placeholder="选填：避开的字，如 春草"></div>
+          <input id="qm_avoid" type="text" maxlength="20" placeholder="如：春、草"></div>
       </div>
       <!-- R230z（R36-P2-3）：心水名单——♡ 过的名字固定在这，换一批不丢 -->
       <div id="qmFavRow" class="fav-row" hidden></div>
@@ -1080,7 +1080,7 @@ try {
         <div class="field"><label for="th_day">日</label>
           <input id="th_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
         <div class="field"><label for="th_hour">时辰</label>
-          <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
+          <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
       </div>
       <!-- R3232：与合婚/本命盘同拆——生辰本体一行，补充项一行。 -->
       <div class="row" style="margin-top:2px;">
@@ -1200,6 +1200,10 @@ try {
 
       <!-- R3866：窗前预告——限定开窗前 1-5 天挂行（JS 填句）。 -->
       <div class="tr-tease" id="trTease" hidden></div>
+      <div class="row" style="margin-top:10px;">
+        <div class="field"><label for="tr_question">想问的事（可空）</label>
+          <input id="tr_question" type="text" maxlength="200" placeholder="比如：这段感情怎么走？"></div>
+      </div>
       <div class="tr-quick" role="group" aria-label="快速抽牌">
         <button type="button" class="tr-quick-btn" id="trQ1">
           <b>🃏 抽一张</b><i>今日一句指引</i></button>
@@ -1215,10 +1219,6 @@ try {
              心愿翻一张，限定条 + 预填问句。 -->
         <button type="button" class="tr-quick-btn tr-xfest" id="trQX" hidden>
           <b>🎄 圣诞心愿限定</b><i>默念心愿，翻一张看它会怎么来</i></button>
-      </div>
-      <div class="row" style="margin-top:10px;">
-        <div class="field"><label for="tr_question">想问的事（可空）</label>
-          <input id="tr_question" type="text" maxlength="200" placeholder="比如：这段感情怎么走？"></div>
       </div>
       <details class="pro-drawer" style="margin-bottom:10px;">
         <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">懂牌阵？展开自己选（含高级设置）</summary>
@@ -1293,7 +1293,7 @@ try {
            14 字段吓退人——必填只留「我俩的年月日」6 个；时辰/性别/
            昵称/历法全收「填全更准」折叠，打开一次就懂，不填照测。
            所有字段 id 不变，提交/回填逻辑零改动。 -->
-      <div class="row">
+      <div class="row compact-birth">
         <div class="field"><label for="hh_a_year">我的出生年</label>
           <input id="hh_a_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
         <div class="field"><label for="hh_a_month">月</label>
@@ -1301,7 +1301,7 @@ try {
         <div class="field"><label for="hh_a_day">日</label>
           <input id="hh_a_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
       </div>
-      <div class="row">
+      <div class="row compact-birth">
         <div class="field"><label for="hh_b_year">TA 的出生年</label>
           <input id="hh_b_year" type="number" inputmode="numeric" min="1900" max="2100" value="1992"></div>
         <div class="field"><label for="hh_b_month">月</label>
@@ -1313,7 +1313,7 @@ try {
         <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">填全更准（时辰 · 性别 · 昵称 · 农历，都可空）</summary>
       <div class="row" style="margin-top:10px;">
         <div class="field"><label for="hh_a_hour">我的时辰</label>
-          <input id="hh_a_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
+          <input id="hh_a_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="hh_a_gender">我的性别</label>
             <!-- R231d（R37-F12）：甲侧=我，默认女——与主受众一致 -->
             <select id="hh_a_gender"><option>女</option><option>男</option></select></div>
@@ -1328,7 +1328,7 @@ try {
       </div>
       <div class="row" style="margin-top:6px;">
         <div class="field"><label for="hh_b_hour">TA 的时辰</label>
-          <input id="hh_b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
+          <input id="hh_b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="hh_b_gender">TA 的性别</label>
           <!-- R231d（R37-F12）：乙侧=TA，默认男 -->
           <select id="hh_b_gender"><option>男</option><option>女</option></select></div>
@@ -1390,7 +1390,7 @@ try {
           <div class="field"><label for="b_day">日</label>
             <input id="b_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
           <div class="field"><label for="b_hour">时辰（可留空）</label>
-            <input id="b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19；留空按中午算"></div>
+            <input id="b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19，可空"></div>
         </div>
         <div class="row" style="margin-top:2px;">
           <div class="field"><label for="b_gender">性别</label>
