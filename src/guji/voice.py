@@ -2097,6 +2097,16 @@ def _tarot_combined_guidance(cards: list[dict], q: str) -> str:
             return ("这组牌好几张都在使劲，先把手上的担子卸一卸再赶路。"
                     if not _alt else
                     "牌不凶但挺累：先看哪件事可以先分出去、放一放。")
+        upright_count = sum(1 for c in cards if c.get("upright"))
+        total = len(cards)
+        if upright_count < total * 0.4:
+            return ("牌面有些别扭，先别急着推进，多观察几天。"
+                    if not _alt else
+                    "逆位的牌偏多：这事先放一放，看清了再动不迟。")
+        if upright_count <= total * 0.6:
+            return ("牌面有顺有逆，先保持现状，等时机更明朗再动。"
+                    if not _alt else
+                    "顺逆都有：眼下不动比乱动强，再等等信号。")
         return ("牌面整体是顺的，可以试着往前走一小步。"
                 if not _alt else
                 "这组牌气色不错：心里那件事，可以往前试半步。")

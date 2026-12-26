@@ -4571,6 +4571,9 @@ function showView(viewId) {
     }, 0);
   }
 }
+/* 显式挂 window：探针/深链兜底会直接调 showView；严格模式下不同浏览器
+ * 对顶层函数是否落成 window 属性的细节不该成为导航可靠性变量。 */
+window.showView = showView;
 
 /* R230d（R16-P0-2）：系统返回/后退手势 → 回到 state 记的视图（默认首页）。 */
 window.addEventListener('popstate', function (e) {
@@ -10936,8 +10939,8 @@ function buildTarotResult(j) {
       crossDirBadge(j.cross_ref, 'card_direction', '牌面') + '</div>';
   }
   html += renderVoice(j, '📖 牌面解读');
-  /* R3154：塔罗接 AI 解读块——牌面坐标+综合口径行进 facts */
-  html += renderAiPolish(j);
+  /* renderVoice 已统一收 AI 解读块；此处不再追加第二份（同步缓存命中时
+   * 否则会出现两条一模一样的 AI 段）。 */
   html += tailHook('tarot');
   /* R2512：分享按钮挪进 build——同 liuyao，post-paint 手工挂的节点
    * 在口吻切换重画后消失。 */
@@ -11264,7 +11267,9 @@ function liuyaoQuestionHook(question, ben, bian, paipan) {
 function tarotDeepRead(draws, question) {
   if (!draws || !draws.length) return '';
   var q = (question || '').trim();
-  var html = '<div class="tarot-deep">';
+  /* 深读与后端 warm 判词同源但角度不同：默认收起，给用户一个
+   * 「串起来讲」的补充层；否则同一张牌常被两套模板连续讲两遍。 */
+  var html = '<details class="tarot-deep"><summary>🔮 把这几张牌串起来讲</summary>';
   // 第一段：把牌串成一个故事开头
   var names = draws.map(function (d) {
     return d.name + '（' + (d.upright ? '正位' : '逆位') + '）';
@@ -11343,7 +11348,7 @@ function tarotDeepRead(draws, question) {
      * 前半句刚给了具体建议（往前走一小步 / 先别急着推进），这句免责声明
      * 正好把建议抵消掉，属用户明令禁用的套话，整句删除不做替换。 */
     '</p>';
-  html += '</div>';
+  html += '</details>';
   /* R230y（R36-P2-1）：同日同问 seed 固定——提示文案跟着结果走，
    * 口吻切换重渲时不丢。 */
   if (_trNoteDay) {
@@ -26004,13 +26009,26 @@ function _authGate() {
     var _cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
     c = (_cj && _cj.n && _cj.p) ? _cj : null;
   } catch (eC) {}
-  var on = !!c;
+  var guest = false;
+  try { guest = localStorage.getItem('xmguest') === '1'; } catch (eG) {}
+  var open = !!c || guest;
   var _ae = el('acctEmpty');
-  if (on) {
+  var _gb = el('acctGuest');
+  if (_gb && !_gb.dataset.bound) {
+    _gb.dataset.bound = '1';
+    _gb.addEventListener('click', function () {
+      try { localStorage.setItem('xmguest', '1'); } catch (eSG) {}
+      _authGate();
+      showToast('先进去逛逛——想换设备同步时再登账号', 'info');
+    });
+  }
+  if (_gb) _gb.hidden = guest && !c;
+  if (open) {
+    /* 游客模式也把账号卡放回「我的」：墙收了以后，登录表单不能跟着
+     * 隐藏墙一起消失——用户点右上角账号时仍应能登录/注册。 */
     if (slot && card.parentNode !== slot) slot.appendChild(card);
     wall.hidden = true;
     document.body.classList.remove('auth-locked');
-    /* R24：账号卡归位到 #view-account 的 #acctSlot，空态提示同步收起来 */
     if (_ae) _ae.hidden = true;
   } else {
     if (card.parentNode !== wall) wall.appendChild(card);
@@ -26020,7 +26038,7 @@ function _authGate() {
   }
   Array.prototype.forEach.call(document.body.children, function (n) {
     if (n === wall) return;
-    try { n.inert = !on; } catch (eI) {}
+    try { n.inert = !open; } catch (eI) {}
   });
   if (typeof _dailyAcctText === 'function') _dailyAcctText();
 }
@@ -30183,34 +30201,17 @@ function baziPersonaCard(j) {
       detailEl.hidden = true; detailEl.innerHTML = '';
       delete detailEl.dataset.rid;
     }
-    /* R3414：小锁闸——histLock 有哈希且本标签没解锁时，列表/
-     * 筛选/导出全藏，只露口令面板（防同设备他人借用翻历史）。
-     * R3441：记忆卡也是个人数据——锁态连卡一起藏。 */
+    /* R26 裁决撤锁后排盘历史不再有锁态分支；记忆卡与工具栏始终
+     * 照常渲染，老锁值在模块初始化时一次性清掉。 */
     var _memC = document.getElementById('memoryCard');
-    if (_phLocked() && !_phUnlocked()) {
-      if (_memC) _memC.hidden = true;
-      _phLockShow('unlock');
-      listEl.innerHTML = '';
-      var _hfL = document.getElementById('historyFilter');
-      if (_hfL) _hfL.hidden = true;
-      if (detailEl) detailEl.hidden = true;
-      /* 导出/导入/刷新会绕开锁拿到数据——锁着时连工具栏一起藏
-       * （留个「加个锁」钮本体所在的工具栏改 CSS 单点隐藏太脆，
-       * 直接藏整条 toolbar，锁钮搬进锁面板行内）。 */
-      var _tb = document.querySelector('#view-history .ph-toolbar');
-      if (_tb) _tb.hidden = true;
-      return;
-    }
     if (_memC) {
       _memC.hidden = false;
       try { _xmMemRender(); } catch (eMM) {}
     }
     var _tb2 = document.querySelector('#view-history .ph-toolbar');
     if (_tb2) _tb2.hidden = false;
-    var _lp = document.getElementById('historyLockPanel');
-    if (_lp && _lp.dataset.mode !== 'set' && _lp.dataset.mode !== 'unset') {
-      _lp.hidden = true;
-    }
+    var _hfL = document.getElementById('historyFilter');
+    if (_hfL) _hfL.hidden = false;
     listEl.innerHTML = '<div class="ph-empty">加载中…</div>';
     try {
       const j = await phFetch('/api/paipan/history?limit=' + _PH_PAGE + '&offset=0');
@@ -30470,158 +30471,10 @@ function baziPersonaCard(j) {
       };
     }
   } catch (e) {}
-  /* R3414：排盘历史小锁——口令哈希存 localStorage('histLock'，
-   * 'v1:'+sha256('books-histlock:'+pin))；解锁态存 sessionStorage
-   * 仅限本标签。不设锁一切照旧。 */
-  /* R26（用户裁决撤锁）：锁钮与锁面板已从 DOM 撤掉，但老用户本机
-   * 可能还留着 histLock——不清理的话他们会卡在锁面板且再也找不到入口。
-   * 这里做一次性清理，清完 _phLocked() 恒 false，后面整套锁逻辑自然空转。 */
+  /* R26（用户裁决撤锁）：老用户本机可能还留着 histLock/histUnlocked；
+   * 锁功能已撤，残留键一次性清掉，避免旧状态影响台账可读性。 */
   try { localStorage.removeItem('histLock'); } catch (eL) {}
   try { sessionStorage.removeItem('histUnlocked'); } catch (eU) {}
-  function _phLocked() {
-    try { return !!localStorage.getItem('histLock'); } catch (e) { return false; }
-  }
-  function _phUnlocked() {
-    try { return sessionStorage.getItem('histUnlocked') === '1'; }
-    catch (e) { return false; }
-  }
-  /* R24（用户实测：「点了加锁→输密码→点锁定，它说要 HTTPS」）：
-   * crypto.subtle 只在安全上下文（https 或 localhost）里存在，纯 http 下
-   * 是 undefined，旧实现一进函数就 throw，锁整个瘫掉。改用同口径纯 JS
-   * SHA-256——输出与 crypto.subtle 逐位一致，设过锁的老用户哈希照样
-   * 对得上，不用「忘掉我的数据」重设。 */
-  function _sha256hex(ascii) {
-    var _K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,
-      0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,
-      0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,
-      0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,
-      0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,
-      0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,
-      0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,
-      0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,
-      0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,
-      0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,
-      0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-    var _H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,
-      0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    function _rr(x, n) { return (x >>> n) | (x << (32 - n)); }
-    var _b = [], i, j;
-    for (i = 0; i < ascii.length; i++) _b.push(ascii.charCodeAt(i) & 0xff);
-    var _len = _b.length;
-    _b.push(0x80);
-    while (_b.length % 64 !== 56) _b.push(0);
-    var _bits = _len * 8;
-    for (j = 7; j >= 0; j--) _b.push(Math.floor(_bits / Math.pow(256, j)) % 256);
-    var _w = new Array(64), _a, _bb, _c, _d, _e, _f, _g, _h, _t1, _t2;
-    for (i = 0; i < _b.length; i += 64) {
-      for (j = 0; j < 16; j++) {
-        _w[j] = (_b[i + j * 4] << 24) | (_b[i + j * 4 + 1] << 16) |
-                (_b[i + j * 4 + 2] << 8) | (_b[i + j * 4 + 3]);
-      }
-      for (j = 16; j < 64; j++) {
-        var _s0 = _rr(_w[j - 15], 7) ^ _rr(_w[j - 15], 18) ^ (_w[j - 15] >>> 3);
-        var _s1 = _rr(_w[j - 2], 17) ^ _rr(_w[j - 2], 19) ^ (_w[j - 2] >>> 10);
-        _w[j] = (_w[j - 16] + _s0 + _w[j - 7] + _s1) | 0;
-      }
-      _a = _H[0]; _bb = _H[1]; _c = _H[2]; _d = _H[3];
-      _e = _H[4]; _f = _H[5]; _g = _H[6]; _h = _H[7];
-      for (j = 0; j < 64; j++) {
-        var _S1 = _rr(_e, 6) ^ _rr(_e, 11) ^ _rr(_e, 25);
-        var _ch = (_e & _f) ^ (~_e & _g);
-        _t1 = (_h + _S1 + _ch + _K[j] + _w[j]) | 0;
-        var _S0 = _rr(_a, 2) ^ _rr(_a, 13) ^ _rr(_a, 22);
-        var _mj = (_a & _bb) ^ (_a & _c) ^ (_bb & _c);
-        _t2 = (_S0 + _mj) | 0;
-        _h = _g; _g = _f; _f = _e; _e = (_d + _t1) | 0;
-        _d = _c; _c = _bb; _bb = _a; _a = (_t1 + _t2) | 0;
-      }
-      _H[0] = (_H[0] + _a) | 0; _H[1] = (_H[1] + _bb) | 0;
-      _H[2] = (_H[2] + _c) | 0; _H[3] = (_H[3] + _d) | 0;
-      _H[4] = (_H[4] + _e) | 0; _H[5] = (_H[5] + _f) | 0;
-      _H[6] = (_H[6] + _g) | 0; _H[7] = (_H[7] + _h) | 0;
-    }
-    var _out = '';
-    for (i = 0; i < 8; i++) {
-      var _x = _H[i] >>> 0;
-      for (j = 3; j >= 0; j--) {
-        _out += ('0' + ((_x >>> (j * 8)) & 0xff).toString(16)).slice(-2);
-      }
-    }
-    return _out;
-  }
-  function _phPinHash(pin) {
-    /* 保留 Promise 外形——调用方是 .then() 链，不改调用点 */
-    try {
-      return Promise.resolve('v1:' + _sha256hex('books-histlock:' + pin));
-    } catch (e) { return Promise.reject(e); }
-  }
-  function _phLockShow(mode) {
-    var p = document.getElementById('historyLockPanel');
-    if (!p) return;
-    p.dataset.mode = mode;
-    p.hidden = false;
-    var t = document.getElementById('historyLockTitle');
-    var g = document.getElementById('historyLockGo');
-    var tip = document.getElementById('historyLockTip');
-    var inp = document.getElementById('historyLockInput');
-    if (inp) { inp.value = ''; if (mode === 'set') inp.placeholder = '设个 6 位口令码'; }
-    if (mode === 'unlock') {
-      if (t) t.textContent = '🔒 排盘历史上了锁';
-      if (g) g.textContent = '开锁';
-      if (tip) tip.textContent = '口令码只存在这台设备上，忘了可以「忘掉我的数据」重设。';
-    } else if (mode === 'set') {
-      if (t) t.textContent = '🔒 给排盘历史加个锁';
-      if (g) g.textContent = '定好，上锁';
-      if (tip) tip.textContent = '6 位数字，只挡同一台设备上借手机的人——数据本身不会丢。';
-    } else {
-      if (t) t.textContent = '🔓 撤掉小锁';
-      if (g) g.textContent = '撤锁';
-      if (tip) tip.textContent = '输入原口令码就撤掉，历史照常可看。';
-    }
-    setTimeout(function () { if (inp) inp.focus(); }, 60);
-  }
-  function _phLockHide() {
-    var p = document.getElementById('historyLockPanel');
-    if (p) { p.hidden = true; delete p.dataset.mode; }
-  }
-  async function _phLockGo() {
-    var p = document.getElementById('historyLockPanel');
-    var inp = document.getElementById('historyLockInput');
-    if (!p || !inp) return;
-    var pin = (inp.value || '').trim();
-    if (!/^\d{6}$/.test(pin)) { showToast('口令码是 6 位数字', 'warn'); return; }
-    try {
-      var h = await _phPinHash(pin);
-      var mode = p.dataset.mode || 'unlock';
-      if (mode === 'set') {
-        try { localStorage.setItem('histLock', h); } catch (e) {}
-        try { sessionStorage.setItem('histUnlocked', '1'); } catch (e) {}
-        showToast('小锁挂上了，下次进历史页要口令', 'ok');
-        _phLockHide(); _phLockBtnText();
-        loadPaipanHistory(true);
-      } else if (mode === 'unset') {
-        if (h !== localStorage.getItem('histLock')) {
-          showToast('口令不对', 'error'); return;
-        }
-        try { localStorage.removeItem('histLock'); } catch (e) {}
-        try { sessionStorage.removeItem('histUnlocked'); } catch (e) {}
-        showToast('小锁撤了，历史照常看', 'ok');
-        _phLockHide(); _phLockBtnText();
-        loadPaipanHistory(true);
-      } else {
-        if (h !== localStorage.getItem('histLock')) {
-          showToast('口令不对', 'error'); return;
-        }
-        try { sessionStorage.setItem('histUnlocked', '1'); } catch (e) {}
-        _phLockHide();
-        loadPaipanHistory(true);
-      }
-    } catch (e) { showToast('这台浏览器不支持口令锁（要 https）', 'warn'); }
-  }
-  function _phLockBtnText() {
-    var b = document.getElementById('historyLockBtn');
-    if (b) b.textContent = _phLocked() ? '🔒 锁已挂' : '🔒 加个锁';
-  }
   /* R3372-P2-2：本机「个人数据」键白名单收敛成唯一定义——备份
    * 导出/云备份包/跨账号清扫/拉回 diff/备份导入共用一张表。
    * uiTheme 本就在备份里（THEME_KEY 同键，随账号走），换主
@@ -30639,18 +30492,16 @@ function baziPersonaCard(j) {
   function phBind() {
     const card = document.querySelector('.func-card[data-view="history"]');
     if (card) card.addEventListener('click', function () { setTimeout(loadPaipanHistory, 0); });
-    /* R3414：小锁钮+口令面板绑定 */
-    var _lb = document.getElementById('historyLockBtn');
-    _phLockBtnText();
-    if (_lb) _lb.addEventListener('click', function () {
-      _phLockShow(_phLocked() ? 'unset' : 'set');
-    });
-    var _lg = document.getElementById('historyLockGo');
-    if (_lg) _lg.addEventListener('click', _phLockGo);
-    var _li = document.getElementById('historyLockInput');
-    if (_li) _li.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); _phLockGo(); }
-    });
+    var acctHist = document.getElementById('acctHistoryLink');
+    if (acctHist && !acctHist.dataset.bound) {
+      acctHist.dataset.bound = '1';
+      acctHist.addEventListener('click', function () {
+        showView('history');
+        setTimeout(loadPaipanHistory, 0);
+      });
+    }
+    /* R26 已裁决撤掉小锁；上方一次性清掉 histLock。DOM、click 绑定
+     * 与口令逻辑都不再保留，避免恢复历史壳时把已撤功能带回来。 */
     /* R230t（R33-P3-5/6）：刷新/导出无锁——双击各弹一遍。 */
     var _phLast = { rf: 0, ex: 0 };
     /* R3200：类型筛选 chip——委托在容器上（渲染会重建内部）。 */

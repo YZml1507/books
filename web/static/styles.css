@@ -2094,8 +2094,10 @@ html[data-theme="dark"] .tr-flow-chip{color:var(--primary-ink);}
   margin:16px 0 4px; padding:14px 16px;
   background:#FDF9F2; border:1px solid #EFE3CE; border-radius:12px;
 }
+.tarot-deep summary{cursor:pointer; font-family:var(--font-serif);
+  font-size:15px; color:#7A5C2E; font-weight:600; list-style-position:inside;}
 .tarot-deep h4{font-family:var(--font-serif); font-size:15px;
-  color:#7A5C2E; margin-bottom:8px;}
+  color:#7A5C2E; margin:10px 0 8px;}
 .tarot-deep p{font-size:14px; line-height:1.8; color:var(--text);
   margin:6px 0;}
 .tarot-deep ul{margin:8px 0 8px 20px;}
@@ -4961,6 +4963,18 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 }
 .acct-go:hover{ filter:brightness(1.05); box-shadow:0 6px 18px rgba(160,110,60,.36); }
 .acct-go:active{ transform:translateY(1px); box-shadow:0 2px 8px rgba(160,110,60,.28); }
+.acct-guest{
+  width:100%; min-height:42px; margin-top:8px;
+  font-size:14px; font-weight:600; color:var(--accent-ink);
+  background:transparent; border:1px dashed rgba(180,140,90,.42);
+  border-radius:14px; cursor:pointer;
+}
+.acct-guest:hover{ background:rgba(226,167,111,.10); }
+.acct-history-entry{margin-top:14px;}
+.acct-history-entry button{width:100%; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:2px;}
+.acct-history-entry small{display:block; font-size:11px; font-weight:400;
+  color:var(--secondary);}
 /* 深色模式下输入框别糊成一片 */
 @media (prefers-color-scheme: dark){
   .acct-form input{ background:rgba(255,255,255,.07); color:inherit; }

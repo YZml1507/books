@@ -423,9 +423,6 @@ def main() -> int:
                  # R3381：默契挑战——mochiBox 容器委托由 ui:mochi 用例
                  # 覆盖（出题→受邀→对分→回传→回敬全链）。
                  "mochiBox",
-                 # R3414：排盘历史小锁——btn:history.lock 用例覆盖
-                 # （设/锁藏/错拒/开/撤全链）。
-                 "historyLockBtn", "historyLockGo",
                  # R4939：更多玩法开关——ui:func_more 用例覆盖
                  # （收合→展开→副卡可见→aria→收起全链）。
                  "funcMoreBtn",
@@ -436,7 +433,10 @@ def main() -> int:
                  # acctSyncNow（手动同步→toast）在 ui:account.register
                  # 的同步断言段覆盖；acctPull（从云端拉回）同一链路。
                  "acctGo", "acctTabLogin", "acctTabReg",
-                 "acctSyncNow", "acctPull"}
+                 "acctSyncNow", "acctPull",
+                 # 功能打磨批：acctGuest 由 ui:guest_entry 覆盖；
+                 # acctHistoryLink 由 ui:account.history_entry 覆盖。
+                 "acctGuest", "acctHistoryLink"}
     # 显式豁免：须写理由；空集合也要保留表结构（新按钮默认要进用例表）
     NO_CASE = {
         "chatSendBtn": "聊天流走 e2e（testing-xiaoman-e2e skill）+真实模型验证，"
@@ -778,6 +778,31 @@ def main() -> int:
                     if "/api/" in r.url else None)
 
             page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
+            # 游客入口：登录墙仍默认在，但新用户必须能先逛——点
+            # 「先逛逛」后墙收、主区脱离 inert，账号卡回到「我的」。
+            try:
+                before = page.evaluate(
+                    "() => ({wall: getComputedStyle("
+                    "document.getElementById('authWall')).display,"
+                    " inert: document.querySelector('.wrap').inert})")
+                page.click('#acctGuest')
+                page.wait_for_timeout(500)
+                after = page.evaluate(
+                    "() => ({wall: getComputedStyle("
+                    "document.getElementById('authWall')).display,"
+                    " inert: document.querySelector('.wrap').inert,"
+                    " cardInAcct: !!document.querySelector("
+                    "'#acctSlot #accountCard')})")
+                ok = (before["wall"] != "none" and before["inert"]
+                      and after["wall"] == "none" and not after["inert"]
+                      and after["cardInAcct"])
+                results.append({
+                    "name": "ui:guest_entry", "ok": ok,
+                    "detail": f"before={before} after={after}"})
+                page.evaluate("() => localStorage.removeItem('xmguest')")
+            except Exception as exc:
+                results.append({"name": "ui:guest_entry", "ok": False,
+                                "detail": f"{type(exc).__name__}: {exc}"})
             # R3（经理裁决 R3-1）：R21 登录墙（D-923）——未登录时 _authGate
             # 把 .wrap 整块 inert，goto_view 里所有 page.click 全部
             # "element is inert" 超时。探针按 _authGate 同键同格式
@@ -1901,6 +1926,10 @@ def main() -> int:
                     " h.removeAttribute('data-theme'); return r; }")
                 _dk_bad = _dk["bg"] in ("rgb(255, 255, 255)",
                                         "rgba(255, 255, 255, 1)")
+                _deep = page.evaluate(
+                    "() => { const d = document.querySelector("
+                    " '#trResult details.tarot-deep');"
+                    " return d ? { tag: d.tagName, open: !!d.open } : null; }")
                 # R4：同 tarot.pick——R8x 池子按需取，扇背数动态断言。
                 _fan_expect = page.evaluate(
                     "() => (typeof _trPickPoolSize === 'function' &&"
@@ -1908,15 +1937,19 @@ def main() -> int:
                     " ? _trPickPoolSize(_trPickState.n) : 9")
                 ok = (_q1 > 60 and _q3 > 60
                       and _fan["open"] and _fan["backs"] == _fan_expect
-                      and not _dk_bad and not errors)
+                      and not _dk_bad
+                      and _deep is not None and not _deep["open"]
+                      and not errors)
                 results.append({
                     "name": "ui:tarot.quick",
                     "ok": ok,
                     "detail": ("一张=%d字 三张=%d字 扇开=%s 背=%d"
-                               " 暗色bg=%s字色=%s"
+                               " 暗色bg=%s字色=%s 深读默认收起=%s"
                                % (_q1, _q3, _fan["open"],
                                   _fan["backs"], _dk["bg"],
-                                  _dk["color"]))})
+                                  _dk["color"],
+                                  bool(_deep is not None
+                                       and not _deep["open"])))})
             except Exception as exc:
                 results.append({"name": "ui:tarot.quick", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -2594,6 +2627,31 @@ def main() -> int:
                 "JSON.stringify({n:'probe账号', p:'246810'}))")
             page.reload(wait_until="load")
             page.wait_for_timeout(1200)
+
+            # 「我的」里的排盘历史入口：首页功能卡没有 history 卡，
+            # 账号视图里的入口是唯一常态化导航，必须真进台账并触发加载。
+            errors.clear()
+            try:
+                goto_view('account')
+                page.wait_for_selector('#acctHistoryLink', timeout=5000)
+                page.click('#acctHistoryLink')
+                page.wait_for_selector('#view-history.active', timeout=5000)
+                page.wait_for_timeout(800)
+                hist_state = page.evaluate(
+                    "() => ({active: document.getElementById('view-history')"
+                    ".classList.contains('active'),"
+                    " toolbar: !!document.querySelector("
+                    "'#view-history .ph-toolbar'),"
+                    " list: !!document.getElementById('historyList')})")
+                ok = (hist_state["active"] and hist_state["toolbar"]
+                      and hist_state["list"] and not errors)
+                detail = f"账号页进排盘历史={hist_state}"
+            except Exception as exc:
+                ok, detail = False, f"{type(exc).__name__}: {exc}"
+            if errors:
+                detail += " | " + "; ".join(errors[:3])
+            results.append({"name": "ui:account.history_entry",
+                            "ok": ok, "detail": detail})
 
             # R2400k 云端/本机合渲：镜像里有而云端本页没有的行按 ts
             # 归位标「本机留档」。塞一条假留档行触发重载验证徽标。
@@ -3688,74 +3746,26 @@ def main() -> int:
             results.append({"name": "btn:history.delete",
                             "ok": ok, "detail": detail})
 
-            # ── R3414：排盘历史小锁全链——设锁→（清会话态）进页只见
-            # 口令面板+列表工具栏全藏→错口令拒→对口令解锁→撤锁。
-            # 覆盖 historyLockBtn / historyLockGo 两个 on() 注册。
+            # R26 裁决撤掉排盘历史小锁——2026-12-23 恢复历史壳时把
+            # 旧按钮一起带回，现按裁决反向钉扎：DOM 不得再出现锁控件，
+            # 台账默认可直接读。
             errors.clear()
             try:
-                page.evaluate(
-                    "() => {localStorage.removeItem('histLock');"
-                    "sessionStorage.removeItem('histUnlocked');}")
                 goto_view("history")
-                page.wait_for_timeout(400)
-                page.click("#historyLockBtn")
-                page.wait_for_selector(
-                    "#historyLockPanel:not([hidden])", timeout=5000)
-                page.fill("#historyLockInput", "135790")
-                page.click("#historyLockGo")
-                page.wait_for_function(
-                    "() => !!localStorage.getItem('histLock')",
-                    timeout=5000)
-                page.evaluate(
-                    "() => sessionStorage.removeItem('histUnlocked')")
-                # 不靠视图切换间接触发——锁态判定在 loadPaipanHistory
-                # 里，直调一次确定性进入锁分支（切视图太快要排队等
-                # 在途重放，4s 帽下会抖动）。
-                page.evaluate(
-                    "() => window.__loadPaipanHistory(false)")
-                page.wait_for_selector(
-                    "#historyLockPanel:not([hidden])", timeout=8000)
-                locked_state = page.evaluate(
-                    "() => ({panel: !!document.getElementById("
-                    "'historyLockPanel') && !document.getElementById("
-                    "'historyLockPanel').hidden,"
-                    "list_empty: !document.getElementById('historyList')"
-                    ".innerHTML.trim(),"
-                    "toolbar_hidden: document.querySelector("
-                    "'#view-history .ph-toolbar').hidden})")
-                page.fill("#historyLockInput", "000000")
-                page.click("#historyLockGo")
-                page.wait_for_timeout(400)
-                wrong_rej = page.evaluate(
-                    "() => sessionStorage.getItem('histUnlocked') === null")
-                page.fill("#historyLockInput", "135790")
-                page.click("#historyLockGo")
-                # sessionStorage 先于 loadPaipanHistory 异步回显置位——
-                # 直接等工具栏可见再断言/再点（4s 默认帽下裸等不足）。
-                page.wait_for_selector(
-                    "#view-history .ph-toolbar:not([hidden])", timeout=8000)
-                unlocked_state = page.evaluate(
-                    "() => sessionStorage.getItem('histUnlocked') === '1'"
-                    " && !document.querySelector("
-                    "'#view-history .ph-toolbar').hidden")
-                page.click("#historyLockBtn")
-                page.wait_for_selector(
-                    "#historyLockPanel:not([hidden])", timeout=5000)
-                page.fill("#historyLockInput", "135790")
-                page.click("#historyLockGo")
-                page.wait_for_function(
-                    "() => !localStorage.getItem('histLock')",
-                    timeout=5000)
-                ok = (locked_state["panel"] and locked_state["list_empty"]
-                      and locked_state["toolbar_hidden"] and wrong_rej
-                      and unlocked_state and not errors)
-                detail = (f"锁态藏={locked_state} 错拒={wrong_rej} "
-                          f"解锁工具栏={unlocked_state} 撤锁=OK")
+                page.wait_for_timeout(500)
+                lock_dom = page.evaluate(
+                    "() => ({btn: !!document.getElementById('historyLockBtn'),"
+                    " panel: !!document.getElementById('historyLockPanel'),"
+                    " toolbar_hidden: !!(document.querySelector("
+                    "'#view-history .ph-toolbar')||{}).hidden})")
+                ok = (not lock_dom["btn"] and not lock_dom["panel"]
+                      and not lock_dom["toolbar_hidden"] and not errors)
+                detail = f"锁控件残留={lock_dom}"
             except Exception as exc:
                 ok, detail = False, f"{type(exc).__name__}: {exc}"
             if errors:
                 detail += " | " + "; ".join(errors[:3])
-            results.append({"name": "btn:history.lock",
+            results.append({"name": "btn:history.lock_removed",
                             "ok": ok, "detail": detail})
 
             # ── R229c：打卡 chips 可读性钉扎——R5 审计 P1：`.checkin-opt`

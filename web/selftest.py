@@ -1596,6 +1596,18 @@ def _run_inner() -> list[str]:
     assert "满载" not in _t9w and "顶点" not in _t9w, \
         ("tarot.sword10.kw", _t9w[:120])
     ok.append("tarot.heavy.minor")
+    # 无提问快捷抽牌同样要看正逆位比例——seed=1 是星星逆位，
+    # 此前无 q 路径不看正逆位，恒回「整体是顺的」。
+    _tq = client.post("/api/tarot", json={"seed": 1, "n": 1})
+    _tqw = " ".join((_tq.json().get("warm") or {}).get("reply") or [])
+    assert "整体是顺的" not in _tqw and "气色不错" not in _tqw and \
+        ("别扭" in _tqw or "逆位" in _tqw), \
+        ("tarot.noq_reversed", _tqw[:120])
+    _tu = client.post("/api/tarot", json={"seed": 2, "n": 1})
+    _tuw = " ".join((_tu.json().get("warm") or {}).get("reply") or [])
+    assert "整体是顺的" in _tuw or "气色不错" in _tuw, \
+        ("tarot.noq_upright", _tuw[:120])
+    ok.append("tarot.noq_direction")
     # R233u（R53-P0-3 钉扎）：指引表 ↔ 牌面首关键词双向对齐——
     # 任何 kw0 掉出表就回到兜底复读，死键一律清掉。
     from guji import tarot as _T, voice as _V
