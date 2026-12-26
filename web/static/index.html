@@ -1591,15 +1591,16 @@ try {
         <p class="chat-empty-sub">想聊什么都可以，或者从下面挑一个开始</p>
         <p class="chat-empty-shop" id="chatShopLine"></p>
         <div class="chat-empty-chips">
-          <button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势怎么样</button>
-          <button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运怎么样</button>
-          <button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">最近感情有进展吗</button>
-          <button type="button" class="chat-chip" data-ask="帮我看看我的八字">帮我看看我的八字</button>
+          <button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势</button>
+          <button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运</button>
+          <button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">感情进展</button>
+          <button type="button" class="chat-chip" data-ask="帮我看看我的八字">看八字</button>
         </div>
       </div>
       <!-- R229z续23（R10-#2）：role=log+polite——小满气泡送达即播报，
            读屏用户不再「发完消息等不到声音」。 -->
       <div class="chat-flow side-chat-flow" id="chatFlow" role="log" aria-live="polite" aria-label="与小满的对话"></div>
+      <div class="chat-context-line" id="chatContextLine" hidden></div>
       <div class="chat-input-row">
               <input id="chatInput" type="text" maxlength="500"
                 placeholder="说说你的心情…" aria-label="对小满说点什么">

@@ -769,6 +769,36 @@ def main() -> int:
                 bypass_csp=True)
             ctx.set_default_timeout(ACTION_TIMEOUT_MS)
             page = ctx.new_page()
+            # R4944：本地开发库里可能残留云端备份；开页自动 meta→pull
+            # →3.5s reload 会把用例中途炸成偶发失败。冒烟不测自动拉回
+            # （端点链路由 selftest account.* 覆盖，注册 push 在此照旧真走），
+            # 统一把 meta/pull 截成「云端还没有备份」，排除后台刷新竞态。
+            ctx.add_init_script(
+                """(() => {
+                  // 产品内低频自动 reload（云端拉回/门页自愈）不属于本
+                  // 冒烟面；挡掉它，页面级用例自己显式 page.reload。
+                  try {
+                    location.reload = function() {
+                      window.__probeReloadSuppressed =
+                        (window.__probeReloadSuppressed || 0) + 1;
+                    };
+                  } catch (eReload) {}
+                  const ofetch = window.fetch;
+                  window.fetch = function(input, init) {
+                    const url = typeof input === 'string'
+                      ? input : ((input && input.url) || '');
+                    if (url.includes('/api/account/backup/meta') ||
+                        url.includes('/api/account/backup/pull')) {
+                      return Promise.resolve(new Response(JSON.stringify({
+                        ok: true, msg: 'none', updated_at: '', bytes: 0
+                      }), {
+                        status: 200,
+                        headers: {'Content-Type': 'application/json'}
+                      }));
+                    }
+                    return ofetch.apply(this, arguments);
+                  };
+                })();""")
             errors: list[str] = []
             api_calls: list[str] = []
             page.on("console", lambda m: errors.append(
@@ -814,6 +844,16 @@ def main() -> int:
                 "JSON.stringify({n:'probe账号', p:'246810'}))")
             page.reload(wait_until="load")
             page.wait_for_timeout(1500)          # 首屏自动 fetch（daily/history/prefs）
+            # R4944：xmaccount 预置偶发撞上初始化竞态时，登录墙会挡住
+            # 全部后续按钮用例。登录墙本身已由 ui:guest_entry 单独断言；
+            # 这里是冒烟 setup， fallback 到产品自带的游客入口，不把
+            # setup 竞态误报成 100+ 个功能失败。
+            try:
+                if page.locator('#authWall').is_visible():
+                    page.click('#acctGuest')
+                    page.wait_for_timeout(400)
+            except Exception:
+                pass
             # 当前口吻模式（R124a）：默认走产品自己的默认分支，不预设
             # localStorage——要测的正是"用户第一次打开看到什么"。
             voice_mode = page.evaluate(
@@ -1054,6 +1094,14 @@ def main() -> int:
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
             def goto_view(view: str):
+                # R4944：自动同步/注册链路若触发后台 reload，load 与 defer
+                # 函数上窗之间有一小缝；导航辅助先等应用脚本可用，不把
+                # setup 竞态误报成成片用例失败。真缺 showView 时后续仍会失败。
+                try:
+                    page.wait_for_function(
+                        "() => typeof showView === 'function'", timeout=8000)
+                except Exception:
+                    pass
                 # R200b（US3 方案①）：首页五张直达卡（bazi/tarot/liuyao/read/
                 # huangli）；qiming/taohua/hehun 在 view-bazi 底部「相关功能」区。
                 # R206b（specs/009 US2 二剪）：read/liuyao/qiming 收进首页

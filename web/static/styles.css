@@ -1443,6 +1443,15 @@ html[data-theme="dark"] .daily-mantra b{
   border:1px solid #EFDFC9; border-radius:16px 14px 14px 4px;}
 .chat-empty{margin:auto; text-align:center; color:var(--secondary); font-size:13px;
   line-height:1.9; padding:0 24px;}
+.chat-context-line{
+  /* R4944：普通文档流放在输入行上方；空态已可内部滚动，因此这行
+   * 不会再把输入框挤出屏，也不会像 absolute 版盖住最后一张话题 chip。 */
+  height:18px; margin:0 3px -2px; padding:0 8px; border-radius:999px;
+  background:rgba(255,250,243,.94); border:1px solid var(--border);
+  color:var(--secondary); font-size:11px; line-height:16px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.chat-context-line[hidden]{display:none;}
 .chat-input-row{display:flex; gap:8px; padding:10px 0 2px; align-items:center; position:relative;}
 .chat-input-row input{
   flex:1; min-height:44px; padding:0 14px;
@@ -1485,6 +1494,10 @@ html[data-theme="dark"] .daily-mantra b{
   border-top:1px solid var(--border);
 }
 .side-chat .chat-flow{flex:1; min-height:120px;}
+/* R4942：首开空态时 chatFlow 还没有任何消息，min-height:120px
+ * 会把输入行挤出 390×844 视口（实测 input top=880>844）。空态在时
+ * 收起空流；第一条气泡由 chatBubble 移除空态后，chatFlow 自然回来。 */
+.side-chat:has(> .chat-empty) .chat-flow{display:none;}
 /* R228l：.chat-note 死样式删除（零引用）。 */
 
 /* 头部：淡渐变底增强层次 */
@@ -2308,7 +2321,11 @@ details.warm-pro-fold > summary{
    78% 是空白（审查轨 vision 打 3/10「像坏了，不像简约」）。
    小满头像 + 招呼 + 三个可点话题，垂直居中占住这块空间。 */
 .chat-empty{ display:flex; flex-direction:column; align-items:center;
-  justify-content:center; gap:6px; padding:36px 20px; text-align:center; }
+  /* R4944：记忆/周报/便签行会随使用变多；空态自身内部滚动，
+   * 输入行永远不被推出侧栏。safe center 防溢出时顶部被裁。 */
+  justify-content:center; justify-content:safe center; gap:6px;
+  padding:20px; text-align:center;
+  min-height:0; overflow-y:auto; scrollbar-width:none; }
 .chat-empty-avatar{ border-radius:50%; margin-bottom:4px; }
 .chat-empty-hi{ margin:0; font-size:16px; font-weight:600;
   color:var(--primary-ink); }
@@ -2399,8 +2416,18 @@ details.warm-pro-fold > summary{
   @keyframes noteIn{ from{opacity:0; transform:rotate(-.8deg) translateY(4px);}
     to{opacity:1; transform:rotate(-.8deg);} }
 }
-.chat-empty-chips{ display:flex; flex-direction:column; gap:8px;
-  width:100%; max-width:240px; }
+.chat-empty-chips{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px; width:100%; max-width:280px; }
+/* R4944：侧栏最宽也只有 320px，整行 chip 是纯浪费高度；两列+
+ * 单行省略保住输入行。完整问题仍在 data-ask，不受标签截断影响。 */
+.chat-empty-chips .chat-chip{padding-left:8px; padding-right:8px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+@media (max-height:740px){
+  /* R4944：iPhone SE 级高度里，周报行是增量信息不是开聊必需品；
+   * 先收掉它和空态上下 padding，事实板/一句话日记仍保留。 */
+  .chat-empty{padding-top:12px; padding-bottom:12px;}
+  .chat-empty-week{display:none;}
+}
 .chat-chip{ padding:9px 14px; font-size:13px; text-align:center; min-height:var(--tap);   /* R228d */
   border:1px solid var(--border); border-radius:999px;
   background:var(--card); color:var(--primary-ink); cursor:pointer;
@@ -3772,6 +3799,11 @@ input[aria-invalid="true"],select[aria-invalid="true"]{border-color:#D4735E !imp
 /* 卡右上钮组：原 .fav-btn 绝对定位右偏移按单钮宽算，多钮互叠
  * （合婚三钮、bazi 双分享钮同坑）——统一容器横排，按钮 static。 */
 .hh-btns, .share-row{position:absolute; top:24px; right:24px; display:flex; gap:8px;}
+/* R4944：结果读后动作行——放DOM在哪就显示在哪，不再借 absolute 飞回卡顶。 */
+.result-actions{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;
+  margin:10px 0;}
+.result-actions .fav-btn{position:static; right:auto; margin:0;}
+.result-actions .fav-btn + .fav-btn{right:auto;}
 .hh-btns .fav-btn, .share-row .fav-btn{position:static; right:auto;}
 .hh-btns .fav-btn + .fav-btn, .share-row .fav-btn + .fav-btn{right:auto;}
 /* R233o：h2 副标题统一类（原 9 处内联 style 重复） */
@@ -3909,6 +3941,9 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
   /* R3457（判据 2 余量）：5 枚分享/功能钮在 375px 下各占一行吃
    * ~252px——收紧字号/内边距/最小宽让两钮一行，结果区省 ~110px。 */
   .share-row .fav-btn{min-width:96px; font-size:12.5px; padding:9px 10px;}
+  /* R4944：读后动作行同读宽——主分享独占一行，次要动作自动换行。 */
+  .result-actions .fav-btn{flex:1 1 auto; min-width:100px; white-space:nowrap;}
+  .result-actions .fav-btn:first-child{flex-basis:100%;}
 }
 /* P1：结果卡 fav-btn 骑 h2 盖副标尾字——右上角让位。 */
 .view .card h2{padding-right:92px;}

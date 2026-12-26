@@ -661,8 +661,8 @@ function buildHehunResult(j) {
     html += '<p class="warn">' + esc(j.warn.join('；')) + '</p>';
   }
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  /* R233n：三枚 fav-btn 全按 right:24/84px 绝对定位会互叠——本卡
-   * 三钮改用 .hh-btns flex 行（静态流，gap 间隔）。 */
+  /* R4944：三枚结果动作收进 .result-actions 静态流；不再借
+   * .hh-btns/绝对定位压回分数与判词前。 */
   /* R2349s（R84-P2-20）：三域补口吻开关——此前只有 bazi/liuyao/tarot
    * 能切专业视角。 */
   html += _festivalBand();
@@ -681,16 +681,17 @@ function buildHehunResult(j) {
         '<div class="pill-row">' + _hhpills + '</div></details>';
     }
   }
-  html += '<div class="hh-btns">';
-  html += '<button class="ghost fav-btn" type="button" id="shareHehun" ' +
+  /* R4944：分享/存这对/邀请是读完结果后的动作，不再压在分数和判词前。 */
+  var hhActionHtml = '<div class="result-actions">';
+  hhActionHtml += '<button class="ghost fav-btn" type="button" id="shareHehun" ' +
     'title="生成分享图">📸 分享图</button>';
   /* R230z（R36-P1-2/P2-3）：存这对——写入 /api/favorites，下次表单上方
    * 的「测过的 CP」chips 一键回填。 */
-  html += '<button class="ghost fav-btn" type="button" id="hhSavePair" ' +
+  hhActionHtml += '<button class="ghost fav-btn" type="button" id="hhSavePair" ' +
     'title="把这对的生辰存下来，下次一键回填">💝 存这对</button>';
   /* R233n（R47-Top5-1）：喊 TA 来对盘——把你的盘编进链接发给 TA，
    * 对方落地自动填好你这边、只需填自己。 */
-  html += '<button class="ghost fav-btn" type="button" id="hhInvite" ' +
+  hhActionHtml += '<button class="ghost fav-btn" type="button" id="hhInvite" ' +
     'title="复制邀请链接发给 TA">🔗 喊 TA 来对盘</button></div>';
   /* R2349l（R73-P1-6）：合拍指数——小红书传播形态是数字，
    * 定性标签没法晒；分数是大字素材。 */
@@ -747,6 +748,7 @@ function buildHehunResult(j) {
     if (j.warm.badge) html += '<div class="warm-badge">' + esc(j.warm.badge) + '</div>';
     html += '</div>';
   }
+  html += hhActionHtml;
   html += '<div class="calc-grid">';
   /* R2350b（R98-P2-13）：甲乙块此前只露年柱+日柱两截，完整四柱
    * 躺在 a_bazi.render 里没用上；「日主」一词随行翻译成本命五行。 */
@@ -874,12 +876,14 @@ function buildTaohuaResult(j) {
   /* R218a-巡2（N-08）：装饰图——桃花卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('taohua');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  html += '<button class="ghost fav-btn" type="button" id="shareTaohua" ' +
+  /* R4944：动作区先攒着，等人话结论出现后再放。 */
+  var thActionHtml = '<div class="result-actions">' +
+    '<button class="ghost fav-btn" type="button" id="shareTaohua" ' +
     'title="生成分享图">📸 分享图</button>';
   /* R3373 正缘画像：日主五行定气质型→氛围底图+特征标签+相遇
    * 信号（全网调研验证的爆款机制——可晒的社交货币）。 */
-  html += '<button class="ghost fav-btn" type="button" id="shareSoulmate" ' +
-    'title="按你的盘推出 TA 的气质画像">💘 看看 TA 的气质画像</button>' +
+  thActionHtml += '<button class="ghost fav-btn" type="button" id="shareSoulmate" ' +
+    'title="按你的盘推出 TA 的气质画像">💘 看看 TA 的气质画像</button></div>' +
     '<div id="smCard"></div>';
   /* R2349s（R84-P2-20）：口吻开关——pro 直出原枚举值。 */
   html += _festivalBand();
@@ -899,6 +903,7 @@ function buildTaohuaResult(j) {
     if (j.warm.badge) html += '<div class="warm-badge">' + esc(j.warm.badge) + '</div>';
     html += '</div>';
   }
+  html += thActionHtml;
   /* R216b（UX 队列 U-003）：温柔模式下四柱标签 + 8 个裸键值块
    * （年支/咸池/红鸾/天喜/强弱…）是纯工具感排版，且 badge 声称
    * badge 曾声称「详细依据见专业模式」却把原始坐标铺在当前页、自相矛盾
@@ -999,8 +1004,10 @@ function buildQimingResult(j) {
   /* R218a-巡2（N-08）：装饰图——起名卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('qiming');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  html += '<button class="ghost fav-btn" type="button" id="shareQiming" ' +
-    'title="生成分享图">📸 分享图</button>';
+  /* R4944：分享动作后移——先给五行/摘要/人话，再邀请分享。 */
+  var qmActionHtml = '<div class="result-actions">' +
+    '<button class="ghost fav-btn" type="button" id="shareQiming" ' +
+    'title="生成分享图">📸 分享图</button></div>';
   /* R218a-04：换一批 + 风格切换 4 档（诗经草木 / 楚辞 / 清新灵动 / 综合） */
   /* R228d：这是单选过滤钮不是页签——role=tablist 滥用会让读屏报「页签
    * 列表」但子项不是 tab；改 group + 各 chip aria-pressed（对照
@@ -1129,6 +1136,8 @@ function buildQimingResult(j) {
      * 风格 chip 自带换批语义：点任意风格=该风格新一批，再点当前
      * 风格也出新名单（_qmSwitchStyle 内 _qmSeed++）。 */
   }
+  /* R4944：分享图放到真正名字之后——用户先读到候选名，再把结果带走。 */
+  html += qmActionHtml;
   /* R207b：AI 点评入口——引经据典推荐语（DISABLE 时按钮隐藏语义） */
   /* R216b 续5（U-019）：DISABLE/降级态（响应无 ai_task_id）按钮置灰+
    * 提示语，不再可反复点。 */
@@ -1417,6 +1426,12 @@ async function api(path, options) {
  * 任何 DOM 结构。 */
 function showToast(msg, kind) {
   msg = _humanizeErr(msg);   /* R229z续17+：phFetch 等裸 fetch 的英文错误尾 */
+  /* R4944：聊天侧栏打开时，被动 info/成功类提示不再压上屏——异步
+   * 「小满又补了一句」这类回声在结果页已可见；warn/error 是用户
+   * 当前操作的反馈或失败状态，仍保留。 */
+  var _rsb = el('recentSidebar');
+  if (kind !== 'error' && kind !== 'warn' && _rsb &&
+      _rsb.classList.contains('open')) return;
   var stack = document.getElementById('toastStack');
   if (!stack) {
     stack = document.createElement('div');
@@ -2004,6 +2019,50 @@ function _shareByName() {
     return sessionStorage.getItem('shareBy:' + _fv) || '';
   } catch (e) { return ''; }
 }
+/* R4944：聊天输入框上方的上下文行。口径与 _activeViewFacts 一致——
+ * 当前叶页有结果就报当前叶页；星座页里速配比日运新则报速配。 */
+function _activeChatViewKey() {
+  var v = document.querySelector('.view.active');
+  var vid = v ? v.id : '', key = '';
+  ['taohua', 'tarot', 'liuyao', 'hehun', 'huangli', 'qiming', 'xingzuo',
+   'bazi', 'dream'].forEach(function (k) {
+    if (!key && vid.indexOf(k) !== -1) key = k;
+  });
+  if (!key && vid.indexOf('birth') !== -1) key = 'bazi';
+  if (key === 'xingzuo' && LAST_RESULT.xzm &&
+      (!LAST_RESULT.xingzuo ||
+       (LAST_RESULT.xzm.ts || 0) > (LAST_RESULT.xingzuo.ts || 0))) {
+    key = 'xzm';
+  }
+  return key || 'daily';
+}
+function _chatResultEntry(key) {
+  var entry = LAST_RESULT[key];
+  if (!entry && key) {
+    try {
+      var s = sessionStorage.getItem('lastResult:' + key);
+      if (s) { entry = JSON.parse(s); LAST_RESULT[key] = entry; }
+    } catch (e) {}
+  }
+  return entry || null;
+}
+function _chatContextLineUpdate() {
+  var _cline = el('chatContextLine');   /* 避开 node 裸绑定覆盖闸误判 */
+  if (!_cline) return;
+  var key = _activeChatViewKey();
+  var entry = _chatResultEntry(key);
+  var fresh = !!(entry && entry.json &&
+    Date.now() - (entry.ts || 0) < 30 * 60e3);
+  if (!fresh) { _cline.hidden = true; _cline.textContent = ''; return; }
+  var labels = {
+    bazi: '刚才的排盘', taohua: '刚才的桃花', tarot: '刚才的塔罗',
+    liuyao: '刚才的六爻', hehun: '刚才的合婚', huangli: '今天的老黄历',
+    qiming: '刚才的起名', xingzuo: '今天的星座日运', xzm: '刚才的星座速配',
+    daily: '今日签', dream: '刚才的解梦'
+  };
+  _cline.textContent = '小满正在看：' + (labels[key] || '刚才的结果');
+  _cline.hidden = false;
+}
 function rememberResult(viewKey, json, question, body) {
   /* v2：多存一份 body（含 gender 等），供 buildChatContext 拼性别。 */
   LAST_RESULT[viewKey] = { json: json || {}, question: question || '',
@@ -2044,6 +2103,7 @@ function rememberResult(viewKey, json, question, body) {
   } catch (ePM) {}
   /* R233r（R49-P3-2）：新结果落地顺带刷新空态 chips 语境。 */
   try { _chatChipsPersonalize(); } catch (e) {}
+  try { _chatContextLineUpdate(); } catch (eCL) {}
   /* R3242e（实测缺口）：台账 dirty 广播此前只在 bazi 提交路径发——
    * 桃花/合婚/塔罗/六爻/起名/解梦出新结果，别页历史视图拿不到
    * 即时失效（留死入口）。品类即 _PH_BUILDERS 键集的统一收口。 */
@@ -2501,10 +2561,10 @@ function _chatEmptyRebuild() {
     '<p class="chat-empty-sub">想聊什么都可以，或者从下面挑一个开始</p>' +
     '<p class="chat-empty-shop" id="chatShopLine"></p>' +
     '<div class="chat-empty-chips">' +
-    '<button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势怎么样</button>' +
-    '<button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运怎么样</button>' +
-    '<button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">最近感情有进展吗</button>' +
-    '<button type="button" class="chat-chip" data-ask="帮我看看我的八字">帮我看看我的八字</button>' +
+    '<button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势</button>' +
+    '<button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运</button>' +
+    '<button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">感情进展</button>' +
+    '<button type="button" class="chat-chip" data-ask="帮我看看我的八字">看八字</button>' +
     '</div>';
   flow.parentNode.insertBefore(d, flow);
   try { _chatChipsPersonalize(); } catch (e) {}
@@ -3338,6 +3398,15 @@ function chatOpen() {
   sbFocusable(sb, true);
   sb.setAttribute('aria-hidden', 'false');
   _mainInert(true);
+  /* R4942：游客引导等被动 toast 是上一屏回声；聊天侧栏 z=185、
+   * toast z=300，首开时会正好盖住侧栏头部和首条气泡。开聊即收，
+   * warn/error 仍保留（它们是用户当前操作的反馈/失败状态）。 */
+  try {
+    var _tst = el('toastStack');
+    if (_tst) _tst.querySelectorAll(
+      '.toast-item:not(.toast-error):not(.toast-warn)').forEach(
+      function (_t) { _t.remove(); });
+  } catch (eTst) {}
   /* D-006：每次打开侧栏重置发送计数，允许新一轮「自动发+1次追问」
    * R228c：计数归零但输入框/按钮的 disabled 不复位，重开仍锁死到刷新——
    * 一起解开才对得上「允许新一轮」的语义。 */
@@ -3350,6 +3419,7 @@ function chatOpen() {
   var bd = el('recentBackdrop');
   if (bd) bd.classList.add('open');
   chatEmptyGuide();   /* R212：空状态引导 */
+  try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
   var tgl = el('recentToggle');
   if (tgl) {
     tgl.setAttribute('aria-expanded', 'true');
@@ -3744,13 +3814,9 @@ var _SENSITIVE_CHAT_REPLY = '愿意说出来已经很不容易了——这个话
  * CHAT_LAST_FACTS 恒空；按当前活跃视图从 LAST_RESULT 拼坐标。 */
 var _CHAT_CTX_REF = '';   /* R3124b：与最近解出的上下文配套的结果 ref */
 function _activeViewFacts() {
-  var v = document.querySelector('.view.active');
-  var vid = v ? v.id : '', key = '';
-  ['taohua', 'tarot', 'liuyao', 'hehun', 'huangli', 'qiming', 'xingzuo',
-   'bazi', 'dream'].forEach(function (k) {
-    if (!key && vid.indexOf(k) !== -1) key = k;
-  });
-  if (!key) key = 'daily';   /* 首页无 .view 壳——daily 卡上下文兜底 */
+  /* R4944：与输入框上方上下文行共用同一把视图钥匙——行里写
+   * 「小满正在看X」，发出去的 facts 就真的是 X（含 xzm 新于日运）。 */
+  var key = _activeChatViewKey();
   var c = buildChatContext(key);
   var _f = (c && c.facts) || [];
   _CHAT_CTX_REF = (c && c.ref) || '';
@@ -4451,7 +4517,9 @@ function showView(viewId) {
   }
   /* v3（P8 修复）：记住「离开首页时的位置」，回首页时精确恢复。
    * 实测原实现回首页恒为 0（y2987→0）。进入视图时把当前 scrollY 存入
-   * _HOME_SCROLL_MEM；回首页（isHome）时恢复它。功能视图之间切换不拽顶。 */
+   * _HOME_SCROLL_MEM；回首页（isHome）时恢复它。功能视图之间切换不拽顶。
+   * R4943：叶页顶部落点靠下方既有 scrollTo(0) 保持；本轮真正修的是
+   * xingzuo/huangli 自动结果 reveal 又把用户拽进中段。 */
   if (isHome) {
     /* v3 P8：回首页——恢复「离开首页时」记下的位置，恢复后清记忆。 */
     var _mem = Number(window.__homeScrollMem);
@@ -4478,6 +4546,7 @@ function showView(viewId) {
     document.title = (_vn ? (_vn + ' · ') : '') + '小满的解忧铺 · 知命';
   } catch (eT) {}
   window.__inView = !isHome;
+  try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
   try { _usageTrack(viewId); } catch (eUT) {}   /* R3260：足迹埋点 */
   /* R230q（R28-P2-2）：切走即 bump 世代号会把在跑的 AI 轮询作废，
    * 回来后那段「小满想了想」永远不来。回到视图时对本视图内仍
@@ -9365,7 +9434,9 @@ function hlInitToday() {
       });
       doHuangli(null, true);
     } else {
-      doHuangli(0, true);
+      /* R4943：进页自动查今天仍照查，但不滚——先看见黄历标题/场景条，
+       * 结果在下方；用户主动点 chip/查日期时才走 reveal。 */
+      doHuangli(0, false);
     }
   } else if (_HL.renderedOn && _HL.renderedOn !== todayIso()) {
     /* R2349k（R72-B1）：隔夜回来的卡是昨天渲染的——判词「今天」话术
@@ -9377,7 +9448,7 @@ function hlInitToday() {
     setv('hl_year', t.getFullYear());
     setv('hl_month', t.getMonth() + 1);
     setv('hl_day', t.getDate());
-    doHuangli(0, true);
+    doHuangli(0, false);   /* R4943：隔夜自动刷新同首载，不抢滚动位 */
   }
   hlLoadWeek();   /* R231d：未来 7 天速览条随进页加载（每会话一次） */
 }
@@ -12359,7 +12430,9 @@ async function doXingzuo(force) {
     _xzLastDate = dateStr;   /* R228f */
     _xzRenderedOn = todayIso();   /* R2349k（R72-B2） */
     rememberResult('xingzuo', j, '');   /* R219b（P0-2）：今日值宫进第一句 */
-    revealResult('xzResult');
+    /* R4943：force=false 是「进页自动带今日运」——内容照出，但不能把
+     * 刚进叶页的人直接拽到结果中段；force=true（点查运势/翻日期）才滚动。 */
+    if (force) revealResult('xzResult');
     pollAiPolish('xzResult', j.ai_task_id);   /* R3193：AI 段落后到 */
     /* R230d（R16-P2-2）：星座分享按钮（其他五个测算页都有，独缺这里）。 */
     var xzCard2 = el('xzResult');
@@ -16154,6 +16227,19 @@ function initChatSidebar() {
       tgl.classList.toggle('is-open', open);
     }
     if (bd) bd.classList.toggle('open', open);
+    /* R4942：FAB 直开路径走 _setRecent 而非 chatOpen；同一遮挡修正
+     * 也要在这里生效，否则游客提示仍盖住首条气泡。 */
+    if (open) {
+      try {
+        var _tst = el('toastStack');
+        if (_tst) _tst.querySelectorAll(
+          '.toast-item:not(.toast-error):not(.toast-warn)').forEach(
+          function (_t) { _t.remove(); });
+      } catch (eTst) {}
+    }
+    if (open) {
+      try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
+    }
     _mainInert(open);   /* R228n：Tab 不许穿透到遮罩下的主区 */
     /* 关闭时若焦点还在侧栏里，还给悬浮入口钮 */
     if (!open && sb.contains(document.activeElement) && tgl) {
@@ -26600,6 +26686,12 @@ function _chatChipsPersonalize() {
       _fk = _kv; _fts = _e2.ts;
     }
   }
+  var _FOLLOWUP_LABEL = {
+    hehun: '追问这段缘分', tarot: '追问这组牌', liuyao: '追问这卦',
+    bazi: '追问我的盘', taohua: '追问桃花', qiming: '追问这些名字',
+    xzm: '追问速配', daily: '追问今天', huangli: '追问今天',
+    dream: '追问这个梦'
+  };
   if (_fk && _FOLLOWUP[_fk] && chips[0]) {
     var _fq = _FOLLOWUP[_fk];
     /* R3214：解梦追问带真实象征名——「这个梦是在提醒我什么」泛，
@@ -26610,14 +26702,16 @@ function _chatChipsPersonalize() {
         _fq = '梦里那个「' + _ds[0].name + '」和我最近的事有关系吗';
       }
     }
-    chips[0].textContent = _fq;
+    /* R4944：完整追问仍进 data-ask，短屏两列 chip 用短标签——
+     * 长句换行会把输入行挤出 iPhone SE 高度。 */
+    chips[0].textContent = _FOLLOWUP_LABEL[_fk] || '追问这张结果';
     chips[0].setAttribute('data-ask', _fq);
   }
   /* R3190：深夜/清晨做（噩）梦醒来的典型时刻——首 chip 还停在
    * 出厂「今天运势怎么样」就太不解风情；没被 hl 续聊/结果追问
    * 占用时换成梦的入口。 */
   if (chips[0] && (_hh2 >= 22 || _hh2 < 9) &&
-      chips[0].textContent === '今天运势怎么样') {
+      chips[0].textContent === '今天运势') {
     chips[0].textContent = '做了个梦，讲给你听 🌙';
     chips[0].setAttribute('data-ask', '我刚做了个梦，想讲给你听');
   }
