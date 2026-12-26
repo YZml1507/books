@@ -4196,6 +4196,7 @@ function chatSend() {
     return;
   }
   if (input) input.value = '';
+  _draftClear('chatInput');
   chatBubble('me', msg);
   /* R233r（R49-P0）：危机词本地先接住——不计发送数、不发请求。 */
   if (feCrisis(msg)) {
@@ -14715,6 +14716,9 @@ async function _doHuangli(offset, reveal, spokenWord) {
       var _ab0 = document.getElementById('hlAskBtn');
       if (_ab0) _ab0.click();
     }
+    /* R4945：结果卡重渲染会重建输入框；保活值/待问句优先，
+     * 仍为空才把刷新前的草稿放回来。 */
+    if (_ai2) { _draftRestoreField(_ai2); _draftSaveField(_ai2); }
     if (_hlBox) { _hlBox.classList.remove('is-loading'); _hlBox.style.pointerEvents = ''; }   /* v5-fix：释放 loading 态 */
     /* v5（用户反馈）：chip 快选/场景选择/问一嘴复查一律原位刷新；
      * 只有显式点「查这一天」或首查才滚动到结果。 */
@@ -14775,6 +14779,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
           '<input id="hlAskInput" class="hl-ask-input" type="text" maxlength="30" ' +
           'aria-label="问一嘴：哪天适不适合某事" placeholder="问一嘴：哪天适不适合面试/搬家…">' +
           '<button type="button" id="hlAskBtn" class="hl-ask-btn">问</button></div>');
+        _draftRestoreField(document.getElementById('hlAskInput'));
       }
     }
   }
@@ -15624,7 +15629,11 @@ function _orReplyCard(box, line) {
   var ag = el('orAgain');
   if (ag) ag.addEventListener('click', function () {
     var t = el('orText');
-    if (t) { t.value = ''; try { t.focus(); } catch (e2) {} }
+    if (t) {
+      t.value = '';
+      _draftClear('orText');
+      try { t.focus(); } catch (e2) {}
+    }
   });
 }
 var _OR_BIGQ_LINE = '这事比掷筊大——筊杯不敢替你做主。' +
@@ -16015,7 +16024,11 @@ function doOracle() {
     if (v) v.hidden = false;
     var ag = el('orAgain');
     if (ag) ag.addEventListener('click', function () {
-      if (ta) { ta.value = ''; try { ta.focus(); } catch (e2) {} }
+      if (ta) {
+        ta.value = '';
+        _draftClear('orText');
+        try { ta.focus(); } catch (e2) {}
+      }
     });
   }, 950);
 }
@@ -16200,6 +16213,44 @@ async function doRenge() {
  * （func-card/scene-chip 委托链），FAB 整条监听就永远挂不上，
  * 聊天入口死透。抽成独立 init 放最前执行，并整体 try 包住：
  * 聊天是慰藉型产品的命根子，它不许被别的功能连坐。 */
+/* R4945：自由文本草稿——移动端随时被打断，未发送的长输入不该
+ * 因刷新/云同步/误触返回消失。draft: 键只留本机：进 wipe/换主清扫
+ * 口径，但 _NO_BACKUP_RE 拦在云备份外（未发送心事不该上云）。 */
+var DRAFT_FIELD_IDS = {
+  chatInput: 1, hlAskInput: 1, tr_question: 1, hh_question: 1,
+  dm_text: 1, orText: 1, ly_question: 1, qm_avoid: 1
+};
+function _draftKey(id) { return 'draft:' + id; }
+function _draftSaveField(f) {
+  if (!f || !f.id || !DRAFT_FIELD_IDS[f.id]) return;
+  try {
+    var v = String(f.value || '');
+    if (v) localStorage.setItem(_draftKey(f.id), v);
+    else localStorage.removeItem(_draftKey(f.id));
+  } catch (e) {}
+}
+function _draftRestoreField(f) {
+  if (!f || !f.id || !DRAFT_FIELD_IDS[f.id]) return;
+  try {
+    var v = localStorage.getItem(_draftKey(f.id));
+    if (v && !String(f.value || '')) f.value = v;
+  } catch (e) {}
+}
+function _draftClear(id) {
+  try { localStorage.removeItem(_draftKey(id)); } catch (e) {}
+}
+(function _draftBind() {
+  document.addEventListener('input', function (e) {
+    _draftSaveField(e.target);
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    _draftRestoreField(e.target);
+  }, true);
+  Object.keys(DRAFT_FIELD_IDS).forEach(function (id) {
+    _draftRestoreField(document.getElementById(id));
+  });
+})();
+
 function initChatSidebar() {
   var sb = el('recentSidebar');
   var tgl = el('recentToggle');
@@ -17005,6 +17056,7 @@ function initDivination() {
         ? ev.target.closest('.dm-chip') : null;
       if (!b) return;
       _dmTa.value = b.getAttribute('data-dm') || '';
+      _draftSaveField(_dmTa);
       _dmTa.dispatchEvent(new Event('input', { bubbles: true }));
       try { _dmTa.focus(); } catch (e) {}
     });
@@ -17031,6 +17083,7 @@ function initDivination() {
     var ta2 = el('orText');
     if (!ta2) return;
     ta2.value = b.getAttribute('data-or') || '';
+    _draftSaveField(ta2);
     try { ta2.focus(); } catch (e) {}
   });
   _sqInit();
@@ -17110,6 +17163,7 @@ function initDivination() {
     var _qi = el('tr_question');
     if (_qi && !(_qi.value || '').trim()) {
       _qi.value = '那件我一直不敢问的事';
+      _draftSaveField(_qi);
     }
     /* R3449（审-P2）：锚日挂旗——放行窗是哪个就锚哪天的签
      * （doTarot 顶层够不着 _trHFest 局部函数，走旗值传递）。
@@ -17181,6 +17235,7 @@ function initDivination() {
     var _qx = el('tr_question');
     if (_qx && !(_qx.value || '').trim()) {
       _qx.value = '我心里默念的圣诞心愿';
+      _draftSaveField(_qx);
     }
     window.__trXFest = true;
     return doTarot(null, { n1: 1 });
@@ -18418,6 +18473,11 @@ function init() {
     var _mini = _n > 1;
     if (_mini) {
       _cov.classList.add('mini');
+      /* R4946（并行审-P0）：mini 缎带本意是「不再整卡遮罩」，
+       * 结果内容全裸展开把功能宫格压到 5 屏外。拆开前只留紧凑
+       * 今日摘要+主打卡面，其余小工具等拆开后完整回来。 */
+      var _cardMini = _cov.closest('.daily-card');
+      if (_cardMini) _cardMini.classList.add('mini-compact');
       var _im = _cov.querySelector('img');
       if (_im) _im.src = '/static/cream/daily-gift-bear.png';
       /* 缎带是卡内静态流元素——挪到卡顶，露出「今天有礼物」的头位。 */
@@ -18502,6 +18562,7 @@ function init() {
           c.removeAttribute('inert');
         });
       }
+      if (_card0) _card0.classList.remove('mini-compact');
       if (_cov.parentNode) _cov.remove();
     };
     window.__dailyCoverCleanup = _cleanup;
@@ -26789,6 +26850,7 @@ function _chatChipsPersonalize() {
         var _in = el('chatInput');
         if (_in) {
           _in.value = '上次说「' + _ek + '」这事，';
+          _draftSaveField(_in);
           _in.focus();
         }
       };
@@ -30581,8 +30643,8 @@ function baziPersonaCard(j) {
    * R3420-P0-4：提层到 IIFE——原在 phBind 内 var，同层函数
    * _importBackupText 引用即 ReferenceError，备份文件导入与
    * 云端拉回整链静默全断（catch 出「导到一半」假错）。 */
-  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
-  var _NO_BACKUP_RE = /^(voiceMode|chatSessionId)$/;
+  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|draft:|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
+  var _NO_BACKUP_RE = /^(voiceMode$|chatSessionId$|draft:)/;
   /* sessionStorage 侧同口径（wipe 与换主清扫共用）——邀请态/
    * 分享归因/聊天会话锚/结果缓存都是跟「这个人」绑的。 */
   var _SDATA_RE = /^(chatSessionId|chatTranscript|trAskedToday|hhInvite|shareBy|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$|^wishReplyFrom$|^shareBy:|^lastResult:/;
@@ -30922,6 +30984,8 @@ function baziPersonaCard(j) {
                 k.indexOf('ansb:') === 0 ||
                 /* R3424：敲敲木鱼计数/天数足迹属个人数据——wipe 收。 */
                 k.indexOf('muyu:') === 0 ||
+                /* R4945：未发送草稿也是个人心事——「忘掉」必须收。 */
+                k.indexOf('draft:') === 0 ||
                 /* R3448（审-P1）：memwipe:<gid> 族墓碑——全清时一并
                  * 收走，不然全 wipe 后拉回仍被墓碑拦（墓碑本机键不进
                  * 备份白名单，天然不跟机走）。 */
@@ -31263,6 +31327,74 @@ function baziPersonaCard(j) {
           }
         } catch (e) {}
       };
+      /* R4947：同步冲突就地给两个可执行出口。旧文案指向已删除的
+       * 「从云端拉回」按钮，用户遇到冲突没有任何下一步。 */
+      var _conflictAt = '';
+      function _conflictShow(at) {
+        _conflictAt = at || '';
+        var _cf = document.getElementById('acctConflict');
+        if (_cf) _cf.hidden = false;
+      }
+      function _conflictHide() {
+        _conflictAt = '';
+        var _cf = document.getElementById('acctConflict');
+        if (_cf) _cf.hidden = true;
+      }
+      function _acctChoice(title, body, actions) {
+        return new Promise(function (resolve) {
+          var _back = document.createElement('div');
+          _back.className = 'acct-choice-back';
+          var _box = document.createElement('div');
+          _box.className = 'acct-choice';
+          _box.setAttribute('role', 'dialog');
+          _box.setAttribute('aria-modal', 'true');
+          var _h = document.createElement('h3');
+          _h.textContent = title;
+          var _p = document.createElement('p');
+          _p.textContent = body;
+          var _bs = document.createElement('div');
+          _bs.className = 'acct-choice-btns';
+          actions.forEach(function (a, ix) {
+            var _b = document.createElement('button');
+            _b.type = 'button';
+            _b.className = ix === 0 ? '' : 'ghost';
+            _b.textContent = a.label;
+            _b.addEventListener('click', function () {
+              try { _back.remove(); } catch (eR) {}
+              resolve(a.value);
+            });
+            _bs.appendChild(_b);
+          });
+          _box.appendChild(_h); _box.appendChild(_p); _box.appendChild(_bs);
+          _back.appendChild(_box);
+          document.body.appendChild(_back);
+          var _fb = _bs.querySelector('button');
+          if (_fb) { try { _fb.focus(); } catch (eF) {} }
+        });
+      }
+      /* R4947：游客转登录前的本机数据快照。云端导入只写它带来的键，
+       * 天然能合进本地独有记录；同名键冲突时由用户明确选谁优先，
+       * 不再静默覆盖。 */
+      var _GUEST_DATA_RE = /^(me$|me:partner$|hlask$|checkin:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|wishbottle$|wishfulfilled$|futureLetters|chatTranscript|chat:topics$|chat:cards$|chat:events$|tr:hist$|qian:|ansb:|muyu:|manifest:|mochi:|shred:|couple:|dday:|es:)/;
+      function _guestDataSnapshot() {
+        var out = {};
+        try {
+          _dataKeys().forEach(function (k) {
+            if (!_GUEST_DATA_RE.test(k)) return;
+            var v = null;
+            try { v = localStorage.getItem(k); } catch (e) {}
+            if (v != null && v !== '') out[k] = v;
+          });
+        } catch (e) {}
+        return out;
+      }
+      function _restoreGuestSnapshot(snap) {
+        var keys = Object.keys(snap || {});
+        keys.forEach(function (k) {
+          try { localStorage.setItem(k, snap[k]); } catch (e) {}
+        });
+        try { _refreshImportedViews(keys); } catch (eR) {}
+      }
       var _syncBusy = false, _pullBusy = false;
       /* R77：opt.reportFail——自动/后台推失败仍要说一句。注册首推
        * 走的是静默 keepalive（showOk=false），推失败时用户屏幕上
@@ -31394,6 +31526,7 @@ function baziPersonaCard(j) {
             showToast('数据攒多了——云里只带了近期部分', 'warn');
           }
           if (r && r.ok) {
+            _conflictHide();
             try {
               localStorage.setItem(_SYNC_KEY,
                 new Date().toLocaleString('sv').slice(0, 16));
@@ -31413,9 +31546,10 @@ function baziPersonaCard(j) {
              * R3421-P0-1（审）：冲突时不能把云端 updated_at 记进
              * 本机基线——记了下一次推校验必过，双设备 visibilitychange
              * 自动推会永久静默互踩（A 冲突→记 B 戳→A 再推盖掉 B）。
-             * 基线只在 push 成功或 pull 落地后前移。 */
-            showToast(r.msg ||
-              '另一台设备刚推了新备份——先点「从云端拉回」再同步',
+             * 基线只在 push 成功或 pull 落地后前移。
+             * R4947：出口画在账号卡内，不再指向不存在的旧按钮。 */
+            _conflictShow(r.updated_at || '');
+            showToast('另一台设备也改了数据——到「我的 · 账号」选保留哪份',
               'warn');
           } else {
             _sayFail((r && r.msg) || '没同步上，过会儿再试');
@@ -31456,6 +31590,8 @@ function baziPersonaCard(j) {
       async function _autoSyncCheck(why) {
         var c = _creds();
         if (!c) return;
+        /* R4947：冲突待用户裁决期间，自动拉回不得抢先把本机盖掉。 */
+        if (_conflictAt) return;
         if (_syncBusy || _pullBusy || _autoPulling) return;
         var _t = Date.now();
         if (_t - _metaLastAt < _META_TTL_MS) return;
@@ -31529,14 +31665,14 @@ function baziPersonaCard(j) {
                * 只在云端严格新于本机已知基线时触发，语义上已经保证不会
                * 拿旧包盖新数据，再过一次闸只会让它永远拉不回来。 */
               if (_ex && _ls0 && _ex < _ls0 - 60000 && !_pullArm &&
-                  !opt.quiet) {
+                  !opt.quiet && !opt.force) {
                 _pullArm = true;
                 if (_pullArmT) clearTimeout(_pullArmT);
                 _pullArmT = setTimeout(function () {
                   _pullArm = false;
                 }, 8000);
                 showToast('云端这份比本机上次传的旧，会盖掉较新的' +
-                          '东西——8 秒内再点一次「从云端拉回」确认',
+                          '东西——8 秒内再点一次确认',
                           'warn');
                 return;
               }
@@ -31579,18 +31715,15 @@ function baziPersonaCard(j) {
                 localStorage.setItem(_CLOUDTS_KEY, r.updated_at);
               }
             } catch (e) {}
-            /* R3363-P1-6：拉回后本 tab 各视图（档案条/打卡/心情/
-             * 主题/账号卡）全是旧渲染，反而是别的 tab 靠 storage
-             * 事件更新了——低频大动作直接重载最一致。 */
-            /* R3370-低-11：1.2s 重载把「导入好了」toast 几乎瞬杀
-             * ——拉到 3.5s 让确认读得完。 */
+            /* R4945：不再整页 reload。_importBackupText 已按导入键
+             * 就地刷新主题/档案/打卡/心情/当前仪式视图；移动端被外部
+             * 事件打断是常态，后台同步不该把用户正在读的页面刷掉。 */
             if (opt.quiet) {
-              /* R77：自动拉回也说一句——不然用户以为页面自己跳了。 */
+              /* R77：自动拉回也说一句——不挡页面，只交代状态。 */
               showToast('另一台设备刚更新了档案——已拉回最新这份', 'info');
             }
-            setTimeout(function () {
-              try { location.reload(); } catch (eRL) {}
-            }, 3500);
+            _conflictHide();
+            return true;
           } else {
             if (!opt.quiet) {
               showToast((r && r.msg) || '云端还没有备份', 'warn');
@@ -31865,6 +31998,8 @@ function baziPersonaCard(j) {
               try {
                 _prevOwner = localStorage.getItem(_OWNER_KEY) || '';
               } catch (e0) {}
+              var _guestSnap = (!_prevOwner) ? _guestDataSnapshot() : {};
+              var _hasGuestData = Object.keys(_guestSnap).length > 0;
               if (_prevOwner && _prevOwner !== f.n) {
                 _sweepForNewOwner();
                 showToast('这台设备上还有上一个账号的数据，' +
@@ -31878,9 +32013,31 @@ function baziPersonaCard(j) {
                           '——刷新后要重新登录', 'warn');
               }
               _acctRender();
-              /* 登录即拉回——这是换设备的主场景；云端没备份时
-               * _pull 会明说「先在原设备同步一次」。 */
-              await _pull();
+              /* 登录即拉回——这是换设备的主场景。R4947：游客先在
+               * 本机攒过数据时，不再让云端静默盖掉；先让用户选
+               * 「本机优先合并」还是「以云端为准」。 */
+              var _mergeLocal = false;
+              if (_hasGuestData) {
+                var _metaL = null;
+                try {
+                  _metaL = await postJSON('/api/account/backup/meta', {
+                    nickname: f.n, passcode: f.p }, { silent: true });
+                } catch (eMetaL) {}
+                if (_metaL && _metaL.ok && _metaL.updated_at) {
+                  _mergeLocal = (await _acctChoice(
+                    '这台设备上已有游客数据',
+                    '云端也有一份档案。选「合并」会保留这台设备上的打卡、心情和未同步记录，再传回云端；选「云端」则以云端档案为准。',
+                    [{ label: '合并，先保本机', value: 'local' },
+                     { label: '用云端这份', value: 'cloud' }]
+                  )) === 'local';
+                }
+              }
+              var _pulled = await _pull({ force: true });
+              if (_mergeLocal && _pulled) {
+                _restoreGuestSnapshot(_guestSnap);
+                _push(false, false);
+                showToast('本机游客数据已合并进去，正在传回云端', 'info');
+              }
               _syncMeName(f.n);
               /* R75d：登录拉回的云端档里可能带着另一个头像（换设备主
                  场景）——拉完就重渲，别让右上角那张脸停在本地旧档上。 */
@@ -31922,6 +32079,32 @@ function baziPersonaCard(j) {
       if (_sn) _sn.addEventListener('click', function () { _push(true); });
       var _pl = document.getElementById('acctPull');
       if (_pl) _pl.addEventListener('click', function () { _pull(); });
+      var _uc = document.getElementById('acctUseCloud');
+      if (_uc) _uc.addEventListener('click', async function () {
+        if (_uc.dataset.busy === '1') return;
+        _uc.dataset.busy = '1';
+        try {
+          var _okp = await _pull({ force: true });
+          if (_okp) {
+            _conflictHide();
+            showToast('已用云端这份——本机未传上去的改动被盖掉了', 'info');
+          }
+        } finally { _uc.dataset.busy = ''; }
+      });
+      var _ul = document.getElementById('acctUseLocal');
+      if (_ul) _ul.addEventListener('click', async function () {
+        if (_ul.dataset.busy === '1') return;
+        _ul.dataset.busy = '1';
+        try {
+          /* 用户明确选本机后，把基线前移到冲突时看到的云端版本，
+           * 下一次 push 才能合法覆盖；若云端又更新，会再次冲突。 */
+          if (_conflictAt) {
+            try { localStorage.setItem(_CLOUDTS_KEY, _conflictAt); }
+            catch (eC) {}
+          }
+          await _push(true, false);
+        } finally { _ul.dataset.busy = ''; }
+      });
       document.getElementById('acctLogout')
         .addEventListener('click', function () {
           try {
@@ -31934,8 +32117,11 @@ function baziPersonaCard(j) {
              * 键原样混进 B 的云备份。同号再登不触发清扫，数据留住。 */
             _clearAccountKeys();
           } catch (e) {}
+          /* R4947：退出只是把账号牌摘下来，不该把全屏登录墙砸回来。
+           * 保持游客可读态；本机数据不动，账号云备份也还在。 */
+          try { localStorage.setItem('xmguest', '1'); } catch (eG2) {}
           _acctRender();
-          showToast('已退出——云端备份还在，哪天登回来就能拉回', 'info');
+          showToast('已退出——还能先逛着，哪天登回来就能拉回云端', 'info');
         });
       /* 后台/关页时自动推一份——visibilitychange 比 beforeunload
        * 在移动端靠谱（iOS 不一定给 unload 机会）。
@@ -32000,6 +32186,51 @@ function baziPersonaCard(j) {
       });
     }
   }
+  /* R4945：备份键落盘后同 tab 就地刷新。此前靠 location.reload
+   * 拿一致性，代价是用户正在读的结果/正在写的字被云端同步打断；
+   * 移动端研究与离线同步口径都要求后台变更直接出现，不强制刷新。 */
+  function _refreshImportedViews(keys) {
+    keys = keys || [];
+    if (!keys.length) return;
+    var _has = function (re) {
+      return keys.some(function (k) { return re.test(k); });
+    };
+    try {
+      if (_has(/^uiTheme$/)) applyTheme(uiTheme());
+    } catch (eT) {}
+    try {
+      if (_has(/^me(:partner)?$/)) _meFillAll();
+    } catch (eMF) {}
+    /* 首页/账号高频面按最新键重画。导入是低频大动作，宁可多刷新
+     * 几张便宜卡，也不漏掉用户眼前那张。 */
+    try { _renderMeStrip(); } catch (eMS) {}
+    try { renderCheckin(todayIso()); } catch (eRC) {}
+    try { _chatChipsPersonalize(); } catch (eCP) {}
+    try { _renderBirthdayBanner(); } catch (eBB) {}
+    try {
+      var _ldp = loadDaily();
+      if (_ldp && _ldp.catch) _ldp.catch(function () {});
+    } catch (eLD) {}
+    try { if (window.__acctRender) window.__acctRender(); } catch (eAR) {}
+    try { if (window.__xmMemRender) window.__xmMemRender(); } catch (eMR) {}
+    /* 隐藏叶页下次进入时 showView 本就会重渲；只把用户眼前这张
+     * 立刻跟上，避免后台/import 完成后页面忽然大面积跳动。 */
+    var _av = document.querySelector('.view.active');
+    var _avid = _av ? _av.id : '';
+    try { if (_avid === 'view-moodweek') _renderMoodWeek(); } catch (eMW) {}
+    try { if (_avid === 'view-mantra') _renderMantraBook(); } catch (eMB) {}
+    try { if (_avid === 'view-qian') _renderQian(); } catch (eQN) {}
+    try { if (_avid === 'view-ansb') _renderAnsb(); } catch (eAB) {}
+    try { if (_avid === 'view-muyu') _renderMuyu(); } catch (eMY) {}
+    try { if (_avid === 'view-mochi') _renderMochi(); } catch (eMC) {}
+    try { if (_avid === 'view-tarot') _tarotLandingCard(); } catch (eTR) {}
+    try {
+      if (_avid === 'view-hehun') {
+        var _hhp = _hhDailyRender();
+        if (_hhp && _hhp.catch) _hhp.catch(function () {});
+      }
+    } catch (eHH) {}
+  }
   /* R2500（R143-P2-8）：备份导入主路径抽成文本入口——文件读入与
    * 粘贴弹层共用。 */
   async function _importBackupText(_txt, _opt) {
@@ -32011,6 +32242,7 @@ function baziPersonaCard(j) {
          * 本机值；落地发现键在途被改过，保住本机新值不盖。 */
         var _changed = (_opt && _opt.changed) || null;
         var _kept = [];
+        var _writtenKeys = [];
         var bundle = null;
         try { bundle = JSON.parse(_txt); } catch (ePJ) {}
         if (bundle && bundle.kind === 'backup' && bundle.version === 1) {
@@ -32425,7 +32657,10 @@ function baziPersonaCard(j) {
                 local[k] = Object.keys(_vs).sort().join(',');
               } catch (eV) {}
             }
-            try { window.localStorage.setItem(k, local[k]); } catch (e) {}
+            try {
+              window.localStorage.setItem(k, local[k]);
+              _writtenKeys.push(k);
+            } catch (e) {}
           });
           /* R34（用户实测「刷新时功能区出现小空隙、多刷几次又没了」）：
            * 拉回把 me 写进本机后立刻重判生辰副卡显隐。此前要等日卡
@@ -32433,6 +32668,7 @@ function baziPersonaCard(j) {
            * 一直挂着、把功能区顶在错位位置，等它消失时整页回跳。
            * 数据到了就同步显隐，不等下一帧。 */
           try { if (typeof window.__syncDailyAsk === 'function') window.__syncDailyAsk(); } catch (eDA) {}
+          try { _refreshImportedViews(_writtenKeys); } catch (eRV) {}
           /* R3372-低-3：白名单过了但形状校验没过的键此前静默丢
            * ——合法数据被误杀用户零感知。回读比对数出真实丢弃数
            * 进完成提示（visits 是并集合并不算丢，_kept 保键不算丢）。 */

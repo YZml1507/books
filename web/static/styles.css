@@ -5667,3 +5667,80 @@ html[data-theme="dark"] .tr-liao-strip{
  * 全被白底冲淡。只给结果网格下的 .tarot-cell 复位，不动图鉴灰态。 */
 .tarot-grid > .tarot-cell{opacity:1;color:inherit;font-size:inherit;padding:0;border:0;background:transparent;}
 .tarot-grid > .tarot-cell .tarot-pos{color:var(--secondary);}
+
+/* R4946（并行审-P0）：二访未拆礼物时的紧凑今日摘要。此前 mini
+ * 缎带不遮内容，日签卡全量展开 3.6–4.0 屏，功能宫格掉到 5 屏外；
+ * 现在拆开前只留签级/一句话/主打卡面，完整工具在拆开后恢复。 */
+.daily-card.mini-compact{padding:16px 18px 14px; margin:8px 0 10px;}
+.daily-card.mini-compact .daily-cover.mini{padding:6px 12px; margin-top:0;}
+.daily-card.mini-compact .daily-cover.mini img{width:22px;}
+.daily-card.mini-compact .daily-top{margin-top:8px;}
+.daily-card.mini-compact .daily-card-gift{flex-basis:38px; width:38px; margin-left:6px;}
+.daily-card.mini-compact .daily-main{gap:12px; margin-top:10px; flex-wrap:nowrap; align-items:flex-start;}
+.daily-card.mini-compact .daily-level{width:76px; height:56px; border-radius:16px; font-size:24px;}
+.daily-card.mini-compact .daily-score,
+.daily-card.mini-compact .daily-dims,
+.daily-card.mini-compact .daily-mantra,
+.daily-card.mini-compact .mantra-fav,
+.daily-card.mini-compact .daily-card-line,
+.daily-card.mini-compact .daily-stars,
+.daily-card.mini-compact .daily-soothe,
+.daily-card.mini-compact .stars-legend{display:none;}
+.daily-card.mini-compact .xm-say{margin-top:0;}
+.daily-card.mini-compact .xm-say-ava{width:32px; height:32px; border-radius:10px;}
+.daily-card.mini-compact .xm-say-tag{font-size:10px; padding:1px 6px;}
+.daily-card.mini-compact .daily-summary{min-height:0; margin-top:2px;
+  font-size:14px; line-height:1.55;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden;}
+.daily-card.mini-compact .daily-checkin .ck-hint,
+.daily-card.mini-compact .daily-checkin .ck-goal,
+.daily-card.mini-compact .daily-checkin .ck-quest,
+.daily-card.mini-compact .daily-checkin .checkin-fx,
+.daily-card.mini-compact .daily-checkin .ck-share-row,
+.daily-card.mini-compact .daily-checkin .ck-album,
+.daily-card.mini-compact .daily-checkin .ck-fl{display:none;}
+.daily-card.mini-compact .checkin-q{font-size:13px; margin:8px 0 6px;}
+.daily-card.mini-compact .daily-checkin .checkin-opts{gap:6px;}
+.daily-card.mini-compact .checkin-opt{min-height:40px; padding:5px 9px; border-radius:13px;}
+.daily-card.mini-compact .checkin-opt i{display:none;}
+.daily-card.mini-compact .checkin-opt b{font-size:13px; line-height:1.25;}
+.daily-card.mini-compact > .mood-row,
+.daily-card.mini-compact > .daily-meta,
+.daily-card.mini-compact > .daily-meta-more,
+.daily-card.mini-compact > .daily-recall,
+.daily-card.mini-compact > .daily-tomorrow,
+.daily-card.mini-compact > .daily-tomorrow-share,
+.daily-card.mini-compact > .daily-mine-block,
+.daily-card.mini-compact > .sign-block,
+.daily-card.mini-compact > .daily-mood,
+.daily-card.mini-compact > .wap-banner,
+.daily-card.mini-compact > .daily-xingzuo,
+.daily-card.mini-compact > .daily-ghost-grid,
+.daily-card.mini-compact > .chat-entry,
+.daily-card.mini-compact > .card-brand{display:none;}
+.daily-card.mini-compact > div:not([class]):not([id]){display:none;}
+.daily-card.mini-compact .daily-more{margin-top:8px; min-height:40px;}
+.daily-card.mini-compact .daily-checkin,
+.daily-card.mini-compact .daily-more{display:none;}
+.home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}
+.home-main:has(.daily-card.mini-compact) .ia-group{margin-top:14px;}
+
+/* R4947：同步冲突不再是「点一个不存在的按钮」死胡同。 */
+.acct-conflict{margin:10px 0; padding:10px 12px; border-radius:14px;
+  border:1px solid var(--border); background:var(--accent-soft,#fdf2ea);}
+.acct-conflict-txt{display:flex; flex-direction:column; gap:2px;
+  font-size:13px; color:var(--text);}
+.acct-conflict-txt span{font-size:12px; color:var(--secondary);}
+.acct-conflict-btns{display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;}
+.acct-conflict-btns button{min-height:40px;}
+.acct-choice-back{position:fixed; inset:0; z-index:260;
+  background:rgba(44,32,38,.38); display:flex; align-items:center;
+  justify-content:center; padding:20px;}
+.acct-choice{max-width:420px; width:100%; border-radius:18px;
+  background:var(--card,#FFFDFB); border:1px solid var(--border);
+  box-shadow:0 18px 48px rgba(44,32,38,.22); padding:18px;}
+.acct-choice h3{margin:0 0 8px; font-size:17px;}
+.acct-choice p{margin:0 0 14px; color:var(--secondary); font-size:14px; line-height:1.7;}
+.acct-choice-btns{display:flex; gap:8px; flex-wrap:wrap;}
+.acct-choice-btns button{flex:1 1 150px; min-height:44px;}

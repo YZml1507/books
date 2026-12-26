@@ -319,6 +319,13 @@ try {
           <!-- R74（用户直报「云端备份/数据跟着账号走那些解释不需要」）：
                原来这里挂一整段数据通路说明——能力用户用得上自然知道，
                内部机制（自动存云端/免导入导出）是工程口径，撤掉。 -->
+          <div class="acct-conflict" id="acctConflict" hidden>
+            <div class="acct-conflict-txt"><b>两台设备都改过数据</b><span>选一份继续，另一份会被覆盖</span></div>
+            <div class="acct-conflict-btns">
+              <button id="acctUseCloud" type="button" class="ghost">用云端这份</button>
+              <button id="acctUseLocal" type="button" class="ghost">保留本机这份</button>
+            </div>
+          </div>
           <div class="btn-group">
             <div class="btn-group-lab">⚙️ 账号</div>
             <div class="acct-btns">

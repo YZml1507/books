@@ -108,7 +108,7 @@ def account_backup_push(req: AccountBackupPushRequest,
         req.nickname, req.payload, req.base_updated_at)
     if conflict_at is not None:
         return {"ok": False, "conflict": True,
-                "msg": "另一台设备刚推了新备份——先点「从云端拉回」再同步",
+                "msg": "另一台设备刚推了新备份——到账号卡选择保留云端还是本机",
                 "updated_at": conflict_at}
     return {"ok": True, "msg": "ok",
             "updated_at": userdb.get_backup(req.nickname)["updated_at"]}
