@@ -1648,12 +1648,16 @@ function _chatRecapFact() {
   var tail = ts.slice(-5, -1);    /* 倒序 4 条，排除刚发出去的当前句 */
   var bits = [];
   for (var i = 0; i < tail.length; i++) {
-    var t = String(tail[i].t || '').replace(/\s+/g, ' ').slice(0, 40);
+    var _raw = String(tail[i].t || '');
+    /* R5001：危机/敏感披露不进 recap——这些消息本地闸接住时本来
+     * 就不会发给模型，不能借「续聊前文」后门重新上传。 */
+    try { if (feCrisis(_raw) || feSensitive(_raw)) continue; } catch (eS) {}
+    var t = _raw.replace(/\s+/g, ' ').slice(0, 60);
     if (t) bits.push((tail[i].r === 'me' ? '她' : '你') + ':「' + t + '」');
   }
   if (!bits.length) return '';
-  return '（断档续聊）你们刚才聊到这儿。' + bits.join(' ') +
-         '。顺着接着聊，别当第一次见。';
+  return '（断档续聊）这是屏幕上可见的短前文，仅作话题参考：' + bits.join(' ') +
+         '。顺着接着聊，别当第一次见；不相关不用硬提。';
 }
 
 /** 把 AI 块插进已渲染的结果区末尾；容器不存在/已插过返回 false。 */
@@ -1923,27 +1927,68 @@ function _chatTsRead(sidOpt) {
     return [];
   } catch (e) { return []; }
 }
+/* R5001（第五轮）：新会话屏幕仍显示上一场 transcript 时，首次发送把
+ * 末尾历史承接进本 sid 桶——否则用户发完第一句再刷新，刚才满屏的
+ * 旧气泡会突然消失。只承接一次；服务端语境仍靠一次性 recap，不把
+ * 旧事逐字塞进每轮请求。 */
+var _CHAT_INHERITED_TS = [];
+/* R5002（第五轮）：在途 chat_task_id 持久化。sid 同介质走
+ * sessionStorage，pending 也走 sessionStorage——同 tab 刷新/移动端
+ * 短暂切后台可续接；不跨 tab 抢会话，也不进云备份。 */
+var CHAT_PENDING_KEY = 'chatPendingTask';
+function _chatPendingSave(tid, sid, msg, action) {
+  if (!tid || !sid || !msg) return;
+  try {
+    (_chatStore() || _MEM_STORE).setItem(CHAT_PENDING_KEY, JSON.stringify({
+      tid: String(tid).slice(0, 80), sid: sid, msg: String(msg).slice(0, 500),
+      action: action || null, ts: Date.now()
+    }));
+  } catch (e) {}
+}
+function _chatPendingRead() {
+  try {
+    var raw = (_chatStore() || _MEM_STORE).getItem(CHAT_PENDING_KEY);
+    if (!raw) return null;
+    var p = JSON.parse(raw);
+    if (!p || !p.tid || !p.sid || !p.msg) return null;
+    /* 后端任务记录保留 10 分钟；超龄后不自动续轮询，但保留 msg
+     * 给恢复路径挂「再发一次」出口。 */
+    p.expired = Date.now() - (+p.ts || 0) > 10 * 60 * 1000;
+    return p;
+  } catch (e) { return null; }
+}
+function _chatPendingClear(tid) {
+  try {
+    var st = (_chatStore() || _MEM_STORE);
+    if (!tid) { st.removeItem(CHAT_PENDING_KEY); return; }
+    var p = _chatPendingRead();
+    if (!p || p.tid === tid) st.removeItem(CHAT_PENDING_KEY);
+  } catch (e) {}
+}
 function _chatTsSave(role, text, action) {
   try {
     var st = (_chatTsStore() || _MEM_STORE);
     /* get-or-create：首条消息就要落本 sid 桶，不能等开场才建。 */
     var sid = chatSid();
-    /* 读本 sid 桶续写——不回读旧会话桶，避免把上一会话的气泡
-     * 复制进新桶（语义是新会话只接开场注入，不接气泡）。 */
     var s0 = st.getItem(_chatTsKey(sid));
     var arr = s0 ? JSON.parse(s0) : [];
     if (!Array.isArray(arr)) arr = [];
+    if (!arr.length && _CHAT_INHERITED_TS.length) {
+      arr = _CHAT_INHERITED_TS.slice(-49);
+      _CHAT_INHERITED_TS = [];
+    }
     var _m = { r: role === 'me' ? 'me' : 'ai',
                t: String(text || '').slice(0, 2000) };
     /* R3201：路标 chip 随 transcript 回放——刷新后「去抽牌」入口
      * 不该凭空消失（指向的是稳定真入口，无副作用）。 */
     if (action && typeof action.view === 'string' &&
-        typeof action.label === 'string' && action.view && action.label)
+        typeof action.label === 'string' && action.view && action.label) {
       _m.a = { view: action.view.slice(0, 24),
                label: action.label.slice(0, 40) };
       /* R3352：anchor 随 chip 存——回放时锚点落位不丢。 */
       if (typeof action.anchor === 'string' && action.anchor)
         _m.a.anchor = action.anchor.slice(0, 16);
+    }
     arr.push(_m);
     if (arr.length > 50) arr = arr.slice(-50);
     st.setItem(_chatTsKey(sid), JSON.stringify(arr));
@@ -1972,7 +2017,12 @@ function _chatTsRestore() {
   /* 刷新后把存下的气泡重渲回来；nosave 防止重渲又双写 transcript。
    * noscroll：逐泡滚会每条强排一次同步回流（审-P2-1），滚一次即可。 */
   var _last = null;
-  _chatTsRead().forEach(function (m) {
+  var _curSid = _chatSid();
+  var _curArr = _curSid ? _chatTsRead(_curSid) : [];
+  var _ts0 = _chatTsRead();
+  var _inherited = !_curArr.length && _ts0.length;
+  if (_inherited) _CHAT_INHERITED_TS = _ts0.slice();
+  _ts0.forEach(function (m) {
     var _bb = chatBubble(m.r === 'me' ? 'me' : 'ai', m.t,
                          { nosave: true, noscroll: true });
     /* R3201：存了 action 的 ai 泡重挂路标 chip；view 走白名单
@@ -1982,6 +2032,16 @@ function _chatTsRestore() {
       _chatActChip(_bb, m.a);
     _last = _bb || _last;
   });
+  /* 新 tab/新 sid 回读旧桶：屏幕上明明有前文，服务端却是零上下文。
+   * 预先标记 recap，让第一条消息就带短前文，不等回复答非所问后
+   * 才告诉用户「我记不全」。 */
+  if (_inherited && _ts0.length > 1) {
+    _chatTopicDivider('以上是上次聊到的——发新消息会带几句前文接着聊');
+  }
+  /* 刷新后的第一条消息统一带一次性短前文：同 sid 且服务端会话还在时
+   * 只是少量冗余；服务重启/TTL 回收/新 sid 时，它就是避免「看着记得
+   * 其实失忆」的唯一前置补救（boot/fresh 检测等回复完成才知道，太晚）。 */
+  if (_ts0.length > 1) _CHAT_NEED_RECAP = true;
   var _flow = el('chatFlow');
   if (_flow && _last) _flow.scrollTop = _flow.scrollHeight;
   /* R3118（specs/011 P3）：跨天续聊钩子——恢复出的 transcript
@@ -1993,6 +2053,8 @@ function _chatTsRestore() {
     for (var _ri = _ts.length - 1; _ri >= 0; _ri--) {
       if (_ts[_ri].r === 'me') { CHAT_RESUME_FACT = _ts[_ri].t || ''; break; }
     }
+    /* 有完整 recap 时不再叠一句 60 字 resume，避免同义重复占 facts。 */
+    if (_CHAT_NEED_RECAP) CHAT_RESUME_FACT = '';
   } catch (e) {}
   /* R2400（R123-P2-4）：收尾态的「开新话题」钮挂回最后一条泡。 */
   try {
@@ -2000,6 +2062,24 @@ function _chatTsRestore() {
       _chatClosedHint(_last);
     }
   } catch (e) {}
+  /* R5002：同 sid 的在途回复续接。用户消息已在 transcript，刷新只丢
+   * 了轮询引用；补回 typing 泡，继续读无副作用的 /api/ai/{tid}。 */
+  try {
+    var _p = _chatPendingRead();
+    if (_p && _p.sid === _chatSid()) {
+      var _ty = chatBubble('ai',
+        '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>',
+        { raw: true, noscroll: true });
+      if (_ty && _p.expired) {
+        _chatPendingClear();
+        _chatFailInto(_ty, 'gone', _p.msg, _p.sid);
+      } else if (_ty) {
+        _pollChatReply(_p.tid, _ty, _p.sid, _p.action, _p.msg);
+      }
+    } else if (_p) {
+      _chatPendingClear();
+    }
+  } catch (eP) {}
 }
 
 /* R219b（P0-2）：各视图最近一次 API 响应缓存——「聊聊这件事」要把真实牌面/
@@ -2496,6 +2576,16 @@ function attachChatEntry(container) {
   }
 }
 
+function _chatTopicDivider(text) {
+  var flow = el('chatFlow');
+  if (!flow) return null;
+  var d = document.createElement('div');
+  d.className = 'chat-topic-divider';
+  d.textContent = text || '新话题开张';
+  flow.appendChild(d);
+  return d;
+}
+
 /* R230d（R16-P2-7）：轮数封顶后此前只复读收尾文案，用户没有任何
  * 出路提示。后端 rec.closed=True 时在气泡尾部挂「开新话题」引导钮——
  * 点了换新 sid（旧会话仍在内存，只是不再继续聊）。 */
@@ -2507,7 +2597,7 @@ function _chatResetBtn(label) {
   row.style.marginTop = '8px';
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'chat-chip';
-  b.setAttribute('aria-label', '清空本轮聊天，开个新话题');
+  b.setAttribute('aria-label', '保留屏幕记录，开个新话题');
   b.textContent = label || '🌱 聊够啦？开个新话题';
   var _orig = b.textContent;
   b.addEventListener('click', function () {
@@ -2515,22 +2605,27 @@ function _chatResetBtn(label) {
      * 两点确认与排盘删除同款（3s 内再点才真清）。 */
     if (b.dataset.armed !== '1') {
       b.dataset.armed = '1';
-      b.textContent = '这轮聊天记录会清空，再点一次确认';
+      b.textContent = '再点一次换个话题，记录会留在屏幕上';
       setTimeout(function () {
         if (b.isConnected) { b.dataset.armed = '0'; b.textContent = _orig; }
       }, 3000);
       return;
     }
+    /* R5003（第五轮）：翻篇不是清屏。12 轮往往正是聊到深处，唯一出口若把
+     * 可见历史抹掉，用户只能凭记忆重新交代。保留旧气泡作只读 archive，
+     * 插分隔后换新 sid；首次发送承接 transcript 并注入短前文。 */
+    var _oldTs = [];
+    try { _oldTs = _chatTsRead().slice(); } catch (eOT) {}
     try {
       (_chatStore() || _MEM_STORE).removeItem(CHAT_SID_KEY);
       (_chatStore() || _MEM_STORE).removeItem('chatClosed');
+      _chatPendingClear();
     } catch (e) {}
     chatSid();   /* 重新生成 sid */
-    _chatTsClear();   /* R230q：新话题起新 transcript——旧气泡重渲会污染新会话 */
-    var _flow = el('chatFlow');
-    if (_flow) _flow.innerHTML = '';
+    _CHAT_INHERITED_TS = _oldTs;
+    _CHAT_NEED_RECAP = _oldTs.length > 1;
+    _chatTopicDivider('── 新话题开张，上面那场还留在屏幕上 ──');
     _CHAT_SEND_COUNT = 0;
-    _chatEmptyRebuild();   /* R3202：空态块（chips/昵称招呼）重建回来 */
     row.remove();
   });
   row.appendChild(b);
@@ -2704,6 +2799,7 @@ function autoSendChatContext() {
      * R2343：复用发送时已插的 typing 节点。 */
     var _ty = _ty0 || chatBubble('ai',
       '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>', {raw: true});
+    _chatPendingSave(j.chat_task_id, _sid0, msg, j.action);
     _pollChatReply(j.chat_task_id, _ty, _sid0, j.action, msg);   /* R233r+R3213：msg 供失败重发：共用轮询体（含排队预算） */
   }).catch(function () {
     if (_ty0) { _ty0.remove(); _ty0 = null; }
@@ -2842,6 +2938,7 @@ function _chatRetrySend(msg, ty, sid0) {
   }, { silent: true }).then(function (j) {
     if (sid0 !== chatSid()) return;
     if (j && j.chat_task_id) {
+      _chatPendingSave(j.chat_task_id, sid0, msg, j.action);
       _pollChatReply(j.chat_task_id, ty, sid0, j.action, msg);
     } else {
       _chatFailInto(ty, 'busy', msg, sid0);
@@ -2895,6 +2992,7 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
             if (st.closed) _chatClosedHint(ty);
           });
         }
+        _chatPendingClear(tid);
         _chatTsSave('ai', st.text, action);   /* R3201：action 随泡入档 */
         return;
       }
@@ -2908,6 +3006,7 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
           _chatRetrySend(msg, ty, sid0);
           return;
         }
+        _chatPendingClear(tid);
         _chatFailInto(ty, 'fail', msg, sid0);
         return;
       }
@@ -2925,19 +3024,20 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
         /* 服务端排队中——生成预算从起动起算。 */
         if (performance.now() < _queueCap) {
           setTimeout(tick, _wait); _wait = _aiBackoff(_wait);
-        } else { _chatFailInto(ty, 'busy', msg, sid0); }
+        } else { _chatPendingClear(tid); _chatFailInto(ty, 'busy', msg, sid0); }
         return;
       }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _chatFailInto(ty, 'net', msg, sid0);
+      else { _chatPendingClear(tid); _chatFailInto(ty, 'net', msg, sid0); }
     }).catch(function (e) {
       /* 404 = 任务已不在（重启/过期）——早退不轮满预算。 */
       if (e && e.status === 404) {
+        _chatPendingClear(tid);
         _chatFailInto(ty, 'gone', msg, sid0);
         return;
       }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _chatFailInto(ty, 'net', msg, sid0);
+      else { _chatPendingClear(tid); _chatFailInto(ty, 'net', msg, sid0); }
     });
   };
   setTimeout(tick, AI_POLL_INTERVAL_MS);
@@ -4280,6 +4380,7 @@ function chatSend() {
      * R2343：发送时已插 typing，直接复用不落二次。 */
     var _ty = _ty0 || chatBubble('ai',
       '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>', {raw: true});
+    _chatPendingSave(j.chat_task_id, _sid0, msg, j.action);
     _pollChatReply(j.chat_task_id, _ty, _sid0, j.action, msg);   /* R233r+R3213：msg 供失败重发：共用轮询体（含排队预算） */
   }).catch(function (e) {
     if (_ty0) { _ty0.remove(); _ty0 = null; }
@@ -30153,7 +30254,7 @@ function baziPersonaCard(j) {
                * 问句原文（塔罗/六爻问过什么）、发起者昵称、去重旗
                * 都是聊天足迹，留着=半忘。与忘掉一切同口径收。 */
               if (sk && (sk.indexOf('chatTranscript') === 0 ||
-                  /^(chatSessionId|chatClosed|chatBootId|trAskedToday|hhInvite|chatTopicFactDone|chatCardsFactDone|ly:lastq|ly:lastcast|histUnlocked)$/.test(sk) ||
+                  /^(chatSessionId|chatPendingTask|chatClosed|chatBootId|trAskedToday|hhInvite|chatTopicFactDone|chatCardsFactDone|ly:lastq|ly:lastcast|histUnlocked)$/.test(sk) ||
                   sk.indexOf('lastResult:') === 0 ||
                   sk.indexOf('shareBy') === 0)) _sr.push(sk);
             }
@@ -30647,7 +30748,7 @@ function baziPersonaCard(j) {
   var _NO_BACKUP_RE = /^(voiceMode$|chatSessionId$|draft:)/;
   /* sessionStorage 侧同口径（wipe 与换主清扫共用）——邀请态/
    * 分享归因/聊天会话锚/结果缓存都是跟「这个人」绑的。 */
-  var _SDATA_RE = /^(chatSessionId|chatTranscript|trAskedToday|hhInvite|shareBy|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$|^wishReplyFrom$|^shareBy:|^lastResult:/;
+  var _SDATA_RE = /^(chatSessionId|chatPendingTask|chatTranscript|trAskedToday|hhInvite|shareBy|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$|^wishReplyFrom$|^shareBy:|^lastResult:/;
   function phBind() {
     const card = document.querySelector('.func-card[data-view="history"]');
     if (card) card.addEventListener('click', function () { setTimeout(loadPaipanHistory, 0); });
@@ -31038,7 +31139,7 @@ function baziPersonaCard(j) {
              * chatBootId 一并清（重启失忆一致性）。 */
             /* R3339（审-低）：chatClosed 独漏——同类键全收了它不收，
              * 「开新话题」残留跨「忘掉」幸存。 */
-            if (sk && (/^(chatSessionId|chatTranscript|trAskedToday|hhInvite|shareBy|shareBy:done|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$/
+            if (sk && (/^(chatSessionId|chatPendingTask|chatTranscript|trAskedToday|hhInvite|shareBy|shareBy:done|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$/
                 .test(sk) || sk.indexOf('shareBy:') === 0 ||
                 sk.indexOf('lastResult:') === 0)) _sr.push(sk);
           }

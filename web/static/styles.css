@@ -5744,3 +5744,6 @@ html[data-theme="dark"] .tr-liao-strip{
 .acct-choice p{margin:0 0 14px; color:var(--secondary); font-size:14px; line-height:1.7;}
 .acct-choice-btns{display:flex; gap:8px; flex-wrap:wrap;}
 .acct-choice-btns button{flex:1 1 150px; min-height:44px;}
+
+.chat-topic-divider{margin:10px auto 8px;max-width:88%;text-align:center;font-size:11.5px;line-height:1.5;color:var(--muted);opacity:.86;}
+.chat-topic-divider::before,.chat-topic-divider::after{content:"";display:inline-block;width:26px;height:1px;background:var(--border);vertical-align:middle;margin:0 8px;}
