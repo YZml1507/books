@@ -4067,11 +4067,19 @@ def main() -> int:
                     [{t:'考试过了', c:'学业', ts:1, fu:Date.now()}]));
                   _renderWishEcho({t:'考试过了', fu:Date.now()});
                   out.echoShare = !!document.querySelector('[data-wish="echoShare"]');
-                  /* 封口窗判定今天应为关（10月） */
-                  out.sealWinOff = _wishNySealWin() === false;
-                  /* 福签窗判定今天应为关 */
-                  out.cnyWinOff = (typeof _qianCnyFest === 'function') ?
-                    _qianCnyFest() === false : 'no-fn';
+                  /* 封口/福签窗断言固定锚到 10 月——否则 12/25-12/31
+                     跨年封口窗真实开启时，探针随日历季节性变红。 */
+                  const _oldLoc = _locNow, _oldCst = _cstNow;
+                  try {
+                    _locNow = () => ({y: 2026, m: 10, d: 15});
+                    _cstNow = () => ({y: 2026, m: 10, d: 15});
+                    out.sealWinOff = _wishNySealWin() === false;
+                    out.cnyWinOff = (typeof _qianCnyFest === 'function') ?
+                      _qianCnyFest() === false : 'no-fn';
+                  } finally {
+                    _locNow = _oldLoc;
+                    _cstNow = _oldCst;
+                  }
                   return out;
                 })()""")
                 _ny_ok = all([_ny.get('revealCard'), _ny.get('revealText'),
