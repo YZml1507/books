@@ -240,6 +240,10 @@ def _submit(page, port: int, payload: dict):
     page.select_option("#gender", payload["gender"])
     if payload.get("question"):
         page.fill("#question", payload["question"])
+    else:
+        # R9：question 已进入本机草稿；五个用例共用同一浏览器 context，
+        # 无提问基线必须显式清空，否则上一用例的问句会借草稿恢复串场。
+        page.fill("#question", "")
     # R211b：钉住 ask_date——流日段行数随当日干支与四柱的冲合刑害变化
     # （2026-08-23 己巳日 2 行 3,039px → 08-24 庚午日 3 行 3,114px，
     # c6_career 余量 134px<200 假 FAIL）。固定问事日期让判据 2 可复现。
