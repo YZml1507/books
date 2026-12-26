@@ -97,6 +97,31 @@ def main() -> int:
     misuse_re = re.compile(
         r"(?<![\w.$])(" + "|".join(re.escape(n) for n in sorted(func_names, key=len, reverse=True))
         + r")\.([A-Za-z_]\w*)")
+    # R2（经理裁决）：app.js:28047/28066 的 _rr.checked 与
+    # app_poster.js:2879 的 el.complete 为误报——`_rr`/`el` 是局部 var
+    # 变量或函数参数（DOM 元素），与全局 function el() 等同名但被遮蔽，
+    # 运行时访问 .checked/.complete 完全合法。启发式收窄：命中名在本行
+    # 被 var/let/const 声明、或在其所属函数的参数表中声明时，视为局部
+    # 变量，不算「函数当对象用」。依据：逐行人工复核（质量工程师 +
+    # manager 已核实三处均为 DOM 元素）+ JS 变量遮蔽语义。
+    def _is_local_decl(lines_ctx: list, idx: int, name: str) -> bool:
+        # 声明行可能在命中行的上一行（如 var _rr = ... 之后换行才用）
+        for l in lines_ctx[max(idx - 1, 0):idx + 1]:
+            if re.search(r"(?:var|let|const)\s+" + re.escape(name) + r"\b", l):
+                return True
+        return False
+
+    def _in_params(lines: list[str], hit_idx: int, name: str) -> bool:
+        """向上找最近的 `function <名>(...)` 签名行，查参数表是否含 name。
+        括号可能跨行——最多回溯 6 行拼签名。"""
+        for k in range(hit_idx, max(hit_idx - 7, -1), -1):
+            if re.search(r"\bfunction\s+\w+\s*\(", lines[k]):
+                sig = " ".join(l.strip() for l in lines[k:hit_idx + 1])[:300]
+                return bool(re.search(
+                    r"\bfunction\s+\w+\s*\([^)]*\b"
+                    + re.escape(name) + r"\b[^)]*\)", sig))
+        return False
+
     rows, all_handlers = [], []
     for fname, lines in sources.items():
         owner = None
@@ -117,6 +142,11 @@ def main() -> int:
             for mm in misuse_re.finditer(line):
                 obj, prop = mm.group(1), mm.group(2)
                 if obj in BUILTIN_SAFE:
+                    continue
+                # R2 收窄：同名局部变量/函数参数遮蔽不算误用（见上注释）
+                if _is_local_decl(lines, i - 1, obj):
+                    continue
+                if _in_params(lines, i - 1, obj):
                     continue
                 # 函数对象上的合法属性（call/apply/bind/name/length）不算误用
                 if prop in ("call", "apply", "bind", "name", "length",

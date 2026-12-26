@@ -47,7 +47,7 @@
      注入，字节真正推迟到 load+800ms；SW SHELL 已收，离线照样有。 -->
 <!-- 2026-11-19：加版本号——styles.css 此前无缓存戳，塔罗 opacity 修复
      对老客永不生效（max-age 缓存挡在前面）。改样式记得一起 bump。 -->
-<link rel="stylesheet" href="/static/styles.css?v=r119b">
+<link rel="stylesheet" href="/static/styles.css">
 <link rel="icon" type="image/png" href="/static/cream/favicon-cream-64.png">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="apple-touch-icon" href="/static/cream/icon-180.png">
@@ -1464,6 +1464,34 @@ try {
     </div>
   </div>
 
+
+  <!-- R4-2026-12-23：排盘台账视图壳恢复——R24 后某轮误删（app.js 的
+       phBind/loadPaipanHistory/导出导入/小锁全链完好且引用这些 ID，
+       ?view=history 深链也在，壳却不在 = 真回归）。按 app.js 引用
+       ID 清单重建；账号卡在 #view-account 的 #acctSlot（R24）。 -->
+  <div class="view" id="view-history">
+    <div class="card">
+      <h2><span aria-hidden="true">📜</span> 排盘历史 <span class="card-sub">翻翻看过的盘 · 可导出</span></h2>
+      <div class="ph-toolbar" id="phToolbar">
+        <div id="historyFilter" class="ph-filters" role="group" aria-label="类型筛选"></div>
+        <button id="historyRefresh" type="button" class="ghost">🔄 刷新</button>
+        <button id="historyExport" type="button" class="ghost">📤 导出 CSV</button>
+        <button id="historyExportJson" type="button" class="ghost">💾 备份我的数据</button>
+        <button id="historyImportBtn" type="button" class="ghost">📥 导入备份</button>
+        <input type="file" id="historyImportFile" accept="application/json,.json" hidden>
+        <!-- R4：historyWipe 唯一真源在账号卡（R31-A 注销账户，acctLogged 内）——
+             本壳不重复放同 ID 钮（此前撞 ID 致 getElementById 绑错对象）。 -->
+        <button id="historyLockBtn" type="button" class="ghost">🔒 加个锁</button>
+      </div>
+      <div id="historyLockPanel" hidden>
+        <p class="ph-lock-tip">这里上了锁，输入口令才能看。</p>
+        <input id="historyLockInput" type="password" inputmode="numeric" maxlength="6" placeholder="6 位口令" aria-label="历史口令">
+        <button id="historyLockGo" type="button">解锁</button>
+      </div>
+      <div id="historyList" class="ph-list" aria-live="polite"></div>
+      <div id="historyDetail" class="ph-detail" hidden></div>
+    </div>
+  </div>
   <!-- 心情周记：近 7 天心情点阵 + 主情绪 + 连记 + 可保存小卡。
        数据全本机（mood:<date>），无入口卡——打卡区「看看这周的你」
        小链/深链 ?view=moodweek 进。 -->
@@ -1585,6 +1613,6 @@ try {
 
 <!-- R8 P3：defer 让 269KB 的 app.js 与 HTML 解析并行，不再阻塞
      DOMContentLoaded（defer 仍在 DOMContentLoaded 前执行，初始化语义不变）。 -->
-<script src="/static/app.js?v=r119b" defer></script>
+<script src="/static/app.js" defer></script>
 </body>
 </html>

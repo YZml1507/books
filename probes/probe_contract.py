@@ -266,6 +266,16 @@ FIXTURES: dict[str, dict] = {
     "POST /api/account/backup/push": {"method": "POST",
         "json": {"nickname": "probe不存在的账号", "passcode": "246810",
                  "payload": "{}"}},
+    # R2（经理裁决）：backup/meta 与 delete 两端点此前漏钉（probe FAIL）。
+    # 均为 POST + {ok,msg,...} 固定结构，与 login/pull 同先例——
+    # 用不存在的昵称走确定性带内拒答/空分支：
+    #   meta  → {ok:true, msg:"none", updated_at:"", bytes:0}（空库分支）
+    #   delete→ {ok:false, msg:...}（verify 失败分支）
+    # 响应键固定、无写副作用，可直钉 fixture。
+    "POST /api/account/backup/meta": {"method": "POST",
+        "json": {"nickname": "probe不存在的账号", "passcode": "246810"}},
+    "POST /api/account/delete": {"method": "POST",
+        "json": {"nickname": "probe不存在的账号", "passcode": "246810"}},
 }
 
 # 只在 `if (!resp.ok)` 错误分支读取的字段（FastAPI 错误体固定为 detail）
