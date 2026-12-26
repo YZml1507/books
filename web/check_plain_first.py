@@ -226,6 +226,12 @@ class Server:
 
 def _submit(page, port: int, payload: dict):
     page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
+    # 登录墙是产品行为；本闸门测登录后的排盘首屏。预置与
+    # probe_ui_smoke 同格式的 xmaccount，避免 authWall 拦截点击。
+    page.evaluate(
+        "() => localStorage.setItem('xmaccount', "
+        "JSON.stringify({n:'probe账号', p:'246810'}))")
+    page.reload(wait_until="load")
     page.wait_for_timeout(1200)
     page.click(".func-card[data-view='bazi']")
     page.wait_for_selector("#view-bazi.active", timeout=5000)

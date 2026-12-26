@@ -84,6 +84,12 @@ def main(self_check: bool = False) -> int:
             page.on("request", lambda r: sent.append(r.post_data or "")
                     if r.url.endswith("/api/bazi") else None)
             page.goto(f"http://127.0.0.1:{PORT}/", wait_until="load")
+            # 登录墙是产品行为；本闸门测登录后的排盘渲染。与 probe_ui_smoke
+            # 同口径预置 xmaccount，否则 authWall 会拦截功能卡点击。
+            page.evaluate(
+                "() => localStorage.setItem('xmaccount', "
+                "JSON.stringify({n:'probe账号', p:'246810'}))")
+            page.reload(wait_until="load")
             page.click('.func-card[data-view="bazi"]')
             page.fill("#year", "1998")
             page.fill("#month", "7")

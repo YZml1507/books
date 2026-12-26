@@ -13,7 +13,6 @@
   · 指标: FCP / LCP / CLS / TTFBP(导航完成) / 传输字节分类 / 首屏元素坐标
 """
 import asyncio
-import json
 import os
 import sys
 
@@ -106,7 +105,6 @@ async def main():
                 if u.startswith("data:"):
                     continue
                 t = (r.request.resource_type or "other")
-                hdr = await r.header_value("content-encoding") or ""
                 body = 0
                 try:
                     body = len(await r.body())

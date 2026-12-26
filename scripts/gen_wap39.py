@@ -2,7 +2,7 @@
 """wap-39：替换下架的 wap-37。原主题热气球没画出来，换「山坡看日出」，
 与 wap-37 同样的 hopeful rising mood 但构图可靠（不依赖模型画热气球气球囊）。
 """
-import json, os, sys, time, urllib.request
+import json, os, time, urllib.request
 from io import BytesIO
 
 def _agnes_key():

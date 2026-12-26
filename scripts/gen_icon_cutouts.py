@@ -31,7 +31,7 @@ import urllib.request
 from collections import deque
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 BASE = "https://apihub.agnes-ai.com/v1/images/generations"
 OUT = "web/static/icons/"
