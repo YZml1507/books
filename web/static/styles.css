@@ -3334,7 +3334,7 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
  * details 不一刀切：用户展开的「完整解读/专业依据」正是最想打印的内容，
  * 折叠态 UA 默认即不展开，只额外藏纯输入抽屉 .pro-drawer。 */
 @media print {
-  .page-glow, .func-card, .view-back, .bottom-nav,
+  .page-glow, .func-card, .view-back, .back-top, .bottom-nav,
   form, button, input, select, textarea, label,
   .hl-chip, .hl-chips, #hlChips, .hl-week, .hl-interactive, .hl-ask,
   /* R232c（R41-P2-2）：daily-full 也挂 pro-drawer 类——一刀切会把
@@ -5789,3 +5789,38 @@ button.nr-retry{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
 .wap-banner-tag{font-size:11px;}
 @media (max-width:400px){.wap-banner-tag{font-size:10.5px;}}
 .mw-cal-cell{font-size:11.5px;}
+
+/* ── R7（第七轮）：叶页原地回看 + 长页条件回顶 ───────────────── */
+.replay-link{
+  margin:0 0 10px; min-height:44px; width:100%; padding:8px 14px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  border:1px dashed var(--border); border-radius:14px;
+  background:var(--card); color:var(--text); box-shadow:none;
+  font-size:13px; font-weight:600; letter-spacing:0; text-align:left;
+}
+.replay-link i{font-style:normal; color:var(--rose-deep); font-size:12px;
+  font-weight:600; white-space:nowrap;}
+.replay-link[hidden]{display:none;}
+.replay-meta{margin:0 0 10px; color:var(--muted); font-size:12.5px; line-height:1.6;}
+.replay-share{margin:0 0 12px; min-height:44px; padding:8px 14px;
+  box-shadow:none; font-size:13px;}
+/* 回看态只保留真分享与聊天入口；原结果内的分享/收藏/惊喜钮依赖
+ * 提交时闭包，缓存回放里没有真动作，统一收起不当死钮。 */
+.is-replay .fav-btn{display:none !important;}
+.back-top{
+  position:fixed; right:16px; z-index:150;
+  bottom:20px;
+  bottom:max(20px, env(safe-area-inset-bottom, 20px));
+  min-width:44px; height:44px; min-height:44px; margin:0; padding:0 14px;
+  border-radius:999px; border:1px solid var(--line); background:var(--card);
+  color:var(--text); box-shadow:0 4px 16px rgba(74,58,64,.16);
+  font-size:13px; font-weight:600; letter-spacing:0;
+}
+.back-top[hidden]{display:none;}
+@media (max-width:600px){
+  /* 移动端右下是聊天 FAB 高敏区；回顶放对角左下，安装提示在更高位不叠。 */
+  .back-top{right:auto; left:12px;
+    bottom:14px;
+    bottom:max(14px, env(safe-area-inset-bottom, 14px));}
+}
+html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}

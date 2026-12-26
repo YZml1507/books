@@ -363,6 +363,8 @@ try {
   <!-- R200b（US3）：44px 顶层返回条——功能视图时显示（003 判据：返回条
        固定高度，引文区高度与书数无关）。首页时 hidden。 -->
   <button class="view-back" id="viewBack" type="button" aria-label="返回首页" hidden>← 返回</button>
+  <!-- R7：长叶页条件回顶——默认隐藏，JS 只在 >4 屏且用户有上滚意图时亮出。 -->
+  <button class="back-top" id="backTop" type="button" aria-label="回到本页顶部" hidden>↑ 回顶部</button>
   <!-- R2350a（R94-P2-11）：主题钮原本住在 homeMain 的 brand 行里——
        功能页 homeMain 整个 hidden，换肤入口随之消失。挪到顶层做
        fixed 浮钮，全站可达。 -->

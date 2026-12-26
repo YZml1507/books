@@ -384,6 +384,7 @@ function paint(/* v3-fx-guard */id, html) {
   if (node) {
     node.classList.remove('is-working');   /* R233k：新结果落地摘忙态 */
     node.classList.remove('is-stale');     /* R2350e：重算落地摘过期标 */
+    node.classList.remove('is-replay');    /* R7：新结果落地摘回看态，动作钮恢复 */
     node.hidden = false;
     node.innerHTML = html;
     if (!_paintSilent && html) {
@@ -2245,6 +2246,8 @@ function rememberResult(viewKey, json, question, body) {
       }, 600);
     }
   } catch (e) {}
+  /* R7：新结果落地后，空态「上次测过」入口立即让位给当前结果。 */
+  try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
 }
 
 /* R219b（P0-2）：把缓存的响应拼成「带数据的第一句」+ 结构化 facts。
@@ -4741,6 +4744,9 @@ function showView(viewId) {
       if (window.__loadPaipanHistory) window.__loadPaipanHistory();
     }, 0);
   }
+  /* R7：切页/首页位置恢复的程序化滚动不参与「用户上滚意图」判定。 */
+  window.__backTopQuietUntil = Date.now() + 1200;
+  try { if (window.__backTopReset) window.__backTopReset(); } catch (eBT) {}
 }
 /* 显式挂 window：探针/深链兜底会直接调 showView；严格模式下不同浏览器
  * 对顶层函数是否落成 window 属性的细节不该成为导航可靠性变量。 */
@@ -4965,6 +4971,9 @@ function toggleCite(btn) {
 function revealResult(containerId) {
   const node = el(containerId);
   if (!node) return;
+  /* R7：结果锚定的程序滚动/补偿回拉不算用户上滚意图。 */
+  window.__backTopQuietUntil = Date.now() + 1100;
+  try { if (window.__backTopReset) window.__backTopReset(); } catch (eBT) {}
   const top = node.getBoundingClientRect().top + window.scrollY;
   const target = Math.max(0, top - 8);
   window.scrollTo({ top: target, behavior: 'auto' });
@@ -15583,9 +15592,24 @@ function _phMirrorDrop(m, id) {
     return k !== _pid && k.indexOf(_pfx) !== 0;
   });
 }
+function _lsRemoveKeyFamily(base) {
+  /* R7：分账号镜像键是 base:<owner>——清理必须精确匹配旧全局键，
+   * 同时前缀覆盖所有账号分键；否则换号/忘掉后旧结果会复活。 */
+  try {
+    var _ks = [];
+    for (var _i = 0; _i < localStorage.length; _i++) {
+      var _k = localStorage.key(_i);
+      if (_k && (_k === base || _k.indexOf(base + ':') === 0)) _ks.push(_k);
+    }
+    _ks.forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (eR) {}
+    });
+  } catch (e0) {}
+}
 function _phMirrorClear() {
-  try { localStorage.removeItem(_phMirrorKey()); } catch (e0) {}
-  try { localStorage.removeItem(_phMirrorDelKey()); } catch (e1) {}
+  _lsRemoveKeyFamily('paipan_mirror_v1');
+  _lsRemoveKeyFamily('paipan_mirror_del_v1');
+  try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
 }
 /* R2400（R138-P0-1）：从排盘镜像聚合抽过的塔罗牌名——清盘后图鉴
  * 不再谎称 0/78。 */
@@ -16557,6 +16581,56 @@ function initViews() {
   /* R200b（US3）：顶层返回条 → 回首页（簇页/叶页通用） */
   var back = el('viewBack');
   if (back) back.addEventListener('click', function () { showView('home'); });
+  /* R7：长叶页条件回顶。NN/g 口径：>4 屏才需要；文字标签；
+   * 只在用户下滚数屏后出现反向滚动意图时亮出，不常驻抢 chrome。 */
+  (function _backTopBind() {
+    var btn = el('backTop');
+    if (!btn) return;
+    var _lastY = window.scrollY || 0;
+    var _up = 0;
+    function _hide() { btn.hidden = true; }
+    function _reset() {
+      _lastY = window.scrollY || 0;
+      _up = 0;
+      _hide();
+    }
+    window.__backTopReset = _reset;
+    function _overlayOpen() {
+      try {
+        return !!(document.querySelector('.recent-sidebar.open') ||
+                  document.getElementById('posterModal') ||
+                  document.querySelector('.celeb-backdrop:not([hidden])'));
+      } catch (e) { return false; }
+    }
+    function _update() {
+      var home = el('homeMain');
+      var leaf = document.querySelector('.view.active');
+      if (!leaf || (home && !home.hidden)) { _reset(); return; }
+      var y = window.scrollY || 0;
+      var dy = _lastY - y;
+      _lastY = y;
+      if (_overlayOpen()) { _up = 0; _hide(); return; }
+      var doc = document.documentElement;
+      var height = Math.max(doc ? doc.scrollHeight : 0,
+        document.body ? document.body.scrollHeight : 0);
+      if (height <= window.innerHeight * 4) { _up = 0; _hide(); return; }
+      if (Date.now() < (+window.__backTopQuietUntil || 0)) {
+        _up = 0; _hide(); return;
+      }
+      if (dy > 3) _up += dy;
+      else if (dy < -12) _up = 0;
+      if (y < 100) { _up = 0; _hide(); return; }
+      if (y > window.innerHeight * 1.5 && _up >= 80) btn.hidden = false;
+    }
+    window.addEventListener('scroll', _update, { passive: true });
+    window.addEventListener('resize', _update, { passive: true });
+    btn.addEventListener('click', function () {
+      _hide();
+      _up = 0;
+      window.scrollTo({ top: 0, behavior: _rmBehavior() });
+    });
+    _reset();
+  })();
   /* R3841：签窗期功能卡徽——开窗中把「每日一签」副标换成当窗
    * 件名（🎃/🌸/🧧），非窗期原样。app.js defer 后段在 init()
    * 之后才执行——_QIAN_CNY_WIN 等 var 彼时未赋值，挂 load 再判
@@ -18381,6 +18455,107 @@ var _PH_TYPE_LABEL = { bazi: '命盘', taohua: '桃花', hehun: '合婚',
                        tarot: '塔罗', liuyao: '六爻', qiming: '起名',
                        dream: '解梦' };
 
+/* ── R7：叶页空态「上次测过」原地回看 ─────────────────────────
+ * 不在首页加卡、不依赖云端台账；只读当前账号本机镜像 details。
+ * details 才有完整 result，items 只剩摘要时绝不亮死入口。 */
+var _RV_CONTAINERS = { bazi: 'result', taohua: 'thResult', hehun: 'hhResult',
+  tarot: 'trResult', liuyao: 'lyResult', qiming: 'qmResult', dream: 'dmResult' };
+function _rvWhen(ts) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ts || ''));
+  if (!m) return '上次';
+  var now = new Date();
+  var _pad = function (n) { return String(n).padStart(2, '0'); };
+  var today = now.getFullYear() + '-' + _pad(now.getMonth() + 1) + '-' + _pad(now.getDate());
+  if ((m[1] + '-' + m[2] + '-' + m[3]) === today) return '今天';
+  return parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日';
+}
+function _rvLatest(type) {
+  try {
+    var m = _phMirrorLoad();
+    var best = null, bts = '';
+    Object.keys(m.details || {}).forEach(function (k) {
+      var r = m.details[k];
+      if (!r || r.type !== type) return;
+      if (!(r.result && typeof r.result === 'object' &&
+            Object.keys(r.result).length)) return;
+      var ts = String(r.ts || '');
+      if (!best || ts >= bts) { best = r; bts = ts; }
+    });
+    return best;
+  } catch (e) { return null; }
+}
+function _rvRemember(type, rec) {
+  /* 回看本身不打乱镜像 ts；但把它放回 LAST_RESULT，让「聊聊这件事」
+   * 接着这张卡聊，而不是退化成泛聊。body 未入镜像是既有边界。 */
+  try {
+    LAST_RESULT[type] = { json: rec.result || {}, question: '', body: {},
+                          ts: Date.now() };
+    var _js = JSON.stringify(LAST_RESULT[type]);
+    if (_js.length < 200000) sessionStorage.setItem('lastResult:' + type, _js);
+  } catch (e) {}
+}
+function _rvOpen(type) {
+  var rec = _rvLatest(type);
+  if (!rec) {
+    try { _rvRenderEntries(); } catch (eR) {}
+    return;
+  }
+  var cid = _RV_CONTAINERS[type];
+  var host = el(cid);
+  var builder = _PH_BUILDERS[type];
+  if (!host || !builder) return;
+  try {
+    _rvRemember(type, rec);
+    var label = _PH_TYPE_LABEL[type] || '记录';
+    var html = '<div class="replay-meta">回看 ' + esc(label) + ' · ' +
+      esc(_rvWhen(rec.ts)) + ' · 原页动作钮已收起，聊天与分享仍可用</div>' +
+      '<button type="button" class="ghost replay-share">📸 分享这张图</button>' +
+      builder(rec.result || {});
+    paint(cid, html);
+    host.classList.add('is-replay');
+    var share = host.querySelector('.replay-share');
+    if (share) share.addEventListener('click', function () {
+      try {
+        var rj = Object.assign({}, rec.result || {},
+          { _posterDate: String(rec.ts || '').slice(0, 10) });
+        var p = downloadPoster(rj, type);
+        if (p && p.catch) p.catch(function () {});
+      } catch (eS) {
+        showToast('分享图生成失败：' + _humanizeErr(eS && eS.message), 'warn');
+      }
+    });
+    try { host.scrollIntoView({ behavior: _rmBehavior(), block: 'start' }); } catch (eV) {}
+    _rvRenderEntries();
+  } catch (e) {
+    showToast('上次那张没翻开：' + _humanizeErr(e && e.message), 'warn');
+  }
+}
+function _rvRenderEntries() {
+  Object.keys(_RV_CONTAINERS).forEach(function (type) {
+    var host = el(_RV_CONTAINERS[type]);
+    if (!host) return;
+    var btn = el('rvBtn-' + type);
+    if (!btn) {
+      host.insertAdjacentHTML('beforebegin',
+        '<button type="button" class="replay-link" id="rvBtn-' + type + '" hidden></button>');
+      btn = el('rvBtn-' + type);
+      if (btn) btn.addEventListener('click', function () { _rvOpen(type); });
+    }
+    if (!btn) return;
+    var empty = !!host.querySelector('.ph-empty');
+    var rec = _rvLatest(type);
+    if (empty && rec) {
+      btn.hidden = false;
+      btn.innerHTML = '<span>↩ 上次测过' + esc(_PH_TYPE_LABEL[type] || '这个') +
+        ' · ' + esc(_rvWhen(rec.ts)) + '</span><i>展开回看</i>';
+    } else {
+      btn.hidden = true;
+    }
+  });
+}
+window.__rvRenderEntries = _rvRenderEntries;
+try { _rvRenderEntries(); } catch (eRV0) {}
+
 /* R3200：历史类型筛选——按品类 chip 过滤 .ph-item[data-type]。
  * 只筛当前页（limit=50 内），不碰服务端。 */
 var _phTypeFilter = '';
@@ -19213,6 +19388,8 @@ function init() {
       /* R2502：跨 tab 被动刷新不清正在读的详情（行没了才收）。 */
       try { if (window.__loadPaipanHistory) window.__loadPaipanHistory(true); }
       catch (eP) {}
+      /* R7：镜像新增/删除后，各叶页空态回看入口跨 tab 跟新。 */
+      try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
       return;
     }
     /* R2349（R65-P2-3）：补其余个人键的跨 tab 同步——A 拆了礼物 B 的
@@ -31036,7 +31213,9 @@ function baziPersonaCard(j) {
           /* R3350：mantraFav（咒语册句子）也是个人化数据，「忘掉我的
            * 数据」一起收——与 wishfulfilled 同族口径。 */
           if (k && (/^(me(:partner)?|hlask|visits|visit:first|welcomed|wishbottle|wishfulfilled|mantraFav|chatSessionId|chat:topics|chat:cards|chat:events|mood:lv|notify:time|returnBannerDismissed|paipan_mirror_v1|paipan_mirror_del_v1|favorites_mirror_v1|threads_seen_v1|threads_mirror_v1|installTipDismissed|ret_tip|voiceMode)$/
-                .test(k) || k.indexOf('remind:') === 0 ||
+                .test(k) || k.indexOf('paipan_mirror_v1:') === 0 ||
+                k.indexOf('paipan_mirror_del_v1:') === 0 ||
+                k.indexOf('remind:') === 0 ||
                 /* R3339（审-中）：transcript 改 sid 命名空间后裸名匹配
                  * 漏收 chatTranscript:<sid>/:lastsid——前缀全覆盖。 */
                 k.indexOf('chatTranscript') === 0 ||
@@ -31211,10 +31390,8 @@ function baziPersonaCard(j) {
         try {
           var _pr = loadPaipanHistory();
           if (_pr && _pr.then) _pr.then(function () {
-            ['paipan_mirror_v1', 'paipan_mirror_del_v1']
-              .forEach(function (mk) {
-                try { localStorage.removeItem(mk); } catch (e) {}
-              });
+            /* R7：分账号键也要二次清——只擦旧全局名会留 owner 后缀尸。 */
+            try { _phMirrorClear(); } catch (e) {}
           }, function () {});
         } catch (e3) {}
         /* R2349y（R95-P1-3/P3-9）：写完才落 wipeAt 墓碑（先写会被
@@ -31312,6 +31489,9 @@ function baziPersonaCard(j) {
          'threads_seen_v1'].forEach(function (mk) {
           try { localStorage.removeItem(mk); } catch (e) {}
         });
+        /* R7：数组里的旧全局名只是历史兼容；真正按账号隔离的
+         * paipan_mirror_v1:<owner> / del:<owner> 必须整族清扫。 */
+        try { _phMirrorClear(); } catch (ePM) {}
       }
       function _sweepForNewOwner() {
         /* R3363-P1-7：换号前的本机清扫——把上一任留下的白名单
@@ -31590,7 +31770,7 @@ function baziPersonaCard(j) {
                 }
               }
               if (_bigK) {
-                if (_bigK === 'paipan_mirror_v1') {
+                if (_bigK.indexOf('paipan_mirror_v1') === 0) {
                   try {
                     var _mrm = JSON.parse(bundle.browser[_bigK]);
                     var _dk = _mrm && _mrm.details &&
