@@ -1361,9 +1361,15 @@ function _ownerHdr(h) {
   } catch (e) {}
   return h;
 }
+/* R10：换账号世代号。A 的请求发出后才完成换主时，晚到响应不能
+ * 再写本机档案/结果/镜像——否则清扫完的 DOM 与 storage 会被旧主
+ * 数据从异步回路里复活。_sweepForNewOwner() bump；api() 发出时
+ * 快照，回包时已换代即丢弃。 */
+var _OWNER_EPOCH = 0;
 async function api(path, options) {
   options = options || {};
   options.headers = _ownerHdr(options.headers);
+  var _ownerEpoch0 = _OWNER_EPOCH;
   /* R228k：fetch 无超时——请求挂起时 busy() 占位与 on() 在途锁永不复位，
    * 只能刷新页面。AbortSignal.timeout 存在就用，否则手工 controller。 */
   var _ctl = null, _t = null, _raceT = null;
@@ -1408,11 +1414,23 @@ async function api(path, options) {
     fe.cause = e;
     throw fe;
   } finally { if (_t) clearTimeout(_t); if (_raceT) clearTimeout(_raceT); }
+  if (_ownerEpoch0 !== _OWNER_EPOCH) {
+    var _oerr = new Error('账号换人了，刚才那次旧结果已收起');
+    _oerr.ownerChanged = true;
+    throw _oerr;
+  }
   let body = null;
   try {
     body = await resp.json();
   } catch (e) {
     body = null;
+  }
+  /* 大 JSON 解析也是 async 窗口：换主动作可能发生在 fetch 已回、
+   * body 尚未解完之间。出口前再核一次世代，双闸门才算真正失效。 */
+  if (_ownerEpoch0 !== _OWNER_EPOCH) {
+    var _oerr2 = new Error('账号换人了，刚才那次旧结果已收起');
+    _oerr2.ownerChanged = true;
+    throw _oerr2;
   }
   if (!resp.ok) {
     var detail = body && body.detail ? body.detail : resp.status + ' ' + resp.statusText;
@@ -1595,8 +1613,8 @@ function postJSON(path, payload, opts) {
 /* ── AI 段落后到（R191b，B-014 / specs/006 判据 9/10、D-251b）──────
  * 后端不再同步等 LLM（实测开启 LLM 时端点阻塞 35s）。响应带 ai_task_id
  * 时前端渲染完确定性主体就轮询 /api/ai/{id}；拿到文本就地追加 .ai-polish
- * 容器。failed / 404 / 超时 → 整块不渲染——降级语义与 D-244a 完全一致，
- * LLM 永远不是承重墙。RESULT_GEN 是「结果区世代号」：同一容器发起新请求
+ * 容器。failed / 404 / 超时 → AI 块不渲染，只在结果旁留一行轻提示；
+ * 确定性主体始终可离线成立，LLM 永远不是承重墙。RESULT_GEN 是「结果区世代号」：同一容器发起新请求
  * 会令旧轮询自动作废，防止慢任务回来后污染新一轮结果。 */
 var RESULT_GEN = {};
 var AI_POLL_INTERVAL_MS = 500;
@@ -1722,8 +1740,59 @@ function _chatRecapFact() {
          '。顺着接着聊，别当第一次见；不相关不用硬提。';
 }
 
+/* R10（第十轮审-P1-1）：AI 段落后到时要回到“这份结果”的缓存与本机
+ * 镜像里。此前只 append DOM——刷新/展开回看重建结果卡，AI 解读永久丢。 */
+var _AI_VIEW_BY_CONTAINER = {
+  result: 'bazi', birthResult: 'bazi', rgResult: 'bazi',
+  thResult: 'taohua', trResult: 'tarot', lyResult: 'liuyao',
+  hhResult: 'hehun', hlResult: 'huangli', qmResult: 'qiming',
+  xzResult: 'xingzuo', xzmResult: 'xzm', dmResult: 'dream',
+  dailyDetail: 'daily'
+};
+function _saveLastResultEntry(key, entry) {
+  try {
+    LAST_RESULT[key] = entry;
+    var _js = JSON.stringify(entry);
+    if (_js.length < 200000) sessionStorage.setItem('lastResult:' + key, _js);
+  } catch (eS) {}
+}
+function _writebackAiPolish(containerId, text, taskId) {
+  var key = _AI_VIEW_BY_CONTAINER[containerId];
+  if (!key || !text) return;
+  var entry = null;
+  try { entry = _chatResultEntry(key); } catch (eE) {}
+  if (!entry || !entry.json) return;
+  if (taskId && entry._ai_task_id !== taskId) return;
+  entry = Object.assign({}, entry, {
+    json: Object.assign({}, entry.json, { ai_polish: text }),
+    question: entry.question || '',
+    body: entry.body || {},
+    ts: entry.ts || Date.now()
+  });
+  _saveLastResultEntry(key, entry);
+  try {
+    if (!_PH_BUILDERS[key]) return;
+    var _pm = _phMirrorLoad();
+    var _bestK = '', _best = null, _bestDiff = Infinity;
+    Object.keys(_pm.details || {}).forEach(function (dk) {
+      var rec = _pm.details[dk];
+      if (!rec || (rec.type || 'bazi') !== key || !rec.result) return;
+      var ms = Date.parse(String(rec.ts || ''));
+      if (isNaN(ms)) return;
+      /* 只回写时间贴近当前 LAST_RESULT 的那条。用户在八字/五行人格
+       * 之间连续测算时，不能凭“最新同品类”把旧任务补进新盘。 */
+      var diff = Math.abs(ms - (entry.ts || 0));
+      if (diff < _bestDiff) { _bestDiff = diff; _bestK = dk; _best = rec; }
+    });
+    if (!_best || _bestDiff > 10 * 60e3) return;
+    _best.result = Object.assign({}, _best.result, { ai_polish: text });
+    _pm.details[_bestK] = _best;
+    _phMirrorSave(_pm);
+  } catch (ePM) {}
+}
+
 /** 把 AI 块插进已渲染的结果区末尾；容器不存在/已插过返回 false。 */
-function insertAiPolish(containerId, text) {
+function insertAiPolish(containerId, text, taskId) {
   var node = el(containerId);
   if (!node || !text) return false;
   if (node.querySelector('.ai-polish')) return false;
@@ -1745,7 +1814,12 @@ function insertAiPolish(containerId, text) {
       _pt.innerHTML = renderRichText(_plain);
     });
   }
-  showToast('小满又补了一句 ✦', 'info');
+  try { _writebackAiPolish(containerId, text, taskId); } catch (eWB) {}
+  /* R10：结果容器在隐藏叶页里也可安全补写（回来能看到），但 toast
+   * 不能跨页惊吓用户——她正在黄历页时不该为起名结果弹提示。 */
+  if (node.getClientRects && node.getClientRects().length) {
+    showToast('小满又补了一句 ✦', 'info');
+  }
   return true;
 }
 
@@ -1830,7 +1904,19 @@ function _chatStreamInto(ty, full) {
   if (_flow && ty.closest('#chatFlow')) _flow.scrollTop = _flow.scrollHeight;
 }
 
-/** 轮询 AI 任务直到终态/超时；任何错误静默停止（D-244a：失败不可见）。 */
+function _aiPolishNote(containerId, text) {
+  try {
+    var host = document.getElementById(containerId);
+    if (!host || host.querySelector('.ai-polish') ||
+        host.querySelector('.ai-polish-fail')) return;
+    var note = document.createElement('div');
+    note.className = 'ai-polish-fail';
+    note.textContent = text;
+    host.appendChild(note);
+  } catch (e) {}
+}
+
+/** 轮询 AI 任务直到终态/超时；终态要在结果旁留一句轻提示。 */
 function pollAiPolish(containerId, taskId) {
   if (!taskId) return;
   AI_PENDING[containerId] = taskId;   /* R230q：切走再回来可恢复 */
@@ -1851,13 +1937,16 @@ function pollAiPolish(containerId, taskId) {
     /* R230q（R28-P3-8）：后台/断网暂停取数 */
     if (_aiPollGate()) {
       if (performance.now() < deadline) setTimeout(tick, 2000);
-      else _done();
+      else {
+        _aiPolishNote(containerId, '小满这句还没赶上，不耽误看结果～');
+        _done();
+      }
       return;
     }
     api('/api/ai/' + encodeURIComponent(taskId), { silent: true }).then(function (st) {
       if (RESULT_GEN[containerId] !== gen) return;
       if (st && st.status === 'done' && st.text) {
-        if (insertAiPolish(containerId, st.text)) {
+        if (insertAiPolish(containerId, st.text, taskId)) {
         }
         _done();
         return;                                      // 终态：停止轮询
@@ -1865,27 +1954,28 @@ function pollAiPolish(containerId, taskId) {
       if (st && st.status === 'failed') {
         /* R2365（R3302-中）：上游 failed 整块消失=「发了没回音」——
          * 留一行真话，不装死也不打扰（卡面主体不受影响）。 */
-        try {
-          var _pfc = document.getElementById(containerId);
-          if (_pfc && !_pfc.querySelector('.ai-polish-fail')) {
-            var _pfn = document.createElement('div');
-            _pfn.className = 'ai-polish-fail';
-            _pfn.style.cssText =
-              'font-size:12px;color:var(--muted);margin-top:6px;';
-            _pfn.textContent = '小满这句没接上，不耽误看结果～';
-            _pfc.appendChild(_pfn);
-          }
-        } catch (ePF) {}
+        _aiPolishNote(containerId, '小满这句没接上，不耽误看结果～');
         _done(); return;
       }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _done();
+      else {
+        /* R10：超时不再静默蒸发。 */
+        _aiPolishNote(containerId, '小满这句还没赶上，不耽误看结果～');
+        _done();
+      }
     }).catch(function (e) {
       /* R230v（R34-#10）：与聊天轮询同口径——404/过期才永弃，
        * 瞬时网络抖动续排到 deadline（此前一次抖动就永久缺席 AI 块）。 */
-      if (e && e.status === 404) { _done(); return; }
+      if (e && e.status === 404) {
+        /* R10：404 多是服务重启/任务过期——结果还在，AI 补充要明说没留住。 */
+        _aiPolishNote(containerId, '小满这句没能留下来，不耽误看结果～');
+        _done(); return;
+      }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _done();
+      else {
+        _aiPolishNote(containerId, '小满这句还没赶上，不耽误看结果～');
+        _done();
+      }
     });
   };
   setTimeout(tick, AI_POLL_INTERVAL_MS);
@@ -2289,6 +2379,11 @@ function rememberResult(viewKey, json, question, body) {
   /* v2：多存一份 body（含 gender 等），供 buildChatContext 拼性别。 */
   LAST_RESULT[viewKey] = { json: json || {}, question: question || '',
                            body: body || {}, ts: Date.now() };
+  /* R10：响应自带的 ai_task_id 是这份结果的身份证。异步润色回包
+   * 只能写回同一任务的结果；同 viewKey 已换新盘时不得串写。 */
+  if (json && json.ai_task_id) {
+    LAST_RESULT[viewKey]._ai_task_id = json.ai_task_id;
+  }
   /* R233m（R45-P3）：sessionStorage 续接——刷新后「聊聊这件事」不再
    * 退化成无上下文泛化句。tab 关闭即焚，不落 localStorage。 */
   try {
@@ -3110,7 +3205,12 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
     if (_wn) _wn.textContent = _WAIT_NOTES[(++_wnI) % _WAIT_NOTES.length];
     if (_aiPollGate()) {              /* 后台/断网暂停取数，预算照走 */
       if (performance.now() < deadline) setTimeout(tick, 2000);
-      else _chatFailInto(ty, 'net', msg, sid0);
+      else {
+        /* R10：与正常超时同口径——不清 pending 会让下次开页拿
+         * 已死任务再空跑一轮恢复。 */
+        _chatPendingClear(tid);
+        _chatFailInto(ty, 'net', msg, sid0);
+      }
       return;
     }
     api('/api/ai/' + encodeURIComponent(tid), { silent: true }).then(function (st) {
@@ -19141,7 +19241,15 @@ function init() {
      * 四轮（约 6s）仍没有才放行——多半离线或真没档案，此时晚出现
      * 也远好过先跳一下再收回。 */
     if (!_hasMe) {
-      if (!_ask.dataset.waitPull) {
+      /* R10（第十轮）：防跳动等待只服务“已登录、云端档案可能在路上”
+       * 的窗口。游客根本没有 cloud pull 可等——此前进店点完「先逛逛」
+       * 仍白等约 5s 才看到生日表单。 */
+      var _hasAcctPull = false;
+      try {
+        var _ac0 = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+        _hasAcctPull = !!(_ac0 && _ac0.n && _ac0.p);
+      } catch (eAC0) {}
+      if (_hasAcctPull && !_ask.dataset.waitPull) {
         _ask.dataset.waitPull = '1';
         _ask.hidden = true;
         var _n = 0;
@@ -31742,7 +31850,116 @@ function baziPersonaCard(j) {
          * paipan_mirror_v1:<owner> / del:<owner> 必须整族清扫。 */
         try { _phMirrorClear(); } catch (ePM) {}
       }
+      function _resetPersonalSurface() {
+        /* R10（第十轮审-P0）：storage 清掉只完成一半——同一 tab 里
+         * 上一任的气泡、结果卡、表单原句与内存事实还挂在 DOM/闭包。
+         * 换主必须把这些“看得见的档案”一并复位；不做整页 reload，
+         * 也不能碰新账号刚输入的 acctNick/acctPass。 */
+        try {
+          Object.keys(RESULT_GEN).forEach(function (k) { RESULT_GEN[k]++; });
+          Object.keys(AI_PENDING).forEach(function (k) { delete AI_PENDING[k]; });
+        } catch (eAI) {}
+        try { LAST_RESULT = {}; } catch (eLR) {}
+        try { CHAT_LAST_FACTS = []; } catch (eCF) {}
+        try { _CHAT_SEND_COUNT = 0; } catch (eSC) {}
+        try { CHAT_RESUME_FACT = ''; } catch (eRF) {}
+        try { _trAsked = null; } catch (eTA) {}
+        try { window.__meSessionMap = {}; } catch (eMS) {}
+        try { window.__shareFromView = null; } catch (eSF) {}
+        try { window.__hhInviteMode = null; } catch (eIM) {}
+        try { window.__chatPendingEvt = null; } catch (ePE) {}
+        try {
+          var _cf = document.getElementById('chatFlow');
+          if (_cf) _cf.innerHTML = '';
+          /* chatEmpty 本身也会按上一任档案/记忆做个性化；只清气泡
+           * 会把“她记得…”留在欢迎层。整层重建为通用空态。 */
+          document.querySelectorAll('.chat-empty').forEach(function (_ce) {
+            _ce.remove();
+          });
+          _chatEmptyRebuild();
+        } catch (eCH) {}
+        try {
+          ['result', 'lyResult', 'hlResult', 'qmResult', 'thResult',
+           'dmResult', 'orResult', 'trResult', 'rgResult', 'hhResult',
+           'birthResult', 'xzmResult', 'xzResult'].forEach(function (_id) {
+            var _box = document.getElementById(_id);
+            if (_box) _box.innerHTML =
+              '<div class="ph-empty">换人啦——重新测一张，就是新主人的结果～</div>';
+          });
+        } catch (eRS) {}
+        try {
+          ['year', 'month', 'day', 'hour', 'minute', 'question', 'location',
+           'gender', 'calendar_type', 'lunar_leap', 'ask_date', 'ask_hour',
+           'range_start', 'range_end', 'range_hour',
+           'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
+           'b_cal', 'b_leap',
+           'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+           'th_cal', 'th_leap',
+           'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
+           'hh_a_gender', 'hh_a_name', 'hh_a_cal', 'hh_a_leap',
+           'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
+           'hh_b_gender', 'hh_b_name', 'hh_b_cal', 'hh_b_leap',
+           'hh_question',
+           'rg_year', 'rg_month', 'rg_day',
+           'ly_year', 'ly_month', 'ly_day', 'ly_hour', 'ly_question',
+           'ly_seed',
+           'qm_surname', 'qm_year', 'qm_month', 'qm_day', 'qm_hour',
+           'qm_gender', 'qm_cal', 'qm_leap', 'qm_avoid',
+           'tr_question', 'tr_seed', 'dm_text', 'orText',
+           'chatInput', 'hlAskInput'].forEach(function (_fid) {
+            var _f = document.getElementById(_fid);
+            if (_f) {
+              if (_f.type === 'checkbox') _f.checked = false;
+              else _f.value = '';
+              delete _f.dataset.me;
+              delete _f.dataset.invite;
+              delete _f.dataset.touched;
+              _clearFieldError(_f);
+            }
+          });
+          /* select 回到出厂首项：上一任的选择不残留，表单默认值也与
+           * 首次进站的既有口径一致（性别显式选择问题另轮专项处理）。 */
+          ['gender', 'calendar_type', 'b_gender', 'b_cal', 'th_gender',
+           'th_cal', 'hh_a_gender', 'hh_a_cal', 'hh_b_gender', 'hh_b_cal',
+           'qm_gender', 'qm_cal', 'ly_method', 'tr_spread', 'tr_n',
+           'xzm_rel'].forEach(function (_fid) {
+            var _s = document.getElementById(_fid);
+            if (_s && _s.tagName === 'SELECT') _s.selectedIndex = 0;
+          });
+          var _dailyAskNode = document.getElementById('dailyAsk');
+          if (_dailyAskNode) {
+            Array.prototype.forEach.call(
+              _dailyAskNode.querySelectorAll('input[data-k],select[data-k],input.da-leap'),
+              function (_f) {
+                if (_f.tagName === 'SELECT') _f.selectedIndex = 0;
+                else if (_f.type !== 'checkbox') _f.value = '';
+                else _f.checked = false;
+              });
+          }
+        } catch (eFI) {}
+        try { _meFillAll(); } catch (eMF) {}
+        try { _renderMeStrip(); } catch (eMS2) {}
+        try { renderCheckin(todayIso()); } catch (eRC) {}
+        try { if (window.__xmMemRender) window.__xmMemRender(); } catch (eMR) {}
+        try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
+        try { _chatChipsPersonalize(); } catch (eCP) {}
+        try { _chatContextLineUpdate(); } catch (eCL) {}
+        try {
+          var _dd = document.getElementById('dailyDetail');
+          if (_dd) {
+            _dd.hidden = true;
+            _dd.innerHTML = '';
+            delete _dd.dataset.loaded;
+          }
+          var _ds = document.getElementById('dailySummary');
+          if (_ds) _ds.textContent = '小满正在看今天的盘…';
+          loadDaily();
+        } catch (eDL) {}
+      }
       function _sweepForNewOwner() {
+        /* R10：先换世代再清扫——已经在路上的上一任请求回包时
+         * 直接被 api() 丢弃，不能复活刚清掉的档案/结果。 */
+        _OWNER_EPOCH++;
         /* R3363-P1-7：换号前的本机清扫——把上一任留下的白名单
          * 私密键与视图键全收，再拉回，不碰新凭据/设备戳/owner。 */
         /* R3372-P2-2a：sessionStorage 也进清扫面——hhInvite/shareBy*/
@@ -31761,7 +31978,11 @@ function baziPersonaCard(j) {
             try { sessionStorage.removeItem(k); } catch (e) {}
           });
         } catch (eSS) {}
+        /* R10：histLock 已按 R26 从产品里退役，但它不进云备份白名单；
+         * _dataKeys() 漏扫时，老设备上前任 PIN 哈希会跨主残留。 */
+        try { localStorage.removeItem('histLock'); } catch (eHL) {}
         _clearAccountKeys();
+        _resetPersonalSurface();
       }
       var _nick = document.getElementById('acctNick');
       var _pass = document.getElementById('acctPass');

@@ -3052,6 +3052,7 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 }
 .toast-item{
   display:flex; align-items:center; gap:8px;
+  max-width:min(320px, calc(100vw - 32px)); box-sizing:border-box;
   padding:10px 14px; border-radius:12px;
   background:#fff; color:var(--text); font-size:14px;
   box-shadow:0 4px 16px rgba(0,0,0,.15);
@@ -3583,20 +3584,27 @@ body[data-view]:not([data-view="home"])[data-relay] .welcome-bar{display:flex;}
 /* R2349o（R78-P1-3）：#6B8E23/#B5573F 在奶油底 ~3.3/3.6:1——加深一轮。 */
 .hl-week-yi{font-size:12px;color:#4E7020;line-height:1.2;text-align:center;}
 .hl-week-ji{font-size:12px;color:#8E3F2B;line-height:1.2;text-align:center;}
-@media (max-width:400px){
-  /* R3215：宜/忌词是格子里唯一的实质内容——不再往 10px 降，
-   * 靠 cell padding 收缩腾位置。 */
-  .hl-week-cell{padding:6px 1px;}
-  /* R3320-P3：7 格挤进 320–400px 已贴边——窄机改横向滑列，
-   * 右缘渐隐暗示还能滑（-webkit-mask 对 grid 列同样生效）。 */
-  .hl-week-row{
-    grid-template-columns:repeat(7,minmax(46px,1fr));
-    overflow-x:auto;
+@media (max-width:480px){
+  /* R10（第十轮审-P1-2）：46px 格宽把「宜入职接项目」拆成
+   * 一两字竖排，等于不可读。窄机改为真正的横滑速览：格子保持
+   * 可读宽，容器负责裁剪与滑动，snap/渐隐提示“还能往右滑”。 */
+  .hl-week{
+    overflow-x:auto; overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;
+    padding-bottom:3px;
     -webkit-mask-image:linear-gradient(to right,#000 88%,transparent);
     mask-image:linear-gradient(to right,#000 88%,transparent);
     scrollbar-width:none;
   }
-  .hl-week-row::-webkit-scrollbar{display:none;}
+  .hl-week::-webkit-scrollbar{display:none;}
+  .hl-week-row{
+    width:max-content;
+    grid-template-columns:repeat(7,86px);
+    overflow:visible;
+  }
+  .hl-week-cell{padding:8px 6px; scroll-snap-align:start;}
+  .hl-week-yi,.hl-week-ji{font-size:11.5px;}
 }
 
 /* ── R231d（R39 批）：留存钩子 ── */
@@ -3796,9 +3804,10 @@ html[data-theme="dark"] .field-error{color:#E8A08D;}
 /* R3323-P3-7：这条无条件规则后写胜出会把 ≤400px 媒体块里的
  * 46px 滑列底宽打死（实测 375px 列宽 44）——收成宽屏限定，窄屏
  * 走上面的滑列+渐隐规则。 */
-@media (min-width:401px){
+@media (min-width:481px){
 .hl-week-row{grid-template-columns:repeat(7,minmax(44px,1fr))}
 }
+.ai-polish-fail{font-size:12px;color:var(--muted);margin-top:6px;}
 .ai-arrive{animation:fadeIn .45s ease}
 .chat-input-row{position:relative}
 .char-count{position:absolute;top:-16px;right:4px;font-size:11px;color:var(--secondary);background:var(--card);padding:0 6px;border-radius:12px;box-shadow:0 1px 3px rgba(90,60,40,.12)}
@@ -4061,6 +4070,11 @@ html[data-theme="dark"] .func-icon-img{filter:brightness(.92);}
 /* R2500（R142-P2-2）：新人条挂着时主题钮与条内 × 在右上角叠罗汉
  * ——条存在期间把钮下移到条底之下，点偏不再误触。 */
 html:not(.welcomed) .theme-toggle{top:86px;}
+/* R10：新人条只在首页占位；叶页里 top:86 会正好压住黄历等页面的
+ * 分享/操作行。窄屏叶页回到右上角，左侧返回钮不受影响。 */
+@media (max-width:480px){
+  body[data-view]:not([data-view="home"]) .theme-toggle{top:14px;}
+}
 /* R2350a（R94-P1-4）：时辰吉凶十二格 */
 .hl-hours{margin-top:8px;}
 .hl-hour{display:inline-block; min-width:22px; text-align:center;
