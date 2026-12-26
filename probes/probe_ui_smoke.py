@@ -436,7 +436,10 @@ def main() -> int:
                  "acctSyncNow", "acctPull",
                  # 功能打磨批：acctGuest 由 ui:guest_entry 覆盖；
                  # acctHistoryLink 由 ui:account.history_entry 覆盖。
-                 "acctGuest", "acctHistoryLink"}
+                 "acctGuest", "acctHistoryLink",
+                 # R4947：冲突出口需要双设备/云端状态编排，超出单页冒烟；
+                 # probes/probe_round4_continuity.py 覆盖出现、点选、回读。
+                 "acctUseCloud", "acctUseLocal"}
     # 显式豁免：须写理由；空集合也要保留表结构（新按钮默认要进用例表）
     NO_CASE = {
         "chatSendBtn": "聊天流走 e2e（testing-xiaoman-e2e skill）+真实模型验证，"
