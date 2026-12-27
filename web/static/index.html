@@ -379,6 +379,7 @@ try {
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4.5M7.5 8.5 12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v4.5h14V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v4.5h14V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 5h12l2 2v12H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 5v5h7V5M8 19v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
@@ -399,7 +400,7 @@ try {
   <div id="srLive" class="visually-hidden" aria-live="polite" role="status"></div>
   <!-- R200b（US3）：44px 顶层返回条——功能视图时显示（003 判据：返回条
        固定高度，引文区高度与书数无关）。首页时 hidden。 -->
-  <button class="view-back" id="viewBack" type="button" aria-label="返回首页" hidden>← 返回</button>
+  <button class="view-back" id="viewBack" type="button" aria-label="返回首页" hidden><svg class="ui-icon" aria-hidden="true"><use href="#i-back"/></svg><span>返回</span></button>
   <!-- R7：长叶页条件回顶——默认隐藏，JS 只在 >4 屏且用户有上滚意图时亮出。 -->
   <button class="back-top" id="backTop" type="button" aria-label="回到本页顶部" hidden>↑ 回顶部</button>
   <button class="theme-toggle" id="themeToggle" type="button"

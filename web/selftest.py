@@ -5574,6 +5574,27 @@ def _run_inner() -> list[str]:
         '#view-accounth2.card-sub,#view-historyh2.card-sub{font-size:12px;}' in _cssflat32, \
         "R32我的页：摘要两行/历史工具条/副题样式缺一"
     ok.append("frontend.round32_account_memory")
+    # R33：叶页返回胶囊与历史等待态——返回控件收成左上 44px 胶囊，
+    # 程序聚焦不取消但焦点环主题化；历史加载用列表骨架，禁用/空态有出口。
+    assert 'id="i-back"' in _idxsrc and \
+        '<svg class="ui-icon" aria-hidden="true"><use href="#i-back"/></svg><span>返回</span>' in _idxsrc, \
+        "R33叶页：返回 SVG symbol/按钮结构缺一"
+    _cssflat33 = "".join(_csssrc2.split())
+    assert 'display:inline-flex;width:max-content;min-width:var(--tap);min-height:44px;' in _cssflat33 and \
+        '.view-back:focus-visible{outline:3pxsolidvar(--primary-ink);outline-offset:2px;}' in _cssflat33 and \
+        'h2.card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:keep-all;padding-left:7px;}' in _cssflat33 and \
+        '#view-account.cardh2,#view-history.cardh2{padding-right:0;}' in _cssflat33 and \
+        '.ph-skel-row{border:1pxsolidvar(--border);' in _cssflat33, \
+        "R33叶页：返回胶囊/副题/骨架样式缺一"
+    assert "function _phSkeletonHtml()" in _appsrc2 and \
+        "listEl.setAttribute('aria-busy', 'true');" in _appsrc2 and \
+        "listEl.removeAttribute('aria-busy');" in _appsrc2 and \
+        '这台铺子不替你留档' in _appsrc2 and \
+        'cream-icon-history.jpg' in _appsrc2 and \
+        "_phEmptyBtn('home', 'i-sparkle', '去抽今日一签')" in _appsrc2 and \
+        '✨ 去抽今日一签' not in _appsrc2, \
+        "R33叶页：历史骨架/空态出口逻辑缺一"
+    ok.append("frontend.round33_leaf_chrome")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

@@ -31763,6 +31763,37 @@ function baziPersonaCard(j) {
    * 只在其对应行已消失时才收。 */
   var _PH_LIST_BUSY = false;
   var _PH_LIST_PEND;   /* 待跑的 preserve 意图（undefined=无） */
+  /* R33：历史加载/空态组件。骨架只模仿列表形状，不伪造数据；
+   * 空态给本地插画、清楚说明和直接出口。 */
+  function _phSkeletonHtml() {
+    var row = '<div class="ph-skel-row">' +
+      '<span class="ph-skel-chip"></span>' +
+      '<span class="ph-skel-line w70"></span>' +
+      '<span class="ph-skel-line w45"></span>' +
+      '<span class="ph-skel-actions"><span class="ph-skel-btn"></span>' +
+      '<span class="ph-skel-btn"></span></span></div>';
+    return '<div class="ph-skel" aria-hidden="true">' + row + row + row + '</div>';
+  }
+  function _phEmptyHtml(title, copy, actions) {
+    return '<div class="ph-empty ph-empty-card">' +
+      '<img class="ph-empty-img" src="/static/cream/cream-icon-history.jpg" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="this.remove()">' +
+      '<div class="ph-empty-title">' + esc(title) + '</div>' +
+      '<div class="ph-empty-copy">' + esc(copy) + '</div>' +
+      (actions ? '<div class="ph-empty-actions">' + actions + '</div>' : '') +
+      '</div>';
+  }
+  function _phEmptyBtn(view, icon, text) {
+    return '<button type="button" class="ghost" data-view="' + view + '">' +
+      '<svg class="ui-icon" aria-hidden="true"><use href="#' + icon + '"/></svg>' +
+      '<span>' + esc(text) + '</span></button>';
+  }
+  function _phBindEmptyActions(listEl) {
+    listEl.querySelectorAll('[data-view]').forEach(function (_b) {
+      _b.addEventListener('click', function () {
+        if (typeof showView === 'function') showView(_b.dataset.view);
+      });
+    });
+  }
   async function loadPaipanHistory(preserveDetail) {
     const listEl = document.getElementById('historyList');
     if (!listEl) return;
@@ -31799,13 +31830,20 @@ function baziPersonaCard(j) {
     if (_tb2) _tb2.hidden = false;
     var _hfL = document.getElementById('historyFilter');
     if (_hfL) _hfL.hidden = false;
-    listEl.innerHTML = '<div class="ph-empty">加载中…</div>';
+    listEl.setAttribute('aria-busy', 'true');
+    listEl.innerHTML = _phSkeletonHtml();
     try {
       const j = await phFetch('/api/paipan/history?limit=' + _PH_PAGE + '&offset=0');
       /* R2349t（R87-P2-1）：禁用态此前被读成「还没用过」——
        * 「都会收在这里」与永不写的事实矛盾；台账关闭时说真话。 */
       if (j.disabled) {
-        listEl.innerHTML = '<div class="ph-empty">记录功能没开，命盘照算，只是不留档 ✨</div>';
+        listEl.removeAttribute('aria-busy');
+        listEl.innerHTML = _phEmptyHtml(
+          '这台铺子不替你留档',
+          '命盘照算，只是看过就散；想留可以点上方备份，或直接回去测一张。',
+          _phEmptyBtn('home', 'i-sparkle', '去抽今日一签') +
+          _phEmptyBtn('taohua', 'i-heart', '测测桃花'));
+        _phBindEmptyActions(listEl);
         return;
       }
       /* R2363：云端照常时顺手推镜像（只进不出，老记录自然滚动淘汰）。 */
@@ -31815,20 +31853,21 @@ function baziPersonaCard(j) {
       if (!j.items || !j.items.length) {
         /* R2363（R116-P0-1）：云端空但本机有镜像——这是睡醒清盘后
          * 的「本机留档」态，照旧列出记录并标明出处（不是「还没用过」）。 */
-        if (_phRenderMirrorList(listEl, _mm)) return;
+        if (_phRenderMirrorList(listEl, _mm)) {
+          listEl.removeAttribute('aria-busy');
+          return;
+        }
         /* R2350f（R102-P2-11）：空态加行动出口——罗列品类但没一个能点，
-         * 新客读完只能自己回首页找。 */
-        listEl.innerHTML = '<div class="ph-empty">还没有占卜记录，命盘、桃花、合婚、塔罗、六爻、起名都会收在这里 ✨' +
-          '<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;">' +
+         * 新客读完只能自己回首页找。R33 再补插画/分层/本地图标。 */
+        listEl.removeAttribute('aria-busy');
+        listEl.innerHTML = _phEmptyHtml(
+          '还没有占卜记录',
+          '命盘、桃花、合婚、塔罗、六爻、起名都会收在这里。',
           /* R2502：view-daily 不存在——showView('daily') 落回首页却把
            * __inView 置真、标题拼成「daily · …」半吊子态。直接链 home。 */
-          '<button type="button" class="ghost" data-view="home">✨ 去抽今日一签</button>' +
-          '<button type="button" class="ghost" data-view="taohua">🌺 测测桃花</button></div></div>';
-        listEl.querySelectorAll('[data-view]').forEach(function (_b) {
-          _b.addEventListener('click', function () {
-            if (typeof showView === 'function') showView(_b.dataset.view);
-          });
-        });
+          _phEmptyBtn('home', 'i-sparkle', '去抽今日一签') +
+          _phEmptyBtn('taohua', 'i-heart', '测测桃花'));
+        _phBindEmptyActions(listEl);
         return;
       }
       /* R2400（R127-P2-7）：云端/本机合渲——镜像里有而本页没有的行
@@ -31851,11 +31890,13 @@ function baziPersonaCard(j) {
                             result_summary: _o.result_summary });
         }
       });
+      listEl.removeAttribute('aria-busy');
       _phPaintList(listEl, preserveDetail);
     } catch (e) {
       /* R2400（R127-P1-3）：镜像只补「够不到」不补「不让看」——
        * 断网/5xx 时回退本机留档（与详情、收藏同口径）；401/403
        * 门匙问题走错误态，留档不出。 */
+      listEl.removeAttribute('aria-busy');
       if (!(e && (e.status === 401 || e.status === 403)) &&
           _phRenderMirrorList(listEl, _phMirrorLoad())) return;
       listEl.innerHTML = '<div class="ph-empty">加载失败：' + esc(_humanizeErr(e.message)) + '（可点上方『刷新』重试）</div>';

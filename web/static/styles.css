@@ -1735,12 +1735,19 @@ html[data-theme="dark"] .daily-mantra b{
 .pro-grid .func-card{opacity:.85;}
 
 .view-back{
-  display:block; width:calc(100% - 56px); min-height:44px; margin:4px 0 12px;
-  background:var(--card); color:var(--text); border:1px solid var(--border);
-  border-radius:12px; font-family:var(--font-sans); font-size:15px;
-  cursor:pointer; text-align:left; padding:0 16px;
+  /* R33：返回是导航动作，不是表单输入条。收成左上胶囊后仍保持
+   * 44px 命中；程序聚焦保留，但焦点环用主题紫，不再黑框抢首屏。 */
+  display:inline-flex; width:max-content; min-width:var(--tap); min-height:44px;
+  align-items:center; justify-content:center; gap:6px; margin:4px 0 12px;
+  background:rgba(255,253,251,.78);
+  background:color-mix(in srgb, var(--card) 88%, transparent);
+  color:var(--text); border:1px solid var(--border);
+  border-radius:999px; font-family:var(--font-sans); font-size:14px;
+  cursor:pointer; text-align:left; padding:0 14px;
+  box-shadow:0 2px 10px rgba(122,95,184,.08);
 }
-.view-back:focus-visible{outline:3px solid var(--text); outline-offset:2px;}   /* R228d */
+.view-back .ui-icon{width:15px;height:15px;}
+.view-back:focus-visible{outline:3px solid var(--primary-ink); outline-offset:2px;}   /* R33 */
 .view-back[hidden]{display:none;}
 .home-main[hidden]{display:none;}
 .view{display:none;}
@@ -3352,6 +3359,9 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 /* R32：账号/历史 h2 前置 SVG 后，14px 副题在 390px 会掉出孤儿词；
  * 只在这条隐私链路略降副题，不换行截断。 */
 #view-account h2 .card-sub,#view-history h2 .card-sub{font-size:12px;}
+/* R33：账号/历史标题右侧没有结果分享钮，通用 92px 让位只会把
+ * 12px 副题挤成孤儿行；这条隐私链路释放右侧留白。 */
+#view-account .card h2,#view-history .card h2{padding-right:0;}
 .ph-lock{margin:14px 0;padding:18px;border:1px dashed var(--line,#d9c8b5);border-radius:14px;text-align:center;background:var(--primary-bg,#fbf6ee);}
 .ph-lock-title{font-weight:600;margin-bottom:12px;}
 .ph-lock input{width:150px;max-width:60%;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#d9c8b5);background:var(--card,#fff);color:var(--text,#3a2e24);text-align:center;letter-spacing:2px;margin-right:8px;}
@@ -3378,6 +3388,24 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .ph-render{margin-top:6px;font-size:13px;color:var(--secondary);word-break:break-all;}
 .ph-actions{display:flex;gap:8px;margin-top:10px;}
 .ph-empty{color:var(--muted);padding:18px 6px;text-align:center;}
+/* R33：历史空态不再只有一行灰字——插画、标题、解释、出口分层。 */
+.ph-empty-card{padding:22px 10px;}
+.ph-empty-title{font-weight:600;color:var(--text);font-size:15px;line-height:1.45;}
+.ph-empty-copy{margin-top:4px;font-size:13px;line-height:1.65;color:var(--secondary);}
+.ph-empty-actions{margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+.ph-empty-actions .ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:0;}
+/* R33：历史列表形状可预测，加载时给骨架而不是一行字加大空白。 */
+.ph-skel{display:flex;flex-direction:column;gap:12px;padding:4px 0 8px;}
+.ph-skel-row{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--card);animation:phPulse 1.35s ease-in-out infinite;}
+.ph-skel-chip,.ph-skel-line,.ph-skel-btn{display:block;border-radius:999px;background:var(--border);}
+.ph-skel-chip{width:58px;height:22px;margin-bottom:12px;}
+.ph-skel-line{height:12px;margin:8px 0;}
+.ph-skel-line.w70{width:70%;}
+.ph-skel-line.w45{width:45%;}
+.ph-skel-actions{display:flex;gap:12px;margin-top:14px;}
+.ph-skel-btn{width:86px;height:34px;}
+@keyframes phPulse{0%,100%{opacity:.58}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ph-skel-row{animation:none}}
 /* R230x（P2-6）：空态配小满插画——图缺时 onerror 自移除，纯文字兜底 */
 .ph-empty-img{display:block;margin:0 auto 10px;border-radius:18px;opacity:.95;}
 .bazi-form-note{
@@ -4063,7 +4091,7 @@ html[data-theme="dark"] .field-error{color:#E8A08D;}
 .hh-btns .fav-btn, .share-row .fav-btn{position:static; right:auto;}
 .hh-btns .fav-btn + .fav-btn, .share-row .fav-btn + .fav-btn{right:auto;}
 /* R233o：h2 副标题统一类（原 9 处内联 style 重复） */
-h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:keep-all;}  /* R2341（R57-P2-11）：按词断行 */
+h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:keep-all;padding-left:7px;}  /* R2341：按词断行；R33：副题与标题留气息 */
 /* 签册：打卡卡尾迷你签墙 */
 .ck-album{margin-top:10px;}
 .ck-album>summary{cursor:pointer;font-size:12px;color:var(--secondary);list-style:none;}
