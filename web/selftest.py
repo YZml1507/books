@@ -5392,6 +5392,17 @@ def _run_inner() -> list[str]:
         "_openDetails" in _appsrc2, \
         "未来信排版/动效：hover收口/弹层正文/已收信分层/焦点归还缺一"
     ok.append("frontend.round22_future_letter")
+    # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
+    # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
+    assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
+        "ck-group-rhythm" in _appsrc2 and "ck-group-journal" in _appsrc2 and \
+        "ck-group-share" in _appsrc2 and "ck-group-label" in _csssrc2 and \
+        ".ck-group-journal{order:10;}" in _csssrc2 and \
+        ".ck-group-share{order:20;}" in _csssrc2 and \
+        "width:min(360px,calc(100vw - 24px))" in _csssrc2 and \
+        ".ck-album > summary:hover" in _csssrc2, \
+        "R23交互层级：按钮收口/抽屉分组排序/移动toast/summary反馈缺一"
+    ok.append("frontend.round23_interaction_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

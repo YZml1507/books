@@ -215,6 +215,7 @@ def main() -> int:
               const r = h.getBoundingClientRect();
               return { open: !!(d && d.open), active: document.activeElement && document.activeElement.id,
                 visible: r.bottom > 0 && r.top < innerHeight && r.width > 0,
+                rect: r.toJSON(), scrollY: scrollY, innerH: innerHeight,
                 invalid: h.getAttribute('aria-invalid'), err: !!document.getElementById('hh_a_hour_err'),
                 keepCard: !!document.querySelector('#hhResult .card') };
             }""")

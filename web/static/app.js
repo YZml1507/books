@@ -615,9 +615,21 @@ function _failField(fId, boxId, text) {
     };
     f.addEventListener('input', _clr);
     f.addEventListener('change', _clr);
+    /* 校验错定位比上一轮结果锚定更新：作废旧 reveal 的延迟补拉，
+     * 否则 260/900ms 后它会把出错字段重新顶出屏。 */
+    _REVEAL_GEN++;
     try { f.scrollIntoView({ block: 'center' }); } catch (eS) {}
     try { f.focus({ preventScroll: true }); }
     catch (eF) { try { f.focus(); } catch (eF2) {} }
+    /* R23 回归：折叠 details 当场展开会触发浏览器 scroll anchoring，
+     * 同帧插入结果错误行时可能把刚定位好的字段重新顶出屏。下一帧
+     * 再校正一次；瞬时校正不打断后续手动滚动。 */
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        if (!document.contains(f)) return;
+        try { f.scrollIntoView({ block: 'center' }); } catch (eS2) {}
+      });
+    }
   }
   if (boxId) fail(boxId, text);
   /* R2341（R57-P2-10）：字段提示已挂在卡内，toast 同文案双出即复读——
@@ -5348,9 +5360,11 @@ function toggleCite(btn) {
  *
  *  behavior 用 'auto' 不用 'smooth'：prefers-reduced-motion 下不产生动画
  *  （005 判据 18），也避免测量时取到滚动中间值。 */
+var _REVEAL_GEN = 0;
 function revealResult(containerId) {
   const node = el(containerId);
   if (!node) return;
+  var _revealGen = ++_REVEAL_GEN;
   /* R7：结果锚定的程序滚动/补偿回拉不算用户上滚意图。 */
   window.__backTopQuietUntil = Date.now() + 1100;
   try { if (window.__backTopReset) window.__backTopReset(); } catch (eBT) {}
@@ -5369,7 +5383,7 @@ function revealResult(containerId) {
   window.addEventListener('touchmove', _stop, { passive: true, once: true });
   window.addEventListener('keydown', _stop, { passive: true, once: true });
   var _confirm = function () {
-    if (_userMoved) return;
+    if (_userMoved || _revealGen !== _REVEAL_GEN) return;
     var _now = Math.max(0, node.getBoundingClientRect().top +
                         window.scrollY - 8);
     if (Math.abs(window.scrollY - _now) > 4) {
@@ -25880,10 +25894,12 @@ function renderCheckin(dateKey) {
     '<details class="ck-journal"><summary><span>目标、签册与分享' +
     '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
     '</span></summary><div class="ck-journal-body">' +
+    '<div class="ck-group-label ck-group-rhythm">本周节奏</div>' +
     _goalHtml + _wqHtml + _wluHtml +
     _ckPattern(dateKey) + _ddayHtml + _xmasHtml +
     /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
      * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
+    '<div class="ck-group-label ck-group-share">晒一晒与提醒</div>' +
     '<div class="ck-share-row">' +
     /* R231d（R37-F15）：连签 ≥3 天给「晒连签」出口——里程碑文案不外溢
      * 就没拉新价值。 */
@@ -25965,6 +25981,7 @@ function renderCheckin(dateKey) {
      * （details 懒渲染，点开才算 DOM；集齐感是小红书留存钩子）。
      * R2350f（R102-P2-9）：零打卡用户也渲染——集齐线首日就得亮相，
      * 否则新客不知道有这条收集线在等她。 */
+    '<div class="ck-group-label ck-group-journal">我的手账件</div>' +
     '<details class="ck-album"><summary>📒 ' +
       (Object.keys(_ckAll).length
         ? '小满替你收着的签册（' + Object.keys(_ckAll).length + '）'
