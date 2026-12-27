@@ -31066,7 +31066,7 @@ function baziPersonaCard(j) {
    * 源（下面对齐 22788-22842 段）；账号凭据/小锁哈希/偏好不在这
    * 张卡管（归各自面板+「忘掉我的数据」）。 */
   var _MEM_GROUPS = [
-    { id: 'me', icon: '👤', label: '你的档案',
+    { id: 'me', icon: '#i-user', label: '你的档案',
       re: /^me$/,
       sum: function () {
         var m = _meGet('me');
@@ -31074,7 +31074,7 @@ function baziPersonaCard(j) {
         var b = [];
         if (m.n) b.push(m.n);
         if (m.y && m.m && m.d) {
-          b.push(m.y + ' 年 ' + m.m + ' 月 ' + m.d + ' 日' +
+          b.push(m.y + '年' + m.m + '月' + m.d + '日' +
             (m.lunar ? '（农历）' : ''));
         }
         /* R28-e：m.g 是内部码（f/m），直接拼进摘要就是「· f ·」——
@@ -31083,7 +31083,7 @@ function baziPersonaCard(j) {
         if (m.y && (m.h == null || m.h === '')) b.push('时辰不知道');
         return b.join(' · ');
       } },
-    { id: 'rel', icon: '💞', label: '在意的人',
+    { id: 'rel', icon: '#i-heart', label: '在意的人',
       re: /^(me:partner|couple:|mochi:)/,
       sum: function () {
         var b = [];
@@ -31099,7 +31099,7 @@ function baziPersonaCard(j) {
         } catch (eMH) {}
         return b.join(' · ') || '还没有';
       } },
-    { id: 'mind', icon: '💭', label: '心事',
+    { id: 'mind', icon: '#i-thought', label: '心事',
       re: /^(mood:|moodlv:|moodjar:|journal:|shred:|wishbottle|wishfulfilled|futureLetters|mantraFav|mood:dream:|pattern:seen)/,
       sum: function () {
         var n = 0;
@@ -31134,7 +31134,7 @@ function baziPersonaCard(j) {
         if (mf) b.push('咒语 ' + mf + ' 句');
         return b.join(' · ') || '还没有';
       } },
-    { id: 'rit', icon: '🔮', label: '打卡与仪式',
+    { id: 'rit', icon: '#i-sparkle', label: '打卡与仪式',
       /* R3558（审）：pattern:seen 小规律已读标属仪式族——漏收
        * 时「忘掉打卡仪式」后规律弹标幸存复弹。 */
       re: /^(checkin:|checkinBuff:|checkinCeleb:|dailyRevealed:|ritual:|qian:|ansb:|manifest:|muyu:|pilePick:|weeklyLetter:|monthlyLetter:|wq:|ckms:seen|pattern:seen|anniv:seen:|hugin|hugout|hugseen|tr:hist|dday:|es:|esPeakTip|hwCloseTip|tqCloseTip|cyCloseTip|st:cur|st:last|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:)/,
@@ -31168,7 +31168,7 @@ function baziPersonaCard(j) {
         if (hgo) b.push('递出好运 ' + hgo + ' 次');
         return b.join(' · ') || '还没有';
       } },
-    { id: 'chat', icon: '💬', label: '聊过的天',
+    { id: 'chat', icon: '#i-chat', label: '聊过的天',
       re: /^(chat:|chatTranscript)/,
       sum: function () {
         var s = 0, t = 0;
@@ -31197,7 +31197,7 @@ function baziPersonaCard(j) {
      * 钟点」这些她用来记你的键，也该摆出来给看给删。账号
      * 凭据/口令锁/主题/UI 偏好不在此列（非个人足迹，各有
      * 本家开关）。 */
-    { id: 'trk', icon: '👣', label: '来过的足迹',
+    { id: 'trk', icon: '#i-footsteps', label: '来过的足迹',
       re: /^(rlast:|usage:|remind:|visits$|visit:first$|udY:|welcomed$|notify:time$|returnBannerDismissed$)/,
       sum: function () {
         var b = [];
@@ -31220,7 +31220,7 @@ function baziPersonaCard(j) {
         if (_last) {
           /* R3452（审-P2-2）：日位剥前导零（10月04日→10月4日）。 */
           var _md2 = _last.slice(5).split('-');
-          b.push('上次来是 ' + (+_md2[0]) + '月' + (+_md2[1]) + ' 日');
+          b.push('上次来是 ' + (+_md2[0]) + '月' + (+_md2[1]) + '日');
         }
         return b.join(' · ') || '还没有';
       } }
@@ -31478,7 +31478,8 @@ function baziPersonaCard(j) {
         (has ? ' role="button" tabindex="0"' +
               ' aria-expanded="false"' +
               ' title="点开看看具体记了什么"' : '') + '>' +
-        '<span class="mem-ico" aria-hidden="true">' + g.icon + '</span>' +
+        '<span class="mem-ico" aria-hidden="true"><svg class="ui-icon">' +
+        '<use href="' + g.icon + '"/></svg></span>' +
         '<span class="mem-label">' + g.label + '</span>' +
         '<span class="mem-sum">' + esc(s) + '</span>' +
         (has ? '<span class="mem-chev" aria-hidden="true">›</span>' : '') +
@@ -31504,8 +31505,9 @@ function baziPersonaCard(j) {
       var _note = '';
       try { _note = _memNote(); } catch (eNT) {}
       if (_note) {
-        html = '<div class="mem-note">🧠 她注意到：' + esc(_note) +
-          '</div>' + html;
+        html = '<div class="mem-note"><svg class="ui-icon" aria-hidden="true">' +
+          '<use href="#i-memory"/></svg><span>她注意到：' + esc(_note) +
+          '</span></div>' + html;
       }
     }
     _memBx.innerHTML = html;

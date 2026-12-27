@@ -5550,6 +5550,30 @@ def _run_inner() -> list[str]:
         '#dailyGreet{display:inline-flex;align-items:center;gap:5px;}' in _cssflat31, \
         "R31提示层：toast 减负/问候布局样式缺一"
     ok.append("frontend.round31_toast_icons")
+    # R32：我的页隐私清单——六组记忆、卡头、历史入口和历史工具条都走
+    # 本地 SVG；摘要允许两行完整读出典型生辰/足迹，不再单行硬截。
+    assert 'id="i-memory"' in _idxsrc and 'id="i-thought"' in _idxsrc and \
+        'id="i-footsteps"' in _idxsrc and 'id="i-scroll"' in _idxsrc and \
+        'id="i-refresh"' in _idxsrc and 'id="i-upload"' in _idxsrc and \
+        'id="i-download"' in _idxsrc and 'id="i-save"' in _idxsrc, \
+        "R32我的页：本地 SVG symbol 缺一"
+    assert "{ id: 'me', icon: '#i-user'" in _appsrc2 and \
+        "{ id: 'mind', icon: '#i-thought'" in _appsrc2 and \
+        "{ id: 'trk', icon: '#i-footsteps'" in _appsrc2 and \
+        "'<use href=\"#i-memory\"/></svg><span>她注意到：'" in _appsrc2 and \
+        "icon: '👤'" not in _appsrc2 and "icon: '💭'" not in _appsrc2 and \
+        "icon: '👣'" not in _appsrc2, \
+        "R32我的页：记忆行图标未本地化"
+    assert '<button id="acctHistoryLink" type="button" class="ghost"><svg class="ui-icon"' in _idxsrc and \
+        '<button id="historyRefresh" type="button" class="ghost"><svg class="ui-icon"' in _idxsrc and \
+        '<button id="historyImportBtn" type="button" class="ghost"><svg class="ui-icon"' in _idxsrc, \
+        "R32我的页：历史入口/工具条 SVG 缺一"
+    _cssflat32 = "".join(_csssrc2.split())
+    assert '.mem-sum{flex:1;min-width:0;color:var(--secondary);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;' in _cssflat32 and \
+        '.ph-toolbar.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:0;padding:10px16px;white-space:nowrap;}' in _cssflat32 and \
+        '#view-accounth2.card-sub,#view-historyh2.card-sub{font-size:12px;}' in _cssflat32, \
+        "R32我的页：摘要两行/历史工具条/副题样式缺一"
+    ok.append("frontend.round32_account_memory")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
