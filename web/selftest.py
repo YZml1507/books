@@ -5498,6 +5498,26 @@ def _run_inner() -> list[str]:
         'font-size:15px; line-height:1.65; white-space:pre-wrap;' in _csssrc2, \
         "R28视觉细节：低强调工具/单行跟进/气泡正文样式缺一"
     ok.append("frontend.round28_visual_details")
+    # R29：首页日卡移动构图。窄屏插图与能量主读数并排，三维/咒语/能量
+    # 图标走本地 SVG，星级降级为辅读；不删除任何既有数据槽位。
+    assert 'class="daily-copy"' in _idxsrc and 'class="daily-hero-lines"' in _idxsrc and \
+        'class="daily-flow-lines"' in _idxsrc and 'id="i-briefcase"' in _idxsrc and \
+        'id="i-bolt"' in _idxsrc, \
+        "R29日卡：语义分组/本地图标 symbol 缺一"
+    assert '<svg class="ui-icon energy-icon"' in _appsrc2 and \
+        '<svg class="ui-icon mantra-icon"' in _appsrc2 and \
+        "'#i-briefcase'" in _appsrc2 and "'#i-money'" in _appsrc2 and \
+        "'⚡ 今日能量" not in _appsrc2 and "'✨ 今日咒语" not in _appsrc2 and \
+        "'<span class=\"dim-ic\">' + _ic + '</span>'" not in _appsrc2, \
+        "R29日卡：能量/咒语/三维仍依赖系统 emoji"
+    _cssflat29 = "".join(_csssrc2.split())
+    assert '.daily-card:not(.mini-compact).daily-main{display:grid;' in _cssflat29 and \
+        'grid-template-columns:clamp(104px,34vw,132px)minmax(0,1fr);' in _cssflat29 and \
+        '.daily-card:not(.mini-compact).daily-copy{display:contents;}' in _cssflat29 and \
+        '.daily-card:not(.mini-compact).daily-dims.dim-bar:nth-child(3){grid-column:1/-1;}' in _cssflat29 and \
+        'font-size:22px;letter-spacing:4px;line-height:36px;min-height:36px;' in _cssflat29, \
+        "R29日卡：移动 grid/三维整行/星级降级样式缺一"
+    ok.append("frontend.round29_daily_card")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

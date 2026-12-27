@@ -7248,7 +7248,8 @@ async function loadDaily() {
        * 一直没显形，是闲置资产）。 */
       var _lc = (j.lucky && j.lucky.color) || '';
       var _ln = (j.lucky && j.lucky.num) || 0;
-      _scEl.innerHTML = '⚡ 今日能量 <strong>' + _energy + '</strong>' +
+      _scEl.innerHTML = '<svg class="ui-icon energy-icon" aria-hidden="true">' +
+        '<use href="#i-bolt"/></svg> 今日能量 <strong>' + _energy + '</strong>' +
         '<span class="energy-track" aria-hidden="true"><i style="width:' +
           _energy + '%"></i></span>' +
         (_lc ? '<span class="lucky-chip"><i class="lc-dot" style="background:' +
@@ -7268,7 +7269,14 @@ async function loadDaily() {
          * role/tabindex + Enter/Space 同链路。 */
         _mtEl.setAttribute('role', 'button');
         _mtEl.setAttribute('tabindex', '0');
-        _scEl.parentElement.insertBefore(_mtEl, _scEl.nextSibling);
+        var _copy0 = _scEl.closest ? _scEl.closest('.daily-copy') : null;
+        var _flow0 = _copy0 ? _copy0.querySelector('.daily-flow-lines') : null;
+        var _dims0 = el('dailyDims');
+        if (_flow0) {
+          _flow0.insertBefore(_mtEl, _dims0 ? _dims0.nextSibling : _flow0.firstChild);
+        } else {
+          _scEl.parentElement.insertBefore(_mtEl, _scEl.nextSibling);
+        }
       }
       /* R3334（CLS）：槽位已预渲染在 DOM——监听器离开创建守卫，
        * data.bound 幂等绑，否则预渲染壳永远没有点击/键盘。 */
@@ -7295,7 +7303,8 @@ async function loadDaily() {
         'mantra|' + String(j.date || _today));
       _mtEl.dataset.m = _mt;
       _mtEl.dataset.d = String(j.date || _today);
-      _mtEl.innerHTML = '✨ 今日咒语 <b>' + esc(_mt) + '</b>';
+      _mtEl.innerHTML = '<svg class="ui-icon mantra-icon" aria-hidden="true">' +
+        '<use href="#i-sparkle"/></svg> 今日咒语 <b>' + esc(_mt) + '</b>';
       /* R3350：咒语册——行尾 ❤️ 收这句进 mantraFav（本机册）。
        * sibling 钮不嵌咒语行：咒语行是 role=button 点按复制，
        * 嵌套会冒泡双触发。已收显「已收」态（同句同日去重）。 */
@@ -7478,13 +7487,16 @@ async function loadDaily() {
       var _dh = _hashNum(_sdStr + '|' + dm);
       var _dv = Math.max(25, Math.min(97,
         _energy + _d - 4 + _dh % 9));
-      var _ic = dm === '感情' ? '💗' : dm === '做事' ? '💼' : '💰';
+      /* R29：图标走本地 sprite，桌面 Linux/旧安卓没有彩色 emoji
+       * 字体时也不再掉成方框。 */
+      var _ic = dm === '感情' ? '#i-heart' : dm === '做事' ? '#i-briefcase' : '#i-money';
       /* R3250a：多数字同排→彩色条（用户原话）——单个数字留纯数字，
        * 三个并列才给图，符合「只在一组数字同场时才可视化」的约定。 */
       var _dcls = dm === '感情' ? 'd-love' : dm === '做事' ? 'd-work'
                   : 'd-money';
       _dims += '<span class="dim-bar ' + _dcls + '">' +
-        '<span class="dim-ic">' + _ic + '</span>' +
+        '<span class="dim-ic"><svg class="ui-icon" aria-hidden="true">' +
+        '<use href="' + _ic + '"/></svg></span>' +
         '<span class="dim-name">' + dm + '</span>' +
         '<span class="dim-track"><i style="width:' + _dv + '%"></i></span>' +
         '<b class="dim-num">' + _dv + '</b>' +
@@ -7498,7 +7510,10 @@ async function loadDaily() {
       _dimEl = document.createElement('div');
       _dimEl.id = 'dailyDims';
       _dimEl.className = 'daily-dims';
-      _scEl.parentNode.insertBefore(_dimEl, _scEl.nextSibling);
+      var _copy1 = _scEl.closest ? _scEl.closest('.daily-copy') : null;
+      var _flow1 = _copy1 ? _copy1.querySelector('.daily-flow-lines') : null;
+      if (_flow1) _flow1.insertBefore(_dimEl, _flow1.firstChild);
+      else _scEl.parentNode.insertBefore(_dimEl, _scEl.nextSibling);
     }
     if (_dimEl) {
       _dimEl.innerHTML = _dims;

@@ -361,6 +361,8 @@ try {
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.7 19 10.5l-5.3 1.8L12 17.5l-1.7-5.2L5 10.5l5.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 16.5v4M16.5 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-money" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 8 3.5 4 3.5-4M12 12v5M9.5 14.5h5M9.5 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8V6.5A2.5 2.5 0 0 1 11.5 4h1A2.5 2.5 0 0 1 15 6.5V8M4 12.5h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3.5 6.5 13h4.7l-1 7.5L17.5 10h-4.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 1 0 9.5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9C1.7 8 3.6 5 6.7 5c1.9 0 3.4 1 4.2 2.4L12 8.8l1.1-1.4C13.9 6 15.4 5 17.3 5c3.1 0 5 3 3.9 6-1.7 4.4-9.2 9-9.2 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -441,27 +443,33 @@ try {
          打卡块移到判词下面。 -->
     <div class="daily-main">
       <div class="daily-level" id="dailyLevel">—</div>
-      <div>
+      <div class="daily-copy">
         <!-- R3334（CLS）：能量/咒语/今日牌三个槽位预占位——此前数据
              到了才插 DOM，整卡拔高顶下方内容（桌面首载 CLS≈0.1）。
-             空壳 CSS :empty 给 min-height 预占位，填充后自然高。 -->
-        <div class="daily-score" id="dailyScore"></div>
-        <div class="daily-dims" id="dailyDims"></div>
-        <div class="daily-mantra" id="dailyMantra" role="button" tabindex="0"
-          title="点一下复制这句咒语"></div><!--
-        R3350：咒语册——咒语行尾 ❤️ 收藏钮（收进 mantraFav 本机册）。
-        独立 sibling 元素而非嵌进咒语行：咒语行自身是 role=button
-        （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
-        <button class="mantra-fav" id="mantraFav" type="button" hidden
-          title="收下这句咒语" aria-label="收藏今日咒语"
-          aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg></button>
-        <div class="daily-card-line" id="dailyTarot"></div>
-        <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
-        <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
-        <!-- R3259（UX-STRATEGY-NEXT N1）：判词=「小满今天给你留的话」——
-             同一数据换叙述者，系统播报变成有人惦念（Finch 式在场感）。 -->
-        <div class="xm-say"><img class="xm-say-ava" src="/static/cream/avatar-xiaoman-cream.jpg"
-          alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()"><div class="xm-say-b"><span class="xm-say-tag">小满留言</span><div class="daily-summary" id="dailySummary">小满正在看今天的盘…</div></div></div>
+             空壳 CSS :empty 给 min-height 预占位，填充后自然高。
+             R29：hero/flow 只是语义分组；桌面视觉不变，移动端用来把
+             小熊插图与能量主读数并排，消灭右侧大空白。 -->
+        <div class="daily-hero-lines">
+          <div class="daily-score" id="dailyScore"></div>
+        </div>
+        <div class="daily-flow-lines">
+          <div class="daily-dims" id="dailyDims"></div>
+          <div class="daily-mantra" id="dailyMantra" role="button" tabindex="0"
+            title="点一下复制这句咒语"></div><!--
+          R3350：咒语册——咒语行尾 ❤️ 收藏钮（收进 mantraFav 本机册）。
+          独立 sibling 元素而非嵌进咒语行：咒语行自身是 role=button
+          （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
+          <button class="mantra-fav" id="mantraFav" type="button" hidden
+            title="收下这句咒语" aria-label="收藏今日咒语"
+            aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg></button>
+          <div class="daily-card-line" id="dailyTarot"></div>
+          <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
+          <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
+          <!-- R3259（UX-STRATEGY-NEXT N1）：判词=「小满今天给你留的话」——
+               同一数据换叙述者，系统播报变成有人惦念（Finch 式在场感）。 -->
+          <div class="xm-say"><img class="xm-say-ava" src="/static/cream/avatar-xiaoman-cream.jpg"
+            alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()"><div class="xm-say-b"><span class="xm-say-tag">小满留言</span><div class="daily-summary" id="dailySummary">小满正在看今天的盘…</div></div></div>
+        </div>
       </div>
     </div>
     <!-- R214b：今日玄学搭子打卡互动（纯前端） -->

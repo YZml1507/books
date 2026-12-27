@@ -1164,6 +1164,11 @@ html[data-theme="dark"] .daily-mantra b{
 .daily-dims .dim-bar{display:inline-flex; align-items:center; gap:5px;
   font-size:12px; color:var(--secondary); background:#fff;
   border:1px solid var(--border); border-radius:12px; padding:4px 9px;}
+/* R29：三维小图标走本地 SVG，不再随用户系统 emoji 字体变成方框。 */
+.dim-ic{display:inline-flex; align-items:center; color:var(--accent-ink);}
+.dim-ic .ui-icon{width:13px; height:13px; vertical-align:0;}
+.energy-icon{width:14px; height:14px; margin-right:2px; color:var(--accent-ink);}
+.mantra-icon{width:14px; height:14px; margin-right:2px; color:var(--accent-ink);}
 .dim-bar .dim-track{width:56px; height:6px; border-radius:99px;
   background:rgba(122,86,56,.10); overflow:hidden;}
 .dim-bar .dim-track i{display:block; height:100%; border-radius:99px;}
@@ -2105,7 +2110,39 @@ table.works td.num{text-align:right; font-family:var(--font-mono);}
 .step-list li{font-size:13px; margin:3px 0; font-family:var(--font-mono);}
 
 @media (max-width:480px){ .field{min-width:44%;} .brand-title{font-size:clamp(19px,5.65vw,26px);} }
-@media (max-width:560px){ .daily-main{flex-direction:column; align-items:flex-start;} }
+@media (max-width:560px){
+  /* R29：展开日卡在窄屏不再让小熊独占一整行。插图与「今日能量」
+   * 组成媒体+主读数块，其余次级信息整行回到源顺序；mini-compact
+   * 未拆礼摘要仍保持原来的纵向紧凑逻辑。 */
+  .daily-card:not(.mini-compact) .daily-main{
+    display:grid; grid-template-columns:clamp(104px,34vw,132px) minmax(0,1fr);
+    column-gap:12px; row-gap:12px; align-items:start;
+  }
+  .daily-card:not(.mini-compact) .daily-copy{display:contents;}
+  .daily-card:not(.mini-compact) .daily-level{
+    grid-column:1; grid-row:1; width:clamp(104px,34vw,132px);
+    height:auto; aspect-ratio:3/2;
+  }
+  .daily-card:not(.mini-compact) .daily-hero-lines{
+    grid-column:2; grid-row:1; align-self:center; min-width:0;
+  }
+  .daily-card:not(.mini-compact) .daily-hero-lines .daily-score{margin-bottom:0;}
+  .daily-card:not(.mini-compact) .daily-flow-lines{
+    grid-column:1/-1; grid-row:2; min-width:0;
+  }
+  .daily-card:not(.mini-compact) .daily-dims{
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+  }
+  .daily-card:not(.mini-compact) .daily-dims .dim-bar{
+    min-width:0; box-sizing:border-box;
+  }
+  .daily-card:not(.mini-compact) .daily-dims .dim-bar:nth-child(3){grid-column:1/-1;}
+  .daily-card:not(.mini-compact) .dim-bar .dim-track{flex:1; width:auto; min-width:34px;}
+  .daily-card:not(.mini-compact) .daily-stars{
+    font-size:22px; letter-spacing:4px; line-height:36px; min-height:36px;
+  }
+  .daily-card.mini-compact .daily-main{flex-direction:column; align-items:flex-start;}
+}
 
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{transition:none !important; animation:none !important;}
