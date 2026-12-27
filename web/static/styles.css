@@ -1109,7 +1109,9 @@ html[data-theme="dark"] .daily-mantra b{
   margin:2px 0 4px; font-size:13px; color:var(--secondary);
   /* R3368（审-P1-1）：wrap 让按钮排不下时掉行不压字 */
   flex-wrap:wrap;}
-.daily-card-line .dc-text{flex:1 1 140px; min-width:0;}
+/* R30：文本不再吃掉整行——否则动作组被 margin-left:auto 推到
+ * 远端，桌面上与牌名隔着四百多像素空白（邻近性断裂）。 */
+.daily-card-line .dc-text{flex:0 1 auto; min-width:0;}
 .daily-card-line .dc-thumb{width:32px; height:52px; object-fit:cover;
   border-radius:4px; border:1px solid var(--border); flex:none;
   box-shadow:0 1px 3px rgba(90,60,30,.18); display:block;}
@@ -1127,9 +1129,9 @@ html[data-theme="dark"] .daily-mantra b{
 .daily-card-line .dc-thumb-btn:active{transform:scale(.95);}
 .daily-card-line .dc-thumb-btn:focus-visible{
   outline:2px solid var(--primary); outline-offset:1px;}
-/* R12：「牌意」「抽三张」包成动作组——窄屏整组换行到第二行
- * 右侧，不再剩一枚孤儿钮独占一行（strip 135px→约 100px）。 */
-.daily-card-line .dc-acts{margin-left:auto; display:flex;
+/* R12：「牌意」「抽三张」包成动作组；R30 起默认贴近牌名，
+ * 窄屏再由 grid 放到题名正下方，避免动作与所作用对象分离。 */
+.daily-card-line .dc-acts{margin-left:0; display:flex;
   align-items:center; gap:7px; flex:none;}
 .daily-card-line .dc-acts .sign-peek,
 .daily-card-line .dc-acts .dc-more{margin-top:0;}
@@ -1382,14 +1384,21 @@ html[data-theme="dark"] .daily-mantra b{
   /* R3338：移动窄屏小满留言真高 ~194px（判词折行多）——桌面 65px
      的预占在移动端不够用，按实测上调。 */
   .daily-summary{min-height:194px;}
-  /* R21：咒语与收藏心在同一行；今日牌先整行题名，再把缩略牌和
-   * 两枚 44px 动作钮放同一行。消除窄屏两行之间的空白带。 */
+  /* R21：咒语与收藏心在同一行；今日牌布局后经 R30 改为
+   * 媒体+题名+动作同组，消除窄屏两行之间与左右两侧的空白带。 */
   .daily-mantra{font-size:13px;}
   .daily-mantra b{padding-left:7px; padding-right:7px; margin-left:2px;}
   .mantra-fav{margin-left:4px;}
-  .daily-card-line{row-gap:8px;}
-  .daily-card-line .dc-text{flex:1 1 100%; order:-1;}
-  .daily-card-line .dc-acts{margin-left:auto;}
+  /* R30：今日牌在窄屏是「媒体 + 文本 + 动作」的邻近块——
+   * 缩略牌跨两行，题名与动作同列相邻；不再先题名整行、再把
+   * 两枚钮推到远端。DOM 顺序不变，读屏/键盘顺序也不变。 */
+  .daily-card-line{display:grid; grid-template-columns:auto minmax(0,1fr);
+    column-gap:10px; row-gap:6px; align-items:center;}
+  .daily-card-line .dc-thumb-btn{grid-column:1; grid-row:1/span 2;}
+  .daily-card-line .dc-thumb{width:40px; height:64px;}
+  .daily-card-line .dc-text{grid-column:2; grid-row:1; flex:none; order:initial;}
+  .daily-card-line .dc-acts{grid-column:2; grid-row:2; margin-left:0;
+    justify-content:flex-start;}
   .recent-toggle{left:auto; right:12px; width:44px; height:44px;
     bottom:14px;
     /* R2353（R110-P2-10）：max()/env() 不认的老内核整行丢弃——先纯 px 兜底再覆盖。 */
@@ -2887,7 +2896,14 @@ button:active{transform:scale(.96);}
  * 复用 .checkin-opt 的横排组不受影响。 */
 .daily-checkin .checkin-opts{display:grid;
   grid-template-columns:1fr 1fr;}
-.daily-checkin .checkin-opt{width:auto;}
+/* R30：grid 项不能吃全局 button 的 20px margin-top——否则 8px
+ * grid gap 被放大成 28px，两行牌背像没有对齐。 */
+.daily-checkin .checkin-opt{width:auto; margin:0;}
+@media (min-width:720px){
+  /* R30：桌面宽卡里四签不再拉成 479px 超长扁条；居中限宽后
+   * 仍是 2×2 仪式区，而不是四枚横跨内容区的按钮。 */
+  .daily-checkin .checkin-opts{max-width:520px; margin-left:auto; margin-right:auto;}
+}
 .checkin-opt{
   min-height:var(--tap);   /* R228d：35→44 */
   padding:7px 14px; border-radius:16px; border:1.5px solid var(--border);
@@ -2987,6 +3003,11 @@ html[data-theme="dark"] .tr-xfest-strip{
   background:linear-gradient(135deg,#f7e9d4,#f2d9c8);
   border-style:dashed; border-color:rgba(160,110,70,.45);
   min-width:78px; text-align:center;}
+/* R30：扣牌态文字本来就视觉隐藏，不能再让不同文案长度把
+ * 四张牌背撑成 51/66px 两种高度；固定等高只作用于未翻牌态，
+ * 翻开后仍按签面内容自然增高。mini-compact 继续走自己的紧凑尺寸。 */
+.daily-card:not(.mini-compact) .checkin-opt.ck-back{
+  height:66px; box-sizing:border-box; padding-top:0; padding-bottom:0;}
 .checkin-opt.ck-back b,.checkin-opt.ck-back i{visibility:hidden;}
 /* R28：牌背不再把 🐻 交给系统 emoji 字体——无 emoji 的 Linux/旧机
  * 会落成空框，四张签看起来像没加载完的占位。暖纹仍由 CSS 画，

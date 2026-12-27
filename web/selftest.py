@@ -5518,6 +5518,19 @@ def _run_inner() -> list[str]:
         'font-size:22px;letter-spacing:4px;line-height:36px;min-height:36px;' in _cssflat29, \
         "R29日卡：移动 grid/三维整行/星级降级样式缺一"
     ok.append("frontend.round29_daily_card")
+    # R30：今日牌/四签网格。今日牌文本与动作保持邻近，窄屏是媒体+文本+
+    # 动作两列块；四签不吃全局按钮 margin，扣牌态等高，桌面限宽居中。
+    _cssflat30 = "".join(_csssrc2.split())
+    assert '.daily-card-line.dc-text{flex:01auto;min-width:0;}' in _cssflat30 and \
+        '.daily-card-line.dc-acts{margin-left:0;display:flex;' in _cssflat30 and \
+        '.daily-card-line{display:grid;grid-template-columns:autominmax(0,1fr);' in _cssflat30 and \
+        '.daily-card-line.dc-thumb{width:40px;height:64px;}' in _cssflat30, \
+        "R30今日牌：邻近动作/移动媒体网格样式缺一"
+    assert '.daily-checkin.checkin-opt{width:auto;margin:0;}' in _cssflat30 and \
+        '.daily-checkin.checkin-opts{max-width:520px;margin-left:auto;margin-right:auto;}' in _cssflat30 and \
+        '.daily-card:not(.mini-compact).checkin-opt.ck-back{height:66px;box-sizing:border-box;' in _cssflat30, \
+        "R30四签：margin 清除/桌面限宽/扣牌等高样式缺一"
+    ok.append("frontend.round30_tarot_checkin_grid")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
