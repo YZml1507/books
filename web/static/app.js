@@ -17306,13 +17306,13 @@ function initBazi() {
   if (_tt) {
     var _ttIcon = function () {
       var _ut = uiTheme();
-      var _map = { aa: ['🌙', '切换深色模式', 'false'],
-                   dark: ['☀️', '切回浅色模式', 'true'],
-                   system: ['🌓', '跟随系统', 'false'] };
+      var _map = { aa: ['切换深色模式', 'false'],
+                   dark: ['切回浅色模式', 'true'],
+                   system: ['跟随系统', 'false'] };
       var _st = _map[_ut] || _map.aa;
-      _tt.textContent = _st[0];
-      _tt.setAttribute('aria-label', _st[1]);
-      _tt.setAttribute('aria-pressed', _st[2]);
+      _tt.dataset.mode = _ut;
+      _tt.setAttribute('aria-label', _st[0]);
+      _tt.setAttribute('aria-pressed', _st[1]);
     };
     _ttIcon();
     _tt.addEventListener('click', function () {

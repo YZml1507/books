@@ -366,34 +366,33 @@ try {
   <button class="view-back" id="viewBack" type="button" aria-label="返回首页" hidden>← 返回</button>
   <!-- R7：长叶页条件回顶——默认隐藏，JS 只在 >4 屏且用户有上滚意图时亮出。 -->
   <button class="back-top" id="backTop" type="button" aria-label="回到本页顶部" hidden>↑ 回顶部</button>
-  <!-- R2350a（R94-P2-11）：主题钮原本住在 homeMain 的 brand 行里——
-       功能页 homeMain 整个 hidden，换肤入口随之消失。挪到顶层做
-       fixed 浮钮，全站可达。 -->
   <button class="theme-toggle" id="themeToggle" type="button"
-    aria-label="切换深色模式" title="换个眼睛友好的色调">🌙</button>
+    aria-label="切换深色模式" title="换个眼睛友好的色调">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path class="theme-moon" d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/>
+      <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      <g class="theme-system"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></g>
+    </svg>
+  </button>
   <div class="home-main" id="homeMain">
-
-  <!-- 水墨 hero 横幅（改版新增，加载失败整块隐藏） -->
-  <!-- S6：外层 wrap 供每日文案层定位——熊居左源图不动，右侧留白
-       从「空奶油底」变成每日一句（矮屏/手机 CSS 自动退场）。 -->
-  <div class="ink-hero-wrap">
-    <div class="ink-hero" aria-hidden="true">
-      <img src="/static/cream/cream-hero-v2.jpg" alt="" fetchpriority="low"
-        onerror="this.closest('.ink-hero').classList.add('is-missing')">
-    </div>
-    <div class="hero-line" id="heroLine">
-      <div class="hero-line-date" id="heroLineDate"></div>
-      <div class="hero-line-text" id="heroLineText"></div>
-    </div>
-  </div>
-
 
   <!-- 品牌 -->
   <div class="brand">
+    <div class="ink-hero-wrap" aria-hidden="true">
+      <div class="ink-hero">
+        <img src="/static/cream/cream-hero-v2.jpg" alt=""
+          onerror="this.closest('.ink-hero').classList.add('is-missing')">
+      </div>
+    </div>
     <img class="brand-mark-img" src="/static/cream/cream-icon-tarot.jpg" alt="知命" width="52" height="52" onerror="this.classList.add('is-missing')">
     <div class="brand-text">
       <div class="brand-title">小满的解忧铺</div>
       <div class="brand-tagline">今天也要好好生活呀 ✨</div>
+    </div>
+    <div class="hero-line" id="heroLine">
+      <div class="hero-line-date" id="heroLineDate"></div>
+      <div class="hero-line-text" id="heroLineText"></div>
     </div>
     <!-- R20（用户直报）：账号入口前置到品牌行——原先只埋在「排盘历史」
          视图里。放在日卡之外是硬要求：日卡封面没拆时整张卡被 inert +
@@ -404,6 +403,7 @@ try {
   </div>
 
   <!-- 每日运势 -->
+  <div class="home-gift">
   <div class="daily-card" id="dailyCard">
     <!-- R230x（V-1）：礼盒收进顶行 flex 流，不再绝对定位压日期 -->
     <div class="daily-top">
@@ -545,7 +545,7 @@ try {
       <label class="da-cell"><span>日</span><input class="da-in" data-k="d" type="number" inputmode="numeric"
              min="1" max="31" placeholder="1-31" aria-label="出生日"></label>
       <label class="da-cell da-cell-h"><span>时辰</span><input class="da-in" data-k="h" type="number" inputmode="numeric"
-             min="0" max="23" placeholder="0-23可空" aria-label="出生时辰（可留空）"
+             min="0" max="23" placeholder="0-23时" aria-label="出生时辰（可留空）"
              title="出生时辰，不知道可留空"></label>
       <!-- R3237：性别随档案落档——感情类解读/合婚回填都用得到，
            不缺省一次。类名单独立（.da-cal 是历法定位锚）。 -->
@@ -559,6 +559,7 @@ try {
       <button class="da-btn" type="button">包好我的礼物 🎁</button>
     </div>
     <div class="da-note">填完年月日（时辰可空），点按钮或点封面——礼物会拆开变成照着你的盘包的专属运势</div>
+  </div>
   </div>
 
   <!-- 功能卡片（R206b US2 二剪：首页只留小满刚需五卡——
@@ -783,7 +784,7 @@ try {
              #result + toast）——删掉；字段级错误提示仍走统一 fail 路径。 -->
       </form>
 
-      <div class="result" id="result"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「看看我的盘」也能看，换成你的更准～</div></div>
+      <div class="result" id="result"><div class="ph-empty bazi-form-note"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span>表单里是示例生日，直接点「看看我的盘」也能看，换成你的更准～</span></div></div>
       <!-- R229z续23（R11-#24）：法条式长注 → 人话版 -->
       <p class="footnote">盘面按命理规则计算、引文标出处、解读是写死的规则转述，不是算命先生在替你拿主意，仅供娱乐。</p>
 
