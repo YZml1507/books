@@ -26075,7 +26075,7 @@ function renderCheckin(dateKey) {
     (_meta ? '<span class="checkin-meta">' + _meta + '</span>' : '') + '</div>' +
     /* R3250c：扣牌态给一句操作提示——「抽一张」是互动钩子，
      * 亮面态（打过卡）不需要。 */
-    (!saved ? '<div class="ck-hint">🎴 牌背都扣着呢——心里想着' +
+    (!saved ? '<div class="ck-hint">牌背都扣着呢——心里想着' +
               '今天想要的事，抽一张</div>' : '') +
     '<div class="checkin-opts" role="group" aria-labelledby="checkinQ">' + opts + '</div>' +
     _duelHtml + _hugHtml +
@@ -27591,10 +27591,12 @@ function _chatToolsSummary() {
   try {
     var mems = _chatTopicsArr().slice(-3).reverse();
     if (mems.length && mems[0] && mems[0].t) {
-      label = '小满记得「' + _gSlice(mems[0].t, 8) + '」·还有小工具';
+      /* R28：摘要不半截截断话题——第一层只报数量，具体事由仍
+       * 留在详情里的记忆胶囊。避免「人生方…」这类半句话视觉噪音。 */
+      label = '小满记得 ' + mems.length + ' 个话题 · 小工具';
     } else {
       var me0 = _meGet('me');
-      if (me0 && me0.y) label = '小满记得你的生日·还有小工具';
+      if (me0 && me0.y) label = '小满记得你的生日 · 小工具';
     }
   } catch (e) {}
   sum.textContent = '';
@@ -27602,6 +27604,13 @@ function _chatToolsSummary() {
   span.className = 'chat-tools-label';
   span.textContent = label;
   sum.appendChild(span);
+  /* R28：details 原生三角被隐藏后，右侧补一个明确的收纳箭头；
+   * 它不是装饰文本，展开态由 CSS 旋转。 */
+  var chev = document.createElement('span');
+  chev.className = 'chat-tools-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  chev.textContent = '›';
+  sum.appendChild(chev);
   sum.setAttribute('aria-label', label);
   sum.title = label;
 }
@@ -28195,7 +28204,25 @@ function _chatChipsPersonalize() {
         } else { box.appendChild(_fol); }
       }
       var _ek = _evts[_pick].k;
-      _fol.textContent = '🔔 上次你说「' + _ek + '」——后来怎么样了';
+      /* R28：可视层单行省略，完整话题仍在 aria/title 与预填句里。
+       * 不再用 🔔 依赖系统 emoji；小圆点由 CSS 画，旧机也不变豆腐块。 */
+      var _fullFollow = '上次说的「' + _ek + '」后来怎样了';
+      _fol.textContent = '';
+      var _fdot = document.createElement('span');
+      _fdot.className = 'cef-dot';
+      _fdot.setAttribute('aria-hidden', 'true');
+      var _ftxt = document.createElement('span');
+      _ftxt.className = 'cef-text';
+      _ftxt.textContent = _fullFollow;
+      var _fchev = document.createElement('span');
+      _fchev.className = 'cef-chev';
+      _fchev.setAttribute('aria-hidden', 'true');
+      _fchev.textContent = '›';
+      _fol.appendChild(_fdot);
+      _fol.appendChild(_ftxt);
+      _fol.appendChild(_fchev);
+      _fol.setAttribute('aria-label', '接着聊：' + _fullFollow);
+      _fol.title = _fullFollow;
       _fol.onclick = function () {
         var _in = el('chatInput');
         if (_in) {

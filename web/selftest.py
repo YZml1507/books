@@ -5462,7 +5462,7 @@ def _run_inner() -> list[str]:
     # 但必须归并进单一 details；长回复只在用户贴底时跟随。
     assert 'id="chatJump"' in _idxsrc and 'aria-label="回到底部"' in _idxsrc and \
         '_chatToolsBody' in _appsrc2 and '_chatToolInsert' in _appsrc2 and \
-        '小满记得「' in _appsrc2 and 'chat-memory-list' in _appsrc2 and \
+        '小满记得 ' in _appsrc2 and 'chat-memory-list' in _appsrc2 and \
         "var _tools = n.querySelector('#chatTools')" in _appsrc2 and \
         '_chatScrollBottom(false)' in _appsrc2 and \
         "_chatScrollBottom(role === 'me')" in _appsrc2 and \
@@ -5475,6 +5475,29 @@ def _run_inner() -> list[str]:
         '.side-chat{position:relative;}' in _csssrc2, \
         "R27聊天：工具详情/记忆胶囊/持久位/回底钮样式缺一"
     ok.append("frontend.round27_chat_hierarchy")
+    # R28：第一眼字体与可点性细节。快乐体只有 Regular/400，不能再靠
+    # UA/作者 700 让浏览器合成假粗体；首页牌背和聊天语境行也不依赖
+    # 系统 emoji 字体，窄侧栏里的工具详情必须弱于开聊 chips。
+    assert _csssrc2.count('font-synthesis-weight:none') >= 3 and \
+        '.brand-title{' in _csssrc2 and 'font-size:38px; font-weight:400;' in _csssrc2 and \
+        '.card h2{' in _csssrc2 and 'font-size:20px; font-weight:400;' in _csssrc2 and \
+        '.side-brand{' in _csssrc2 and 'font-weight:400;' in _csssrc2, \
+        "R28视觉细节：快乐体原重/禁假粗体缺一"
+    assert '.checkin-opt.ck-back::before' in _csssrc2 and \
+        'avatar-xiaoman-cream.jpg' in _csssrc2 and \
+        "content:'🐻'" not in _csssrc2 and \
+        '<div class="ck-hint">牌背都扣着呢' in _appsrc2, \
+        "R28视觉细节：牌背本地小熊/无 emoji 提示缺一"
+    assert 'chat-tools-chev' in _appsrc2 and 'cef-dot' in _appsrc2 and \
+        'cef-text' in _appsrc2 and '接着聊：' in _appsrc2 and \
+        '个话题 · 小工具' in _appsrc2, \
+        "R28视觉细节：工具箭头/语境卡/话题计数缺一"
+    assert '.chat-tools-chev' in _csssrc2 and \
+        'border:1px dashed var(--border);border-radius:12px;background:rgba(255,253,250,.38);' in _csssrc2 and \
+        '.cef-text{' in _csssrc2 and \
+        'font-size:15px; line-height:1.65; white-space:pre-wrap;' in _csssrc2, \
+        "R28视觉细节：低强调工具/单行跟进/气泡正文样式缺一"
+    ok.append("frontend.round28_visual_details")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
