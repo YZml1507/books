@@ -1966,11 +1966,39 @@ def main() -> int:
                 _q1 = page.evaluate(
                     "(document.getElementById('trResult').innerText||'')"
                     ".length")
+                _single = page.locator(
+                    "#trResult .tarot-grid-three, #trResult .tarot-synthesis"
+                ).count() == 0
                 page.click('#trQ3')
                 page.wait_for_timeout(1800)
                 _q3 = page.evaluate(
                     "(document.getElementById('trResult').innerText||'')"
                     ".length")
+                _desktop_viewport = page.viewport_size
+                try:
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    _spread = page.evaluate("""() => {
+                        const root = document.getElementById('trResult');
+                        const cells = Array.from(root.querySelectorAll(
+                            '.tarot-grid-three > .tarot-cell'));
+                        const synthesis = root.querySelector('.tarot-synthesis');
+                        const taps = cells.map(cell => cell.querySelector(
+                            '.tarot-meaning > summary').offsetHeight);
+                        return cells.length === 3 &&
+                            new Set(cells.map(cell => cell.offsetTop)).size === 1 &&
+                            taps.every(height => height >= 44) &&
+                            synthesis && synthesis.innerText.trim() &&
+                            synthesis.getBoundingClientRect().bottom -
+                                root.getBoundingClientRect().top <= innerHeight &&
+                            document.documentElement.scrollWidth === innerWidth;
+                    }""")
+                finally:
+                    page.set_viewport_size(_desktop_viewport)
+                results.append({
+                    "name": "ui:tarot.mobile_result",
+                    "ok": bool(_single and _spread),
+                    "detail": f"单张无综合摘要={_single} 三张同排+摘要同屏={bool(_spread)}",
+                })
                 page.evaluate(
                     "() => { const p = document.getElementById('trPickPanel');"
                     " if (p) p.style.display = 'none'; }")

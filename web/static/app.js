@@ -8898,20 +8898,20 @@ function buildBaziResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
   const paipan = j.paipan || {};
-  let html = '<div class="card"><h2>🔮 排盘结果</h2>' + safetyBannerHtml(j.safety || null);
-  /* C-003：交叉引用——八字结果页增加星座维度 */
-  if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
-  }
+  let html = '<div class="card bazi-result-card"><h2>🔮 排盘结果</h2>' + safetyBannerHtml(j.safety || null);
   /* R233c（R40-A9）：时辰未知的盘，后端回 hour_known:false——卡面
    * 给个小标（温柔行里也写了，但徽标可扫读）。 */
   if (j.hour_known === false) {
     html += '<div class="hour-note">⏰ 时辰按午时估算，大方向不变</div>';
   }
+  html += _warmLead(j.warm);
   /* R218a-巡2（N-08）：装饰图——结果卡顶部加一行 SVG/CSS 装饰 banner。
    * 后续接入 /api/decoration 时把 url 套进 .deco-img 即可；本轮先给基础
    * 视觉装饰（CSS 渐变 + 文字锚定），零外部依赖、不动既有数据流。 */
   html += renderDecoration('bazi');
+  if (j.cross_ref && j.cross_ref.message) {
+    html += '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
+  }
   /* R208b：❤️ 收藏钮随「我的收藏」区块一并移除（用户裁决）。 */
   // 004 M3 T3.1：分享海报按钮（原生 Canvas，零依赖，D-151a）
   // R3217：两枚分享钮原都吃 .fav-btn absolute 同点位，第二枚只右移
@@ -8980,10 +8980,6 @@ function buildBaziResult(j) {
     '<div id="icCard"></div>' +
     '<div id="emCard"></div>' +
     '<div id="ncCard"></div>';
-  /* R3309（probe_first_screen 判据 1）：共情+一句话结论提到结果卡顶——
-   * 排在命盘图/人设卡之前时，提交后无需滚动第一眼就是它。
-   * renderVoice 传 skipLead 不再渲染这两块，DOM 里只此一份。 */
-  html += _warmLead(j.warm);
   {
     /* R215b：四柱/纳音收进折叠「看看你的生辰小卡」（R3212 单版化后恒走）。 */
     /* R215b：温柔模式首屏去工具感——四柱/纳音收进折叠「看看你的生辰小卡」，
@@ -8994,9 +8990,6 @@ function buildBaziResult(j) {
     /* R218a-03：人设卡——按日主五行分支从 copy_bank.gan_persona 选一套。
      * 视觉锚点：左条+人设短句+1-2 关键词气泡。让「我是什么命格」秒级可达。 */
     html += baziPersonaCard(j);
-    /* R4941：分享/小惊喜不再压在解读前面——先让人读到
-     * 一句话结论与「你是哪型」，分享动作作为读完后的下一步。 */
-    html += shareHtml;
     if (LAST_BAZI_LUNAR) {
       /* R216b 续5（U-021）：农历输入时告知已换算，用户可核对。 */
       html += '<p class="nayin">🗓 你输入的是农历生日，四柱按公历换算得出' +
@@ -9027,6 +9020,7 @@ function buildBaziResult(j) {
      * 6 屏，改默认收进折叠——点开即见图，零删减。 */
     html += '<details class="plate-fold"><summary>🀄 看看你的四柱盘（图）</summary>' +
       _baziPlate(j) + '</details>';
+    html += shareHtml;
   }
   if (paipan.warn && paipan.warn.length) {
     html += '<p class="warn">' + esc(paipan.warn.join('；')) + '</p>';
@@ -11545,7 +11539,8 @@ function _trHist() {
 function buildTarotResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
-  let html = '<div class="card"><h2>✨ 塔罗占卜</h2>' + _festivalBand() + safetyBannerHtml(j.safety || null);
+  const draws = j.draws || [];
+  let html = '<div class="card tarot-result-card"><h2>✨ 塔罗占卜</h2>' + _festivalBand() + safetyBannerHtml(j.safety || null);
   /* R216b 续（U-006）：工程口吻复验说明人话化；seed 编号收进 title 悬停
    * 可见（专业用户仍可复验），不再平铺在正文。 */
   /* R2350b（R98-P2-12）：确定性承诺按输入对齐——填了问题才是
@@ -11559,7 +11554,7 @@ function buildTarotResult(j) {
   /* R218a-07：综合结论首屏 hook——三张牌翻完前用户先看到一句针对问题的
    * 直接回答，再下钻逐牌解读。j.question 是用户输入关键词。 */
   if (j.question) {
-    html += tarotQuestionHook(j.question, j.draws || []);
+    html += tarotQuestionHook(j.question, draws);
   }
   /* R3606：牌的记性——同名牌近期再来会点名（Lunary「反复抽到
    * 同一张牌」同构）。先算回声再落日志：本次抽到的名只和历史
@@ -11567,7 +11562,7 @@ function buildTarotResult(j) {
   try {
     var _trH = _trHist();
     var _echo = [];
-    (j.draws || []).forEach(function (d) {
+    draws.forEach(function (d) {
       if (!d || !d.name) return;
       var _cnt = 0;
       _trH.forEach(function (e) { if (e.n === d.name) _cnt++; });
@@ -11614,8 +11609,8 @@ function buildTarotResult(j) {
     });
     html += '</div>';
   }
-  html += '<div class="tarot-grid">';
-  (j.draws || []).forEach(function (d, i) {
+  html += '<div class="tarot-grid' + (draws.length === 3 ? ' tarot-grid-three' : '') + '">';
+  draws.forEach(function (d, i) {
     html += '<div class="tarot-cell"><div class="tarot-card-wrap">' +
       '<div class="tarot-card-inner" data-card="' + i + '">' +
       '<div class="tarot-card-face tarot-card-back"><img class="tbimg" src="/static/tarot/card-back.jpg" alt="" onerror="this.outerHTML=\'🂠\'"></div>' +
@@ -11634,7 +11629,7 @@ function buildTarotResult(j) {
   html += '</div>';
   /* R207b：塔罗深读——多牌综合叙事 + 针对用户的具体指引。
    * 确定性模板层（同输入同输出），写死前端不动 voice 基线。 */
-  html += tarotDeepRead(j.draws || [], j.question);
+  html += tarotDeepRead(draws, j.question);
   /* R221b：交叉引用收口 7/7——塔罗不收生日，引今天值宫 × 牌面正逆同调 */
   if (j.cross_ref && j.cross_ref.message) {
     html += '<div class="cross-ref"><span class="cross-ref-icon">🔮</span>' +
@@ -12012,8 +12007,13 @@ function tarotDeepRead(draws, question) {
         .split('·')[0];
       return '「' + pos + '」的' + d.name + '说' + kw;
     }).join('，');
-    html += '<p>一路看下来：' + esc(_flow) +
-      '——事情有它自己的节奏，你照着节奏来就行。</p>';
+    var synthesis = '一路看下来：' + esc(_flow) +
+      '——事情有它自己的节奏，你照着节奏来就行。';
+    if (draws.length === 3) {
+      html = '<p class="tarot-synthesis">' + synthesis + '</p>' + html;
+    } else {
+      html += '<p>' + synthesis + '</p>';
+    }
   }
   // 第三段：行动建议——与 hook/后端 warm 同一方向值，重大决定先降温。
   var _dir = tarotDirection(draws);
