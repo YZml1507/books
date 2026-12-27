@@ -1058,9 +1058,14 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
   padding:9px 14px 5px; font-size:12.5px; font-weight:600;
   color:var(--primary-ink); letter-spacing:.06em;}
 .wl-x{border:none; background:none; font-size:16px; line-height:1;
-  color:var(--secondary); cursor:pointer; padding:2px 6px;
-  border-radius:8px;}
-.wl-x:hover{background:rgba(122,86,56,.08);}
+  color:var(--secondary); cursor:pointer; padding:0;
+  margin:0; width:44px; min-width:44px; height:44px; min-height:44px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:10px; box-shadow:none; font-weight:400;
+  letter-spacing:normal; flex:none;}
+/* R22：信卡 × 是轻量收尾钮，不吃全局 CTA 的位移/放大/粉影。 */
+.wl-x:hover{background:rgba(122,86,56,.08); transform:none; box-shadow:none;}
+.wl-x:active{transform:none; box-shadow:none;}
 /* R3379：信头晒图钮——与 × 并排，小而醒目 */
 .wl-share{margin-left:auto; border:none; background:rgba(214,137,90,.14);
   font-size:14px; line-height:1; color:var(--primary-ink);
@@ -2041,6 +2046,8 @@ table.works td.num{text-align:right; font-family:var(--font-mono);}
 
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{transition:none !important; animation:none !important;}
+  /* R22：hover/focus 触发的位移缩放同样属于非必要动态。 */
+  button:hover, button:active{transform:none !important;}
 }
 
 /* ── 塔罗牌卡 ── */
@@ -3028,7 +3035,9 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .poster-modal-backdrop.open .poster-modal{transform:scale(1);}
 .poster-modal-head{
   display:flex; align-items:center; justify-content:space-between;
-  padding:12px 16px; border-bottom:1px solid var(--border);
+  /* R22：关闭钮本身已 44px；12px 上下 padding 把头撑到 69px，
+   * 远高过 Material dialog header 56dp 的口径。收成 8px 后仍 61px。 */
+  padding:8px 16px; border-bottom:1px solid var(--border);
   background:linear-gradient(135deg,#FDF8F0,#F6EDE0);
 }
 .poster-modal-title{font-size:15px; font-weight:600; color:var(--text);}
@@ -3037,8 +3046,13 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
   background:transparent; color:var(--secondary);
   border:1px solid var(--border); font-size:20px; line-height:1;
   cursor:pointer; display:flex; align-items:center; justify-content:center;
+  /* R22：关闭钮不是主 CTA——清掉全局 button 的顶距、宽 padding、
+   * 粉影与 hover 位移，恢复正圆并和标题垂直居中。 */
+  margin:0; padding:0; box-shadow:none; font-weight:400;
+  letter-spacing:normal; flex:none;
 }
-.poster-modal-close:hover{background:var(--bg);}
+.poster-modal-close:hover{background:var(--bg); transform:none; box-shadow:none;}
+.poster-modal-close:active{transform:none; box-shadow:none;}
 .poster-modal-body{
   flex:1; padding:14px; overflow:auto; overscroll-behavior:contain;
   display:flex; align-items:center; justify-content:center;
@@ -4908,18 +4922,34 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
   box-shadow:none; border-radius:0; font-weight:400;
   letter-spacing:normal; transition:none;}
 .ck-fl-sum::before{content:'▸ ';}
-.ck-fl-sum:hover{color:var(--accent-ink);}
-.ck-fl .fl-pend{margin-left:auto; font-size:11px; color:var(--muted);}
+/* R22：quiet 行 hover 只变色——全局 button:hover 的上跳/放大/粉影
+ * 在这里是误伤，也是用户点名的“鼠标放上去不一样”。 */
+.ck-fl-sum:hover{color:var(--accent-ink); transform:none; box-shadow:none;}
+.ck-fl-sum:active{transform:none; box-shadow:none;}
+.ck-fl .fl-pend{margin-left:auto; font-size:11px; color:var(--muted);
+  display:inline-flex; align-items:center; gap:4px 8px; flex-wrap:wrap;}
+.fl-pend-count{display:inline-flex; align-items:center; min-height:32px;}
+.fl-pend-sep{color:var(--border); flex:none;}
+@media (max-width:560px){
+  .ck-fl .fl-pend{margin-left:0; flex-basis:100%; padding-left:16px;}
+}
 /* .fl-recover（坏 JSON 救援链）住在 .fl-pend 里，跟着它右对齐 */
 /* R81（用户直报 2026-11-19 第 3 条）：与 .ck-fl-sum 同一条行上的按钮，
  * 同一份全局 button{} 漏项（box-shadow/border-radius/font-weight/
  * letter-spacing/transition）——同族收干净，免得行尾再冒一圈玫粉光环。 */
-.fl-recover{border:none; background:none; padding:0; font-size:11px;
-  color:var(--muted); cursor:pointer; text-align:left;
+.fl-recover{border:none; background:none; padding:0; margin:0;
+  min-height:36px; display:inline-flex; align-items:center;
+  font-size:11px; color:var(--muted); cursor:pointer; text-align:left;
   box-shadow:none; border-radius:0; font-weight:400;
   letter-spacing:normal; transition:none;}
-.fl-recover:hover{color:var(--accent-ink); text-decoration:underline;}
-.fl-modal textarea{width:100%; border:1px solid var(--line);
+.fl-recover:hover{color:var(--accent-ink); text-decoration:underline;
+  transform:none; box-shadow:none;}
+.fl-recover:active{transform:none; box-shadow:none;}
+/* R22：写信正文区独立滚动与内边距；poster-modal 本体 overflow:hidden
+ * 只负责圆角裁切，不让 textarea/按钮贴边。 */
+.fl-modal-body{flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  padding:14px 16px 16px; background:var(--card);}
+.fl-modal textarea{width:100%; border:1px solid var(--line); display:block;
   /* R3432-P2-7（审）：textarea 不在全局 16px 名单——13.5px 聚焦
    * 必触发 iOS 整页缩放，写信主战场不可留。 */
   border-radius:10px; padding:10px 12px; font-size:16px;
@@ -4929,9 +4959,10 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
   /* R3432-P1-5（审）：__custom 态 label+select+date 挤一行把
    * 「什么时候送到：」压成 38px 竖排——wrap 让 date 独占第二行。 */
   flex-wrap:wrap; font-size:13px; color:var(--secondary);}
+.fl-row label{flex:none;}
 .fl-row select{font-size:14px; padding:4px 8px; border-radius:8px;
   border:1px solid var(--line); background:var(--card, #fff);
-  color:var(--text, #3e3428);}
+  color:var(--text, #3e3428); width:auto; flex:1 1 150px; min-width:0;}
 /* R3428：自选日期框——跟 select 同款挤进 fl-row。 */
 .fl-row .fl-date{/* R3432-P3-10：字号与全局输入口径拉近。 */
   font-size:14px; padding:4px 8px; border-radius:8px;
@@ -4944,10 +4975,13 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 /* R80：.fl-write 已改成 .ck-fl-sum（同族 quiet 行），暗色跟随
  * .ck-album>summary 的 --secondary，不再单独覆写。 */
 .fl-done{margin:6px 0 0; font-size:12px; color:var(--muted);}
-.fl-done summary{cursor:pointer; font-size:12px;}
+.fl-done summary{cursor:pointer; font-size:12px; min-height:40px;
+  display:flex; align-items:center;}
 .fl-done-item{padding:8px 0; border-top:1px dashed var(--line);
   margin-top:6px;}
-.fl-done-meta{font-size:11px; color:var(--muted); margin-bottom:2px;}
+.fl-done-meta{font-size:11px; color:var(--muted); margin-bottom:2px;
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:44px;}
 .fl-done-text{font-size:12.5px; color:var(--text); line-height:1.6;
   white-space:pre-wrap;}
 /* R3329（审-P3）：浮出的到日信正文同样保换行——无 pre-wrap 时

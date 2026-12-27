@@ -22865,6 +22865,18 @@ function _checkinAll() {
 /* R3325-D：写给未来的自己——写信弹层。送达日三档：一个月后/
  * 下个生日（有档案）/一年后；存 futureLetters，到日在打卡区浮出。 */
 function _flWriteOpen() {
+  /* R22：弹层关掉后焦点要回到写信入口；先记下打开前位置。
+   * Chrome 会把 <details open> 也纳入 history 恢复，history.back()
+   * 关层时可能把手账抽屉一起收掉——同时记下祖先抽屉状态。 */
+  var _prevFocus = document.activeElement;
+  var _origin = (_prevFocus && _prevFocus !== document.body &&
+    document.contains(_prevFocus)) ? _prevFocus : el('flWrite');
+  var _openDetails = [];
+  for (var _op = _origin && _origin.parentElement; _op; _op = _op.parentElement) {
+    if (_op.tagName === 'DETAILS') {
+      _openDetails.push({ node: _op, open: _op.open });
+    }
+  }
   var old = document.getElementById('flModal');
   if (old) old.remove();
   var bd = document.createElement('div');
@@ -22892,7 +22904,10 @@ function _flWriteOpen() {
     '✉️ 写给未来的自己</span>' +
     '<button type="button" class="poster-modal-close" id="flClose" ' +
     'aria-label="关闭">×</button></div>' +
+    /* R22：正文必须有独立滚动/内边距层；此前直接贴弹层边缘。 */
+    '<div class="fl-modal-body">' +
     '<textarea id="flText" rows="5" maxlength="500" ' +
+    'aria-label="写给未来自己的信正文" ' +
     'placeholder="写给以后的你——愿望、叮嘱、现在的心情都行…"></textarea>' +
     '<div class="fl-row"><label for="flWhen">什么时候送到：</label>' +
     '<select id="flWhen">' +
@@ -22913,7 +22928,7 @@ function _flWriteOpen() {
     '封好，寄出去</button>' +
     '<p class="fl-note">信只给你一个人看，小满也偷看不了；' +
     /* R3431-P3-5（审）：寄出后不可改期——寄前明示。 */
-    '寄出去日子就定啦——挑个想收到的那天再封。</p></div>';
+    '寄出去日子就定啦——挑个想收到的那天再封。</p></div></div>';
   document.body.appendChild(bd);
   /* R3432-P1-2（审）：flModal 原来是裸弹层——返回键不关层
    * （层悬在已翻走的页上）、无 Esc、Tab 3 站逃逸到主区、无
@@ -22936,6 +22951,19 @@ function _flWriteOpen() {
       window.__flPushed = false;
       try { history.back(); } catch (eHB) {}
     }
+    /* R22：Esc/×/点遮罩后焦点不回 BODY 重爬；若入口刚因重绘换掉，
+     * 退而聚焦当前 #flWrite。history.back 的会话状态恢复是异步的，
+     * 等它落完后再把祖先抽屉恢复到打开弹层前的样子。 */
+    setTimeout(function () {
+      _openDetails.forEach(function (d) {
+        if (d.node && document.contains(d.node) && d.open) d.node.open = true;
+      });
+      var _back = (_prevFocus && _prevFocus !== document.body &&
+        document.contains(_prevFocus)) ? _prevFocus : el('flWrite');
+      if (_back && _back.focus) {
+        try { _back.focus({ preventScroll: true }); } catch (eFB2) {}
+      }
+    }, 90);
   };
   bd._flClose = close;
   bd._flKey = function (e) {
@@ -25613,7 +25641,8 @@ function renderCheckin(dateKey) {
   } catch (eML) {}
   /* R3325-D：写给未来的信——本地留存（futureLetters JSON 数组，
    * 清盘不丢）；到日信卡浮出，与周/月信同版式。 */
-  var _flHtml = '';
+  var _flDueHtml = '';
+  var _flDoneHtml = '';
   /* R3329（审-P2）：坏 JSON 让整段 catch——写信入口是唯一入口
    * 必须在 try 外保底渲染。 */
   /* R80（用户实测本轮第 6 条「他那个排版感觉还是有问题，你好像压根
@@ -25677,7 +25706,7 @@ function renderCheckin(dateKey) {
         : _days >= 30
         ? '写于 ' + Math.floor(_days / 30) + ' 个月前'
         : _days >= 1 ? '写于 ' + _days + ' 天前' : '今天写下';
-      _flHtml += '<div class="weekly-letter fl-letter" data-flid="' +
+      _flDueHtml += '<div class="weekly-letter fl-letter" data-flid="' +
         esc(lt.id) + '"><div class="wl-head">✉️ 过去的你写来的信' +
         '<button type="button" class="wl-x fl-open" data-flid="' +
         esc(lt.id) + '" aria-label="收下了">×</button></div>' +
@@ -25686,38 +25715,45 @@ function renderCheckin(dateKey) {
         ' · 今天送达</div></div></div>';
     });
     /* R3354（审-低）：futureLetters:corrupt 救援键此前只写不读——
-     * 坏 JSON 就地备份后没有任何取回口。写信入口旁给一条找回链。 */
+     * 坏 JSON 就地备份后没有任何取回口。写信入口旁给一条找回链。
+     * R22：救援链与在途计数分别成节点，不再字符串直拼成
+     * 「点这找回1 封」这种无分隔行。 */
+    var _flPendBits = [];
     try {
       var _flRaw0 = localStorage.getItem('futureLetters:corrupt');
       if (_flRaw0) {
-        _flEntryHtml = _flEntryHtml.replace('</span></div>',
-          '<button type="button" class="fl-recover" id="flRecover">' +
-          '💌 有封没存上的信，点这找回</button></span></div>');
+        _flPendBits.push('<button type="button" class="fl-recover" id="flRecover">' +
+          '💌 有封没存上的信，点这找回</button>');
       }
     } catch (eFR) {}
     /* R3329：pend 徽标填进 try 外的保底入口骨架。 */
     if (_flPend.length) {
-      _flEntryHtml = _flEntryHtml.replace('</span></div>',
+      _flPendBits.push('<span class="fl-pend-count">' +
         _flPend.length + ' 封在路上的信 · 最近 ' +
         esc(_flPend.map(function (l) { return l.deliver; })
-          .sort()[0] || '') + ' 到</span></div>');
+          .sort()[0] || '') + ' 到</span>');
+    }
+    if (_flPendBits.length) {
+      _flEntryHtml = _flEntryHtml.replace('</span></div>',
+        _flPendBits.join('<span class="fl-pend-sep" aria-hidden="true">·</span>') +
+        '</span></div>');
     }
     /* R3327-P1-7b：已收的信不再即焚——收下后收进「已收的信」折叠，
      * 可重读。 */
     if (_flDone.length) {
-      _flHtml += '<details class="fl-done"><summary>📬 已收的信（' +
+      _flDoneHtml += '<details class="fl-done"><summary>📬 已收的信（' +
         _flDone.length + '）</summary>';
       _flDone.slice().reverse().forEach(function (lt) {
         /* R3431-P3-5（审）：已收的信给 × 删除——此前收下的信只能
          * 等 50 封顶挤掉，无撤回口。 */
-        _flHtml += '<div class="fl-done-item">' +
+        _flDoneHtml += '<div class="fl-done-item">' +
           '<div class="fl-done-meta">' + esc(lt.created || '') +
           ' 写 · ' + esc(lt.deliver || '') + ' 到' +
           '<button type="button" class="wl-x fl-del" data-flid="' +
           esc(lt.id) + '" aria-label="删掉这封信">×</button></div>' +
           '<div class="fl-done-text">' + esc(lt.text) + '</div></div>';
       });
-      _flHtml += '</details>';
+      _flDoneHtml += '</details>';
     }
   } catch (eFL) {}
   /* R3618 目标日倒数——「离「考研」还有 N 天」（考研/面试/
@@ -25818,7 +25854,7 @@ function renderCheckin(dateKey) {
       (_ddLine ? '<button type="button" class="dday-clear">抹掉</button>'
                : '') + '</span></div>';
   } catch (eDD) {}
-  box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flHtml +
+  box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
     /* R2349g（R68-P1-1）：打卡问句 3→6。 */
     esc(_dayPick(['挑一个今天想要的：', '想求点什么：',
@@ -25842,7 +25878,7 @@ function renderCheckin(dateKey) {
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
     (saved ? pickCheckinFeedback(saved, dateKey) : '') + '</div>' +
     '<details class="ck-journal"><summary><span>目标、签册与分享' +
-    '<span class="ck-journal-sub">功课、许愿、相册和分享都收在这里</span>' +
+    '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
     '</span></summary><div class="ck-journal-body">' +
     _goalHtml + _wqHtml + _wluHtml +
     _ckPattern(dateKey) + _ddayHtml + _xmasHtml +
@@ -25955,7 +25991,7 @@ function renderCheckin(dateKey) {
        * 性低频入口（写完就走，几天后才回来收信）。低频入口垫在日活
        * 前面，等于拿最短路径放最不常用的件。移到打卡区收尾：日活在
        * 前，入口不消失，且与它真正的「回访时机」（信到日）分开。 */
-      _flEntryHtml +
+      _flEntryHtml + _flDoneHtml +
       '</div></details>';
   /* R3379：周记信晒图——取卡片里真实渲染的小记文本进海报。 */
   var _wls = box.querySelector('#wlShare');

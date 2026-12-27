@@ -5381,6 +5381,17 @@ def _run_inner() -> list[str]:
         ".fl-entry{" not in _csssrc2 and "fl-write{" not in _csssrc2, \
         "写给未来的自己入口：同族 quiet 行/chevrone/旧死类未清"
     ok.append("frontend.ck_fl_row")
+    # R22（用户点名「鼠标放在上面有不同的动态效果」）：未来信链路精准收
+    # 口——quiet 行 hover 不位移/不粉影，写信弹层有独立内边距正文层，
+    # 已收信跟入口同层，Esc 后焦点归还。缺一项就是用户点名的那块又散架。
+    assert ".ck-fl-sum:hover" in _csssrc2 and \
+        "transform:none; box-shadow:none" in _csssrc2 and \
+        "fl-modal-body" in _csssrc2 and "fl-modal-body" in _appsrc2 and \
+        "_flDueHtml" in _appsrc2 and "_flDoneHtml" in _appsrc2 and \
+        "aria-label=\"写给未来自己的信正文\"" in _appsrc2 and \
+        "_openDetails" in _appsrc2, \
+        "未来信排版/动效：hover收口/弹层正文/已收信分层/焦点归还缺一"
+    ok.append("frontend.round22_future_letter")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
