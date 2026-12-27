@@ -96,10 +96,11 @@
    * 全部 OFL、本地打包（fonts/lxgw 切片按 unicode-range 按需加载，
    * smiley-sans 单文件 woff2）；零外链不破判据 13。
    * legacy 回滚主题下 --font-serif/--font-sans 恢复系统字体（回滚=换栈）。 */
-  --font-wenkai: "LXGW WenKai","Noto Serif TC","Songti SC","SimSun",serif;
+  --font-cjk-system:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC";
+  --font-wenkai: "LXGW WenKai","Noto Serif TC","Songti SC","SimSun",var(--font-cjk-system),serif;
   --font-serif:  var(--font-wenkai);
   --font-display:"Smiley Sans",var(--font-wenkai);
-  --font-sans:   "LXGW WenKai","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --font-sans:   "LXGW WenKai",var(--font-cjk-system),sans-serif;
   /* R2350d（R100-P2-8）：mono 栈无 CJK 兑底——桌面端缺全量 CJK
    * 字体时繁体直排豆腐块；栈尾接 wenkai。 */
   --font-mono:   ui-monospace,"Consolas","Courier New",var(--font-wenkai),monospace;
@@ -131,10 +132,10 @@ html[data-theme="legacy"]{
   --tap: 0px;                 /* 旧样式没有 44px 下限 */
   /* R197b：回滚含字体栈——legacy 视觉 = 系统字体（003 判据 12 口径：
    * 「回到上一阶段结束时的视觉」，当时无 webfont） */
-  --font-serif: "Noto Serif TC","Songti SC","SimSun",serif;
+  --font-serif: "Noto Serif TC","Songti SC","SimSun",var(--font-cjk-system),serif;
   --font-wenkai: var(--font-serif);
   --font-display: var(--font-serif);
-  --font-sans: "Yuanti SC","YouYuan","幼圆","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+  --font-sans: "Yuanti SC","YouYuan","幼圆",var(--font-cjk-system),sans-serif;
 }
 /* R231i（R38-P3-2）：legacy 回滚漏底色——body 渐变是写死奶油色不走
  * token，daypart 选择器加了 :not(legacy) 后底色仍停在新版渐变。
@@ -2734,7 +2735,7 @@ button:active{transform:scale(.96);}
   opacity:.72; line-height:1.35; margin-top:2px; font-weight:400;}
 /* R3249e（UX-AUDIT C·塔罗）：三档快捷抽牌钮——新客零思考入口，
  * 每个都带「什么时候用它」副标。 */
-.tr-quick{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+.tr-quick{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;}
 /* R3368：万圣夜限定格——四枚时独占一行，南瓜橙点题不刺眼 */
 .tr-quick-btn.tr-hfest{grid-column:1 / -1;
   border-color:rgba(224,122,58,.45);
@@ -2763,14 +2764,15 @@ html[data-theme="dark"] .tr-quick-btn.tr-xfest{
 html[data-theme="dark"] .tr-xfest-strip{
   background:linear-gradient(135deg,#3a2424,#243328);
   border-color:rgba(214,120,120,.45); color:#e8a8a8;}
-.tr-quick-btn{padding:12px 6px; border-radius:14px;
-  border:1.5px solid var(--border); background:#fff;
+.tr-quick-btn{display:grid;align-content:start;justify-items:center;
+  margin:0; padding:10px 6px; border-radius:14px;
+  border:1px solid var(--surface-line); background:var(--card);
   color:var(--text); font-family:var(--font-sans); cursor:pointer;
   transition:transform .15s ease, border-color .15s ease;
-  min-height:var(--tap); line-height:1.3;}
+  min-height:var(--tap); line-height:1.3;text-align:center;box-shadow:none;letter-spacing:normal;}
 .tr-quick-btn b{display:block; font-size:14px; font-weight:600;}
 .tr-quick-btn i{display:block; font-style:normal; font-size:11px;
-  opacity:.68; margin-top:4px; line-height:1.35;}
+  opacity:.68; margin-top:4px; line-height:1.35;text-wrap:balance;}
 .tr-quick-btn:hover{border-color:var(--hover-line);
   transform:translateY(-1px);}
 @media (max-width:360px){.tr-quick-btn b{font-size:13px;}}
@@ -3193,8 +3195,20 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 #dailyDetail .card{opacity:1 !important;transform:none !important;}
 
 /* ── v3 P7 黄历重做 ── */
-.hl-chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px;}
+.hl-chips{display:flex;gap:5px;flex-wrap:wrap;margin:0;}
 .hl-chip{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer;transition:all .15s ease;min-height:var(--tap);}   /* R228d：34→44 */
+#hlChips .hl-chip{margin:0;padding-inline:9px;min-width:44px;white-space:nowrap;}
+.hl-chip-pick{display:inline-flex;align-items:center;gap:7px;}
+.hl-chip-pick::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);}
+.hl-chip-pick[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg);}
+.hl-pick-drawer[open]{margin-top:8px;padding:10px 14px;border:1px solid var(--surface-line);border-radius:12px;}
+.hl-pick-drawer .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;}
+.hl-pick-drawer .field{min-width:0;}
+.hl-pick-drawer .row label,.tarot-question.row label{min-height:0;margin-top:0;}
+.hl-pick-drawer input{padding-inline:8px;}
+.hl-pick-drawer #hlSubmit{margin-top:8px;}
+#hlResult{margin-top:12px;}
+#shareHuangli{text-align:center;}
 .hl-chip:hover{border-color:var(--primary-ink);}
 .hl-chip.active{background:linear-gradient(120deg,#FFE4E9,#E4D4FF);border-color:var(--accent);font-weight:700;color:var(--primary-ink);}
 .hl-pill{background:rgba(255,255,255,.75);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;color:#2E6B44;border:1px solid rgba(95,167,119,.3);}
@@ -4735,6 +4749,25 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
   color:var(--primary-ink); font-weight:600; list-style:none;}
 .pile-sub{font-weight:400; color:var(--muted); margin-left:8px;
   font-size:11.5px;}
+.tarot-disclosure{margin:10px 0 0;padding:0;border:1px solid var(--surface-line);
+  border-radius:12px;background:var(--card);}
+.tarot-disclosure > summary{display:flex;align-items:center;gap:6px;
+  list-style:none;padding:10px 14px;line-height:1.4;}
+.tarot-disclosure > summary::-webkit-details-marker{display:none;}
+.tarot-disclosure > summary::after{content:"";width:6px;height:6px;flex:none;
+  margin-inline-start:auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);}
+.tarot-disclosure[open] > summary::after{transform:translateY(2px) rotate(225deg);}
+.tarot-disclosure[open]{padding:0 14px 10px;}
+.tarot-disclosure[open] > summary{margin-inline:-14px;}
+.tarot-disclosure .pile-sub{margin:0;}
+#pileBlock{margin-top:0;}
+.tarot-question{margin:8px 0 10px;}
+.tarot-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.tarot-actions button{margin:0;padding:8px 16px;}
+#trResult{margin-top:10px;}
+.tarot-landing{padding:0;}
+.tarot-landing .sign-card{margin:0 0 6px;text-align:start;}
 .pile-topics{display:flex; gap:8px; margin:8px 0 4px; flex-wrap:wrap;}
 .pile-topic{font-size:12.5px; padding:5px 14px; border-radius:999px;
   border:1px solid var(--line); background:transparent;

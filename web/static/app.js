@@ -11220,9 +11220,9 @@ function _tarotLandingCard() {
       if (!d || !d.name) return;
       /* 用户已抽（ph-empty 被结果顶掉）就不覆盖。 */
       if (!box.querySelector('.ph-empty')) return;
-      box.innerHTML = '<div class="ph-empty">' +
-        '<div class="sign-card" style="text-align:left;margin-bottom:10px;">' +
-        '🃏 今日牌：<strong>' + esc(d.name) + '</strong> · ' +
+      box.innerHTML = '<div class="ph-empty tarot-landing">' +
+        '<div class="sign-card"><span class="sign-card-tag">今日牌</span>' +
+        '<strong>' + esc(d.name) + '</strong>' +
         (d.upright ? '正位' : '逆位') +
         /* R3319-P3：正逆位与关键词粘连、含义前空格冒号怪腔——
          * 顺读分隔。 */
@@ -12248,11 +12248,11 @@ function _trPickOpen() {
   if (!panel || !fan) return;
   if (panel.style.display === 'block') {
     panel.style.display = 'none';
-    if (btn) btn.textContent = '🃏 自己抽一把';
+    if (btn) btn.textContent = '自己抽一把';
     return;
   }
   panel.style.display = 'block';
-  if (btn) btn.textContent = '🃏 收起牌扇';
+  if (btn) btn.textContent = '收起牌扇';
   _trPickState.n = _trPickNeed();
   _trPickState.picks = [];
   /* fresh shuffle：取 78 里 poolSize 个下标摆出——点的是位置不是牌名，
@@ -12319,7 +12319,7 @@ function _trPickGo() {
   if (st.picks.length < st.n) return;
   var panel = el('trPickPanel'), btn = el('trPickBtn');
   if (panel) panel.style.display = 'none';
-  if (btn) btn.textContent = '🃏 自己抽一把';
+  if (btn) btn.textContent = '自己抽一把';
   /* R2502：return 给 guardedCall——锁覆盖整个在途期，不再微任务后即放。 */
   return doTarot(st.picks);
 }
@@ -15370,7 +15370,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
       var hlBtn = document.createElement('button');
       hlBtn.className = 'ghost fav-btn'; hlBtn.type = 'button';
       hlBtn.id = 'shareHuangli'; hlBtn.title = '生成分享图';
-      hlBtn.textContent = '📸 分享图';
+      hlBtn.textContent = '分享图';
       hlBtn.style.margin = '10px 0 0';
       hlShareBox.appendChild(hlBtn);
       hlBtn.addEventListener('click', function () { downloadPoster(j, 'huangli'); });
@@ -15439,7 +15439,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
         pick.setAttribute('aria-expanded', String(dr.open));
       }
     });
-    /* R233f（R43-P2-12）：原生点 <summary>/chip 关抽屉都不走 pick 的
+    /* R233f（R43-P2-12）：chip 关抽屉不走 pick 的
      * click——统一听抽屉 toggle 事件回写 aria-expanded。 */
     var _hpd = document.getElementById('hlPickDrawer');
     if (_hpd) _hpd.addEventListener('toggle', function () {
@@ -16989,7 +16989,7 @@ function initChatSidebar() {
        * 下一次 Tab 从头爬——先还给 summary 再关。 */
       var _ae = document.activeElement;
       if (_ae && d.contains(_ae)) {
-        var _sm = d.querySelector('summary');
+        var _sm = d.id === 'hlPickDrawer' ? el('hlPickBtn') : d.querySelector('summary');
         if (_sm && _sm.focus) { try { _sm.focus(); } catch (eF) {} }
       }
       d.open = false;
