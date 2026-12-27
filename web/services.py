@@ -453,7 +453,7 @@ def taohua(req) -> dict:
         _tb_warn = next((w for w in t_dict.get("warn", [])
                          if "没填时辰又正逢" in w), "")
         warm["reply"] = [("没填时辰：桃花只按年/月/日三柱看；"
-                          + ("但这天正逢交节，年月柱和桃花落点要补时辰后才能定。"
+                          + ("但这天正逢交节，补上时辰后年月柱和桃花结论才可能翻转。"
                              if _tb_warn else "大方向不变。"))] + list(
                              warm.get("reply") or [])
     ai_polish = None
