@@ -5595,6 +5595,33 @@ def _run_inner() -> list[str]:
         '✨ 去抽今日一签' not in _appsrc2, \
         "R33叶页：历史骨架/空态出口逻辑缺一"
     ok.append("frontend.round33_leaf_chrome")
+    # R34：黄历阅读层级——分享动作回结果尾部；冲煞/历注/时辰/老话收进
+    # 一个默认关闭的 details；时辰网格可视；结构图标不再依赖系统 emoji。
+    assert 'id="i-bell"' in _idxsrc and \
+        '<svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg> 黄历 ·' in _idxsrc, \
+        "R34黄历层级：新增 SVG symbol/标题图标缺一"
+    assert 'var _hlDetailRows = [];' in _appsrc2 and \
+        'function _hlDetailRow(label, inner, cls)' in _appsrc2 and \
+        'class="hl-more"' in _appsrc2 and '老黄历细节' in _appsrc2 and \
+        'class="hl-hours-grid"' in _appsrc2 and 'hl-result-actions' in _appsrc2 and \
+        "replace(/^🌙\\s*/, '')" in _appsrc2 and \
+        'result-actions hl-result-actions' in _appsrc2, \
+        "R34黄历层级：细节归并/时辰网格/分享归位逻辑缺一"
+    assert '<use href="#i-check"/></svg><span>宜</span>' in _appsrc2 and \
+        '<use href="#i-error"/></svg><span>忌</span>' in _appsrc2 and \
+        '<use href="#i-bell"/></svg>' in _appsrc2 and \
+        '📅 这 7 天宜忌速览' not in _appsrc2, \
+        "R34黄历层级：宜忌/关注/周览图标未本地化"
+    _cssflat34 = "".join(_csssrc2.split())
+    assert '#view-huangli.cardh2{padding-right:0;}' in _cssflat34 and \
+        '.result-actions.hl-result-actions.fav-btn{flex:00auto;' in _cssflat34 and \
+        '.hl-more>summary{min-height:44px;display:flex;' in _cssflat34 and \
+        '.hl-detail-row{display:grid;grid-template-columns:44pxminmax(0,1fr);' in _cssflat34 and \
+        '.hl-hours-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));' in _cssflat34 and \
+        '.hl-hours-grid.hl-hour{display:flex;' in _cssflat34 and \
+        'html[data-theme="dark"].hl-more{background:#282329;}' in _cssflat34, \
+        "R34黄历层级：详情折叠/时辰网格/分享/深色样式缺一"
+    ok.append("frontend.round34_huangli_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

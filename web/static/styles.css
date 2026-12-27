@@ -3505,6 +3505,13 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .hl-ji{background:rgba(255,143,171,.13);border:1px solid rgba(226,98,138,.3);border-radius:16px;padding:12px;}
 .hl-yi-t{font-weight:800;color:#3E7A52;margin-bottom:6px;}
 .hl-ji-t{font-weight:800;color:var(--rose-soft);margin-bottom:6px;}
+/* R34：黄历结构图标本地化——标题/宜忌/提示行对齐，不再依赖系统 emoji。 */
+.hl-yi-t,.hl-ji-t{display:flex;align-items:center;gap:5px;}
+.hl-yi-t .ui-icon,.hl-ji-t .ui-icon{width:16px;height:16px;flex:none;}
+.hl-flag,.hl-festival,.hl-note-line{display:flex;align-items:flex-start;gap:5px;}
+.hl-line-icon{width:14px;height:14px;flex:none;margin-top:2px;}
+.hl-quote-icon{width:16px;height:16px;margin-right:5px;vertical-align:-2px;}
+.hl-note-line{font-size:12px;color:var(--muted);margin-top:4px;}
 .hl-flag{font-size:12px;color:#a3542a;margin-top:6px;}
 /* R2350d（R100-P2-3）：当班金句是全卡唯一「可截封面」的句子却
  * 只有 13px 副行——提为判词级头行（金句体+居中）。
@@ -3516,6 +3523,38 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
   letter-spacing:.3px;line-height:1.6;}
 /* R2349k（R72-A2）：节日行 */
 .hl-festival{font-size:12px;color:#b5732f;margin-top:6px;font-weight:600;}
+/* R34：低频历注收进一张轻量 details。主线仍是日期→宜忌→场景→问一嘴；
+ * 打开后按「标签/内容」两行网格阅读，不再是一串居中灰字。 */
+.hl-more{margin-top:12px;border:1px dashed var(--border);border-radius:14px;
+  background:color-mix(in srgb,var(--card) 82%,transparent);}
+.hl-more>summary{min-height:44px;display:flex;align-items:center;gap:7px;
+  padding:9px 12px;cursor:pointer;list-style:none;color:var(--secondary);
+  font-size:13px;border-radius:14px;}
+.hl-more>summary::-webkit-details-marker{display:none;}
+.hl-more>summary .ui-icon{width:15px;height:15px;flex:none;}
+.hl-more-title{font-weight:600;color:var(--text);}
+.hl-more-count{margin-left:auto;font-size:11px;color:var(--muted);
+  border:1px solid var(--border);border-radius:999px;padding:2px 7px;}
+.hl-more-chev{font-size:18px;line-height:1;color:var(--muted);transition:transform .15s ease;}
+.hl-more[open] .hl-more-chev{transform:rotate(90deg);}
+.hl-more-body{padding:2px 12px 12px;display:flex;flex-direction:column;gap:10px;}
+.hl-detail-row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;
+  font-size:12.5px;line-height:1.65;}
+.hl-detail-label{color:var(--muted);font-weight:600;}
+.hl-detail-value{color:var(--secondary);min-width:0;}
+.hl-detail-value .hl-shensha{display:flex;flex-direction:column;gap:4px;}
+.hl-detail-value .hl-ss-good,.hl-detail-value .hl-ss-bad{display:flex;align-items:flex-start;gap:4px;}
+.hl-hours-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;}
+.hl-hours-grid .hl-hour{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:52px;margin:0;padding:4px 2px;border-radius:10px;border:1px solid var(--border);
+  background:var(--card);text-align:center;line-height:1.15;}
+.hl-hour b{font-size:13px;color:var(--text);font-weight:700;}
+.hl-hour small{margin-top:2px;font-size:9px;color:var(--muted);white-space:nowrap;}
+.hl-hour em{margin-top:2px;font-size:10px;font-style:normal;font-weight:700;color:var(--rose-soft);}
+.hl-hours-grid .hl-hour-ji{background:rgba(135,217,166,.16);border-color:rgba(95,167,119,.35);}
+.hl-hours-grid .hl-hour-ji em{color:#3E7A52;}
+.hl-hours-note{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.55;}
+@media (min-width:681px){.hl-hours-grid{grid-template-columns:repeat(12,minmax(0,1fr));}}
 @media (max-width:480px){ .hl-yiji{grid-template-columns:1fr;} }
 
 /* ── v4（2026-08-29 交接修复）────────────────────────────── */
@@ -3543,9 +3582,11 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 /* R3261（R14）：「到时候小满问问我」——跟着判定卡走的轻钮。 */
 .hl-follow-btn{
   margin-top:8px; padding:7px 14px; border-radius:999px;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;   /* R34 */
   border:1px solid #E8D5F5; background:#FBF7FF; color:var(--secondary);
   font-size:12.5px; cursor:pointer; transition:transform .15s ease;
 }
+.hl-follow-btn .ui-icon{width:14px;height:14px;}
 .hl-follow-btn:hover{background:var(--accent-soft); transform:none;
   box-shadow:none;}
 .hl-follow-btn:disabled{opacity:.75; cursor:default; transform:none;}
@@ -3897,7 +3938,9 @@ body[data-view]:not([data-view="home"])[data-relay] .welcome-bar{display:flex;}
 /* 结果页「明天见」收口 */
 .tail-hook{
   font-size:12px; color:var(--muted); margin-top:12px; text-align:center;
+  display:flex; align-items:center; justify-content:center; gap:5px;   /* R34 */
 }
+.tail-hook .ui-icon{width:14px;height:14px;flex:none;}
 
 /* ── R231f（R38）收尾规则 ── */
 html{-webkit-text-size-adjust:100%;}
@@ -4231,6 +4274,16 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
 }
 /* P1：结果卡 fav-btn 骑 h2 盖副标尾字——右上角让位。 */
 .view .card h2{padding-right:92px;}
+/* R34：黄历分享图已回落到结果尾部，标题不再为 absolute 钮预留 92px；
+ * 否则 390px 下「好日子，一目了然」被挤成孤儿两行。 */
+#view-huangli .card h2{padding-right:0;}
+#view-huangli .card h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}
+.result-actions.hl-result-actions .fav-btn{
+  flex:0 0 auto; min-width:112px; margin:0;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+}
+.result-actions.hl-result-actions .fav-btn .ui-icon{width:15px;height:15px;}
+.hl-week-title .ui-icon{width:14px;height:14px;flex:none;align-self:center;}
 /* P1：签册 summary 触控高 20px → ≥40px。 */
 .ck-album>summary{min-height:var(--tap);display:flex;align-items:center;}
 
@@ -4493,6 +4546,11 @@ html[data-theme="dark"] .hl-week-cell.active{background:#3A3040;
 html[data-theme="dark"] .hl-week-date{color:var(--text);}
 html[data-theme="dark"] .hl-week-yi{color:#8FC49B;}
 html[data-theme="dark"] .hl-week-ji{color:#F08CA4;}
+/* R34：老黄历细节/时辰格深色兜底，避免浅色卡片浮在深底上。 */
+html[data-theme="dark"] .hl-more{background:#282329;}
+html[data-theme="dark"] .hl-hours-grid .hl-hour{background:#2E282C;border-color:#453C42;}
+html[data-theme="dark"] .hl-hours-grid .hl-hour-ji{background:rgba(116,185,141,.10);border-color:rgba(116,185,141,.34);}
+html[data-theme="dark"] .hl-hours-grid .hl-hour-ji em{color:#8FC49B;}
 /* P0-5 装饰条（类化后补丁生效）——深底统一，图标图照旧 */
 /* P0-9 skip-link / P0-10 专业盘返回钮 */
 html[data-theme="dark"] .skip-link{background:var(--cta-grad);}

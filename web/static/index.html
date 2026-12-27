@@ -380,6 +380,7 @@ try {
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v4.5h14V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 5h12l2 2v12H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 5v5h7V5M8 19v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.3 10.2a5.7 5.7 0 0 1 11.4 0c0 3.2 1.3 4.7 2.2 5.7H4.1c.9-1 2.2-2.5 2.2-5.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.8 18.8a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
@@ -1070,7 +1071,7 @@ try {
   <div class="view" id="view-huangli">
     <div class="card">
       <!-- R229z续23（R11-#13）：功能名与首页卡「今天适合」对齐 -->
-      <h2><span aria-hidden="true">🌙</span> 黄历 · <span id="hlTitleDay">今天</span>宜忌 <span class="card-sub">好日子，一目了然</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg> 黄历 · <span id="hlTitleDay">今天</span>宜忌 <span class="card-sub">好日子，一目了然</span></h2>
       <!-- v3（P7）：日期快选 chip，原生输入收进折叠（兼容保留） -->
       <div class="hl-chips" id="hlChips">
         <button type="button" class="hl-chip active" data-hloffset="0" aria-pressed="true">今天</button>

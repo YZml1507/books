@@ -10363,13 +10363,13 @@ async function hlLoadWeek() {
      * 收成一句实话，不摆一排死格。
      * R2502：不置 _hlWeekDone——下次进视图重试，离线句不再粘住。 */
     if (js.every(function (j) { return !j; })) {
-      box.innerHTML = '<div class="hl-week-title">📅 这 7 天宜忌速览</div>' +
+      box.innerHTML = '<div class="hl-week-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>这 7 天宜忌速览</span></div>' +
         '<div class="no-evidence">网还没连上，周历翻不开，联网后再进来就有了</div>';
       box.hidden = false;
       return;
     }
     var WD = ['日', '一', '二', '三', '四', '五', '六'];
-    var html = '<div class="hl-week-title">📅 这 7 天宜忌速览' +
+    var html = '<div class="hl-week-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>这 7 天宜忌速览</span>' +
       '<span class="hl-week-sub">点一天直接翻过去</span></div>' +
       '<div class="hl-week-row">';
     js.forEach(function (j, i) {
@@ -11578,8 +11578,11 @@ var _TAIL_HOOK = {
 };
 function tailHook(view) {
   var _p = _TAIL_HOOK[view];
-  return (_p && _p.length) ?
-    '<div class="tail-hook">' + esc(_dayPick(_p, 'tail|' + view)) + '</div>' : '';
+  if (!_p || !_p.length) return '';
+  /* R34：尾钩月亮是装饰结构图标，不该依赖系统 emoji 字体。 */
+  var _txt = String(_dayPick(_p, 'tail|' + view) || '').replace(/^🌙\s*/, '');
+  return '<div class="tail-hook"><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg>' +
+    '<span>' + esc(_txt) + '</span></div>';
 }
 
 /* R233v（R52-P2-7）：宜/忌白话注表按全词集（建除+星宿+神煞 42 词）
@@ -15095,6 +15098,8 @@ async function _doHuangli(offset, reveal, spokenWord) {
   /* R228c：问一嘴输入值保活——整卡重渲染会重建输入框，已打的字
    * 随旧 DOM 一起消失；渲完后回填（见下方 paint 后）。 */
   var _askKeep = ((document.getElementById('hlAskInput') || {}).value || '');
+  /* R34：原位刷新不把用户展开过的「老黄历细节」又合上。 */
+  var _hlMoreOpen = !!document.querySelector('#hlResult .hl-more[open]');
   var _keepSy = null;
   var _hlBox = el('hlResult');
   if (reveal === false) {
@@ -15173,24 +15178,26 @@ async function _doHuangli(offset, reveal, spokenWord) {
       /* R3308（审-低4）：hard_note 口径注记同行带出——「大事勿用
        * （小事可为）」，免得整卡被读成今天什么都不能做。 */
       var _hn = j.hard_note ? ('·' + j.hard_note.replace(/^日值/, '')) : '';
-      html += '<div class="hl-flag">🌙 ' + esc(_dayWord) + '逢' +
-        esc(_flTxt + _hn) + '</div>';
+      html += '<div class="hl-flag"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-moon"/></svg>' +
+        '<span>' + esc(_dayWord) + '逢' + esc(_flTxt + _hn) + '</span></div>';
     }
-    if (cs && cs.message) html += '<div class="hl-csmsg">✨ ' + esc(cs.message) + '</div>';
+    if (cs && cs.message) html += '<div class="hl-csmsg"><svg class="ui-icon hl-quote-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>' +
+      '<span>' + esc(cs.message) + '</span></div>';
     /* R2349k（R72-A2）：节日行——中秋节/立秋/母亲节这天值得说出来。 */
     if (j.festival && j.festival.length) {
       /* R2350a（R94-P1-5）：spokenWord=节日名时「中秋节是中秋节」
        * 叠词露馅——换「就是XX节」。 */
       var _fes = String(j.festival && j.festival.join ? j.festival.join('、') : '');
       var _fesTip = _festTip(j.festival[0]);
-      html += '<div class="hl-festival">🎉 ' +
-        (_fes.indexOf(_dayWord) >= 0
+      html += '<div class="hl-festival"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-gift"/></svg>' +
+        '<span>' + (_fes.indexOf(_dayWord) >= 0
           ? '就是' + esc(_fes) + '，过节啦'
           : esc(_dayWord) + '是' + esc(_fes)) +
-        (_fesTip ? ' · ' + esc(_fesTip) : '') + '</div>';
+        (_fesTip ? ' · ' + esc(_fesTip) : '') + '</span></div>';
     }
     /* R229z续21c：干支年双口径错位日（春节↔立春窗口）才出现的说明行 */
-    if (j.year_note) html += '<div style="font-size:12px;color:var(--muted);margin-top:4px;">📅 ' + esc(j.year_note) + '</div>';
+    if (j.year_note) html += '<div class="hl-note-line"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-calendar"/></svg>' +
+      '<span>' + esc(j.year_note) + '</span></div>';
     html += '</div>';
     /* 宜/忌 双色大卡 */
     html += '<div class="hl-yiji">';
@@ -15206,7 +15213,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var _cflSet = {};
     _conflict.forEach(function (w) { _cflSet[w] = 1; });
     html += '<div class="hl-yi">';
-    html += '<div class="hl-yi-t">✅ 宜</div>';
+    html += '<div class="hl-yi-t"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>宜</span></div>';
     html += yi.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
       yi.map(function (w) {
         var hot = (_HL.scene &&
@@ -15220,7 +15227,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
       }).join('') + '</div>' : '<div class="ph-empty">' + esc(_dayWord) + '没什么特别适宜的</div>';
     html += '</div>';
     html += '<div class="hl-ji">';
-    html += '<div class="hl-ji-t">🚫 忌</div>';
+    html += '<div class="hl-ji-t"><svg class="ui-icon" aria-hidden="true"><use href="#i-error"/></svg><span>忌</span></div>';
     html += ji.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
       ji.map(function (w) {
         var _g2 = JI_MAP[w] || '';
@@ -15306,7 +15313,8 @@ async function _doHuangli(offset, reveal, spokenWord) {
       if (_fd > todayIso()) {
         html += '<button type="button" id="hlFollowBtn" ' +
           'class="hl-follow-btn" data-sc="' + esc(_HL.scene) +
-          '" data-d="' + esc(_fd) + '">🔔 到时候小满问问我</button>';
+          '" data-d="' + esc(_fd) + '"><svg class="ui-icon" aria-hidden="true"><use href="#i-bell"/></svg>' +
+          '<span>到时候小满问问我</span></button>';
       }
     }
     /* R227b-fix：问一嘴带日期词但没事项词（「明天怎么样」）——翻完那一天
@@ -15341,8 +15349,16 @@ async function _doHuangli(offset, reveal, spokenWord) {
         '的宝子' + _dayWord + (j.chongsha.sha_fang ?
         '往' + j.chongsha.sha_fang + '边' : '出门') + '多留个心眼';
     }
-    if (_csTxt) html += '<div class="hl-cs" style="margin-top:12px;font-size:13px;color:var(--secondary);">' +
-      esc(_csPlain || ('冲煞：' + _csTxt)) + '</div>';
+    /* R34：冲煞/神煞/历注/时辰/交节/彭祖都是可参考但低频的「老黄历细节」。
+     * 先收成 rows，最后装进一个 details，不再裸插在场景与行动链之间。 */
+    var _hlDetailRows = [];
+    function _hlDetailRow(label, inner, cls) {
+      return '<div class="hl-detail-row' + (cls ? ' ' + cls : '') + '">' +
+        '<div class="hl-detail-label">' + esc(label) + '</div>' +
+        '<div class="hl-detail-value">' + inner + '</div></div>';
+    }
+    if (_csTxt) _hlDetailRows.push(_hlDetailRow('冲煞',
+      esc(_csPlain || ('冲煞：' + _csTxt)), 'hl-cs'));
     /* R232b（R40-A1/W1+W8）：神煞白话条——贵人/驿马临日是这张卡的
      * 灵魂（求人帮忙、出行走动），后端算了 12 键神煞前端零读点。
      * R233w（R52-P1-2）：临日判定收成后端单点（shensha.linri）——
@@ -15359,16 +15375,18 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var _unlucky = (_lr.bad || []).map(function (n) {
       return n + '临日'; });
     if (_lucky.length || _unlucky.length) {
-      html += '<div class="hl-shensha">';
+      var _ssHtml = '<div class="hl-shensha">';
       if (_lucky.length) {
-        html += '<span class="hl-ss-good">✨ ' + esc(_lucky.join('；')) + '</span>';
+        _ssHtml += '<span class="hl-ss-good"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>' +
+          '<span>' + esc(_lucky.join('；')) + '</span></span>';
       }
       if (_unlucky.length) {
         /* R233g（R44-P2-12）：只报忧不指路 → 补半句怎么缓。 */
-        html += '<span class="hl-ss-bad">' + esc(_unlucky.join('；')) +
+        _ssHtml += '<span class="hl-ss-bad">' + esc(_unlucky.join('；')) +
           '，大事缓一缓再定就好</span>';
       }
-      html += '</div>';
+      _ssHtml += '</div>';
+      _hlDetailRows.push(_hlDetailRow('神煞', _ssHtml));
     }
     var _jx = [];
     /* R233g（R44-P1）：建除带白话注（星宿 28 位无注表，先只给名）。 */
@@ -15390,29 +15408,34 @@ async function _doHuangli(offset, reveal, spokenWord) {
     if (_gr.length) _jx.push('贵人在' + _gr.map(function (b) {
       return _GR_DIR[b] || b; }).join('、'));
     if (_jx.length) {
-      html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
-        esc(_jx.join(' · ')) + '</div>';
+      _hlDetailRows.push(_hlDetailRow('历注', esc(_jx.join(' · '))));
     }
     /* R2350a（R94-P1-4）：十二时辰吉凶格——亮格=吉时。 */
     if (Array.isArray(j.hours) && j.hours.length === 12) {
-      html += '<div class="hl-hours"><span style="font-size:12px;' +
-        'color:var(--muted);">时辰吉凶　</span>' +
+      /* R34：时辰不再挤成一串只靠 title；支名/时钟/吉凶都可视。 */
+      var _hourShort = { '子': '23-1', '丑': '1-3', '寅': '3-5', '卯': '5-7',
+        '辰': '7-9', '巳': '9-11', '午': '11-13', '未': '13-15',
+        '申': '15-17', '酉': '17-19', '戌': '19-21', '亥': '21-23' };
+      var _hoursHtml = '<div class="hl-hours-grid" role="list">' +
         j.hours.map(function (h) {
+          var _jiTxt = h.ji ? '吉' : '凶';
           return '<span class="hl-hour' + (h.ji ? ' hl-hour-ji' : '') +
-            '" title="' + esc(h.branch) + '时·' + esc(h.clock || '') + '·' +
-            esc(h.shen) + (h.ji ? '（吉）' : '（凶）') + '">' +
-            esc(h.branch) + '</span>';
+            '" role="listitem" aria-label="' + esc(h.branch) + '时 ' + esc(h.clock || '') +
+            ' ' + esc(h.shen) + ' ' + _jiTxt + '" title="' + esc(h.branch) + '时·' +
+            esc(h.clock || '') + '·' + esc(h.shen) + '（' + _jiTxt + '）">' +
+            '<b>' + esc(h.branch) + '</b><small>' + esc(_hourShort[h.branch] || h.clock || '—') + '</small>' +
+            '<em>' + _jiTxt + '</em></span>';
         }).join('') + '</div>' +
-        '<div style="font-size:11px;color:var(--muted);margin-top:3px;">' +
-        '时辰对照：子23-1、丑1-3、寅3-5、卯5-7、辰7-9、巳9-11、' +
+        '<div class="hl-hours-note">时辰对照：子23-1、丑1-3、寅3-5、卯5-7、辰7-9、巳9-11、' +
         '午11-13、未13-15、申15-17、酉17-19、戌19-21、亥21-23；' +
         '子时跨日，本表按0点换日，23点后属晚子时，部分流派归次日。</div>';
+      _hlDetailRows.push(_hlDetailRow('时辰', _hoursHtml, 'hl-hours-row'));
     }
     /* R233w/R13：交节当日透明化——CST 交节时刻直接亮给用户。 */
     if (j.term_today) {
-      html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
-        esc('交节：' + j.term_today.name + ' ' + j.term_today.time +
-            '（' + (j.term_today.tz || '北京时间') + '）') + '</div>';
+      _hlDetailRows.push(_hlDetailRow('交节',
+        esc(j.term_today.name + ' ' + j.term_today.time +
+            '（' + (j.term_today.tz || '北京时间') + '）')));
     }
     /* R230a-2：彭祖百忌——接口一直返回但卡面从未露出（黄历标配的两句老话）。
      * 小字收在免责前，不抢戏。 */
@@ -15420,7 +15443,15 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var _pzTxt = (_pz.gan_text || '') + ((_pz.gan_text && _pz.zhi_text) ? ' · ' : '') + (_pz.zhi_text || '');
     /* R233g（R44-P2）：彭祖百忌原文前给「老话讲」引子——裸「百忌」
      * 读着吓人，其实就两句古老话。 */
-    if (_pzTxt) html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">老话讲：' + esc(_pzTxt) + '</div>';
+    if (_pzTxt) _hlDetailRows.push(_hlDetailRow('老话', esc(_pzTxt)));
+    if (_hlDetailRows.length) {
+      html += '<details class="hl-more"' + (_hlMoreOpen ? ' open' : '') + '>' +
+        '<summary><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg>' +
+        '<span class="hl-more-title">老黄历细节</span>' +
+        '<span class="hl-more-count">' + _hlDetailRows.length + '条</span>' +
+        '<span class="hl-more-chev" aria-hidden="true">›</span></summary>' +
+        '<div class="hl-more-body">' + _hlDetailRows.join('') + '</div></details>';
+    }
     /* R230a-11：黄历交叉引用——后端 _cross_ref_huangli 一直返回但卡面
      * 从未露出（星座值宫×当日干支的人话一句）。 */
     /* R2350a（R94-P1-1/P2-13）：同句双渲染——✨ 头行已有 cross_ref
@@ -15433,15 +15464,15 @@ async function _doHuangli(offset, reveal, spokenWord) {
        * 109px 高，上方空 70px、右侧空一大片，像颗钮漂在空盒里。
        * 加 cross-ref-cta 让盒子退场、钮撑满整行（见 styles.css）。 */
       html += '<div class="cross-ref cross-ref-cta"><button type="button" ' +
-        'class="thread-view" data-xview="xingzuo">⭐ 看看' +
-        esc(j.cross_ref.zodiac_sign) + '座' + esc(_dayWord) +
-        '的运势 →</button></div>';
+        'class="thread-view" data-xview="xingzuo"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>' +
+        '<span>看看' + esc(j.cross_ref.zodiac_sign) + '座' + esc(_dayWord) +
+        '的运势 →</span></button></div>';
     }
     /* R3189：黄历卡补 AI 解读段——宜忌/值神/冲煞坐标进 facts
      * 后由 polish 串成人话；与各面同契约（无 task 时零占位）。 */
     html += renderAiPolish(j);
     html += tailHook('huangli');
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:12px;">黄历按传统历法规则计算，仅供娱乐，不构成决策依据，大事还是相信自己的判断 ✨</div>';
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:12px;">黄历按传统历法规则计算，仅供娱乐，不构成决策依据，大事还是相信自己的判断</div>';
     /* R230d（R16-P2-6）：黄历卡没有 .card 容器，paint 的自动挂钮
      * 找不到宿主——手动挂「聊聊这件事」（其他五个视图都有）。 */
     html += '<button class="chat-entry" type="button" data-chat-entry ' +
@@ -15677,12 +15708,16 @@ async function _doHuangli(offset, reveal, spokenWord) {
      * ——卡已成功渲出，chips 挂掉只当没有足迹行。 */
     try { _hlAskChipsRender(); } catch (eChips) {}   /* R230z */
     if (hlShareBox && !document.getElementById('shareHuangli')) {
+      /* R34：分享是读完后的次级动作，不再 absolute 抢占黄历标题右侧。
+       * 放进结果动作行，沿用 Round24 塔罗“底部再分享”的阅读顺序。 */
+      var hlActions = document.createElement('div');
+      hlActions.className = 'result-actions hl-result-actions';
       var hlBtn = document.createElement('button');
       hlBtn.className = 'ghost fav-btn'; hlBtn.type = 'button';
       hlBtn.id = 'shareHuangli'; hlBtn.title = '生成分享图';
-      hlBtn.textContent = '分享图';
-      hlBtn.style.margin = '10px 0 0';
-      hlShareBox.appendChild(hlBtn);
+      hlBtn.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-download"/></svg><span>分享图</span>';
+      hlActions.appendChild(hlBtn);
+      hlShareBox.appendChild(hlActions);
       hlBtn.addEventListener('click', function () { downloadPoster(j, 'huangli'); });
     }
   } catch (e) {
@@ -15697,7 +15732,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
         _hlBox.insertBefore(_errBar, _hlBox.firstChild);
       }
       _errBar.innerHTML = esc('刷新失败：' + _humanizeErr(e.message)) +
-        ' <button type="button" class="ghost" data-retry style="margin-left:8px;">🔄 重试</button>';
+        ' <button type="button" class="ghost" data-retry style="margin-left:8px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>重试</span></button>';
       var _rb = _errBar.querySelector('[data-retry]');
       if (_rb) _rb.addEventListener('click', function () {
         _errBar.remove();
