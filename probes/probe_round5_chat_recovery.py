@@ -85,6 +85,14 @@ def wait_true(page, js: str, timeout_ms: int = 15000) -> bool:
     return False
 
 
+def open_chat(page) -> None:
+    """第二十轮后首页 FAB 隐藏；按当前视图点真实可见入口。"""
+    if page.locator("#recentToggle").is_visible():
+        page.click("#recentToggle")
+    else:
+        page.click(".func-chat")
+
+
 def main() -> int:
     try:
         from playwright.sync_api import sync_playwright
@@ -145,7 +153,7 @@ def main() -> int:
             page.wait_for_timeout(900)
 
             # 1) 发送中刷新：同 sid pending 被接管，最终回复落地且只落一次。
-            page.click("#recentToggle")
+            open_chat(page)
             page.fill("#chatInput", "我明天要不要去谈转正")
             page.click("#chatSendBtn")
             if not wait_true(
@@ -156,7 +164,7 @@ def main() -> int:
                 page.reload(wait_until="load")
                 page.wait_for_timeout(700)
                 if not page.locator("#recentSidebar.open").count():
-                    page.click("#recentToggle")
+                    open_chat(page)
                     page.wait_for_timeout(300)
                 ok = wait_true(
                     page,
@@ -198,7 +206,7 @@ def main() -> int:
             page.reload(wait_until="load")
             page.wait_for_timeout(700)
             if not page.locator("#recentSidebar.open").count():
-                page.click("#recentToggle")
+                open_chat(page)
                 page.wait_for_timeout(300)
             expired = page.evaluate(
                 """() => ({
@@ -227,7 +235,7 @@ def main() -> int:
             page.reload(wait_until="load")
             page.wait_for_timeout(800)
             if not page.locator("#recentSidebar.open").count():
-                page.click("#recentToggle")
+                open_chat(page)
                 page.wait_for_timeout(300)
             inherit = page.evaluate(
                 """() => ({
@@ -281,7 +289,7 @@ def main() -> int:
             page.reload(wait_until="load")
             page.wait_for_timeout(800)
             if not page.locator("#recentSidebar.open").count():
-                page.click("#recentToggle")
+                open_chat(page)
                 page.wait_for_timeout(300)
             old_sid = page.evaluate(
                 "() => sessionStorage.getItem('chatSessionId') || ''")

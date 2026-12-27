@@ -238,6 +238,7 @@ try {
 </script>
 </head>
 <body>
+<script>document.body.dataset.view = 'home';</script>
 <!-- R21（用户直报）：全站登录墙——「必须要登录才可以进入到网站里面，
      然后才有他的个人信息」。默认可见，只有 JS 确认已登录才隐藏
      （fail-closed：脚本挂了用户看到的也是登录面板，不是裸站）。
@@ -344,6 +345,18 @@ try {
        应是跳转链接而非 ×（WCAG 2.4.1）。 -->
 <!-- R231f（R38-P2-4）：skip-link——键盘首站直达功能区 -->
 <a class="skip-link" href="#funcGrid">跳到功能区 ↓</a>
+<!-- R20（第二十轮）：首屏/关键控件轻量 SVG 图标层——功能含义不再依赖
+     用户系统 emoji 字体；内容文案里的装饰性 emoji 不在本层处理。 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 19.5c.7-3.3 2.7-5 5.5-5s4.8 1.7 5.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v12M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 8c-1.8 0-4-.8-4-2.5C8 3.9 9.9 3.5 11 4.7c.6.7 1 2 1 3.3Zm0 0c1.8 0 4-.8 4-2.5 0-1.6-1.9-2-3-.8-.6.7-1 2-1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.7 19 10.5l-5.3 1.8L12 17.5l-1.7-5.2L5 10.5l5.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 16.5v4M16.5 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-money" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 8 3.5 4 3.5-4M12 12v5M9.5 14.5h5M9.5 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 1 0 9.5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9C1.7 8 3.6 5 6.7 5c1.9 0 3.4 1 4.2 2.4L12 8.8l1.1-1.4C13.9 6 15.4 5 17.3 5c3.1 0 5 3 3.9 6-1.7 4.4-9.2 9-9.2 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
   <div id="returnBanner" class="return-banner" role="note" hidden>
@@ -399,7 +412,7 @@ try {
          封面层物理遮挡，放里面新用户反而点不到（实测 click 报
          "element is inert" / "intercepts pointer events"）。 -->
     <button type="button" class="daily-acct" id="dailyAcct"
-            title="登录 / 注册——填好生辰，礼物直接拆">🔐 账号</button>
+            title="登录 / 注册——填好生辰，礼物直接拆"><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>账号</span></button>
   </div>
 
   <!-- 每日运势 -->
@@ -526,7 +539,7 @@ try {
            （实测 4.78s）——提优先级 + 去掉 lazy（视口内本来也立刻拉）。 -->
       <img src="/static/cream/daily-gift-bear.png" alt=""
            fetchpriority="high" onerror="this.parentNode.remove()">
-      <p class="daily-cover-txt">🎀 点开看看，今天你的玄学搭子运</p>
+      <p class="daily-cover-txt"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span class="daily-cover-label">点开看看，今天你的玄学搭子运</span></p>
       <p class="daily-cover-sub">每天的礼物都不一样</p>
     </div>
   </div>
@@ -536,7 +549,7 @@ try {
        副卡，任何设备永远完整可见。JS 判档：me 有生日整块隐藏；
        填一半点封面会被拦下提示补完（手误点开不再直接出通版）。 -->
   <div class="daily-ask" id="dailyAsk" hidden>
-    <div class="da-title">🎁 填个生日，拆开照着你的盘包的专属礼物</div>
+    <div class="da-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>填个生日，拆开照着你的盘包的专属礼物</span></div>
     <div class="da-row">
       <label class="da-cell da-cell-y"><span>年</span><input class="da-in" data-k="y" type="number" inputmode="numeric"
              min="1900" max="2100" placeholder="4位年" aria-label="出生年"></label>
@@ -556,7 +569,7 @@ try {
         <option value="solar">公历</option><option value="lunar">农历</option>
       </select>
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
-      <button class="da-btn" type="button">包好我的礼物 🎁</button>
+      <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
     <div class="da-note">填完年月日（时辰可空），点按钮或点封面——礼物会拆开变成照着你的盘包的专属运势</div>
   </div>
@@ -574,15 +587,15 @@ try {
          的人的一键直达。 -->
     <div class="scene-bar" role="group" aria-label="按你现在想的直达">
       <button type="button" class="scene-chip" data-scene="chat" data-chat-entry data-chat-bare>
-        <b>💭 心里有事</b><i>和小满说说</i></button>
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg>心里有事</b><i>和小满说说</i></button>
       <button type="button" class="scene-chip" data-scene="money">
-        <b>💰 搞钱顺不顺</b><i>事业财运</i></button>
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-money"/></svg>搞钱顺不顺</b><i>事业财运</i></button>
       <button type="button" class="scene-chip" data-scene="dream">
-        <b>🌙 昨晚做梦</b><i>帮你翻翻</i></button>
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg>昨晚做梦</b><i>帮你翻翻</i></button>
       <button type="button" class="scene-chip" data-scene="hehun">
-        <b>💞 我俩行不行</b><i>看缘分</i></button>
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>我俩行不行</b><i>看缘分</i></button>
       <button type="button" class="scene-chip" data-scene="huangli">
-        <b>📅 挑个日子</b><i>宜忌速查</i></button>
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>挑个日子</b><i>宜忌速查</i></button>
     </div>
     <nav class="func-grid" id="funcGrid" tabindex="-1" aria-label="功能入口">
     <!-- R3249i（UX-AUDIT D·轻测试前门）：五行人格——最低门槛的
@@ -779,7 +792,7 @@ try {
         </details>
         <!-- R178b：原此处有 use_llm 复选框（"✨ LLM 博主解读（需服务端已配置）"）。
              LLM 层已整体移除，解读改为无条件的确定性规则输出，开关不再存在。 -->
-        <button id="submit" type="submit">看看我的盘 ✨</button>
+        <button id="submit" type="submit"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>看看我的盘</span></button>
         <!-- R229z续23（R10-#18）：#error/#status 是死 DOM（错误实际走
              #result + toast）——删掉；字段级错误提示仍走统一 fail 路径。 -->
       </form>
@@ -1278,15 +1291,13 @@ try {
         <div class="field" id="tr_n_field"><label for="tr_n">张数（1–10）</label>
           <input id="tr_n" type="number" inputmode="numeric" min="1" max="10" value="3"></div>
       </div>
-      </details>
-      <div class="tarot-actions">
-      <button id="trSubmit" type="button">抽一张</button>
-      <!-- R2350k：自己抽——背面牌扇点选，点满张数成局，仪式感比
-           「按一下就出结果」强一档。R8x（用户反馈）：一字长蛇排的 22 张
-           40px 小牌又小又丑——改 3 列网格，池子按张数取（默认 3×3），
-           选中上浮倾斜+顺序徽章（点选顺序=牌局顺序）。 -->
-      <button id="trPickBtn" type="button" class="ghost">自己抽一把</button>
+      <!-- R20：快捷三格是新客主入口；自定义提交只在懂牌阵展开后出现，
+           不再与「抽一张/抽三张/自己抽」同级重复。自点牌扇统一走上方
+           「自己抽」快捷格。 -->
+      <div class="tarot-actions tarot-actions-advanced">
+        <button id="trSubmit" type="button">按这套牌阵抽</button>
       </div>
+      </details>
       <div id="trPickPanel" style="display:none;margin-top:10px;">
         <div class="tr-pick-hint" id="trPickHint"></div>
         <div class="tr-fan" id="trPickFan" role="group" aria-label="牌背，点选出你要的牌"></div>
@@ -1593,7 +1604,7 @@ try {
        祖先，移出后 inert 只锁主区。 -->
   <button class="recent-toggle" id="recentToggle" type="button"
     aria-expanded="false" aria-controls="recentSidebar" title="和小满聊聊"
-    aria-label="打开小满聊天"><span class="recent-toggle-txt">💬<br>聊</span><span class="recent-toggle-tip" aria-hidden="true">和小满聊聊</span></button>
+    aria-label="打开小满聊天"><span class="recent-toggle-txt"><svg class="ui-icon recent-toggle-icon" aria-hidden="true"><use href="#i-chat"/></svg><span>聊</span></span><span class="recent-toggle-tip" aria-hidden="true">和小满聊聊</span></button>
   <!-- R218a-01：点侧栏外关闭抽屉的半透遮罩——z-index 在侧栏之下，主区之上 -->
   <div class="recent-backdrop" id="recentBackdrop" aria-hidden="true"></div>
   <!-- R209b：左侧统一栏重构——聊天（头像+消息流+输入框常驻）、

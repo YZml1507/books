@@ -11215,14 +11215,15 @@ function _tarotLandingCard() {
       /* 用户已抽（ph-empty 被结果顶掉）就不覆盖。 */
       if (!box.querySelector('.ph-empty')) return;
       box.innerHTML = '<div class="ph-empty tarot-landing">' +
-        '<div class="sign-card"><span class="sign-card-tag">今日牌</span>' +
+        '<div class="sign-card tarot-preview"><img class="tarot-preview-img" src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">' +
+        '<div><span class="sign-card-tag">今日参考牌 · 还没抽</span>' +
         '<strong>' + esc(d.name) + '</strong>' +
         (d.upright ? '正位' : '逆位') +
         /* R3319-P3：正逆位与关键词粘连、含义前空格冒号怪腔——
          * 顺读分隔。 */
         '<span> · ' + esc(d.upright ? (d.upright_kw || '') :
                                     (d.reversed_kw || '')) +
-        (d.meaning ? '：' + esc(d.meaning) : '') + '</span></div>' +
+        (d.meaning ? '：' + esc(d.meaning) : '') + '</span></div></div>' +
         '想好要问的事，点「抽一张」，抽你自己的～</div>';
     })
     .catch(function () {});
@@ -11536,6 +11537,41 @@ function _trHist() {
   return _h.filter(function (e) { return e && e.n && e.d && e.d >= _cutIso; });
 }
 
+/* R20：三牌牌义不再挤在 1/3 列里；展开时把正文渲染到 grid 后的
+ * 全宽面板。同一时刻只读一张。toggle 不冒泡，必须 capture。 */
+if (!window.__trMeaningAccordion) {
+  window.__trMeaningAccordion = true;
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d || !d.matches || !d.matches('.tarot-grid-three .tarot-meaning')) return;
+    var grid = d.closest('.tarot-grid-three');
+    if (!grid) return;
+    if (d.open) {
+      grid.querySelectorAll('.tarot-meaning[open]').forEach(function (other) {
+        if (other !== d) other.open = false;
+      });
+    }
+    if (grid.__trPanelTimer) clearTimeout(grid.__trPanelTimer);
+    grid.__trPanelTimer = setTimeout(function () {
+      var panel = grid.parentNode && grid.parentNode.querySelector('.tarot-meaning-panel');
+      if (!panel) return;
+      var open = grid.querySelector('.tarot-meaning[open]');
+      if (!open) { panel.hidden = true; panel.textContent = ''; return; }
+      var cell = open.closest('.tarot-cell');
+      var name = cell && cell.querySelector('.tname')
+        ? cell.querySelector('.tname').textContent : '';
+      panel.textContent = '';
+      var title = document.createElement('strong');
+      title.textContent = (name ? name + ' · ' : '') + '牌义';
+      var body = document.createElement('p');
+      body.textContent = open.getAttribute('data-meaning') || '';
+      panel.appendChild(title);
+      panel.appendChild(body);
+      panel.hidden = false;
+    }, 0);
+  }, true);
+}
+
 function buildTarotResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
@@ -11621,12 +11657,17 @@ function buildTarotResult(j) {
       /* R232a（R40-A4/W5）：牌义折叠——后端算了整段 meaning 从未露出，
        * 「这张牌到底什么意思」是塔罗最高频追问。确定性文案零成本。 */
       (d.meaning
-        ? '<details class="tarot-meaning"><summary>牌义</summary>' +
-          '<p>' + esc(d.meaning) + '</p></details>'
+        ? '<details class="tarot-meaning" data-meaning="' + esc(d.meaning) +
+          '"><summary>牌义</summary>' +
+          (draws.length === 3 ? '' : '<p>' + esc(d.meaning) + '</p>') +
+          '</details>'
         : '') +
       '</div>';
   });
   html += '</div>';
+  if (draws.length === 3) {
+    html += '<div class="tarot-meaning-panel" hidden></div>';
+  }
   /* R207b：塔罗深读——多牌综合叙事 + 针对用户的具体指引。
    * 确定性模板层（同输入同输出），写死前端不动 voice 基线。 */
   html += tarotDeepRead(draws, j.question);
@@ -12244,15 +12285,13 @@ function _trPickNeed() {
   return (n == null) ? 3 : Math.min(Math.max(n, 1), 10);
 }
 function _trPickOpen() {
-  var panel = el('trPickPanel'), fan = el('trPickFan'), btn = el('trPickBtn');
+  var panel = el('trPickPanel'), fan = el('trPickFan');
   if (!panel || !fan) return;
   if (panel.style.display === 'block') {
     panel.style.display = 'none';
-    if (btn) btn.textContent = '自己抽一把';
     return;
   }
   panel.style.display = 'block';
-  if (btn) btn.textContent = '收起牌扇';
   _trPickState.n = _trPickNeed();
   _trPickState.picks = [];
   /* fresh shuffle：取 78 里 poolSize 个下标摆出——点的是位置不是牌名，
@@ -12317,9 +12356,8 @@ function _trPickTap(i) {
 function _trPickGo() {
   var st = _trPickState;
   if (st.picks.length < st.n) return;
-  var panel = el('trPickPanel'), btn = el('trPickBtn');
+  var panel = el('trPickPanel');
   if (panel) panel.style.display = 'none';
-  if (btn) btn.textContent = '自己抽一把';
   /* R2502：return 给 guardedCall——锁覆盖整个在途期，不再微任务后即放。 */
   return doTarot(st.picks);
 }
@@ -18152,7 +18190,6 @@ function initDivination() {
     });
   });
   /* R2350k：自己抽——牌扇开合 + 点选委托 + 成局。 */
-  on('trPickBtn', _trPickOpen);
   on('trPickGo', _trPickGo);
   /* R2350l：牌阵选了 → 藏张数框（张数跟着牌阵走）。
    * R2354（R112-P1-1）：换阵/换张数时牌扇开着要失效已选列表。 */
@@ -19352,7 +19389,11 @@ function init() {
     var _n = _visitCount();
     /* R2349l（R73-obs1）：二访起封面降为顶部缎带——礼物仪式留着，
      * 但不再整卡遮罩把功能入口压在首屏外。 */
-    var _mini = _n > 1;
+    /* R20：没填生日的回访者仍在 onboarding 漏斗里，不能降成 mini 缎带——
+     * 否则封面文案导向表单，视觉却退回两张竞争卡。 */
+    var _me0 = null;
+    try { _me0 = _meGet('me'); } catch (eM0) {}
+    var _mini = _n > 1 && !!(_me0 && _me0.y && _me0.m && _me0.d);
     if (_mini) {
       _cov.classList.add('mini');
       /* R4946（并行审-P0）：mini 缎带本意是「不再整卡遮罩」，
@@ -19369,12 +19410,12 @@ function init() {
       }
     }
     if (_n > 1) {
-      var _ct = _cov.querySelector('.daily-cover-txt');
+      var _ct = _cov.querySelector('.daily-cover-label');
       /* R233n：有昵称喊名字——回访承接更贴。 */
       var _mn = (_meGet('me') || {}).n;
       /* R2349g（R68-P2）：回访封面固定模板只有 N 在变，第 2 次到第
        * 400 次逐字节相同——换 4 句池按日轮换。 */
-      if (_ct) _ct.textContent = '🎀 ' +
+      if (_ct) _ct.textContent =
         (_mn ? _mn + '，' : '') +
         /* R2350c（R97-P2-1）：_n>1 时 _mini 恒真——revisit-mini 池
          * 永命中，「第 N 次开铺」四句是死代码。缎带文案直接吃
@@ -19388,14 +19429,22 @@ function init() {
        * 断几天回来的用户落进和第二天回来一样的文案，是最亏的一屏。 */
       var _gapC = _visitsGap();
       if (_ct && _isMyBirthday()) {
-        _ct.textContent = '🎂 ' + (_mn ? _mn + '，' : '') +
+        _ct.textContent = (_mn ? _mn + '，' : '') +
           '生日礼物已包好：拆你这一年的第一签';
       } else if (_ct && _gapC > 3) {
-        _ct.textContent = '🎀 ' + (_mn ? _mn + '，' : '') + _dayPick([
+        _ct.textContent = (_mn ? _mn + '，' : '') + _dayPick([
           '好久不见：这几天过得怎么样，今天的运在里面',
           '好几天没见啦，小满一直留着你的位置',
           '回来啦：攒了几天的运气，都在这包里'], 'revisit-gap');
       }
+      /* R20：表单还露着时，封面不再用「点我拆」和表单主按钮抢层级；
+       * 文案直接导向真正下一步。 */
+      var _askVisible = false;
+      try {
+        var _askNow = el('dailyAsk');
+        _askVisible = !!(_askNow && !_askNow.hidden);
+      } catch (eAV) {}
+      if (_ct && _askVisible) _ct.textContent = '先填生日，拆你的专属礼物';
     }
     /* R3243（用户实测·重构）：表单挪出封套成独立副卡——绑定移到
      * _bindDailyAsk（判档显隐+提交+历法联动），封面只管拆开。 */
@@ -19549,6 +19598,12 @@ function init() {
       }
     }
     _ask.hidden = _hasMe;
+    if (!_hasMe) {
+      var _coverSub = document.querySelector('.daily-cover-sub');
+      if (_coverSub) _coverSub.textContent = '填完下面生日，就能拆开';
+      var _coverLabel = document.querySelector('.daily-cover-label');
+      if (_coverLabel) _coverLabel.textContent = '先填生日，拆你的专属礼物';
+    }
     if (_hasMe) return;
     if (_ask.dataset.bound) return;         /* 幂等——重复调用只刷显隐 */
     _ask.dataset.bound = '1';
@@ -27181,7 +27236,8 @@ function _dailyAcctText() {
       '" alt="" onerror="this.style.display=\'none\'">' +
       '<span class="daily-acct-name">' + esc(n) + '</span>';
   } else {
-    b.textContent = '🔐 账号';
+    b.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+      '<use href="#i-user"></use></svg><span>账号</span>';
   }
   b.classList.toggle('is-on', !!n);
   b.title = n ? ('已登 ' + n + ' · 点我管账号/同步') :
@@ -34377,17 +34433,25 @@ function humanCite(citation) {
       /* 回访者的封面句已被「小满第 N 次」接管——只在首访日轮换。 */
       var _v = String(localStorage.getItem('visits') || '')
         .split(',').filter(Boolean).length;
-      var cv = document.querySelector('.daily-cover-txt');
-      /* R2349g（R68-P1-1）：拆礼封面句 4→8。 */
-      if (cv && _v <= 1) cv.textContent = _dayPick([
-        '🎀 点开看看，今天你的玄学搭子运',
-        '🎀 今天的小包裹，拆开看看',
-        '🎀 今日运势已打包，等你来拆',
-        '🎀 敲一敲，今天给你留了惊喜',
-        '🎀 今天的运气，拆开了才算数',
-        '🎀 给你留了个小惊喜，点开看',
-        '🎀 今天的礼物藏在里面',
-        '🎀 拆一个不试试手气？'], 'cover');
+      var cv = document.querySelector('.daily-cover-label');
+      var _askOpen = false;
+      try {
+        var _askEl = document.getElementById('dailyAsk');
+        _askOpen = !!(_askEl && !_askEl.hidden);
+      } catch (eAO) {}
+      /* R2349g（R68-P1-1）：拆礼封面句 4→8。R20：未建档时先导向表单，
+       * 不再让封面 CTA 与生日表单同级竞争。 */
+      if (cv && _v <= 1) cv.textContent = _askOpen
+        ? '先填生日，拆你的专属礼物'
+        : _dayPick([
+        '点开看看，今天你的玄学搭子运',
+        '今天的小包裹，拆开看看',
+        '今日运势已打包，等你来拆',
+        '敲一敲，今天给你留了惊喜',
+        '今天的运气，拆开了才算数',
+        '给你留了个小惊喜，点开看',
+        '今天的礼物藏在里面',
+        '拆一个不试试手气？'], 'cover');
     } catch (e) {}
   }
   if (document.readyState === 'loading') {

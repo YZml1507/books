@@ -275,7 +275,7 @@ def main() -> int:
             for view, sel in [
                 ("bazi", "#submit"), ("qiming", "#qmSubmit"),
                 ("taohua", "#thSubmit"), ("renge", "#rgSubmit"),
-                ("liuyao", "#lySubmit"), ("tarot", "#trSubmit")]:
+                ("liuyao", "#lySubmit"), ("tarot", "#trQ1")]:
                 page.evaluate(
                     f"() => {{ showView('{view}'); scrollTo(0, 0); }}")
                 page.wait_for_timeout(160)

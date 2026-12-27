@@ -5903,3 +5903,174 @@ html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}
   }
   .tarot-grid-three .tarot-meaning p{font-size:14px; overflow-wrap:anywhere;}
 }
+
+/* ── R20（第二十轮）：视觉系统统一与空态重构 ─────────────────────
+ * 目标：首屏动作层级一眼可读；功能图标不依赖系统 emoji 字体；塔罗未抽
+ * 状态不再像结果；移动端主 CTA/牌义阅读不被挤压。 */
+.ui-icon{
+  width:1.1em; height:1.1em; flex:none;
+  fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+  vertical-align:-.18em;
+}
+.daily-cover-txt,.da-title,.da-btn,#submit{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+}
+.da-title{gap:6px;}
+.scene-chip b{display:flex; align-items:center; justify-content:center; gap:5px;}
+.scene-chip .ui-icon{width:15px;height:15px;}
+.recent-toggle-txt{gap:1px;}
+.recent-toggle-icon{width:18px;height:18px;vertical-align:0;}
+.recent-toggle-txt > span{font-size:11px;line-height:1;}
+
+/* 首页礼物区：封面与生日副卡在「未建档」状态是一组连续任务，
+ * 不再像两张互相竞争的独立卡。桌面双栏取消外缝，中间只留发丝线。 */
+.home-gift:has(> .daily-card > .daily-cover:not(.open):not(.mini)):has(> .daily-ask:not([hidden])){
+  border:1px solid var(--surface-line); border-radius:var(--radius);
+  background:var(--card); box-shadow:var(--shadow); overflow:hidden;
+}
+.home-gift:has(> .daily-card > .daily-cover:not(.open):not(.mini)):has(> .daily-ask:not([hidden])) > .daily-card{
+  margin:0; border:0; border-radius:0; box-shadow:none; background:transparent;
+}
+.home-gift:has(> .daily-card > .daily-cover:not(.open):not(.mini)):has(> .daily-ask:not([hidden])) > .daily-ask{
+  margin:0; max-width:none; border:0; border-top:1px dashed var(--line);
+  border-radius:0; box-shadow:none; background:transparent;
+}
+@media (min-width:900px){
+  .home-gift:has(> .daily-card > .daily-cover:not(.open):not(.mini)):has(> .daily-ask:not([hidden])){
+    gap:0;
+  }
+  .home-gift:has(> .daily-card > .daily-cover:not(.open):not(.mini)):has(> .daily-ask:not([hidden])) > .daily-ask{
+    border-top:0; border-left:1px dashed var(--line);
+  }
+}
+
+/* 移动端八字主行动：表单网格已全宽，主 CTA 不再缩成左侧小钮。 */
+@media (max-width:560px){
+  #form > #submit{width:100%; justify-self:stretch; margin-top:8px; min-height:46px;}
+}
+
+/* 首页已有「心里有事」与聊天功能卡，FAB 在首页只制造遮挡；叶页仍全局可达。 */
+body[data-view="home"] .recent-toggle{display:none;}
+/* 桌面常驻提示泡改为悬停/聚焦才展开，避免压住正文角落。 */
+@media (min-width:601px){
+  .recent-toggle-tip{
+    opacity:0; transform:translate(-6px,-50%);
+    transition:opacity .16s ease, transform .16s ease;
+  }
+  .recent-toggle:hover .recent-toggle-tip,
+  .recent-toggle:focus-visible .recent-toggle-tip{
+    opacity:1; transform:translate(0,-50%);
+  }
+}
+
+/* 登录墙深档：保留绘本背景但压暗纱罩；价值说明、切换胶囊和主按钮
+ * 都按深底重新取色。acct-tab 清除全局 button 的 margin-top 遗产。 */
+.acct-tab{margin-top:0;}
+html[data-theme="dark"] .auth-wall{
+  background:
+    linear-gradient(rgba(34,29,32,.84), rgba(34,29,32,.88)),
+    url("./cream/auth-wall-bg.jpg") center/cover no-repeat,
+    var(--bg);
+}
+html[data-theme="dark"] .auth-wall-sign{color:#F0E7DC;
+  text-shadow:0 1px 0 rgba(0,0,0,.35),0 2px 12px rgba(0,0,0,.45);}
+html[data-theme="dark"] .auth-wall-sub{color:#C0AE98;
+  text-shadow:0 1px 0 rgba(0,0,0,.35);}
+html[data-theme="dark"] .auth-value{
+  background:#3A3237; border-color:#5A4D55; color:var(--text);
+}
+html[data-theme="dark"] .acct-tabs{background:#352E33;border-color:#5A4D55;}
+html[data-theme="dark"] .acct-tab{color:var(--secondary);}
+html[data-theme="dark"] .acct-tab.is-on{background:var(--cta-grad);color:#fff;}
+html[data-theme="dark"] .acct-go{background:var(--cta-grad);
+  box-shadow:0 4px 14px rgba(0,0,0,.32);}
+html[data-theme="dark"] .acct-guest{color:var(--accent-ink);border-color:#6A5360;}
+html[data-theme="dark"] .ink-hero{background:#352E33;border-color:#4E4348;}
+
+/* 塔罗落地页「今日参考牌」：带牌背缩略图并明确“还没抽”，不再像既成结果。 */
+.tarot-preview{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:center;}
+.tarot-preview-img{width:48px;aspect-ratio:2/3;height:auto;object-fit:cover;
+  border-radius:7px;box-shadow:0 3px 9px rgba(0,0,0,.18);}
+
+/* 塔罗三牌：牌面图区固定比例，关键词行数不再挤压插画；牌义正文
+ * 渲染为 grid 后的全宽面板，不再在 1/3 列里竖排或悬空。 */
+.tarot-meaning-panel{
+  max-height:150px; overflow:auto; margin:0; padding:10px 12px;
+  border:1px solid var(--surface-line); border-radius:12px;
+  background:var(--card); box-shadow:0 6px 18px rgba(0,0,0,.10);
+  line-height:1.55; text-align:left; font-size:14px;
+}
+.tarot-meaning-panel strong{display:block;margin:0 0 4px;color:var(--primary-ink);}
+.tarot-meaning-panel p{margin:0;}
+@media (max-width:520px){
+  .tarot-grid-three .tarot-card-wrap{height:clamp(196px,56vw,220px);}
+  .tarot-grid-three .tarot-card-front .tart{height:min(110px,28vw);flex:none;}
+  .tarot-grid-three .tarot-card-front .tname{font-size:15px;}
+}
+
+/* 结果页分享/海报工具降为次级动作，不再与表单主 CTA 同权重抢视线。 */
+button.fav-btn[id^="share"], .fav-btn.share-cta{
+  min-height:40px; padding:7px 12px; font-size:12px;
+  background:rgba(255,253,251,.78);
+  background:color-mix(in srgb, var(--card) 84%, transparent);
+  color:var(--rose-deep); border:1px solid var(--line);
+  box-shadow:none; font-weight:600;
+}
+button.fav-btn[id^="share"]:hover, .fav-btn.share-cta:hover{
+  background:var(--accent-soft); color:var(--rose-deep);
+  transform:none; box-shadow:none;
+}
+html[data-theme="dark"] button.fav-btn[id^="share"],
+html[data-theme="dark"] .fav-btn.share-cta{
+  background:#352E33; color:var(--rose-deep); border-color:#5A4D55;
+}
+
+/* 折叠条统一成塔罗第 18 轮的轻卡片语言。 */
+#baziAdvanced,.hour-cheat{
+  margin:10px 0 0; padding:0; border:1px solid var(--surface-line);
+  border-radius:12px; background:var(--card);
+}
+#baziAdvanced > summary,.hour-cheat > summary{
+  display:flex; align-items:center; gap:6px; list-style:none;
+  padding:10px 14px; line-height:1.4; color:var(--primary-ink); font-weight:600;
+}
+#baziAdvanced > summary::-webkit-details-marker,
+.hour-cheat > summary::-webkit-details-marker{display:none;}
+#baziAdvanced > summary::after,.hour-cheat > summary::after{
+  content:""; width:6px; height:6px; flex:none; margin-inline-start:auto;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+#baziAdvanced[open] > summary::after,.hour-cheat[open] > summary::after{
+  transform:translateY(2px) rotate(225deg);
+}
+#baziAdvanced[open],.hour-cheat[open]{padding:0 14px 10px;}
+#baziAdvanced[open] > summary,.hour-cheat[open] > summary{margin-inline:-14px;}
+.hour-cheat-grid{margin-top:8px;background:var(--bg);}
+.hour-cheat-grid .hour-pick{color:var(--text);font-weight:500;}
+html[data-theme="dark"] .pile-topic{
+  background:#352E33; color:var(--text); border-color:var(--control-line);
+}
+html[data-theme="dark"] .pile-topic.active{
+  background:var(--primary-bg); border-color:var(--primary-bg); color:#fff;
+}
+
+/* 移动 toast：关闭钮不再吃掉 44px 文本宽，提示保持两行内可读。 */
+@media (max-width:560px){
+  .toast-item{
+    max-width:min(360px,calc(100vw - 24px));
+    padding:8px 10px; gap:5px; font-size:13px;
+  }
+  .toast-item .toast-x{min-width:32px;min-height:32px;padding:2px;}
+  .toast-msg{line-height:1.45;}
+}
+/* 牌面内容从顶排布：关键词行数只影响下方文字，不再把插画整体往下挤。 */
+.tarot-card-front{justify-content:flex-start;}
+/* 未建档时表单里的「包好我的礼物」才是主 CTA；封面只作轻量引导。 */
+.home-gift:has(> .daily-ask:not([hidden])) .daily-cover:not(.open):not(.mini) .daily-cover-txt{
+  background:var(--card); color:var(--rose-deep);
+  border:1px solid var(--line);
+  border:1px solid color-mix(in srgb, var(--rose-deep) 42%, var(--line));
+  box-shadow:none;
+}

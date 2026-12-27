@@ -154,7 +154,7 @@ BUTTON_CASES = [
     ("taohua",         "taohua",  None,            "#thSubmit",      "#thResult"),
     # R3373：正缘画像——桃花出卡后点 💘 钮出气质卡。
     ("taohua.soulmate", "taohua", None,            "#shareSoulmate", "#smCard .sm-card"),
-    ("tarot",          "tarot",   None,            "#trSubmit",      "#trResult"),
+    ("tarot",          "tarot",   None,            "#trQ3",          "#trResult"),
     # R3178：解梦——词库面，填文本即出。
     ("dream",          "dream",   None,            "#dmSubmit",      "#dmResult"),
     ("hehun",          "hehun",   None,            "#hhSubmit",      "#hhResult"),
@@ -415,7 +415,7 @@ def main() -> int:
                  "hlResult", "qmResult",
                  # R2350k：自点牌扇——ui:tarot.pick 用例覆盖（fan 委托
                  # 也由用例里的 .tr-back 点选走到）
-                 "trPickBtn", "trPickGo", "trPickFan",
+                 "trPickGo", "trPickFan",
                  "tr_spread",
                  # R3249（UX-AUDIT 批）：内联用例覆盖——
                  # dailyMood:ui:daily_mood；trQ1/trQ3/trQPick:
@@ -691,6 +691,9 @@ def main() -> int:
                      "（仅新月/满月 action 日有 .daily-moon-go），"
                      "纯本地 open+scroll+recap 零请求；"
                      "与 mercBreathe 同型豁免",
+        # R20：高级牌阵提交默认收在折叠抽屉；doTarot 计算/渲染链路
+        # 已由 trQ1/trQ3/trQPick 真点覆盖，round20 专项钉住 DOM 归属。
+        "trSubmit": "高级牌阵抽屉内提交——doTarot 链路由快捷抽牌用例覆盖",
         # R3368：万圣夜限定抽牌钮——仅 10.29–11.1 窗口显示（其余
         # 日期 hidden 不可点）；抽牌链路与 trQ1 同构已覆盖。
         "trQH": "万圣夜限定钮——仅 10.29–11.1 窗口显示，冒烟时段外"
@@ -954,9 +957,9 @@ def main() -> int:
             if errors:
                 results[-1]["detail"] += " | " + "; ".join(errors[:3])
 
-            # R3243（用户实测·重构）：缎带态（2访+）未拆礼物且无档
-            # ——表单已是日卡下方独立副卡（不再嵌封套/缎带），判档
-            # 显隐 + 提交链路照通。
+            # R3243（用户实测·重构）+ R20：2访+ 未拆礼物但仍无档时，
+            # 用户还在 onboarding 漏斗——表单保持日卡下方独立副卡，
+            # 封面不降成 mini 缎带；判档显隐 + 提交链路照通。
             errors.clear()
             try:
                 page.evaluate(
@@ -997,14 +1000,14 @@ def main() -> int:
                         pass
                     _sub = bool(page.evaluate(
                         "localStorage.getItem('me')"))
-                ok = (st["mini"] and st["out"] and st["vis"] and _sub
+                ok = ((not st["mini"]) and st["out"] and st["vis"] and _sub
                       and not errors)
-                results.append({"name": "ui:daily_ask_mini", "ok": ok,
-                                "detail": ("缎带=%s 副卡=%s 离封面=%s 提交落档=%s"
-                                           % (st["mini"], st["vis"],
+                results.append({"name": "ui:daily_ask_repeat_funnel", "ok": ok,
+                                "detail": ("非缎带=%s 副卡=%s 离封面=%s 提交落档=%s"
+                                           % (not st["mini"], st["vis"],
                                               st["out"], _sub))})
             except Exception as exc:
-                results.append({"name": "ui:daily_ask_mini", "ok": False,
+                results.append({"name": "ui:daily_ask_repeat_funnel", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
             finally:
                 try:
@@ -1754,8 +1757,8 @@ def main() -> int:
             # R2350k：自点牌扇——开扇 22 背 → 点 3 张 → 成局 → 结果卡出字
             try:
                 goto_view('tarot')
-                page.wait_for_selector('#trPickBtn', timeout=12000)
-                page.click('#trPickBtn')
+                page.wait_for_selector('#trQPick', timeout=12000)
+                page.click('#trQPick')
                 page.wait_for_selector('#trPickFan .tr-back', timeout=8000)
                 _n_back = page.evaluate(
                     "document.querySelectorAll('#trPickFan .tr-back').length")
@@ -2223,8 +2226,11 @@ def main() -> int:
             if errors:
                 results[-1]["detail"] += " | " + "; ".join(errors[:3])
 
-            # 聊天抽屉真开合：recentToggle 打开 → recentClose 收起
+            # 聊天抽屉真开合：第二十轮起首页 FAB 隐藏，先到叶页再测
+            # recentToggle 打开 → recentClose 收起。
             try:
+                page.evaluate("() => showView('tarot')")
+                page.wait_for_timeout(250)
                 page.click('#recentToggle')
                 page.wait_for_timeout(400)
                 _open = page.evaluate(

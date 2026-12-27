@@ -115,6 +115,9 @@ def main() -> int:
                     failures.append("换图钮扩大后串抢主 CTA 命中")
 
             # 2) 横屏矮窗：FAB 命中域不被 transform 缩到 37px。
+            # 第二十轮起首页刻意不摆 FAB（已有场景/功能卡入口），先切叶页测。
+            page.evaluate("() => showView('tarot')")
+            page.wait_for_timeout(250)
             page.set_viewport_size({"width": 700, "height": 390})
             page.wait_for_timeout(300)
             fab = page.evaluate(

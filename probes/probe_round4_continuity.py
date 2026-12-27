@@ -44,6 +44,14 @@ def post_json(base: str, path: str, obj: dict) -> dict:
     return json.loads(urllib.request.urlopen(req, timeout=10).read())
 
 
+def open_chat(page) -> None:
+    """第二十轮后首页 FAB 隐藏；按当前视图点真实可见入口。"""
+    if page.locator("#recentToggle").is_visible():
+        page.click("#recentToggle")
+    else:
+        page.click(".func-chat")
+
+
 def main() -> int:
     try:
         from playwright.sync_api import sync_playwright
@@ -149,12 +157,12 @@ def main() -> int:
 
             # 未发送草稿：聊天先开栏再输入；静态/动态输入都覆盖。
             if not page.locator("#recentSidebar.open").count():
-                page.click("#recentToggle")
+                open_chat(page)
                 page.wait_for_timeout(400)
             page.fill("#chatInput", "这句还没发出去")
             # 侧栏开着时后台视图被盖住；真实用户也会先收起再写表单。
             if page.locator("#recentSidebar.open").count():
-                page.click("#recentToggle")
+                page.click("#recentClose")
                 page.wait_for_timeout(300)
             page.evaluate("() => showView('tarot')")
             page.fill("#tr_question", "这段感情怎么走")
@@ -205,7 +213,7 @@ def main() -> int:
 
             # 发送后草稿清除：DISABLE 态也一样，因为输入框在发送瞬间就清空。
             if not page.locator("#recentSidebar.open").count():
-                page.click("#recentToggle")
+                open_chat(page)
                 page.wait_for_timeout(400)
             page.fill("#chatInput", "发出去的一句")
             page.click("#chatSendBtn")
