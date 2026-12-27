@@ -4016,6 +4016,15 @@ def main() -> int:
                 # （对齐 CASE_BUDGET_S）。不删用例变绿。
                 page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
                 page.wait_for_timeout(1200)
+                # 前序账号/wipe 用例会合法清掉 xmaccount；reload 后登录墙
+                # 出现是产品行为，不是 AI 区块缺陷。沿用首轮 setup 口径，
+                # 先走游客入口收墙，再测登录后也能用的功能面。
+                try:
+                    if page.locator('#authWall').is_visible():
+                        page.click('#acctGuest')
+                        page.wait_for_timeout(400)
+                except Exception:
+                    pass
                 goto_view("bazi")
                 # R3415-CI：err422 用例故意打的 422 其 console.error
                 # 由网络栈异步投递，会飘进本用例窗口导致假 FAIL

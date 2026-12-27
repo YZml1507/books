@@ -5458,6 +5458,23 @@ def _run_inner() -> list[str]:
         '.dp-more .dq-line' in _csssrc2 and '#signPeekBtn{min-width:44px;' in _csssrc2, \
         "R26专属提醒：对比度/暗色接续/触控热区缺一"
     ok.append("frontend.round26_personal_hierarchy")
+    # R27：聊天首开先做「能不能开始聊」，再做记忆/工具。所有旧功能保留，
+    # 但必须归并进单一 details；长回复只在用户贴底时跟随。
+    assert 'id="chatJump"' in _idxsrc and 'aria-label="回到底部"' in _idxsrc and \
+        '_chatToolsBody' in _appsrc2 and '_chatToolInsert' in _appsrc2 and \
+        '小满记得「' in _appsrc2 and 'chat-memory-list' in _appsrc2 and \
+        "var _tools = n.querySelector('#chatTools')" in _appsrc2 and \
+        '_chatScrollBottom(false)' in _appsrc2 and \
+        "_chatScrollBottom(role === 'me')" in _appsrc2 and \
+        _appsrc2.count('#chatTools,.chat-empty') >= 2 and \
+        'flow.scrollTop = flow.scrollHeight;   /* 边打边跟滚 */' not in _appsrc2, \
+        "R27聊天：工具宿主/记忆摘要/持久移栽/智能滚动缺一"
+    assert '.chat-tools > summary' in _csssrc2 and '.chat-tools-body' in _csssrc2 and \
+        '.chat-memory-chip' in _csssrc2 and '.side-chat > .chat-tools' in _csssrc2 and \
+        '.chat-tools-label' in _csssrc2 and '.chat-jump' in _csssrc2 and \
+        '.side-chat{position:relative;}' in _csssrc2, \
+        "R27聊天：工具详情/记忆胶囊/持久位/回底钮样式缺一"
+    ok.append("frontend.round27_chat_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

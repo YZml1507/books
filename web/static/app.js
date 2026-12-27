@@ -1863,6 +1863,85 @@ function insertAiPolish(containerId, text, taskId) {
   return true;
 }
 
+/* R27（第二十七轮）：聊天滚动不抢用户。贴底时新片段照常跟随；
+ * 用户翻上去读旧消息时，流式/逐字输出不再把她拽回底部，只亮
+ * 「回到底部」。用户自己发消息与打开侧栏仍强制到底。 */
+var _CHAT_SCROLL_STICKY = true;
+function _chatFlowGap(flow) {
+  if (!flow) return 0;
+  return flow.scrollHeight - flow.scrollTop - flow.clientHeight;
+}
+function _chatFlowNearBottom(flow) {
+  return _chatFlowGap(flow) < 96;
+}
+function _chatJumpPosition(btn) {
+  var sc = document.querySelector('.side-chat');
+  var row = sc && sc.querySelector('.chat-input-row');
+  if (!sc || !row || !btn) return;
+  var sr = sc.getBoundingClientRect();
+  var rr = row.getBoundingClientRect();
+  var anchorTop = rr.top;
+  /* R27：回底钮浮在对话流尾部，不压上下文行/追问条/工具详情。 */
+  ['chatContextLine', 'chatFollowupBar', 'chatTools'].forEach(function (id) {
+    var n = el(id);
+    if (!n || !sc.contains(n)) return;
+    var r = n.getBoundingClientRect();
+    if (r.height > 0 && r.bottom <= rr.top + 2) {
+      anchorTop = Math.min(anchorTop, r.top);
+    }
+  });
+  var bottom = Math.max(8, sr.bottom - anchorTop + 8);
+  btn.style.bottom = bottom + 'px';
+}
+function _chatJumpUpdate() {
+  var flow = el('chatFlow');
+  var btn = el('chatJump');
+  if (!flow || !btn) return;
+  var show = _chatFlowGap(flow) > 120;
+  btn.hidden = !show;
+  if (show) _chatJumpPosition(btn);
+}
+function _chatScrollBind() {
+  var flow = el('chatFlow');
+  var btn = el('chatJump');
+  if (btn && !btn.dataset.bound) {
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function () {
+      /* 只恢复阅读位置，不替他拉起键盘；想输入时输入框仍就在下面。 */
+      _chatScrollBottom(true);
+    });
+  }
+  if (!flow || flow.dataset.scrollBind) return;
+  flow.dataset.scrollBind = '1';
+  flow.addEventListener('scroll', function () {
+    _CHAT_SCROLL_STICKY = _chatFlowNearBottom(flow);
+    _chatJumpUpdate();
+  }, { passive: true });
+  window.addEventListener('resize', _chatJumpUpdate);
+  if (!window.__chatJumpToggleBound) {
+    window.__chatJumpToggleBound = '1';
+    /* toggle 不冒泡；capture 监听工具详情开合，展开高度变化立即重锚回底钮。 */
+    document.addEventListener('toggle', function (ev) {
+      if (ev.target && ev.target.id === 'chatTools') {
+        setTimeout(_chatJumpUpdate, 0);
+      }
+    }, true);
+  }
+}
+function _chatScrollBottom(force) {
+  var flow = el('chatFlow');
+  if (!flow) return;
+  _chatScrollBind();
+  if (force || _CHAT_SCROLL_STICKY) {
+    flow.scrollTop = flow.scrollHeight;
+    _CHAT_SCROLL_STICKY = true;
+    var btn = el('chatJump');
+    if (btn) btn.hidden = true;
+  } else {
+    _chatJumpUpdate();
+  }
+}
+
 /* R3241（用户实测「一次性给全像卡住」）：AI 文本逐字 reveal——
  * HTTP 是一次性回包，打字机是放映层：逐字上屏 + 闪烁光标，
  * 用户在等待也有盼头。打完才上富文本终态（防 ** 标记裸奔）。
@@ -1896,7 +1975,7 @@ function typewriteInto(node, text, onDone) {
     i++;
     node.textContent = full.slice(0, i);
     if (flow && node.closest('#chatFlow')) {
-      flow.scrollTop = flow.scrollHeight;   /* 边打边跟滚 */
+      _chatScrollBottom(false);   /* R27：贴底才跟滚 */
     }
     if (i < full.length) { setTimeout(tick, step); return; }
     finish();
@@ -1941,7 +2020,7 @@ function _chatStreamInto(ty, full) {
   _sp.textContent = _tail;
   ty.appendChild(_sp);
   var _flow = el('chatFlow');
-  if (_flow && ty.closest('#chatFlow')) _flow.scrollTop = _flow.scrollHeight;
+  if (_flow && ty.closest('#chatFlow')) _chatScrollBottom(false);
 }
 
 function _aiPolishNote(containerId, text) {
@@ -2235,7 +2314,7 @@ function _chatTsRestore() {
    * 其实失忆」的唯一前置补救（boot/fresh 检测等回复完成才知道，太晚）。 */
   if (_ts0.length > 1) _CHAT_NEED_RECAP = true;
   var _flow = el('chatFlow');
-  if (_flow && _last) _flow.scrollTop = _flow.scrollHeight;
+  if (_flow && _last) _chatScrollBottom(true);
   /* R3118（specs/011 P3）：跨天续聊钩子——恢复出的 transcript
    * 里最后一条「她说的」存进一次性 resume 槽；下个新会话首次
    * 发送时 _chatFacts 把它注成「上次你们聊到」事实，小满手里
@@ -2953,6 +3032,12 @@ function _chatEmptyRebuild() {
     '</div>';
   flow.parentNode.insertBefore(d, flow);
   try { _chatChipsPersonalize(); } catch (e) {}
+  /* R27：新话题是新一轮首开；上一段聊天里展开过的工具详情不带着
+   * 撑开空态，否则 chips 又会被挤出小屏。 */
+  try {
+    var _rtools = el('chatTools');
+    if (_rtools) _rtools.open = false;
+  } catch (eRC) {}
 }
 
 /* R3207：时辰对照表——知道「子时/亥时」不知道是几点的用户此前
@@ -3288,6 +3373,9 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
             if (st.closed) _chatClosedHint(ty);
           });
         }
+        /* R27：富文本终态高度可能不同于打字/流式临时文本；贴底时
+         * 最后再对齐一次，离底用户仍不被抢滚动。 */
+        _chatScrollBottom(false);
         _chatPendingClear(tid);
         _chatTsSave('ai', st.text, action);   /* R3201：action 随泡入档 */
         return;
@@ -3826,7 +3914,7 @@ function chatOpen() {
    * 不随开栏自动清。 */
   sb.style.bottom = '';
   if (flow) setTimeout(function () {
-    flow.scrollTop = flow.scrollHeight;
+    _chatScrollBottom(true);
     var inp = el('chatInput');
     /* R3204：平板/触屏不自动 focus——820px 宽平板过 767 闸，
      * 开栏即弹键盘把刚拉开的侧栏又顶上去（用户实测痛点）。
@@ -3960,11 +4048,19 @@ function chatBubble(role, text, opts) {
     var _sc = document.querySelector('.side-chat');
     var _ir = _sc && _sc.querySelector('.chat-input-row');
     if (_sc && _ir) {
-      ['.chat-journal', '.chat-facts', '.chat-empty-bandaid']
-        .forEach(function (sel) {
-          var _tn = n.querySelector(sel);
-          if (_tn) _sc.insertBefore(_tn, _ir);
-        });
+      var _tools = n.querySelector('#chatTools');
+      if (_tools) {
+        _sc.insertBefore(_tools, _ir);
+      } else {
+        /* 兼容旧运行时 DOM：若工具还没归并，先收进/创建统一 details。 */
+        ['.chat-journal', '.chat-facts', '.chat-empty-bandaid']
+          .forEach(function (sel) {
+            var _tn = n.querySelector(sel);
+            if (_tn) _chatToolInsert(null, _tn);
+          });
+        var _made = el('chatTools');
+        if (_made && _made.parentNode !== _sc) _sc.insertBefore(_made, _ir);
+      }
     }
     n.remove();
   });
@@ -3988,7 +4084,7 @@ function chatBubble(role, text, opts) {
   /* R2522（审-P2-1）：scrollTop=scrollHeight 是「写后读」强排——恢复
    * transcript 时泡循环里每条触发一次同步回流（50 条=50 次）。noscroll
    * 让批量路径跳过，循环结束统一滚一次。 */
-  if (!opts || !opts.noscroll) flow.scrollTop = flow.scrollHeight;
+  if (!opts || !opts.noscroll) _chatScrollBottom(role === 'me');
   return div;   /* 轮询写回用节点引用，不赌 lastChild */
 }
 /* R233r（R49-P0）：危机词前端镜像——后端 _CRISIS_PAT 只在任务真起
@@ -27483,6 +27579,62 @@ function _dailyAcctText() {
     });
   })();
 
+/* R27（第二十七轮）：聊天首开渐进披露。空态不再让记忆/工具/运营
+ * 行与开聊 chips 抢第一层——统一收进一个 details；会话型便签与
+ * 未闭合事件仍留在 chips 前。所有原节点/事件保留，只是换宿主。 */
+function _chatToolsSummary() {
+  var tools = el('chatTools');
+  if (!tools) return;
+  var sum = tools.querySelector('summary');
+  if (!sum) return;
+  var label = '小满的小工具与记事';
+  try {
+    var mems = _chatTopicsArr().slice(-3).reverse();
+    if (mems.length && mems[0] && mems[0].t) {
+      label = '小满记得「' + _gSlice(mems[0].t, 8) + '」·还有小工具';
+    } else {
+      var me0 = _meGet('me');
+      if (me0 && me0.y) label = '小满记得你的生日·还有小工具';
+    }
+  } catch (e) {}
+  sum.textContent = '';
+  var span = document.createElement('span');
+  span.className = 'chat-tools-label';
+  span.textContent = label;
+  sum.appendChild(span);
+  sum.setAttribute('aria-label', label);
+  sum.title = label;
+}
+function _chatToolsBody(box) {
+  var tools = el('chatTools');
+  if (!tools) {
+    tools = document.createElement('details');
+    tools.className = 'chat-tools';
+    tools.id = 'chatTools';
+    tools.innerHTML = '<summary>小满记得与小工具</summary>' +
+      '<div class="chat-tools-body"></div>';
+  }
+  if (box) {
+    if (!box.contains(tools)) {
+      var chips = box.querySelector('.chat-empty-chips');
+      if (chips && chips.parentNode === box) {
+        box.insertBefore(tools, chips.nextSibling);
+      } else { box.appendChild(tools); }
+    }
+  } else {
+    var sc = document.querySelector('.side-chat');
+    var ir = sc && sc.querySelector('.chat-input-row');
+    if (sc && ir && !sc.contains(tools)) sc.insertBefore(tools, ir);
+  }
+  _chatToolsSummary();
+  return tools.querySelector('.chat-tools-body');
+}
+function _chatToolInsert(box, node) {
+  if (!node) return;
+  var body = _chatToolsBody(box);
+  if (body && node.parentNode !== body) body.appendChild(node);
+}
+
 /* R231g（R39-P2-3）：聊天空态个性化——存过档案的用户，chips 换成
  * 跟自己相关的入口（本命盘/合不合/接着上次问）。 */
 function _chatChipsPersonalize() {
@@ -27530,17 +27682,16 @@ function _chatChipsPersonalize() {
         _memEl = document.createElement('p');
         _memEl.className = 'chat-empty-memory';
         var _cbox4 = box.querySelector('.chat-empty-chips');
-        if (_cbox4 && _cbox4.parentNode) {
-          _cbox4.parentNode.insertBefore(_memEl, _cbox4);
-        } else { box.appendChild(_memEl); }
+        _chatToolInsert(box, _memEl);
       }
-      _memEl.innerHTML = '📌 小满记得你提过：' +
+      _memEl.innerHTML = '<span class="chat-memory-label">📌 小满记得你提过</span>' +
+        '<span class="chat-memory-list">' +
         _mems.map(function (x) {
-          return '<button type="button" class="chat-empty-chip" ' +
-            'data-topic="' + esc(x.t) + '">' + esc(x.t) +
-            '（' + x.d.slice(5).replace('-', '月') +
-            '日）</button>';
-        }).join('、');
+          return '<button type="button" class="chat-empty-chip chat-memory-chip" ' +
+            'data-topic="' + esc(x.t) + '" aria-label="接着聊' + esc(x.t) + '">' +
+            '<b>' + esc(x.t) + '</b><i>' + x.d.slice(5).replace('-', '月') +
+            '日</i></button>';
+        }).join('') + '</span>';
       _memEl.querySelectorAll('.chat-empty-chip').forEach(function (b) {
         b.addEventListener('click', function () {
           var _inp = el('chatInput');
@@ -27560,9 +27711,7 @@ function _chatChipsPersonalize() {
         _wvEl = document.createElement('p');
         _wvEl.className = 'chat-empty-week';
         var _cbox5 = box.querySelector('.chat-empty-chips');
-        if (_cbox5 && _cbox5.parentNode) {
-          _cbox5.parentNode.insertBefore(_wvEl, _cbox5);
-        } else { box.appendChild(_wvEl); }
+        _chatToolInsert(box, _wvEl);
       }
       /* R3314（R3309-P2）：usage:d:* 按天去重计数，「次」虚——
        * 改成与数据口径一致的「天」。 */
@@ -27587,9 +27736,7 @@ function _chatChipsPersonalize() {
           _ckEl = document.createElement('p');
           _ckEl.className = 'chat-empty-checkin';
           var _cbox5 = box.querySelector('.chat-empty-chips');
-          if (_cbox5 && _cbox5.parentNode) {
-            _cbox5.parentNode.insertBefore(_ckEl, _cbox5);
-          } else { box.appendChild(_ckEl); }
+          _chatToolInsert(box, _ckEl);
         }
         var _ckTxt = _diff === 1 ? '🌾 昨天没见你，小满今天也在'
                     : _diff === 2 ? '🌾 两天没见你，小满这盏灯还亮着'
@@ -27616,9 +27763,7 @@ function _chatChipsPersonalize() {
         _msEl = document.createElement('p');
         _msEl.className = 'chat-empty-suggest';
         var _cbox6 = box.querySelector('.chat-empty-chips');
-        if (_cbox6 && _cbox6.parentNode) {
-          _cbox6.parentNode.insertBefore(_msEl, _cbox6);
-        } else { box.appendChild(_msEl); }
+        _chatToolInsert(box, _msEl);
       }
       _msEl.textContent = _msTxt;
     } else if (_msEl) { _msEl.remove(); }
@@ -27633,9 +27778,7 @@ function _chatChipsPersonalize() {
       _fb.className = 'chat-facts';
     }
     var _cbox6 = box.querySelector('.chat-empty-chips');
-    if (_cbox6 && _cbox6.parentNode) {
-      _cbox6.parentNode.insertBefore(_fb, _cbox6);
-    } else { box.appendChild(_fb); }
+    _chatToolInsert(box, _fb);
     var _me2 = null;
     try { _me2 = _meGet('me'); } catch (eM) {}
     var _bd = (_me2 && _me2.y)
@@ -27699,9 +27842,7 @@ function _chatChipsPersonalize() {
       _jb.className = 'chat-journal';
     }
     var _cbox7 = box.querySelector('.chat-empty-chips');
-    if (_cbox7 && _cbox7.parentNode) {
-      _cbox7.parentNode.insertBefore(_jb, _cbox7);
-    } else { box.appendChild(_jb); }
+    _chatToolInsert(box, _jb);
     var _jval = '';
     try { _jval = localStorage.getItem('journal:' + todayIso()) || ''; } catch (eJ) {}
     /* R3336（审-中）：小确幸只进不出——30 个键零回看。加「收过的小事」
@@ -27801,7 +27942,16 @@ function _chatChipsPersonalize() {
   /* R3259（UX-STRATEGY-NEXT N1）：小满在店状态行——她有她自己的日子，
    * 不是等你点开才活的按钮。确定性按时段切文案。 */
   var _shop = box.querySelector('.chat-empty-shop');
-  if (_shop) _shop.textContent = _xmShopLine();
+  if (_shop) {
+    /* R27：店况行随工具详情持久化后，新话题 rebuild 又会带一份静态
+     * #chatShopLine；保留新空态这份，清掉旧宿主里的同 id 残留。 */
+    document.querySelectorAll('.chat-empty-shop').forEach(function (n) {
+      if (n !== _shop) n.remove();
+    });
+    _shop.textContent = _xmShopLine();
+    /* R27：铺子状态是氛围/运营信息，不该与开聊 chips 抢第一层。 */
+    _chatToolInsert(box, _shop);
+  }
   /* R3262（R18）：久归便签——你攒的色点小满替你收着。
    * 只在大于 3 天没来时挂一行，不打扰日常。 */
   try {
@@ -27815,9 +27965,7 @@ function _chatChipsPersonalize() {
         _mjNote = document.createElement('p');
         _mjNote.className = 'chat-empty-moodjar';
         var _cbox3 = box.querySelector('.chat-empty-chips');
-        if (_cbox3 && _cbox3.parentNode) {
-          _cbox3.parentNode.insertBefore(_mjNote, _cbox3);
-        } else { box.appendChild(_mjNote); }
+        _chatToolInsert(box, _mjNote);
       }
       _mjNote.textContent = '你攒的 ' + _mjTotal +
         ' 个色点都在罐子里，小满替你收着';
@@ -27856,12 +28004,10 @@ function _chatChipsPersonalize() {
     }
     /* R3336：归位——节点可能在工具位也可能在空态，幂等插回 chips 后。 */
     var _cbox3 = box.querySelector('.chat-empty-chips');
-    if (_cbox3 && _cbox3.parentNode) {
-      _cbox3.parentNode.insertBefore(_band, _cbox3.nextSibling);
-    } else { box.appendChild(_band); }
+    _chatToolInsert(box, _band);
     _band.textContent = (_hh2 >= 23 || _hh2 < 5)
       ? '🌙 带张创可贴走' : '🩹 带张创可贴走';
-  } else if (_band && _band.parentNode === box) { _band.remove(); }
+  } else if (_band) { _band.remove(); }
   /* R3260（UX-PLAN-R6）：小满便签——久未归（≥3 天没来）时，
    * 空态最上方多一张她留的字条。AI 陪伴产品的共识：主动关怀
    * 的正确形态是「写进会话的消息」而不是推送——这张便签只在她
@@ -28009,9 +28155,7 @@ function _chatChipsPersonalize() {
         _memo = document.createElement('p');
         _memo.className = 'chat-empty-memo';
         var _cbox = box.querySelector('.chat-empty-chips');
-        if (_cbox && _cbox.parentNode) {
-          _cbox.parentNode.insertBefore(_memo, _cbox.nextSibling);
-        } else { box.appendChild(_memo); }
+        _chatToolInsert(box, _memo);
       }
       var _mm = _bestD.slice(5).replace('-', '月') + '日';
       /* 事由×今日签面：顺日鼓励再聊，缓日先递杯热的——都实话实说。 */
@@ -28068,6 +28212,14 @@ function _chatChipsPersonalize() {
       window.__chatPendingEvt = _pick;
     } else if (_fol) { _fol.remove(); window.__chatPendingEvt = null; }
   } catch (eFL) {}
+  /* R27：可点的事后跟进与被动久归便签常常复述同一条话题。
+   * 首开只能有一条会话型抢占位；有跟进时便签让位，chips 不被挤下去。 */
+  try {
+    if (box.querySelector('.chat-empty-follow')) {
+      var _noteDup = box.querySelector('.chat-empty-note');
+      if (_noteDup) _noteDup.remove();
+    }
+  } catch (eND) {}
   /* R3260（UX-PLAN-R6 R10）：档案回访——命盘类结果 ≥14 天没再
    * 看时提醒一句（电子玄学复购调研：报告要「后续连接」，免费版
    * 对应「定期轻更新」的回访理由）。只挑档案感强的品类，
@@ -28089,7 +28241,7 @@ function _chatChipsPersonalize() {
       if (!_arch) {
         _arch = document.createElement('p');
         _arch.className = 'chat-empty-arch';
-        box.appendChild(_arch);
+        _chatToolInsert(box, _arch);
       }
       _arch.textContent = '📋 你的' + _ARCH[_ak] + '上次看是 ' +
         _ad.slice(5).replace('-', '月') + '日（' + _adays +
@@ -28112,13 +28264,12 @@ function _chatChipsPersonalize() {
         _mline = document.createElement('p');
         _mline.className = 'chat-empty-memline chat-memline';
         var _cbox9 = box.querySelector('.chat-empty-chips');
-        if (_cbox9 && _cbox9.parentNode) {
-          _cbox9.parentNode.insertBefore(_mline, _cbox9);
-        } else { box.appendChild(_mline); }
+        _chatToolInsert(box, _mline);
       }
       _mline.textContent = '🧠 ' + _mTxt;
     } else if (_mline) { _mline.remove(); }
   } catch (eMLR) {}
+  try { _chatToolsSummary(); } catch (eTS) {}
 }
 /* R231g（R39-P1-4）：装到桌面提示——beforeinstallprompt 只在可装
  * 环境才触发（iOS Safari 不发此事件，天然不出现）。7 天内关过不再烦。 */
@@ -32321,6 +32472,13 @@ function baziPersonaCard(j) {
         try {
           var _cf = document.getElementById('chatFlow');
           if (_cf) _cf.innerHTML = '';
+          /* R27：工具详情在聊过天后会持久挂在输入区上方；wipe 只清
+           * chatFlow 会让生日/记忆事实继续残留在 DOM。连宿主一起清，
+           * 再重建无档案通用空态。 */
+          document.querySelectorAll('#chatTools,.chat-empty').forEach(function (_cn) {
+            _cn.remove();
+          });
+          _chatEmptyRebuild();
         } catch (eCF) {}
         try { LAST_RESULT = {}; } catch (e2b) {}
         try { if (typeof CHAT_LAST_FACTS !== 'undefined') CHAT_LAST_FACTS = []; } catch (e2c) {}
@@ -32460,9 +32618,10 @@ function baziPersonaCard(j) {
         try {
           var _cf = document.getElementById('chatFlow');
           if (_cf) _cf.innerHTML = '';
-          /* chatEmpty 本身也会按上一任档案/记忆做个性化；只清气泡
-           * 会把“她记得…”留在欢迎层。整层重建为通用空态。 */
-          document.querySelectorAll('.chat-empty').forEach(function (_ce) {
+          /* chatEmpty 本身也会按上一任档案/记忆做个性化；R27 后工具
+           * 详情还可能持久挂在输入区上方。只清气泡会把“她记得…”留在
+           * 欢迎层/工具宿主。整层重建为通用空态。 */
+          document.querySelectorAll('#chatTools,.chat-empty').forEach(function (_ce) {
             _ce.remove();
           });
           _chatEmptyRebuild();

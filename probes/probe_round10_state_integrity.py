@@ -141,6 +141,14 @@ def main() -> int:
                   document.getElementById('chatFlow').innerHTML = '<div>私密聊天内容</div>';
                   const _ce0 = document.querySelector('.chat-empty');
                   if (_ce0) _ce0.innerHTML = '<div>私密聊天偏好</div>';
+                  const _sc0 = document.querySelector('.side-chat');
+                  const _ir0 = _sc0 && _sc0.querySelector('.chat-input-row');
+                  if (_sc0 && _ir0 && !document.querySelector('#chatTools')) {
+                    const _t0 = document.createElement('details');
+                    _t0.id = 'chatTools';
+                    _t0.innerHTML = '<summary>小满记得</summary><div>私密工具记忆</div>';
+                    _sc0.insertBefore(_t0, _ir0);
+                  }
                   document.getElementById('result').innerHTML = '<div>私密八字内容</div>';
                   document.getElementById('dmResult').innerHTML = '<div>私密梦境内容</div>';
                   document.getElementById('question').value = '私密切问句';
@@ -158,6 +166,7 @@ def main() -> int:
                   histLock: localStorage.getItem('histLock'),
                   chatHtml: document.getElementById('chatFlow').innerHTML,
                   emptyHtml: (document.querySelector('.chat-empty') || {}).innerHTML || '',
+                  sideHtml: (document.querySelector('.side-chat') || {}).textContent || '',
                   result: document.getElementById('result').innerText,
                   dm: document.getElementById('dmResult').innerText,
                   q: document.getElementById('question').value,
@@ -172,8 +181,8 @@ def main() -> int:
                     failures.append("换号未推进 _OWNER_EPOCH，旧请求晚到仍可复活数据")
                 if sweep["histLock"] is not None:
                     failures.append("换号后 histLock legacy PIN 仍残留")
-                for bad in ("私密聊天内容", "私密聊天偏好", "私密八字内容", "私密梦境内容"):
-                    if bad in (sweep["chatHtml"] + sweep["emptyHtml"] + sweep["result"] + sweep["dm"]):
+                for bad in ("私密聊天内容", "私密聊天偏好", "私密工具记忆", "私密八字内容", "私密梦境内容"):
+                    if bad in (sweep["chatHtml"] + sweep["emptyHtml"] + sweep["sideHtml"] + sweep["result"] + sweep["dm"]):
                         failures.append(f"换号后 DOM 仍暴露：{bad}")
                 if sweep["q"] or sweep["dmt"]:
                     failures.append("换号后私密表单原句仍残留")

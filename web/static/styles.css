@@ -2477,15 +2477,16 @@ details.warm-pro-fold > summary{
   line-height:1.6; }   /* R3259 N4：小满记忆回访行 */
 /* R3260（UX-PLAN-R6）：小满便签——久未归时空态顶上的字条。
  * 形态学「消息」而非字幕：米色纸条卡+署名行，打开才见、不推送。 */
-.chat-empty-note{ margin:0 0 10px; padding:10px 14px 9px; max-width:280px;
+.chat-empty-note{ margin:0 0 6px; padding:8px 12px 7px; max-width:280px;
   background:linear-gradient(160deg,#FFF8E7,#FBF1DC);
   border:1px solid #E8D9BC; border-radius:4px 4px 14px 4px;
   box-shadow:0 2px 8px rgba(122,92,46,.08);
   transform:rotate(-.8deg); text-align:left; }
 .chat-empty-note-who{ display:block; font-size:10.5px; color:var(--muted);
   letter-spacing:.5px; margin-bottom:3px; }
-.chat-empty-note-txt{ display:block; font-size:12.5px; line-height:1.7;
-  color:var(--primary-ink); }
+.chat-empty-note-txt{ display:-webkit-box; font-size:12.5px; line-height:1.55;
+  color:var(--primary-ink); -webkit-line-clamp:2; -webkit-box-orient:vertical;
+  overflow:hidden; }
 /* R3260 R7：未闭合事件跟进行——可点，点了预填输入框 */
 .chat-empty-follow{ margin:0 0 10px; padding:8px 14px; font-size:12.5px;
   border:1px dashed var(--border); border-radius:999px;
@@ -6575,3 +6576,69 @@ html[data-theme="dark"] .daily-recall-btn{background:var(--card);color:#EDE1CF;}
 /* 「轻触抄走」不是正文一部分：小标签化，避免混进诗句阅读流。 */
 .dp-more .dq-line::after{background:var(--card);border:1px solid var(--border);
   border-radius:999px;padding:1px 6px;}
+
+/* ── R27（第二十七轮）：聊天首开工具详情与滚动控制 ── */
+.chat-tools{width:100%;max-width:280px;margin:2px auto 0;box-sizing:border-box;
+  border:1px solid var(--border);border-radius:12px;background:rgba(255,253,250,.72);}
+.chat-tools > summary{box-sizing:border-box;min-height:var(--tap);display:flex;
+  align-items:center;justify-content:center;padding:5px 12px;border-radius:12px;
+  color:var(--primary-ink);font-size:12.5px;font-weight:650;line-height:1.35;
+  cursor:pointer;list-style:none;text-align:center;}
+.chat-tools > summary::-webkit-details-marker{display:none;}
+.chat-tools-label{min-width:0;max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;}
+.chat-tools > summary:focus-visible{outline:3px solid var(--primary-ink);
+  outline-offset:2px;}
+.chat-tools[open] > summary{border-bottom:1px dashed var(--border);
+  border-radius:12px 12px 0 0;}
+.chat-tools-body{display:flex;flex-direction:column;gap:6px;padding:8px;
+  text-align:left;}
+.chat-tools-body > *{margin:0 !important;max-width:100% !important;}
+.chat-tools-body .chat-facts,.chat-tools-body .chat-journal{width:100%;
+  box-sizing:border-box;background:rgba(255,255,255,.48);}
+.chat-tools-body .chat-facts summary,
+.chat-tools-body .chat-journal summary{min-height:var(--tap);display:flex;
+  align-items:center;}
+.chat-tools-body .chat-empty-week,.chat-tools-body .chat-empty-checkin,
+.chat-tools-body .chat-empty-suggest,.chat-tools-body .chat-empty-moodjar,
+.chat-tools-body .chat-empty-memo,.chat-tools-body .chat-empty-arch,
+.chat-tools-body .chat-empty-memline{line-height:1.55;}
+/* 记忆事由在工具详情里变成横滑小胶囊：不再一段文字内折成 132px 高墙。 */
+.chat-empty-memory{display:flex;align-items:center;gap:6px;text-align:left;
+  max-width:100%;overflow:hidden;}
+.chat-memory-label{flex:none;font-size:11px;color:var(--muted);}
+.chat-memory-list{display:flex;align-items:center;gap:5px;min-width:0;
+  overflow-x:auto;scrollbar-width:none;padding:2px 0;}
+.chat-memory-list::-webkit-scrollbar{display:none;}
+.chat-memory-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+  min-height:var(--tap);box-sizing:border-box;padding:4px 9px;
+  border:1px solid var(--border) !important;border-radius:999px;
+  background:var(--card) !important;color:var(--primary-ink) !important;}
+.chat-memory-chip b{max-width:86px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;font-size:11px;font-weight:650;}
+.chat-memory-chip i{font-style:normal;font-size:10px;color:var(--muted);}
+.chat-memory-chip:focus-visible{outline:3px solid var(--primary-ink);
+  outline-offset:2px;}
+/* 聊过天后持久工具位只保留一个 details；它本身仍在输入行上方。 */
+.side-chat > .chat-tools{flex:none;margin:4px 0 0;max-width:none;}
+/* 用户翻上去读旧消息时的轻量回底钮；定位在输入区上方，不占文档流。 */
+.side-chat{position:relative;}
+.chat-jump{position:absolute;left:50%;transform:translateX(-50%);z-index:6;
+  min-height:var(--tap);box-sizing:border-box;padding:5px 14px;border-radius:999px;
+  border:1px solid var(--border);background:rgba(255,253,250,.96);
+  color:var(--primary-ink);font-family:var(--font-sans);font-size:12px;
+  font-weight:650;cursor:pointer;box-shadow:0 4px 14px rgba(90,60,30,.14);}
+.chat-jump:hover{background:var(--card);transform:translateX(-50%);box-shadow:0 4px 14px rgba(90,60,30,.14);}
+.chat-jump:focus-visible{outline:3px solid var(--primary-ink);outline-offset:2px;}
+.chat-jump[hidden]{display:none;}
+html[data-theme="dark"] .chat-tools{background:rgba(255,255,255,.035);}
+html[data-theme="dark"] .chat-tools-body .chat-facts,
+html[data-theme="dark"] .chat-tools-body .chat-journal{background:rgba(255,255,255,.035);}
+html[data-theme="dark"] .chat-jump{background:#352E33;color:#EDE1CF;border-color:#4E4348;}
+
+/* R27 补刀：开聊后的工具详情可展开，但绝不能把输入框顶出屏；
+ * 超出部分在详情内部滚动。便签在首开只承担情感接续，两行封顶。 */
+.side-chat > .chat-tools[open]{display:flex;flex-direction:column;
+  max-height:min(320px,42vh);}
+.side-chat > .chat-tools[open] > summary{flex:none;}
+.side-chat > .chat-tools[open] .chat-tools-body{min-height:0;overflow-y:auto;}
