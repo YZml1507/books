@@ -6,7 +6,7 @@
   3. 重大决定保留解读但去掉推动句，并带前端降温 banner 数据。
   4. 聊天 canned 转介覆盖医疗与侵害，不吃限流/模型状态。
   5. 塔罗方向值静态同源：重牌镜像补齐、hook/deep/cross_ref 不再各用一套阈值。
-  6. 出生地可见说明与 1988 夏令时正确日期。
+  6. 出生地校正/未识别可见说明与 1988 夏令时正确日期。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
 """
@@ -153,8 +153,8 @@ def main() -> int:
                 failures.append(f"前端同源锚缺失：{needle}")
         if "多数正位，是往前走的信号" not in services_src or "_ratio > 0.6" not in services_src:
             failures.append("星座联动未使用 0.6/0.4 方向阈值")
-        if "目前只随盘记录展示，不参与排盘或真太阳时校正" not in idx:
-            failures.append("出生地记录-only 可见说明缺失")
+        if "选中候选地名后默认按真太阳时校正；未识别只随盘记录" not in idx:
+            failures.append("出生地校正/未识别可见说明缺失")
         print("静态同源锚: ok")
     except Exception as exc:
         failures.append(f"静态锚检查异常：{exc}")

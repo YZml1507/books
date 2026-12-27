@@ -95,6 +95,16 @@ def _check_ymdh(tag: str, year: int, month: int, day: int, hour: int) -> None:
         raise ValidationError(f"{tag}时辰需在 0-23，收到 {hour}")
 
 
+class BirthPlace(BaseModel):
+    """结构化出生地（R16）：只有解析到经度的地点才允许参与校正。"""
+    label: str = Field(..., max_length=100, description="规范地名，如 四川 成都")
+    lon: float = Field(..., description="经度，东经为正")
+    tz_offset_min: int = Field(480, description="标准时区相对 UTC 的分钟偏移")
+    precision: str = Field("county-or-city", max_length=24)
+    province: str | None = Field(None, max_length=32)
+    mainland_cn: bool = True
+
+
 class BaziRequest(BaseModel):
     year: int = Field(..., description="公历年份（calendar_type=solar 时直接使用）")
     month: int = Field(..., description="月 1-12")
@@ -125,7 +135,11 @@ class BaziRequest(BaseModel):
     # R229n（R6-#8）：location 加界——此前无 max_length，任意长串会被
     # 原样 echo 进响应与 LLM facts 链（与 question 200 字同纪律）。
     location: str | None = Field(None, max_length=100,
-                               description="问事地点（可选，仅提示用）")
+                               description="出生地展示文本（可选）")
+    # R16：真太阳时必须走结构化出生地；自由文本 location 只展示，绝不静默猜坐标。
+    birth_place: BirthPlace | None = None
+    solar_time_mode: str = "none"       # none | true_solar | mean_solar
+    dst_adjust: bool = False            # 用户确认填的是夏令时钟面时先回拨 1 小时
 
     def validate_ranges(self) -> None:
         """值域校验：非法输入抛 ValidationError（路由层转 400 中文报错）。
@@ -141,6 +155,17 @@ class BaziRequest(BaseModel):
         # R2506（审-F2）：location 同样回显进 calc_out/台账 req_json，
         # 控制字/双向符此前不过 strip_zw。
         self.location = strip_zw(self.location)
+        if self.birth_place:
+            self.birth_place.label = strip_zw(self.birth_place.label) or ""
+            self.birth_place.province = strip_zw(self.birth_place.province)
+            if not self.birth_place.label:
+                raise ValidationError("出生地名称不能为空")
+            if not (-180 <= self.birth_place.lon <= 180):
+                raise ValidationError("出生地经度需在 -180 到 180 之间")
+            if not (-840 <= self.birth_place.tz_offset_min <= 840):
+                raise ValidationError("出生地 UTC 偏移需在 -14 到 +14 小时之间")
+        if self.solar_time_mode not in ("none", "true_solar", "mean_solar"):
+            raise ValidationError("真太阳时模式需为 none、true_solar 或 mean_solar")
         if self.calendar_type == "lunar":
             if not (self.lunar_year and self.lunar_month and self.lunar_day):
                 raise ValidationError("农历输入需提供农历年月日")

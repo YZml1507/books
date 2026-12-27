@@ -719,11 +719,11 @@ try {
           <div class="field"><label for="question">想问什么？（可选）</label>
             <input id="question" type="text" maxlength="200" placeholder="例如：最近感情怎么样？"></div>
           <!-- R4939（外部评测）：出生地留在主表单——排盘记录里它就是出生地，
-               藏抽屉里没人填。目前仅随盘记录展示，不参与真太阳时校正
-               （后端没这功能，不装）。 -->
-          <div class="field"><label for="location" title="随盘记录展示，暂不参与真太阳时校正">出生地（可选）</label>
-            <input id="location" type="text" maxlength="100" placeholder="例如：北京">
-            <small class="field-hint">目前只随盘记录展示，不参与排盘或真太阳时校正。</small></div>
+               藏抽屉里没人填。R16 起候选地名可参与真太阳时校正。 -->
+          <div class="field"><label for="location" title="选中候选地名后可按真太阳时校正">出生地（可选）</label>
+            <input id="location" type="text" maxlength="100" placeholder="例如：成都" list="placeOptions" autocomplete="off">
+            <datalist id="placeOptions"></datalist>
+            <small class="field-hint" id="locationHint">选中候选地名后默认按真太阳时校正；未识别只随盘记录。</small></div>
         </div>
         <details class="pro-drawer" id="baziAdvanced">
           <summary><span aria-hidden="true">⚙️</span> 更多设置（历法 · 看多久 · 问事时间）</summary>
@@ -732,6 +732,26 @@ try {
           <div class="row" style="margin-top:8px;">
             <div class="field"><label for="minute">分钟（可选）</label>
               <input id="minute" type="number" inputmode="numeric" min="0" max="59" placeholder="如 30"></div>
+            <div class="field"><label for="custom_lon">自定义经度（可选）</label>
+              <input id="custom_lon" type="number" inputmode="decimal" min="-180" max="180" step="0.01" placeholder="东经为正，如 104.07"></div>
+            <div class="field"><label for="tz_offset_hours">当时 UTC 偏移（自定义/海外）</label>
+              <select id="tz_offset_hours">
+                <option value="480" selected>UTC+8（中国/新加坡）</option>
+                <option value="360">UTC+6（新疆民间时间）</option>
+                <option value="540">UTC+9（日本/韩国）</option>
+                <option value="0">UTC+0（英国冬令）</option>
+                <option value="-300">UTC-5（纽约冬令）</option>
+                <option value="-480">UTC-8（洛杉矶冬令）</option>
+                <option value="600">UTC+10（悉尼冬令）</option>
+              </select></div>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <div class="field check-field"><label for="true_solar_mode" class="check-label">
+              <input id="true_solar_mode" type="checkbox" checked> 按出生地校正真太阳时（经度+均时差）</label>
+              <small class="field-hint">这是流派口径；结果会显示完整换算收据。</small></div>
+            <div class="field check-field"><label for="dst_adjust" class="check-label">
+              <input id="dst_adjust" type="checkbox"> 出生时间是当年夏令时钟面，先回拨 1 小时</label>
+              <small class="field-hint">只在 1986–1991 大陆夏令时或你确认当地夏令时的时候勾。</small></div>
           </div>
           <div class="row" style="margin-top:8px;">
             <div class="field"><label for="calendar_type">历法</label>

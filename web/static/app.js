@@ -8651,6 +8651,106 @@ async function loadDailyDetail() {
 
 /* ── 八字排盘 ──────────────────────────────────────────────── */
 
+/* R16：离线出生地候选。只做本地 datalist，不访问地理编码服务。 */
+var _PLACE_ROWS = null;
+var _PLACE_LOADING = null;
+function ensurePlaceOptions() {
+  if (_PLACE_ROWS || _PLACE_LOADING) return _PLACE_LOADING;
+  _PLACE_LOADING = fetch('/static/china_places.json')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      _PLACE_ROWS = (j && j.places) || [];
+      var dl = el('placeOptions');
+      if (!dl || dl.childNodes.length || !_PLACE_ROWS.length) return _PLACE_ROWS;
+      var frag = document.createDocumentFragment();
+      _PLACE_ROWS.forEach(function (r) {
+        var op = document.createElement('option');
+        op.value = r[0] + ' ' + r[1];
+        op.label = r[0] + ' ' + r[1] + ' · 东经' + r[2] + '°';
+        frag.appendChild(op);
+      });
+      dl.appendChild(frag);
+      try { updateLocationHint(); } catch (eHint) {}
+      return _PLACE_ROWS;
+    })
+    .catch(function () { _PLACE_ROWS = []; return []; });
+  return _PLACE_LOADING;
+}
+
+function _normPlaceText(s) {
+  s = String(s || '').replace(/\s+/g, '');
+  ['特别行政区', '自治区', '省', '市'].forEach(function (suf) {
+    if (s.length > suf.length + 1 && s.slice(-suf.length) === suf) s = s.slice(0, -suf.length);
+  });
+  return s;
+}
+
+function findPlaceCandidate(raw) {
+  var rows = _PLACE_ROWS || [];
+  var key = _normPlaceText(raw);
+  if (!key) return null;
+  var exact = [], loose = [];
+  rows.forEach(function (r) {
+    var full = _normPlaceText(r[0] + r[1]);
+    if (key === full) exact.push(r);
+    else if (key === _normPlaceText(r[1])) loose.push(r);
+  });
+  var hits = exact.length ? exact : loose;
+  var seen = {};
+  hits.forEach(function (r) { seen[r[0] + '|' + r[1] + '|' + r[2]] = r; });
+  hits = Object.keys(seen).map(function (k) { return seen[k]; });
+  var coords = {};
+  hits.forEach(function (r) { coords[r[1] + '|' + r[2].toFixed(4)] = 1; });
+  if (!hits.length || Object.keys(coords).length !== 1) return null;
+  var r0 = hits[0];
+  return {
+    label: r0[0] + ' ' + r0[1], lon: r0[2], tz_offset_min: 480,
+    precision: 'county-or-city', province: r0[0],
+    mainland_cn: ['香港', '澳门', '台湾'].indexOf(r0[0]) < 0
+  };
+}
+
+function customBirthPlace(loc) {
+  var raw = val('custom_lon');
+  if (!raw) return null;
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) return { invalid: true };
+  var lon = parseFloat(raw);
+  if (!(lon >= -180 && lon <= 180)) return { invalid: true };
+  var tz = parseInt(val('tz_offset_hours') || '480', 10);
+  return {
+    label: loc || '自定义出生地', lon: lon, tz_offset_min: tz,
+    precision: 'custom', province: '', mainland_cn: false
+  };
+}
+
+function updateLocationHint() {
+  var hint = el('locationHint');
+  if (!hint) return;
+  var loc = val('location');
+  if (!loc) {
+    hint.textContent = '选中候选地名后默认按真太阳时校正；未识别只随盘记录。';
+    return;
+  }
+  var cbp = customBirthPlace(loc);
+  if (cbp && cbp.invalid) {
+    hint.textContent = '自定义经度格式不对：填 -180 到 180 的数字。';
+    return;
+  }
+  var bp = cbp || findPlaceCandidate(loc);
+  if (bp) {
+    hint.textContent = '已识别：' + bp.label + '，' + (bp.lon >= 0 ? '东经' : '西经') +
+      Math.abs(bp.lon) + '°，将按真太阳时校正。';
+  } else {
+    hint.textContent = '这个地名还没认出准确位置，本次只随盘记录，不参与校正。';
+  }
+}
+try {
+  ensurePlaceOptions();
+  document.addEventListener('input', function (e) {
+    if (e && e.target && ['location', 'custom_lon'].indexOf(e.target.id) >= 0) updateLocationHint();
+  });
+} catch (ePlaces) {}
+
 function baziBody() {
   const calendar = val('calendar_type') || 'solar';
   const scope = val('scope') || 'day';
@@ -8710,7 +8810,53 @@ function baziBody() {
   }
   const loc = val('location');
   if (loc) body.location = loc;
+  /* R16：候选地名/自定义经度才参与真太阳时；未识别文本仍由后端
+   * 返回「未校正」收据，不拿模糊地名乱猜坐标。 */
+  var _cbp = customBirthPlace(loc);
+  var _pbp = _cbp && !_cbp.invalid ? _cbp : findPlaceCandidate(loc);
+  if (_pbp && !_cbp) {
+    var _tzSel = parseInt(val('tz_offset_hours') || '480', 10);
+    if (_tzSel !== 480) {
+      _pbp = {
+        label: _pbp.label, lon: _pbp.lon, tz_offset_min: _tzSel,
+        precision: _pbp.precision, province: _pbp.province,
+        mainland_cn: _pbp.mainland_cn
+      };
+    }
+  }
+  if ((loc || _pbp) && checked('true_solar_mode')) {
+    body.solar_time_mode = 'true_solar';
+    if (_pbp) body.birth_place = _pbp;
+    if (checked('dst_adjust')) body.dst_adjust = true;
+  }
   return body;
+}
+
+function solarReceiptHtml(st) {
+  if (!st) return '';
+  if (st.unresolved) {
+    return '<div class="warn solar-receipt"><strong>出生地未参与校正</strong> ' +
+      esc(st.note || '这个地名还没认出准确位置，本次仅随盘记录。') + '</div>';
+  }
+  if (!st.mode || st.mode === 'none') return '';
+  var parts = [];
+  if (typeof st.longitude_minutes === 'number') {
+    parts.push('经度 ' + (st.longitude_minutes >= 0 ? '+' : '') + st.longitude_minutes + ' 分');
+  }
+  if (st.mode === 'true_solar' && typeof st.eot_minutes === 'number') {
+    parts.push('均时差 ' + (st.eot_minutes >= 0 ? '+' : '') + st.eot_minutes + ' 分');
+  }
+  if (st.dst_adjust_minutes) parts.push('夏令时回拨 -' + st.dst_adjust_minutes + ' 分');
+  var changed = [];
+  if (st.changed_shichen) changed.push('时辰已翻转');
+  if (st.crossed_midnight) changed.push('日期已跨午夜');
+  return '<details class="solar-receipt solar-receipt-ok"><summary>已按' +
+    esc(st.place_label || '出生地') + '校正' + (st.mode === 'true_solar' ? '真太阳时' : '地方平太阳时') +
+    (changed.length ? ' · ' + esc(changed.join('、')) : '') + '</summary>' +
+    '<p>钟表 ' + esc(st.input || '') + ' → 排盘用 ' + esc(st.work || '') +
+    '（' + esc(parts.join('，')) + '，共 ' + (st.total_minutes >= 0 ? '+' : '') + esc(String(st.total_minutes)) + ' 分）。</p>' +
+    '<p class="solar-note">真太阳时是流派口径，不是唯一标准；年柱、月柱和起运仍按全球同一交节物理时刻判定。' +
+    (st.precision === 'county-or-city' ? '地名经度按行政区中心近似。' : '') + '</p></details>';
 }
 
 /** 排盘结果区的 HTML 构建（抽成纯函数，可就地重画）。 */
@@ -8844,6 +8990,7 @@ function buildBaziResult(j) {
      * 首屏只有一句人话生日线。事实零改动，只是呈现位置后移。 */
     html += '<p class="bazi-birthday">' + esc(baziBirthdayLine(paipan)) + '</p>';
     html += _birthEcho('bazi');
+    html += solarReceiptHtml(paipan.solar_time || null);
     /* R218a-03：人设卡——按日主五行分支从 copy_bank.gan_persona 选一套。
      * 视觉锚点：左条+人设短句+1-2 关键词气泡。让「我是什么命格」秒级可达。 */
     html += baziPersonaCard(j);
@@ -9453,6 +9600,10 @@ async function submitBazi(event) {
     }
     if (_badRange('minute', 0, 59)) {
       _failField('minute', 'result', '分钟填 0–59'); return;
+    }
+    var _cbpCheck = customBirthPlace(val('location'));
+    if (_cbpCheck && _cbpCheck.invalid) {
+      _failField('custom_lon', 'result', '自定义经度填 -180 到 180 的数字'); return;
     }
     if (_badRange('ask_hour', 0, 23)) {
       _failField('ask_hour', 'result', '问事时辰填 0–23'); return;
@@ -18761,7 +18912,7 @@ function _hlAskChipsRender() {
  * 前缀把对应结果容器标 .is-stale（淡化+「参数改过了」角标），
  * paint() 落地新结果时摘掉。只在容器里已有真实结果时才标。 */
 var _STALE_MAP = [
-  [/^(year|month|day|hour|minute|question|location|gender|calendar_type|scope|f_lunar_leap|ask_date|ask_hour|range_start|range_end|range_hour)$/, 'result'],
+  [/^(year|month|day|hour|minute|question|location|custom_lon|tz_offset_hours|true_solar_mode|dst_adjust|gender|calendar_type|scope|f_lunar_leap|ask_date|ask_hour|range_start|range_end|range_hour)$/, 'result'],
   [/^b_(year|month|day|hour|gender|nick)$/, 'birthResult'],
   [/^ly_/, 'lyResult'], [/^qm_/, 'qmResult'], [/^th_/, 'thResult'],
   [/^hh_/, 'hhResult'], [/^tr_/, 'trResult'], [/^hl_(year|month|day)$/, 'hlResult'],

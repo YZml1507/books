@@ -69,6 +69,7 @@ from guji import tarot as tarot_mod
 from guji import voice
 from guji import xingzuo as xingzuo_mod
 from guji.bazi import compute as bazi_compute
+from guji.solar_time import resolve_place as resolve_birth_place
 from guji.bazi import day_ganzhi as _bazi_day_ganzhi
 from guji.bazi_calc import LIU_HE
 from guji.bazi_calc import GAN_ELEM
@@ -261,12 +262,44 @@ def bazi(req) -> dict:
     if _safety and _safety.get("block"):
         return safety_mod.blocked_payload(req.question)
     by, bm, bd = resolve_birth(req)
+    _bp = None
+    _solar_mode = req.solar_time_mode
+    if _solar_mode != "none":
+        if req.birth_place:
+            _bp = req.birth_place.model_dump()
+        elif req.location:
+            _bp = resolve_birth_place(req.location)
+            if not _bp:
+                # 未解析自由文本只展示不校正——绝不能静默猜坐标，但也不该
+                # 因此挡住整张盘；收据里明说本次未生效。
+                _solar_mode = "none"
+        else:
+            _solar_mode = "none"
+    _place_unresolved = bool(req.location and req.solar_time_mode != "none"
+                             and not _bp)
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
-                             minute=(req.minute or 0),
-                             time_known=(req.hour_known is not False))
+                             minute=req.minute,
+                             time_known=(req.hour_known is not False),
+                             longitude=((_bp or {}).get("lon")),
+                             tz_offset_min=((_bp or {}).get("tz_offset_min", 480)),
+                             solar_time_mode=_solar_mode,
+                             dst_adjust=req.dst_adjust,
+                             mainland_cn=((_bp or {}).get("mainland_cn", True)),
+                             place_label=((_bp or {}).get("label")))
     except Exception as exc:                     # 节气表范围外等 → 422
         raise ComputeError(f"排盘失败：{_friendly_calc_err(exc)}") from exc
+    _st_meta = (b.meta or {}).get("solar_time") or {}
+    if _place_unresolved:
+        _st_meta = {"mode": "none", "unresolved": True,
+                    "place_label": req.location,
+                    "note": "出生地未识别为候选地名，本次仅随盘记录，未参与真太阳时校正"}
+    if _st_meta and _bp and _bp.get("precision"):
+        _st_meta["precision"] = _bp.get("precision")
+    if _st_meta and _bp and (_bp.get("province") == "新疆"):
+        if not any("乌鲁木齐时间" in w for w in b.warn):
+            b.warn.append("新疆出生地请确认填的是北京时间；若长辈说的是"
+                          "乌鲁木齐时间，要先加 2 小时再填")
 
     ask_date = req.ask_date or _today_cn().isoformat()
     if req.scope == "range":
@@ -296,7 +329,10 @@ def bazi(req) -> dict:
         else:
             calc_out["chenggu"] = {"available": True,
                                    **chenggu_mod.chenggu_compute(
-                                       by, bm, bd, req.hour)}
+                                       _st_meta.get("work_year", by),
+                                       _st_meta.get("work_month", bm),
+                                       _st_meta.get("work_day", bd),
+                                       _st_meta.get("work_hour", req.hour))}
     except Exception:
         calc_out["chenggu"] = {"available": False,
                                "note": "这天农历表翻不出，称不了骨。"}
@@ -322,9 +358,11 @@ def bazi(req) -> dict:
                   "warn": b.warn,
                   "day_master": b.day[0],
                   "sun_sign": xingzuo_mod.sun_sign(
-                      bm, bd, year=by,
-                      hour=(req.hour if req.hour_known is not False
-                            else None))}
+                      _st_meta.get("cst_month", bm), _st_meta.get("cst_day", bd),
+                      year=_st_meta.get("cst_year", by),
+                      hour=(_st_meta.get("cst_hour", req.hour)
+                            if req.hour_known is not False else None)),
+                  **({"solar_time": _st_meta} if _st_meta else {})}
     interpretation = interpreter.interpret_bazi(paipan_out, calc_out,
                                                evidence, req.question)
     # R182b（004 M1）：warm 视图 **additive** 附加——不动 interpretation 一个
@@ -384,11 +422,12 @@ def bazi(req) -> dict:
         # 必须用 resolve_birth 换算后的公历 bm/bd——农历输入下 req.month/req.day
         # 是农历值，直接拿去查黄道边界会算错座。
         # R230m：cross_ref 的「今天」锚起问日（前端已传 todayIso()）。
-        "cross_ref": _cross_ref_bazi(b, req.gender, bm, bd,
-                                     today_iso=req.ask_date,
-                                     year=by,
-                                     hour=(req.hour if req.hour_known is not False
-                                           else None)),
+        "cross_ref": _cross_ref_bazi(
+            b, req.gender, _st_meta.get("cst_month", bm), _st_meta.get("cst_day", bd),
+            today_iso=req.ask_date,
+            year=_st_meta.get("cst_year", by),
+            hour=(_st_meta.get("cst_hour", req.hour)
+                  if req.hour_known is not False else None)),
         # R2350g（R106-F3）：回显换算后的公历生日——农历输入时前端拿着
         # 它才能落「我的生日」档案（banner/倒计时全走公历比对）。
         "birth_solar": {"y": by, "m": bm, "d": bd},
@@ -408,6 +447,9 @@ def bazi(req) -> dict:
         "scope": req.scope, "question": req.question,
         # R4939-B2（实测）：出生地进台账——不落库历史/复看永远丢。
         **({"location": req.location} if req.location else {}),
+        **({"birth_place": req.birth_place.model_dump()} if req.birth_place else {}),
+        **({"solar_time_mode": req.solar_time_mode} if req.solar_time_mode != "none" else {}),
+        **({"dst_adjust": req.dst_adjust} if req.dst_adjust else {}),
     }, out)
     # R3124b（specs/012-P0）：结果快照 ref——前端聊这张卡时带上，
     # 服务端按 ref 提取判词层进权威信道，小满口径=卡面口径。
@@ -425,7 +467,7 @@ def taohua(req) -> dict:
     _hk = getattr(req, "hour_known", True) is not False
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
-                             minute=(req.minute or 0), time_known=_hk)
+                             minute=req.minute, time_known=_hk)
         # R3333（审-高4）：时辰不详 → 假午时柱不进命中/强度/落宫。
         if not _hk:
             _tb = _unknown_hour_term_boundary(by, bm, bd, req.gender)
