@@ -226,20 +226,25 @@ def _honest_hour_render(render: str, hour_known: bool = True) -> str:
 
 def _unknown_hour_term_boundary(year: int, month: int, day: int,
                                 gender: str) -> str:
-    """R12：时辰未知且出生日跨十二「节」时，年/月柱可能随时辰翻转。
-
-    返回空串表示当天 00:00 与 23:59 的年月柱一致；否则返回警示文案。
-    """
+    """时辰未知且出生日恰为十二「节」交节日时，返回可核对的边界提示。"""
     try:
-        _b0 = bazi_compute(year, month, day, 0, gender, minute=0)
-        _b1 = bazi_compute(year, month, day, 23, gender, minute=59)
-        if _b0.year == _b1.year and _b0.month == _b1.month:
+        from guji.bazi import JIE_TO_ZHI, term_time_cst
+        target = date(year, month, day)
+        hits = []
+        for y in (year - 1, year, year + 1):
+            for name in JIE_TO_ZHI:
+                t = term_time_cst(y, name)
+                if t.date() == target:
+                    hits.append((t, name))
+        if not hits:
             return ""
-        if _b0.year != _b1.year:
-            return ("没填时辰又正逢立春交节日：年柱、月柱和大运顺逆都可能"
-                    "随时辰翻转，先别当定盘。")
-        return ("没填时辰又正逢交节日：月柱可能随时辰翻转，"
-                "先别当定盘。")
+        t, name = hits[0]
+        clock = t.strftime("%H:%M:%S")
+        if name == "立春":
+            return (f"没填时辰又正逢立春交节日：{clock}（北京时间）交立春，"
+                    "年柱、月柱和大运顺逆都可能随时辰翻转，先别当定盘。")
+        return (f"没填时辰又正逢交节日：{clock}（北京时间）交{name}，"
+                "月柱可能随时辰翻转，先别当定盘。")
     except Exception:
         return ""
 
@@ -254,7 +259,8 @@ def bazi(req) -> dict:
     by, bm, bd = resolve_birth(req)
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
-                             minute=(req.minute or 0))
+                             minute=(req.minute or 0),
+                             time_known=(req.hour_known is not False))
     except Exception as exc:                     # 节气表范围外等 → 422
         raise ComputeError(f"排盘失败：{_friendly_calc_err(exc)}") from exc
 
@@ -408,8 +414,12 @@ def taohua(req) -> dict:
     _hk = getattr(req, "hour_known", True) is not False
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
-                             minute=(req.minute or 0))
+                             minute=(req.minute or 0), time_known=_hk)
         # R3333（审-高4）：时辰不详 → 假午时柱不进命中/强度/落宫。
+        if not _hk:
+            _tb = _unknown_hour_term_boundary(by, bm, bd, req.gender)
+            if _tb and _tb not in b.warn:
+                b.warn.append(_tb)
         t = taohua_mod.compute(b, hour_known=_hk)
         dayun = taohua_mod.dayun_hits(b, by)
     except Exception as exc:
@@ -440,8 +450,11 @@ def taohua(req) -> dict:
     # R2349s（R84-P1-12）：时辰未知明示——此前前端静默预填 10 点，
     # 用户以为排的是真时辰。
     if getattr(req, "hour_known", True) is False:
-        warm["reply"] = ["没填时辰：桃花只按年/月/日三柱看，"
-                         "大方向不变。"] + list(
+        _tb_warn = next((w for w in t_dict.get("warn", [])
+                         if "没填时辰又正逢" in w), "")
+        warm["reply"] = [("没填时辰：桃花只按年/月/日三柱看；"
+                          + ("但这天正逢交节，年月柱和桃花落点要补时辰后才能定。"
+                             if _tb_warn else "大方向不变。"))] + list(
                              warm.get("reply") or [])
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
@@ -564,8 +577,18 @@ def _hehun_plates(req):
             == (_by, _bm, _bd, _bh_cmp, req.b_gender)):
         raise ValidationError("两边填的是同一个人呀：换上 TA 的生辰再测～")
     try:
-        ba = bazi_compute(_ay, _am, _ad, req.a_hour, req.a_gender)
-        bb = bazi_compute(_by, _bm, _bd, req.b_hour, req.b_gender)
+        ba = bazi_compute(_ay, _am, _ad, req.a_hour, req.a_gender,
+                          time_known=(req.a_hour_known is not False))
+        bb = bazi_compute(_by, _bm, _bd, req.b_hour, req.b_gender,
+                          time_known=(req.b_hour_known is not False))
+        if req.a_hour_known is False:
+            _ab = _unknown_hour_term_boundary(_ay, _am, _ad, req.a_gender)
+            if _ab and _ab not in ba.warn:
+                ba.warn.append(_ab)
+        if req.b_hour_known is False:
+            _bb = _unknown_hour_term_boundary(_by, _bm, _bd, req.b_gender)
+            if _bb and _bb not in bb.warn:
+                bb.warn.append(_bb)
         h = hehun_mod.compute(ba, bb)
         dayun = hehun_mod.dayun_relation(ba, _ay, bb, _by)
     except Exception as exc:
@@ -1868,7 +1891,10 @@ def huangli(date_str: str | None = None, affair: str | None = None,
         # 嫁娶查，回显原词会让 API 消费者拿 terms 对 yi 误判。
         terms = [huangli_mod.AFFAIR_ALIASES.get(t, t) for t in terms]
         # 排序：硬凶少的在前，同级按日期——「本月领证吉日榜」该有的榜感。
-        good.sort(key=lambda g: (len(g["flags"]), g["date"]))
+        # 闰月杨公忌是异说软提示，不参与硬凶计数，避免变相禁入榜尾。
+        good.sort(key=lambda g: (
+            len([f for f in g["flags"]
+                 if not str(f).endswith("（闰月异说）")]), g["date"]))
         # R2400（R141-P3-1）：days 回显实扫窗口（2100 域边钳位后不再是
         # 请求值）+截断标记；（R141-P3-2）整窗在过去时加 past 标记——
         # 裸 API 消费者此前拿无标记的过去吉日。
@@ -1950,13 +1976,22 @@ def huangli(date_str: str | None = None, affair: str | None = None,
     _lunar_gz = (q.get("lunar") or {}).get("ganzhi_year_cn", "")
     if _lunar_gz and dt.month <= 3:
         try:
-            _p = bazi_compute(dt.year, dt.month, dt.day, 12, "男")
-            _bz_year = _p.year or ""
+            from guji.bazi import term_time_cst as _term_cst
+            _lc = _term_cst(dt.year, "立春")
+            _b0 = bazi_compute(dt.year, dt.month, dt.day, 0, "男", minute=0)
+            _b23 = bazi_compute(dt.year, dt.month, dt.day, 23, "男", minute=59)
             _ln_year = _lunar_gz.replace("年", "")
-            if _bz_year and _ln_year and _bz_year != _ln_year:
+            if dt.date() == _lc.date() and _b0.year != _b23.year:
                 _ynote["year_note"] = (
-                    f"干支年双口径：民俗黄历按正月初一换年（{_lunar_gz}），"
-                    f"排盘按立春换年（{_bz_year}年），都正常，看哪个口径")
+                    f"干支年双口径：民俗黄历按正月初一换年（{_lunar_gz}）；"
+                    f"排盘按立春换年，今天{_lc:%H:%M}（北京时间）前为"
+                    f"{_b0.year}年、后为{_b23.year}年")
+            else:
+                _bz_year = _b23.year or ""
+                if _bz_year and _ln_year and _bz_year != _ln_year:
+                    _ynote["year_note"] = (
+                        f"干支年双口径：民俗黄历按正月初一换年（{_lunar_gz}），"
+                        f"排盘按立春换年（{_bz_year}年），都正常，看哪个口径")
         except Exception:
             pass
     _out = {"date": q["date"], "yi": q["yi"], "ji": q["ji"],
@@ -1971,6 +2006,7 @@ def huangli(date_str: str | None = None, affair: str | None = None,
             **({"lunar": q["lunar"]} if q.get("lunar") else {}),
             **({"chongsha": q["chongsha"]} if q.get("chongsha") else {}),
             **({"day_flags": q["day_flags"]} if q.get("day_flags") else {}),
+            **({"hard_note": q["hard_note"]} if q.get("hard_note") else {}),
             # R2350a（R94-P1-4/P2-10）：值神+时辰吉凶+日干支透出。
             "zhishen": q.get("zhishen"), "zhishen_ji": q.get("zhishen_ji"),
             "hours": q.get("hours"), "ganzhi_day_cn": q.get("ganzhi_day_cn"),
@@ -4164,11 +4200,12 @@ _TERM_FOLK: dict[str, str] = {
 def _term_banner(d: date) -> dict:
     """当日交节 → {name, time, tip}；非交节日返回 {}。"""
     try:
-        from guji.bazi import TERM_LONGITUDE, term_time
+        from guji.bazi import TERM_LONGITUDE, term_time_cst
         for name in TERM_LONGITUDE:
-            t = term_time(d.year, name) + timedelta(hours=8)
+            t = term_time_cst(d.year, name)
             if t.date() == d:
                 return {"name": name, "time": t.strftime("%H:%M"),
+                        "tz": "北京时间",
                         "tip": _TERM_FOLK.get(name, "")}
     except Exception:
         pass
@@ -4185,9 +4222,9 @@ def _liunian(d: date) -> tuple[str, int]:
     与 bazi.compute 同日口径对齐。"""
     y = d.year
     try:
-        from guji.bazi import term_time
+        from guji.bazi import term_time_cst
         from datetime import timedelta as _td
-        _lc = term_time(y, "立春") + _td(hours=8)
+        _lc = term_time_cst(y, "立春")
         if datetime(d.year, d.month, d.day) + _td(days=1) <= _lc:
             y -= 1
     except Exception:
@@ -6252,7 +6289,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
             _tb = _term_banner(_d)
             if _tb.get("name"):
                 out.append(f"今日节气：{_tb['name']}"
-                           + (f"（{_tb['time']}交节）" if _tb.get("time")
+                           + (f"（北京时间{_tb['time']}交节）" if _tb.get("time")
                               else "")
                            + (f"——{_tb['tip']}" if _tb.get("tip") else ""))
             else:
@@ -8048,14 +8085,21 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                            f"——下一个是{_lv9(_nx9)}"
                            if _nx9 else ""))
                 if "杨公" in _n:
-                    _t9 = "杨公忌" in _flg9(_dd)
+                    _fltoday9 = _flg9(_dd)
+                    _t9 = "杨公忌" in _fltoday9
+                    _soft9 = "杨公忌（闰月异说）" in _fltoday9
                     _nx9 = _scan9(
                         lambda x: "杨公忌" in _flg9(x), 120)
-                    out.append(
-                        f"{_pfx}杨公忌：{'是' if _t9 else '不是'}"
-                        + ("" if _t9 else
-                           f"——下一个是{_lv9(_nx9)}"
-                           if _nx9 else ""))
+                    if _soft9:
+                        out.append(
+                            f"{_pfx}杨公忌：闰月有异说——有的通书算、"
+                            "有的不另设，别把它当硬忌")
+                    else:
+                        out.append(
+                            f"{_pfx}杨公忌：{'是' if _t9 else '不是'}"
+                            + ("" if _t9 else
+                               f"——下一个是{_lv9(_nx9)}"
+                               if _nx9 else ""))
                 if "月忌" in _n:
                     _ld9 = lunar.solar_to_lunar(
                         _dd.year, _dd.month, _dd.day)
@@ -14980,7 +15024,8 @@ def _chat_facts_inner(message: str, now: datetime,
     elif hit_ji and not hit_yi:
         # R3102（specs/010）：忌判定带「为什么忌」——月破/杨公忌/四离
         # 等硬凶日是把凭据摆给用户，不只是念忌项。
-        _flags = [f for f in (q.get("day_flags") or []) if f]
+        _flags = [f for f in (q.get("day_flags") or [])
+                  if f and not str(f).endswith("（闰月异说）")]
         _why = (f"；且这天逢{'、'.join(_flags[:2])}，硬凶日凭据更实"
                 if _flags else "")
         verdict = (f"黄历判定：{date_cn}{past_mid} 忌「{scene}」"

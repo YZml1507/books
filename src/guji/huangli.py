@@ -677,7 +677,13 @@ def day_query(dt: datetime) -> dict:
     except Exception:
         pass
     if _lunar and (_lunar.get("month"), _lunar.get("day")) in _YANGGONG:
-        _flags.append("杨公忌")
+        # 闰月是否另算杨公忌各通书不一：有的历表照排，有的说一年十三忌
+        # 不闰月另设。它不像月破/四离四绝有统一坐标规则，因此闰月只作
+        # 异说软提示，不进 _HARD_FLAGS 硬裁大事或禁入吉日榜。
+        if _lunar.get("is_leap"):
+            _flags.append("杨公忌（闰月异说）")
+        else:
+            _flags.append("杨公忌")
     # R2365（R3301-P1-3）：岁破（日支冲太岁）与受死（节气月支×日支
     # 查表）——外部黄历标「岁破/受死 大事勿用」的日子此前无标。
     # R3308（审-低3）：太岁按节气年（立春换年）不是农历正月初一换年——
@@ -710,7 +716,8 @@ def day_query(dt: datetime) -> dict:
         for _tn in TERM_LONGITUDE:
             _t = term_time_cst(dt.year, _tn)
             if _t.date() == dt.date():
-                _term_today = {"name": _tn, "time": _t.strftime("%H:%M")}
+                _term_today = {"name": _tn, "time": _t.strftime("%H:%M"),
+                               "tz": "北京时间"}
                 break
     except Exception:
         pass
@@ -753,6 +760,7 @@ def day_query(dt: datetime) -> dict:
         # R2350a（R94-P1-4）：日值神 + 时辰吉凶——「黄道/黑道日」与
         # 十二时辰宜忌是传统黄历卡标配字段。
         "zhishen": zhishen_day(dt),
+        # 历史键名易误读：这里 True 表示黑道/忌，不是“吉=True”。
         "zhishen_ji": zhishen_day(dt) in ZHISHEN_JI,
         "hours": hour_zhishen(dt),
         # R2350a（R94-P2-10）：日干支此前算而不透出（shensha 里
@@ -763,8 +771,8 @@ def day_query(dt: datetime) -> dict:
 
 
 # R2350a（R94-P1-4）：十二值神（大黄道）+ 时辰吉凶——传统黄历标配，
-# 此前整体缺席。日值神按日支轮值（子日青龙、丑日明堂……）；
-# 时辰值神按日支起青龙法：
+# 此前整体缺席。日值神按「月支」起青龙、落到日支定神（大黄道）；
+# 时辰值神另按「日支」起青龙（小黄道），共用口诀但锚不同：
 #   子午青龙起在申，卯酉之日寅上行，寅申须从子上起，
 #   巳亥在午不须论，辰戌之位定在辰，丑未戌时亲。
 # 黄道六神（青龙/明堂/金匮/天德/玉堂/司命）临为吉时，黑道六神
@@ -792,14 +800,19 @@ def zhishen_day(dt: datetime) -> str:
 
 
 def hour_zhishen(dt: datetime) -> list[dict]:
-    """十二时辰值神+吉凶：[{branch, shen, ji}]，按日支起青龙法轮转。"""
+    """十二时辰值神+吉凶：[{branch, shen, ji, clock}]，按日支起青龙法轮转。"""
     _, day_zhi = day_ganzhi(dt)
     start = ZHI.index(_ZHISHEN_START.get(day_zhi, "申"))
     out = []
     for i, br in enumerate(ZHI):
         shen = ZHISHEN[(i - start) % 12]
+        start_hour = (23 + i * 2) % 24
+        end_hour = (start_hour + 1) % 24
+        clock = f"{start_hour:02d}:00–{end_hour:02d}:59"
         out.append({"branch": br, "shen": shen,
-                    "ji": shen not in ZHISHEN_JI})
+                    "ji": shen not in ZHISHEN_JI,
+                    "clock": clock,
+                    **({"boundary": "跨日"} if br == "子" else {})})
     return out
 
 

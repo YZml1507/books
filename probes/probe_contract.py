@@ -362,7 +362,7 @@ CONDITIONAL_FIELDS = {
                      # R233w：term_today 只在交节日返回（day_flags 同理，
                      # 空时不回）；shensha.linri 恒在（dict 子键，守卫读法）。
                      "day_flags", "term_today", "term_today.name",
-                     "term_today.time",
+                     "term_today.time", "term_today.tz",
                      # R3189：黄历卡补 AI 解读块——ai_task_id 只在
                      # LLM 开启时返回（与上各面同判据）。
                      "ai_task_id"},

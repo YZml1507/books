@@ -5105,6 +5105,33 @@ def _run_inner() -> list[str]:
     _fc2 = set(_hlf.family_conflicts(["安葬"], ["行丧"]))
     assert {"安葬", "行丧"} <= _fc2, ("丧葬族漏裁", _fc2)
     ok.append("huangli.families.r136")
+
+    # R14：黄历历法边界——AI 事实不反转黄道/黑道，hard_note 透传，
+    # 闰月杨公忌只作异说软提示，时辰格透出时钟范围。
+    from guji import llm_polish as _lp14
+    from guji import huangli as _hl14
+    from datetime import datetime as _dt14
+    _zq14 = _hl14.day_query(_dt14(2026, 4, 10))
+    assert "值神：司命（黄道·吉）" in _lp14.facts_huangli(_zq14), \
+        "facts_huangli 司命黄道反转"
+    _zq14b = _hl14.day_query(_dt14(2026, 4, 11))
+    assert "值神：勾陈（黑道·凶）" in _lp14.facts_huangli(_zq14b), \
+        "facts_huangli 勾陈黑道反转"
+    assert _hl14.hour_zhishen(_dt14(2025, 7, 27))[0]["clock"] == "23:00–00:59", \
+        "子时跨日时钟范围缺失"
+    _hl14a = client.get("/api/huangli", params={"date": "2025-02-02"}).json()
+    assert _hl14a.get("hard_note") == "日值四绝，大事勿用（小事可为）", \
+        ("hard_note 未透传", _hl14a)
+    _hl14b = client.get("/api/huangli", params={"date": "2025-07-27"}).json()
+    assert "杨公忌（闰月异说）" in (_hl14b.get("day_flags") or []) and \
+        not _hl14b.get("hard_note") and "嫁娶" in (_hl14b.get("yi") or []), \
+        ("闰月杨公忌仍硬裁", _hl14b.get("day_flags"), _hl14b.get("yi"))
+    _appsrc14 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "static", "app.js"), encoding="utf-8").read()
+    assert "时辰对照：子23-1" in _appsrc14 and \
+        "j.term_today.tz" in _appsrc14, \
+        "黄历前端时辰范围/交节北京时间说明缺失"
+    ok.append("huangli.round14_boundaries")
     # R227b-fix（端到端审查抓到）：问一嘴输入的日期词必须参与判定——
     # 「明天适合出行吗」不许剥掉日期词后拿当前显示日充数答「今天…」。
     # 静态钉扎：抽日词函数存在、判定卡收到日词参数（不写死「今天」）。

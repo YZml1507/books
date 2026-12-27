@@ -324,12 +324,14 @@ def _dayun_pillars(month_pillar: str, direction: str, count: int = 10) -> list[s
 
 
 def compute(year: int, month: int, day: int, hour: int,
-            gender: str = "男", minute: int = 0) -> Bazi:
+            gender: str = "男", minute: int = 0,
+            time_known: bool = True) -> Bazi:
     """主入口：公历生日（hour 为 0..23 整数，minute 可选 0..59）-> Bazi。
 
     R230f（R18-P1-1）：minute 让节气当小时内的出生不再被截到节前一侧
     （此前 dt 恒为 xx:00——立春 17:07 时 17:30 出生取错年柱/月柱）。
     minute 只影响边界判定与起运岁数，时柱仍按整时推（hour_ganzhi 口径不变）。
+    time_known=False 只过滤依赖具体时刻的警示；占位时辰仍用于内部排盘。
     """
     dt = datetime(year, month, day, hour, minute, 0)
 
@@ -412,12 +414,14 @@ def compute(year: int, month: int, day: int, hour: int,
             t = term_time_cst(y, name)
             _d = (t - dt).total_seconds()
             if -1800 <= _d <= _right:
-                near = f"{t:%Y-%m-%d %H:%M} {name}"
+                near = (f"{t:%Y-%m-%d %H:%M} {name}", name)
     if near:
         # R13：1900–2100 交节时刻已是 DE440s 秒级表；真正的不确定性
         # 来自用户出生记录只到小时/分钟、钟表误差或口述误差。
-        warns.append(f"出生时刻邻近节气（{near}），若出生时间只精确到"
-                     "小时/分钟或存在钟表误差，月柱/年柱边界需人工核对")
+        _near_txt, _near_name = near
+        _pillars = "年柱/月柱" if _near_name == "立春" else "月柱"
+        warns.append(f"出生时刻邻近节气（{_near_txt}），若出生时间只精确到"
+                     f"小时/分钟或存在钟表误差，{_pillars}边界需人工核对")
     # R3308（审-中2）：1986-1991 中国实行夏令时——期间时钟拨快 1 小时，
     # 户口本/记忆里的「10 点」实为标准时 9 点，时柱可能差一个时辰。
     # 命中窗口即告警：对照柱不同才点名（同柱则夏令时无影响）。
@@ -442,25 +446,42 @@ def compute(year: int, month: int, day: int, hour: int,
             # 所以不能再让 hour_ganzhi 默认再顺移一天。
             _alt_hp = hour_ganzhi(day_pillar[0], _alt_hour,
                                   late_zi_next_day=(hour != 0))
+            _alt_mp = month_pillar
+            try:
+                _aj = _jie_before(dt - timedelta(hours=1), year)
+                if _aj:
+                    _alt_mp = month_ganzhi(year_pillar[0], _aj[1])
+            except Exception:
+                pass
             if _dst_active and hour == 0:
                 try:
                     _dst_prev_day, _ = day_ganzhi(dt - timedelta(days=1))
                 except Exception:
                     _dst_prev_day = "前一天"
+                _clock0 = "0 点" if minute == 0 else f"0 点{minute:02d}分"
+                _std23 = "23 点" if minute == 0 else f"23 点{minute:02d}分"
                 warns.append(
                     f"{year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
-                    f"当时钟面 0 点，标准时其实是前一晚 23 点——时柱同为"
-                    f"{hour_pillar}，但日柱要核对前一天 {_dst_prev_day}")
-            elif _dst_active and _alt_hp != hour_pillar:
+                    f"当时钟面 {_clock0}，标准时其实是前一晚 {_std23}——时柱同为"
+                    f"{hour_pillar}，但日柱要核对前一天 {_dst_prev_day}"
+                    + (f"；月柱也可能是 {_alt_mp}"
+                       if _alt_mp != month_pillar else ""))
+            elif _dst_active and (_alt_hp != hour_pillar
+                                  or _alt_mp != month_pillar):
+                _alt_bits = []
+                if _alt_mp != month_pillar:
+                    _alt_bits.append(f"月柱也可能是 {_alt_mp}")
+                if _alt_hp != hour_pillar:
+                    _alt_bits.append(f"时柱也可能是 {_alt_hp}")
                 warns.append(
                     f"{year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
-                    f"当时钟面时间，时柱也可能是 {_alt_hp}——拿不准就两个都看看")
+                    f"当时钟面时间，{'、'.join(_alt_bits)}——拿不准就两个都看看")
     if hour == 23:
         _next_day, _ = day_ganzhi(dt + timedelta(days=1))
         warns.append(
-            "23点后属夜子时：本盘日柱按当日、时柱按次日子时连续起算"
+            "23点时段属夜子时：本盘日柱按当日、时柱按次日子时连续起算"
             f"（子初换日派会把日柱一并归入次日 {_next_day}）")
-    if hour == 0:
+    if hour == 0 and minute == 0:
         # R3330（审-低）：0 点跨日边界——记忆里的「0 点」若其实是
         # 前一晚 24 点，日柱就差一天。明示前一日柱候选供人工核对。
         try:
@@ -471,19 +492,28 @@ def compute(year: int, month: int, day: int, hour: int,
                     f"日柱应取 {_pd}（本盘按 {day_pillar}）")
         except Exception:
             pass
+    if not time_known:
+        warns = [w for w in warns
+                 if not (w.startswith("出生时刻邻近节气")
+                         or "夏令时" in w
+                         or w.startswith("23点")
+                         or w.startswith("0 点整"))]
     # R228p续3：年柱双口径提示——立春前但已过正月初一（正月出生）的盘，
     # 「正月初一换年」派与本项目的立春换年派会给出不同年柱，warn 明示。
     try:
         from .lunar import solar_to_lunar
         _lx = solar_to_lunar(dt.year, dt.month, dt.day)
         lichun = term_time_cst(year, "立春")
-        if _lx.get("month") == 1 and not _lx.get("is_leap"):
+        _unknown_lichun_day = (not time_known and dt.date() == lichun.date())
+        if (_lx.get("month") == 1 and not _lx.get("is_leap")
+                and not _unknown_lichun_day):
             if dt < lichun:
                 # R230a-7（R13-P2-2）：原文案「正月初一换年派会取上一年」
                 # 恰好说反——正月初一派取的是本年（新干支），立春派才取旧年。
                 warns.append("正月出生且在立春前：本盘年柱按立春换年"
                              "（正月初一换年派会取本年干支）")
-        elif _lx.get("month") == 12 and not _lx.get("is_leap") and dt >= lichun:
+        elif (_lx.get("month") == 12 and not _lx.get("is_leap")
+              and dt >= lichun and not _unknown_lichun_day):
             # R12：立春早于春节时，腊月出生已被立春派切入新年干支；与生肖/
             # 称骨的正月初一界并存，必须显式说明，否则同屏看似矛盾。
             warns.append("腊月出生但已过立春：本盘年柱按立春换年"

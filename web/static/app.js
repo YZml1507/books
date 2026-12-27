@@ -8165,7 +8165,7 @@ async function loadDaily() {
         }
       }
       _tbar.innerHTML = '🌾 今日节气·<strong>' + esc(j.term.name) + '</strong>' +
-        (j.term.time ? '（' + esc(j.term.time) + ' 交节）' : '') +
+        (j.term.time ? '（北京时间' + esc(j.term.time) + ' 交节）' : '') +
         (j.term.tip ? '' + esc(j.term.tip) : '');  // esc-reviewed
       _tbar.hidden = false;
     } else if (_tbar) { _tbar.hidden = true; }
@@ -14634,7 +14634,8 @@ async function _doHuangli(offset, reveal, spokenWord) {
           : f === '四绝' ? '四绝日：立季前一天，大事留到后天'
           : f === '岁破' ? '岁破日：日支冲太岁，大事留到改天'
           : f === '受死' ? '受死日：老通书标的大凶日，大事勿用'
-          : f === '杨公忌' ? '杨公忌日：老传统提醒稳着点，小事照常' : f;
+          : f === '杨公忌' ? '杨公忌日：老传统提醒稳着点，小事照常'
+          : f === '杨公忌（闰月异说）' ? '闰月杨公忌：各通书口径不一，知道就好' : f;
       }).join('、');
       /* R3308（审-低4）：hard_note 口径注记同行带出——「大事勿用
        * （小事可为）」，免得整卡被读成今天什么都不能做。 */
@@ -14865,14 +14866,20 @@ async function _doHuangli(offset, reveal, spokenWord) {
         'color:var(--muted);">时辰吉凶　</span>' +
         j.hours.map(function (h) {
           return '<span class="hl-hour' + (h.ji ? ' hl-hour-ji' : '') +
-            '" title="' + esc(h.branch) + '时·' + esc(h.shen) +
-            (h.ji ? '（吉）' : '（凶）') + '">' + esc(h.branch) + '</span>';
-        }).join('') + '</div>';
+            '" title="' + esc(h.branch) + '时·' + esc(h.clock || '') + '·' +
+            esc(h.shen) + (h.ji ? '（吉）' : '（凶）') + '">' +
+            esc(h.branch) + '</span>';
+        }).join('') + '</div>' +
+        '<div style="font-size:11px;color:var(--muted);margin-top:3px;">' +
+        '时辰对照：子23-1、丑1-3、寅3-5、卯5-7、辰7-9、巳9-11、' +
+        '午11-13、未13-15、申15-17、酉17-19、戌19-21、亥21-23；' +
+        '子时跨日，本表按0点换日，23点后属晚子时，部分流派归次日。</div>';
     }
     /* R233w/R13：交节当日透明化——CST 交节时刻直接亮给用户。 */
     if (j.term_today) {
       html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
-        esc('交节：' + j.term_today.name + ' ' + j.term_today.time) + '</div>';
+        esc('交节：' + j.term_today.name + ' ' + j.term_today.time +
+            '（' + (j.term_today.tz || '北京时间') + '）') + '</div>';
     }
     /* R230a-2：彭祖百忌——接口一直返回但卡面从未露出（黄历标配的两句老话）。
      * 小字收在免责前，不抢戏。 */

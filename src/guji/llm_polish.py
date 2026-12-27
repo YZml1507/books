@@ -3078,10 +3078,12 @@ def facts_huangli(h: dict) -> list[str]:
     if h.get("ji"):
         facts.append("今日忌：" + "、".join(str(x) for x in h["ji"][:8]))
     if h.get("zhishen"):
+        # huangli.zhishen_ji 的历史语义是 True=黑道（忌）、False=黄道（吉），
+        # 与 hours[].ji 的 True=吉相反；这里必须按黑道布尔值读。
         _zj = h.get("zhishen_ji")
         facts.append("值神：{}{}".format(
             h["zhishen"],
-            "（吉）" if _zj is True else ("（凶）" if _zj is False else "")))
+            "（黑道·凶）" if _zj is True else ("（黄道·吉）" if _zj is False else "")))
     if h.get("jianchu"):
         facts.append("建除十二神：" + str(h["jianchu"]))
     if h.get("xiu"):
@@ -3103,9 +3105,17 @@ def facts_huangli(h: dict) -> list[str]:
     if _cs.get("chong_animal"):
         facts.append("冲煞：冲{}（煞{}方）".format(
             _cs["chong_animal"], _cs.get("sha_fang") or ""))
+    if h.get("day_flags"):
+        facts.append("民俗标记：" + "、".join(str(x) for x in h["day_flags"]))
+    if h.get("hard_note"):
+        facts.append("硬凶日口径：" + str(h["hard_note"]))
     if h.get("term_today"):
         _tt = h["term_today"]
-        facts.append("今日交节：" + str(_tt.get("name") or ""))
+        _tt_txt = str(_tt.get("name") or "")
+        if _tt.get("time"):
+            _tt_txt += " " + str(_tt["time"]) + "（" + str(
+                _tt.get("tz") or "北京时间") + "）"
+        facts.append("今日交节：" + _tt_txt)
     if h.get("festival"):
         facts.append("今天是：" + str(h["festival"]))
     facts.append("口径：黄历是老黄历的民俗说法，把宜忌翻成人话陪她"
