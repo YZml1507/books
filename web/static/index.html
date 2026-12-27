@@ -381,6 +381,13 @@ try {
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 5h12l2 2v12H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 5v5h7V5M8 19v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.3 10.2a5.7 5.7 0 0 1 11.4 0c0 3.2 1.3 4.7 2.2 5.7H4.1c.9-1 2.2-2.5 2.2-5.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.8 18.8a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-oracle" viewBox="0 0 24 24"><path d="M8.2 5.2c-2.8 2.3-3.4 5.6-1.5 8.7M10.4 5.2c-1.7 2.8-1.2 5.9 1 8.4M15.8 18.8c2.8-2.3 3.4-5.6 1.5-8.7M13.6 18.8c1.7-2.8 1.2-5.9-1-8.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m15.6 8.4-2.2 4.9-5 2.3 2.2-4.9 5-2.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19C5 10.5 10.2 5.5 19 5c0 8.8-5.5 14-14 14Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5 19c4.5-5.2 8-8.2 11.5-10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3.8c1.5 3.2 5.2 5.2 5.2 9.1a5.2 5.2 0 0 1-10.4 0c0-2.2 1.1-3.8 2.4-5.2.3 1.2.9 2.1 1.9 2.7-.3-2.4.1-4.7 1-6.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m4 18 5.3-9.2 3.1 5.1 2-2.8L20 18H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9.3 8.8 1.6 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 5h10l3 5-8 10L4 10l3-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 10h16M9.5 10 12 20l2.5-10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.8c3 4 5.8 7 5.8 10.3a5.8 5.8 0 1 1-11.6 0C6.2 10.8 9 7.8 12 3.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
@@ -1206,7 +1213,7 @@ try {
        阴筊（两凹）三态，种子=问题+当天，同事同日同筊。 -->
   <div class="view" id="view-oracle">
     <div class="card">
-      <h2><span aria-hidden="true">✋</span> 替你决定 <span class="card-sub">掷筊 · 一件事一天只问一次</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg> 替你决定 <span class="card-sub">掷筊 · 一件事一天只问一次</span></h2>
       <div class="or-panel">
         <img class="or-icon" src="/static/cream/cream-icon-oracle.jpg" alt=""
              width="72" height="72" loading="lazy" decoding="async"
@@ -1224,14 +1231,14 @@ try {
           <button type="button" class="chat-chip or-chip" data-or="要不要报这个课">报课</button>
           <button type="button" class="chat-chip or-chip" data-or="要不要搬家">搬家</button>
         </div>
-        <button id="orSubmit" type="button">掷筊问一问 ✋</button>
+        <button id="orSubmit" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg><span>掷筊问一问</span></button>
       </div>
       <div id="orResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>心里其实有偏向的——筊杯只是帮你承认它。</div></div>
     </div>
     <!-- R3492：灵魂原型小测——8 题轻问答出原型，不用生辰，
          受邀者点开即玩（裂变漏斗顶端的低门槛件）。 -->
     <div class="card" id="sqCard">
-      <h2><span aria-hidden="true">🧭</span> 灵魂原型小测 <span class="card-sub">8 题 · 不用生辰 · 喊 TA 也能玩</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-compass"/></svg> 灵魂原型小测 <span class="card-sub">8 题 · 不用生辰 · 喊 TA 也能玩</span></h2>
       <div id="sqPanel"></div>
       <div id="sqResult" style="margin-top:14px;"></div>
     </div>

@@ -5622,6 +5622,38 @@ def _run_inner() -> list[str]:
         'html[data-theme="dark"].hl-more{background:#282329;}' in _cssflat34, \
         "R34黄历层级：详情折叠/时辰网格/分享/深色样式缺一"
     ok.append("frontend.round34_huangli_hierarchy")
+    # R35：灵魂原型小测不再 8 题长墙——同卡一题一屏、radio 语义、
+    # 回改/完成态/键盘焦点和本地 SVG 都钉死；题库/算法/分享参数不改。
+    assert 'id="i-oracle"' in _idxsrc and 'id="i-compass"' in _idxsrc and \
+        'id="i-leaf"' in _idxsrc and 'id="i-flame"' in _idxsrc and \
+        'id="i-mountain"' in _idxsrc and 'id="i-gem"' in _idxsrc and \
+        'id="i-drop"' in _idxsrc and \
+        '<use href="#i-oracle"/></svg> 替你决定' in _idxsrc and \
+        '<use href="#i-compass"/></svg> 灵魂原型小测' in _idxsrc and \
+        '<button id="orSubmit" type="button"><svg class="ui-icon"' in _idxsrc, \
+        "R35灵魂小测：标题/提交/五型 SVG symbol 缺一"
+    assert 'function _sqRenderStep()' in _appsrc2 and \
+        'function _sqShowQuestion(i)' in _appsrc2 and \
+        'function _sqQueueStepRender()' in _appsrc2 and \
+        'role="radiogroup"' in _appsrc2 and 'aria-checked="' in _appsrc2 and \
+        'data-sqjump="' in _appsrc2 and 'class="sq-complete"' in _appsrc2 and \
+        '题目速览 · 改答案' in _appsrc2 and \
+        "_sqSvg(arch.icon, 'sq-arch-icon')" in _appsrc2 and \
+        "class=\"chat-chip sq-opt' + (sel === oi ? ' on' : '')" in _appsrc2 and \
+        "compat.replace(/^💞\\s*/, '')" in _appsrc2 and \
+        '键盘答题自动前进后不丢焦点' in _appsrc2, \
+        "R35灵魂小测：一题一屏/回改/键盘焦点/结果图标逻辑缺一"
+    _cssflat35 = "".join(_csssrc2.split())
+    assert '.sq-opt{text-align:left;white-space:normal;line-height:1.4;padding:9px12px;margin-top:0;width:100%;}' in _cssflat35 and \
+        '.sq-nav{display:grid;grid-template-columns:1fr1fr;' in _cssflat35 and \
+        '.sq-complete{margin:012px4px;' in _cssflat35 and \
+        '.sq-review>summary{min-height:44px;display:flex;' in _cssflat35 and \
+        '.sq-jump{margin:0;min-height:44px;' in _cssflat35 and \
+        '.sq-review>summary:focus-visible{outline:3pxsolidvar(--primary-ink);' in _cssflat35 and \
+        '.sq-intro{max-width:560px;margin:6pxauto12px;}' in _cssflat35 and \
+        '#view-oracleh2.card-sub,#sqCardh2.card-sub{display:block;' in _cssflat35, \
+        "R35灵魂小测：分步密度/完成态/桌面栏宽/副题样式缺一"
+    ok.append("frontend.round35_soul_quiz_stepper")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

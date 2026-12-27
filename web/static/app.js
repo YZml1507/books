@@ -16634,23 +16634,23 @@ var _OR_BIGQ_LINE = '这事比掷筊大——筊杯不敢替你做主。' +
  * 记 2 票五行倾向 + 1 票收/放轴；得票最多的行定原型，轴定修饰语。 */
 var _SQ_KEYS = ['木', '火', '土', '金', '水'];
 var _SQ_ARCH = {
-  '木': { key: 'm', name: '森语者', glyph: '🌿',
+  '木': { key: 'm', name: '森语者', glyph: '🌿', icon: 'i-leaf',
     vibe: '你看世界的方式是生长——哪里有空隙往哪长',
     good: '学东西快、恢复力惊人、自带新鲜空气',
     watch: '坑开太多的时候，记得挑一两个好好收尾' },
-  '火': { key: 'f', name: '燃灯者', glyph: '🔥',
+  '火': { key: 'f', name: '燃灯者', glyph: '🔥', icon: 'i-flame',
     vibe: '你是把场子点亮的人——热闹因你而起',
     good: '行动快、感染力足、冷场你永远先开口',
     watch: '烧得旺也要留火种给自己，别只照亮别人' },
-  '土': { key: 'e', name: '大山', glyph: '⛰️',
+  '土': { key: 'e', name: '大山', glyph: '⛰️', icon: 'i-mountain',
     vibe: '你是朋友们的地基——不慌不忙但一直在',
     good: '靠谱、稳得住、答应的事一定落地',
     watch: '什么都自己扛的时候，允许别人替你扛一次' },
-  '金': { key: 'g', name: '星刃', glyph: '✨',
+  '金': { key: 'g', name: '星刃', glyph: '✨', icon: 'i-gem',
     vibe: '你眼里有尺——该断的断、该亮的亮',
     good: '判断力准、审美在线、不拖泥带水',
     watch: '尺子也量自己的时候，下手轻一点' },
-  '水': { key: 'w', name: '潮汐', glyph: '💧',
+  '水': { key: 'w', name: '潮汐', glyph: '💧', icon: 'i-drop',
     vibe: '你看人看得透——表面平静，底下全是感知',
     good: '共情深、想得远、最懂别人没说出口的那半句',
     watch: '接住太多情绪的时候，记得给自己放个假' },
@@ -16692,6 +16692,37 @@ var _SQ_Q = [
         { t: '好聊，你最懂我',         e: '水', a: '收' }] },
 ];
 var _sqAns = [];
+/* R35：同卡分步态。只记录当前题与是否回改；答案/判定算法不变。 */
+var _sqStep = 0;
+var _sqEditing = false;
+var _sqAdvanceTimer = 0;
+var _sqKeyboardNav = false;
+function _sqSvg(icon, cls) {
+  return '<svg class="ui-icon ' + (cls || '') + '" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
+function _sqDoneCount() {
+  return _sqAns.filter(function (v) { return v !== undefined; }).length;
+}
+function _sqShowQuestion(i) {
+  _sqStep = Math.max(0, Math.min(_SQ_Q.length - 1, i));
+  _sqEditing = true;
+  clearTimeout(_sqAdvanceTimer);
+  _sqRenderStep();
+}
+function _sqQueueStepRender() {
+  _sqAdvanceTimer = setTimeout(function () {
+    _sqRenderStep();
+    /* R35：键盘答题自动前进后不丢焦点；鼠标/触屏不抢焦点。 */
+    if (_sqKeyboardNav) {
+      _sqKeyboardNav = false;
+      var f = document.querySelector('.sq-opt[tabindex="0"]') ||
+        document.querySelector('.sq-review summary');
+      if (f && f.focus) {
+        try { f.focus({ preventScroll: true }); } catch (eF) { f.focus(); }
+      }
+    }
+  }, 180);
+}
 /* 五行关系自带一份：_WX_SHWO/KEWO/WOKE 在本文件后部才赋值，
  * _sqInit 在 init 阶段跑时它们还是 undefined——小测模块不能
  * 依赖后部的表（实测 init 抛 TypeError 面板空白）。 */
@@ -16758,6 +16789,62 @@ function _sqPairTxt(kA, kB) {
     ' 容易被带着走';
   return '各有各的节奏：不同步但正好互补';
 }
+/* R35：一题一屏渲染。前 8 题点选后自动前进；答完后收成完成态，
+ * 题目速览只用于回改，不再把 8 题长墙摊给用户。 */
+function _sqRenderStep() {
+  var st = el('sqStage');
+  if (!st) return;
+  var total = _SQ_Q.length;
+  var done = _sqDoneCount();
+  if (_sqStep < 0) _sqStep = 0;
+  if (_sqStep >= total) _sqStep = total - 1;
+  var pct = Math.round((done / total) * 100);
+  var complete = done >= total && !_sqEditing;
+  var curNo = complete ? total : (_sqStep + 1);
+  var progTxt = complete
+    ? '已完成 ' + done + '/' + total
+    : '第 ' + curNo + '/' + total + ' 题';
+  var metaTxt = complete
+    ? '约1分钟'
+    : '已答 ' + done + '/' + total + ' · 约1分钟';
+  var html = '<div class="sq-step-head"><span id="sqProg">' + progTxt + '</span>' +
+    '<span class="sq-step-meta">' + metaTxt + '</span></div>' +
+    '<div class="sq-bar" role="progressbar" aria-label="答题进度" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '">' +
+    '<span style="width:' + pct + '%"></span></div>';
+  if (complete) {
+    html += '<div class="sq-complete">' +
+      '<div class="sq-done-line">' + _sqSvg('i-check') + '<b>' + total + ' 题都答完了</b></div>' +
+      '<div class="sq-done-copy">结果就在下面；想改哪题，从题目速览直接跳回去。</div>' +
+      '<details class="sq-review"><summary><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg>' +
+      '<span>题目速览 · 改答案</span><span class="sq-review-count">' + total + '题</span>' +
+      '<span class="sq-review-chev" aria-hidden="true">›</span></summary>' +
+      '<div class="sq-review-grid">' +
+      _SQ_Q.map(function (qq, i) {
+        return '<button type="button" class="sq-jump" data-sqjump="' + i + '" title="' + esc((i + 1) + '. ' + qq.q) + '">' +
+          '<b>' + (i + 1) + '</b><span>' + esc(qq.q) + '</span></button>';
+      }).join('') + '</div></details></div>';
+    st.innerHTML = html;   // esc-reviewed：题库全静态字面量
+    return;
+  }
+  var qi = _sqStep;
+  var qq = _SQ_Q[qi];
+  var sel = _sqAns[qi];
+  var focusable = (sel !== undefined) ? sel : 0;
+  html += '<div class="sq-q"><div class="sq-q-t" id="sqQT">' + (qi + 1) + '. ' + esc(qq.q) + '</div>' +
+    '<div class="sq-opts" role="radiogroup" aria-labelledby="sqQT">';
+  qq.o.forEach(function (o, oi) {
+    html += '<button type="button" class="chat-chip sq-opt' + (sel === oi ? ' on' : '') + '" role="radio" ' +
+      'aria-checked="' + (sel === oi ? 'true' : 'false') + '" tabindex="' + (oi === focusable ? '0' : '-1') + '" ' +
+      'data-sqi="' + qi + '" data-sqo="' + oi + '">' +
+      esc(o.t) + '</button>';
+  });
+  html += '</div></div>' +
+    '<div class="sq-nav"><button type="button" class="ghost sq-nav-btn" data-sqback ' +
+      (qi === 0 ? 'disabled' : '') + '>上一题</button>' +
+    '<button type="button" class="ghost sq-nav-btn" data-sqnext ' +
+      (sel === undefined ? 'disabled' : '') + '>' + (done >= total || qi === total - 1 ? '看结果' : '下一题') + '</button></div>';
+  st.innerHTML = html;   // esc-reviewed：题库全静态字面量
+}
 function _sqInit() {
   var p = el('sqPanel');
   if (!p) return;
@@ -16774,36 +16861,27 @@ function _sqInit() {
       '」——测完你的，看看你俩合不合</div>'
     : '';
   if (_SQ_PAIR) {
-    var _pa = _SQ_PAIR[1], _pb = _SQ_PAIR[2], _aN = '', _bN = '', _aG = '', _bG = '';
+    var _pa = _SQ_PAIR[1], _pb = _SQ_PAIR[2], _aN = '', _bN = '', _aI = '', _bI = '';
     for (var _k2 in _SQ_ARCH) {
-      if (_SQ_ARCH[_k2].key === _pa) { _aN = _SQ_ARCH[_k2].name; _aG = _SQ_ARCH[_k2].glyph; }
-      if (_SQ_ARCH[_k2].key === _pb) { _bN = _SQ_ARCH[_k2].name; _bG = _SQ_ARCH[_k2].glyph; }
+      if (_SQ_ARCH[_k2].key === _pa) { _aN = _SQ_ARCH[_k2].name; _aI = _SQ_ARCH[_k2].icon; }
+      if (_SQ_ARCH[_k2].key === _pb) { _bN = _SQ_ARCH[_k2].name; _bI = _SQ_ARCH[_k2].icon; }
     }
     _h += '<div class="sq-pair sm-card">' +
-      '<div class="sq-arch">⚡ ' + esc(_aG) + ' ' + esc(_aN) +
-      ' × ' + esc(_bG) + ' ' + esc(_bN) + '</div>' +
-      '<div class="sm-tip sq-compat">💞 ' +
-      esc(_sqPairTxt(_pa, _pb)) + '</div>' +
+      '<div class="sq-arch">' + _sqSvg('i-bolt', 'sq-arch-icon') +
+      _sqSvg(_aI, 'sq-arch-icon') + '<span>' + esc(_aN) + '</span>' +
+      '<small> × </small>' + _sqSvg(_bI, 'sq-arch-icon') + '<span>' + esc(_bN) + '</span></div>' +
+      '<div class="sm-tip sq-compat">' + _sqSvg('i-heart') + '<span>' +
+      esc(_sqPairTxt(_pa, _pb)) + '</span></div>' +
       '<div class="sm-note">这是你们俩的原型对对碰——' +
       '被喊来的话，下面 8 题测你的</div>' +
       '<button class="ghost fav-btn" type="button" id="sqbCopy" ' +
-      'title="复制这条对对碰链接">🔗 复制对对碰链接</button></div>';
+      'title="复制这条对对碰链接">' + _sqSvg('i-save') + '<span>复制对对碰链接</span></button></div>';
   }
   _h += '<div class="sq-intro">八道小题，凭第一反应选——' +
-        '测测你的灵魂原型是哪一种</div>';
-  _SQ_Q.forEach(function (qq, i) {
-    _h += '<div class="sq-q"><div class="sq-q-t">' + (i + 1) +
-      '. ' + esc(qq.q) + '</div><div class="sq-opts" role="group">';
-    qq.o.forEach(function (o, oi) {
-      _h += '<button type="button" class="chat-chip sq-opt" ' +
-        'data-sqi="' + i + '" data-sqo="' + oi + '">' +
-        esc(o.t) + '</button>';
-    });
-    _h += '</div></div>';
-  });
-  _h += '<div class="sq-progress" id="sqProg">已答 0/' +
-        _SQ_Q.length + '</div>';
+        '测测你的灵魂原型是哪一种</div>' +
+        '<div id="sqStage" aria-live="polite"></div>';
   p.innerHTML = _h;   // esc-reviewed：题库全静态字面量
+  _sqRenderStep();
   if (_SQ_PAIR) {
     on('sqbCopy', function () {
       var txt = '我俩的灵魂原型对对碰——你也来测一个：' +
@@ -16841,17 +16919,34 @@ function _sqPick(qi, oi) {
   var qq = _SQ_Q[qi];
   if (!qq || !qq.o[oi]) return;
   _sqAns[qi] = oi;
-  /* 单选态：同题其他选项退亮 */
+  /* 单选态先就地反馈，180ms 后再切题——点选颜色/aria 有机会被看见。 */
   var grp = document.querySelectorAll(
     '.sq-opt[data-sqi="' + qi + '"]');
   grp.forEach(function (b) {
-    b.classList.toggle('on', +b.getAttribute('data-sqo') === oi);
+    var on = +b.getAttribute('data-sqo') === oi;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.setAttribute('tabindex', on ? '0' : '-1');
   });
-  var done = _sqAns.filter(function (v) {
-    return v !== undefined; }).length;
-  var pr = el('sqProg');
-  if (pr) pr.textContent = '已答 ' + done + '/' + _SQ_Q.length;
-  if (done >= _SQ_Q.length) _sqDone();
+  clearTimeout(_sqAdvanceTimer);
+  var done = _sqDoneCount();
+  if (done >= _SQ_Q.length) {
+    _sqDone();
+    _sqEditing = false;
+    _sqQueueStepRender();
+    return;
+  }
+  var next = -1;
+  for (var k = qi + 1; k < _SQ_Q.length; k++) {
+    if (_sqAns[k] === undefined) { next = k; break; }
+  }
+  if (next < 0) {
+    for (var k2 = 0; k2 < qi; k2++) {
+      if (_sqAns[k2] === undefined) { next = k2; break; }
+    }
+  }
+  if (next >= 0) _sqStep = next;
+  _sqQueueStepRender();
 }
 function _sqDone() {
   var votes = { '木': 0, '火': 0, '土': 0, '金': 0, '水': 0 };
@@ -16869,24 +16964,26 @@ function _sqDone() {
   var compat = peer ? _sqRelTxt(arch.key, peer) : '';
   var box = el('sqResult');
   if (!box) return;
+  var _firstResult = !box.querySelector('.sq-card');
   box.innerHTML =
     '<div class="sq-card sm-card">' +
-    '<div class="sq-arch">' + esc(arch.glyph) + ' ' + esc(arch.name) +
-      '<small> · ' + esc(_SQ_AX[axw]) + '</small></div>' +
-    '<div class="sm-tip">🧭 ' + esc(arch.vibe) + '</div>' +
-    '<div class="sm-tip">✨ 你的强项：' + esc(arch.good) + '</div>' +
-    '<div class="sm-tip">💡 小满提一句：' + esc(arch.watch) + '</div>' +
-    (compat ? '<div class="sm-tip sq-compat">' + esc(compat) + '</div>' : '') +
+    '<div class="sq-arch">' + _sqSvg(arch.icon, 'sq-arch-icon') + '<span>' + esc(arch.name) +
+      '<small> · ' + esc(_SQ_AX[axw]) + '</small></span></div>' +
+    '<div class="sm-tip">' + _sqSvg('i-compass') + '<span>' + esc(arch.vibe) + '</span></div>' +
+    '<div class="sm-tip">' + _sqSvg('i-sparkle') + '<span>你的强项：' + esc(arch.good) + '</span></div>' +
+    '<div class="sm-tip">' + _sqSvg('i-bell') + '<span>小满提一句：' + esc(arch.watch) + '</span></div>' +
+    (compat ? '<div class="sm-tip sq-compat">' + _sqSvg('i-heart') + '<span>' +
+      esc(compat.replace(/^💞\s*/, '')) + '</span></div>' : '') +
     '<div class="sm-note">五型是按你选的答案投出来的——' +
       '换批答案会换型，图个像不像</div>' +
     '<button class="ghost fav-btn" type="button" id="sqShare" ' +
-      'title="生成灵魂原型分享图">📸 晒出我的原型</button>' +
+      'title="生成灵魂原型分享图">' + _sqSvg('i-download') + '<span>晒出我的原型</span></button>' +
     '<button class="ghost fav-btn" type="button" id="sqInvite" ' +
-      'title="复制链接喊 TA 也来测">🔗 喊 TA 也来测</button>' +
+      'title="复制链接喊 TA 也来测">' + _sqSvg('i-user') + '<span>喊 TA 也来测</span></button>' +
     (peer ? '<button class="ghost fav-btn" type="button" id="sqTell" ' +
-      'title="把你的原型回传给出题人">📣 告诉 TA 我测出来是啥</button>' : '') +
+      'title="把你的原型回传给出题人">' + _sqSvg('i-chat') + '<span>告诉 TA 我测出来是啥</span></button>' : '') +
     '<button class="ghost fav-btn" type="button" id="sqAgain" ' +
-      'title="重答一遍">🔁 再测一次</button>' +
+      'title="重答一遍">' + _sqSvg('i-refresh') + '<span>再测一次</span></button>' +
     '</div>';
   on('sqShare', function () {
     /* 海报「合拍」行只带判词本体——整条带「💞 你俩的合拍：
@@ -16965,14 +17062,14 @@ function _sqDone() {
   });
   on('sqAgain', function () {
     _sqAns = [];
+    _sqStep = 0;
+    _sqEditing = false;
+    clearTimeout(_sqAdvanceTimer);
     var res = el('sqResult');
     if (res) res.innerHTML = '';
-    document.querySelectorAll('.sq-opt.on').forEach(function (b) {
-      b.classList.remove('on'); });
-    var pr2 = el('sqProg');
-    if (pr2) pr2.textContent = '已答 0/' + _SQ_Q.length;
+    _sqRenderStep();
   });
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (_firstResult) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function doOracle() {
@@ -18140,6 +18237,29 @@ function initDivination() {
   on('orSubmit', function () { return doOracle(); });
   var _orView = document.getElementById('view-oracle');
   if (_orView) _orView.addEventListener('click', function (ev) {
+    /* R35：小测导航/题目速览同走委托，按钮随 sqStage 重渲也不丢。 */
+    var nav = ev.target && ev.target.closest
+      ? ev.target.closest('[data-sqback],[data-sqnext],[data-sqjump]') : null;
+    if (nav) {
+      if (nav.disabled) return;
+      if (nav.hasAttribute('data-sqjump')) {
+        _sqShowQuestion(+nav.getAttribute('data-sqjump'));
+        return;
+      }
+      if (nav.hasAttribute('data-sqback')) {
+        _sqShowQuestion(_sqStep - 1);
+        return;
+      }
+      if (_sqAns[_sqStep] === undefined) return;
+      if (_sqDoneCount() >= _SQ_Q.length || _sqStep >= _SQ_Q.length - 1) {
+        _sqEditing = false;
+        clearTimeout(_sqAdvanceTimer);
+        _sqRenderStep();
+      } else {
+        _sqShowQuestion(_sqStep + 1);
+      }
+      return;
+    }
     /* R3492：灵魂原型小测——题卡选项点击走委托（data-sqi/idx）。
      * 判在 or-chip 之前：原写法 `if(!b)return` 会把 sq-opt
      * 点击全挡掉。 */
@@ -18148,6 +18268,7 @@ function initDivination() {
     if (q) {
       var _qi = +q.getAttribute('data-sqi'),
           _oi = +q.getAttribute('data-sqo');
+      _sqKeyboardNav = ev.detail === 0;
       if (!isNaN(_qi) && !isNaN(_oi)) _sqPick(_qi, _oi);
       return;
     }
@@ -18159,6 +18280,25 @@ function initDivination() {
     ta2.value = b.getAttribute('data-or') || '';
     _draftSaveField(ta2);
     try { ta2.focus(); } catch (e) {}
+  });
+  if (_orView) _orView.addEventListener('keydown', function (ev) {
+    /* R35/W3C radio pattern：方向键在三个选项间移动并选中。 */
+    var q = ev.target && ev.target.closest
+      ? ev.target.closest('.sq-opt') : null;
+    if (!q) return;
+    var key = ev.key || '';
+    if (['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].indexOf(key) < 0) return;
+    ev.preventDefault();
+    var opts = Array.prototype.slice.call(q.parentElement.querySelectorAll('.sq-opt'));
+    var ix = opts.indexOf(q);
+    if (ix < 0) return;
+    if (key === 'Home') ix = 0;
+    else if (key === 'End') ix = opts.length - 1;
+    else ix = (ix + ((key === 'ArrowDown' || key === 'ArrowRight') ? 1 : -1) + opts.length) % opts.length;
+    if (opts[ix]) {
+      opts[ix].focus();
+      opts[ix].click();
+    }
   });
   _sqInit();
   on('qmSubmit', doQiming);

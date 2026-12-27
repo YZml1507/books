@@ -5563,22 +5563,80 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 .sq-peer { font-size: 13px; color: var(--accent-ink, #a15c74);
   background: var(--accent-soft, rgba(255,143,171,.12));
   border-radius: 10px; padding: 8px 12px; margin: 6px 12px 10px; }
-.sq-q { margin: 0 12px 12px; }
+/* R35：同卡一题一屏。进度先告诉用户「只剩 8 题」，选项保持 44px
+ * 但清掉全局 button 的 20px margin，不再叠成一堵长墙。 */
+.sq-step-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:0 12px 7px;font-size:13px;}
+#sqProg{font-weight:700;color:var(--primary-ink);}
+.sq-step-meta{color:var(--muted);font-size:12px;white-space:nowrap;}
+.sq-bar{height:7px;margin:0 12px 12px;border-radius:999px;overflow:hidden;
+  background:color-mix(in srgb,var(--border) 55%,transparent);}
+.sq-bar>span{display:block;height:100%;border-radius:inherit;background:var(--cta-grad);
+  transition:width .18s ease;}
+.sq-q { margin: 0 12px 10px; }
 .sq-q-t { font-size: 14px; font-weight: 600; color: var(--primary-ink);
-  margin-bottom: 6px; }
-.sq-opts { display: flex; flex-direction: column; gap: 6px; }
+  margin-bottom: 8px;line-height:1.5; }
+.sq-opts { display: flex; flex-direction: column; gap: 8px; }
 .sq-opt { text-align: left; white-space: normal; line-height: 1.4;
-  padding: 9px 12px; }
+  padding: 9px 12px;margin-top:0;width:100%; }
 .sq-opt.on { border-color: var(--accent); color: var(--accent-ink);
   background: var(--accent-soft, rgba(255,143,171,.12)); }
+.sq-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 12px 0;}
+.sq-nav .sq-nav-btn{margin:0;min-height:44px;padding:9px 12px;font-size:13px;}
+.sq-complete{margin:0 12px 4px;border:1px solid var(--border);border-radius:14px;
+  padding:12px;background:var(--card);}
+.sq-done-line{display:flex;align-items:center;gap:7px;color:var(--primary-ink);font-size:15px;}
+.sq-done-line .ui-icon{width:17px;height:17px;color:#3E7A52;}
+.sq-done-copy{margin-top:5px;font-size:12.5px;line-height:1.55;color:var(--muted);}
+.sq-review{margin-top:10px;border:1px dashed var(--border);border-radius:12px;}
+.sq-review>summary{min-height:44px;display:flex;align-items:center;gap:6px;padding:8px 10px;
+  cursor:pointer;list-style:none;font-size:12.5px;color:var(--secondary);border-radius:12px;}
+.sq-review>summary::-webkit-details-marker{display:none;}
+.sq-review>summary .ui-icon{width:14px;height:14px;flex:none;}
+.sq-review-count{margin-left:auto;font-size:11px;color:var(--muted);}
+.sq-review-chev{font-size:17px;line-height:1;color:var(--muted);transition:transform .15s ease;}
+.sq-review[open] .sq-review-chev{transform:rotate(90deg);}
+.sq-review-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:0 10px 10px;}
+.sq-jump{margin:0;min-height:44px;display:flex;align-items:center;gap:6px;padding:7px 9px;
+  border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);
+  font-size:11.5px;font-weight:500;text-align:left;box-shadow:none;}
+.sq-jump b{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:50%;
+  background:var(--primary-bg);color:#fff;font-size:10px;}
+.sq-jump span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sq-opt:focus-visible,.sq-nav-btn:focus-visible,.sq-jump:focus-visible,
+.sq-review>summary:focus-visible{outline:3px solid var(--primary-ink);outline-offset:2px;}
+@media (min-width:681px){
+  /* R35：桌面 quiz 是一栏阅读器，不把三个选项拉成 1000px 长条。 */
+  .sq-intro{max-width:560px;margin:6px auto 12px;}
+  .sq-step-head{max-width:560px;margin:0 auto 7px;}
+  .sq-bar{max-width:560px;margin:0 auto 12px;}
+  .sq-q{max-width:560px;margin:0 auto 10px;}
+  .sq-nav{max-width:560px;margin:2px auto 0;}
+  .sq-complete{max-width:560px;margin:0 auto 4px;}
+}
 .sq-progress { font-size: 12px; color: var(--muted);
   text-align: center; margin: 4px 0 2px; }
 .sq-arch { font-size: 20px; font-weight: 700; margin: 12px 8px 4px;
-  text-align: center; color: var(--primary-ink); }
+  text-align: center; color: var(--primary-ink);display:flex;align-items:center;
+  justify-content:center;gap:6px;flex-wrap:wrap; }
+.sq-arch-icon{width:22px;height:22px;flex:none;}
 .sq-arch small { font-size: 13px; font-weight: 400;
   color: var(--muted); }
 .sq-compat { border-left: 3px solid var(--accent, #ff8fab);
   padding-left: 8px; }
+/* R35：原型结果图标本地化，动作按钮图文居中。 */
+#sqResult .sm-tip,.sq-pair .sm-tip{display:flex;align-items:flex-start;gap:6px;}
+#sqResult .sm-tip>.ui-icon,.sq-pair .sm-tip>.ui-icon{width:15px;height:15px;flex:none;margin-top:3px;}
+#sqResult .sm-tip>span,.sq-pair .sm-tip>span{min-width:0;flex:1;}
+#sqResult .fav-btn,#sqbCopy{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+#sqResult .fav-btn .ui-icon,#sqbCopy .ui-icon{width:15px;height:15px;flex:none;}
+#view-oracle h2 .ui-icon,#sqCard h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}
+#orSubmit{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+#orSubmit .ui-icon{width:16px;height:16px;}
+@media (max-width:480px){
+  /* R35：副题整体落第二行，不再把「掷筊 ·」「8 题 ·」孤在标题尾。 */
+  #view-oracle h2 .card-sub,#sqCard h2 .card-sub{display:block;padding-left:0;margin-top:2px;}
+}
 /* R3462：灵魂色谱卡——色条即产品（各段 flex 占比=五行权重）。 */
 .sa-strip { display: flex; gap: 3px; height: 46px; margin: 14px 8px 6px;
   border-radius: 12px; overflow: hidden; }
