@@ -61,6 +61,7 @@ from guji import liuyao as liuyao_mod
 from guji import llm_polish
 from guji import lunar
 from guji import paipan_history
+from guji import safety as safety_mod
 from guji import dream as dream_mod
 from guji import taohua as taohua_mod
 from guji.search import s2t_retry, AMBIG_S2T_CHARS
@@ -256,6 +257,9 @@ def bazi(req) -> dict:
     完整往返写入独立 history.db（D-039 用户授权，与语料库物理隔离）。
     """
     req.validate_ranges()
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     by, bm, bd = resolve_birth(req)
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
@@ -343,6 +347,9 @@ def bazi(req) -> dict:
                         "这天年月柱不随时辰变化，大方向可参考。")
         warm["reply"] = [_hk_line] + list(warm.get("reply") or [])
 
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(warm)
+
     # R187b（specs/006）：AI 润色层，additive 附加。失败/关闭 → None，
     # 前端整块不渲染；LLM 永远不是承重墙（D-244a）。
     # R191b（B-014，D-251b）：同步 polish 改后台任务——确定性主体立即返回，
@@ -386,6 +393,7 @@ def bazi(req) -> dict:
         # 它才能落「我的生日」档案（banner/倒计时全走公历比对）。
         "birth_solar": {"y": by, "m": bm, "d": bd},
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
+        **({"safety": _safety} if _safety else {}),
         **({"hour_known": req.hour_known} if req.hour_known is False else {}),
     }
     paipan_history.save_async({
@@ -410,6 +418,9 @@ def bazi(req) -> dict:
 def taohua(req) -> dict:
     """八字桃花运：咸池/红鸾/天喜 纯坐标计算（固定生日 → 固定输出）。"""
     req.validate_ranges()
+    _safety = safety_mod.classify_question(getattr(req, "question", None))
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(getattr(req, "question", None))
     by, bm, bd = resolve_birth(req)
     _hk = getattr(req, "hour_known", True) is not False
     try:
@@ -456,6 +467,8 @@ def taohua(req) -> dict:
                           + ("但这天正逢交节，补上时辰后年月柱和桃花结论才可能翻转。"
                              if _tb_warn else "大方向不变。"))] + list(
                              warm.get("reply") or [])
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(warm)
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
         llm_polish.facts_taohua(t_dict, warm, gender=req.gender))
@@ -469,6 +482,7 @@ def taohua(req) -> dict:
                                        hour=(req.hour if req.hour_known is not False
                                              else None)),
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
+        **({"safety": _safety} if _safety else {}),
     }
     # R230z（R36-P1-1）：桃花也进排盘历史台账（原来只有 bazi 落库）
     paipan_history.save_async({
@@ -660,6 +674,10 @@ def hehun_daily(req) -> dict:
 
 def hehun(req) -> dict:
     """八字合婚：六冲/六合/日主五行/桃花支 + 大运冲合应期，全纯坐标。"""
+    req.validate_ranges()
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     ba, bb, h, dayun, (_ay, _am, _ad), (_by, _bm, _bd) = _hehun_plates(req)
     h_dict = {
         # R2350b（R98-P2-13）：补 render——pro 模式「A 四柱」pill 读
@@ -727,6 +745,8 @@ def hehun(req) -> dict:
         warm["reply"] = [f"{'和'.join(_unk)}的时辰没填。"
                          "主线按年/月/日三柱看，不拿占位午时当依据。"
                          ] + list(warm.get("reply") or [])
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(warm)
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
         llm_polish.facts_hehun(h_dict, warm,
@@ -749,6 +769,7 @@ def hehun(req) -> dict:
                                       (req.b_hour if req.b_hour_known is not False
                                        else None))),
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
+        **({"safety": _safety} if _safety else {}),
     }
     # R230z（R36-P1-1）：合婚进台账；name 用昵称对（缺省 我 × TA）
     _an, _bn = req.a_name or "我", req.b_name or "TA"
@@ -1620,6 +1641,9 @@ def book_chapter(work_id: str, scheme: str, *, addr_name: str | None = None,
 def liuyao(req) -> dict:
     """六爻起卦（本地计算）+ 卦辞/爻辞引用（zhouyi 语料）+ 确定性解读。"""
     req.validate_ranges()
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     if req.method == "coins":
         rng = random.Random(req.seed) if req.seed is not None else random.Random()
         ben = liuyao_mod.cast_coins(rng)
@@ -1784,6 +1808,8 @@ def liuyao(req) -> dict:
         # 解读走 ai_task_id 轮询），ai_task_id 仅 LLM 开启时追加。
         "ai_polish": None,
     }
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(out.get("warm"))
     # R2349s（R83-P0-1）：时间起卦同一天同时辰卦族高度集中（梅花公式
     # 构造使然，60 天实测只出 8/64 卦）——如实披露并指铜钱路。
     if req.method == "time":
@@ -1810,6 +1836,8 @@ def liuyao(req) -> dict:
         rate_limit=(60 if getattr(req, "record", True) else 15))
     if ai_task_id:
         out["ai_task_id"] = ai_task_id
+    if _safety:
+        out["safety"] = _safety
     # R3124b：判词升格信道用结果 ref
     out["result_ref"] = _stash_result("liuyao", out)
     return out
@@ -15164,6 +15192,9 @@ def _draw_dicts(draws) -> list[dict]:
 def tarot(req) -> dict:
     """塔罗牌阵：78 张静态牌表 + seed 确定性抽牌（固定 seed → 固定牌面）。"""
     req.validate_ranges()   # R230m：client_date 校验入口
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     # R2350l：命名牌阵——key 必须在库内，张数=牌阵长度。
     _positions = None
     _spread_name = ""
@@ -15223,7 +15254,10 @@ def tarot(req) -> dict:
         "cross_ref": _cross_ref_tarot(cards, today_iso=req.client_date),
         # R3154：ai_polish 恒在（同步段永 None），ai_task_id 条件追加
         "ai_polish": None,
+        **({"safety": _safety} if _safety else {}),
     }
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(out.get("warm"))
     # R230z（R36-P1-1）：塔罗进台账；摘要用问题或张数
     # R2350g（R104-P1-3）：record=false 的分享重放不进接收方台账/牌册。
     if getattr(req, "record", True):
@@ -15260,6 +15294,9 @@ def tarot_draw(req) -> dict:
     否则同一份牌面在两个键里各存一份，前端不知该信哪个。
     """
     req.validate_ranges()   # R2364：与其他入口同纪律——question 剥控制字
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     draws = tarot_mod.draw(seed=req.seed, n=req.n)
     if not draws:
         raise ComputeError("抽牌失败")
@@ -15273,7 +15310,10 @@ def tarot_draw(req) -> dict:
                  "meaning": card["meaning"]},
         "interpretation": interpretation,
         "warm": voice.warm_tarot(cards, interpretation, req.question),
+        **({"safety": _safety} if _safety else {}),
     }
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(out.get("warm"))
     # R3150c：首页快速单抽也挂快照——抽一张来聊同样要判词口径一致。
     out["result_ref"] = _stash_result("tarot", out)
     return out
@@ -15287,6 +15327,9 @@ def dream(req) -> dict:
     ai_task_id 轮询解读块。梦境文本按 question 同纪律进台账摘要
     （截断在 paipan_history 侧兜底）。"""
     req.validate_ranges()
+    _safety = safety_mod.classify_question(req.text)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.text, question_key="echo")
     # R3214：表单路径此前不做繁体归一（聊天路径 chat_dream_facts 有
     # _t2s）——「夢見掉頭髮」漏键。拉齐。
     r = dream_mod.interpret_dream(_t2s(req.text))
@@ -15302,6 +15345,7 @@ def dream(req) -> dict:
         "echo": req.text[:120],
         # 各面同契约：同步段恒 None，解读走 ai_task_id 轮询
         "ai_polish": None,
+        **({"safety": _safety} if _safety else {}),
     }
     # req_dict 走 question 键（非 text）——敏感词剥名/列清逻辑在
     # paipan_history 侧只认这个键，换键等于绕过危机足迹保护。
@@ -16497,20 +16541,26 @@ def _cross_ref_tarot(cards: list[dict],
             return {}
         _up = sum(1 for c in cards if c.get("upright"))
         _total = len(cards)
-        # 牌面方向与今日值宫是**两个独立信号**，不能硬拼成因果句
-        # （曾出现"牌面偏逆位，今天节奏更适合先稳一稳：今天适合把心里的话
-        # 说出口"——前半句劝稳、后半句劝开口，自相矛盾）。
-        #
-        # R226b（审查轨 R222a 抓到）：上一版把两句分开陈述了，但那句
-        # "两信号关系"**只是牌面正逆的纯函数** —— 今天白羊（劝你说出口）
-        # 还是金牛（劝你放慢），逆位都输出同一句"和今天的节奏不完全一致"，
-        # 从没真比较过。现在用 xingzuo.sign_direction() 取值宫的方向倾向，
-        # 与牌面方向做真实的 3×3 比较（同调 / 相反 / 一方中性）。
-        card_dir = ("forward" if _up * 2 > _total
-                    else "hold" if _up * 2 < _total else "mixed")
-        card_side = {"forward": "多数正位，是往前走的信号",
-                     "hold": "偏逆位，提示先别急",
-                     "mixed": "正逆各半"}[card_dir]
+        # R15：星座联动与 hook/深读/warm 同一方向口径——重牌与吃力正位
+        # 先按「慢/照顾」归入 hold，再看 0.6/0.4 正逆比例，不再另用 0.5 阈值。
+        _heavy = any(c.get("name") in voice._TAROT_HEAVY for c in cards)
+        _hard_n = sum(
+            1 for c in cards if c.get("upright")
+            and (c.get("upright_kw") or "").split("·")[0] in voice._TAROT_HARD_UP)
+        if _heavy or _hard_n >= 2:
+            tarot_dir = "care" if _heavy else "hard"
+            card_dir = "hold"
+            card_side = ("有分量重的牌，先照顾好自己慢一慢" if _heavy
+                         else "好几张牌都在使劲，先卸担子别赶路")
+        else:
+            _ratio = (_up / _total) if _total else 0
+            card_dir = ("mixed" if _ratio > 0.6 and _hard_n == 1
+                        else "forward" if _ratio > 0.6
+                        else "hold" if _ratio < 0.4 else "mixed")
+            tarot_dir = card_dir
+            card_side = {"forward": "多数正位，是往前走的信号",
+                         "hold": "偏逆位，提示先别急",
+                         "mixed": "正逆各半"}[card_dir]
         relation = _signal_relation(card_dir, sign_direction(sign), "牌面")
         # R2500（R144-P2-1）：note 末尾无句号时与「牌面这边」直接粘连
         # 成跑连句（实屏「…脑子才转牌面这边偏逆位…」）——分隔符归一化。
@@ -16520,6 +16570,7 @@ def _cross_ref_tarot(cards: list[dict],
             "today_note": note,
             "today_direction": sign_direction(sign),
             "card_direction": card_dir,
+            "tarot_direction": tarot_dir,
             "upright_count": _up,
             "total": _total,
             "message": f"今天{sign}宫：{_note}牌面这边{card_side}，{relation}。",

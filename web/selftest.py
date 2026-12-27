@@ -4418,7 +4418,8 @@ def _run_inner() -> list[str]:
     assert _tid_s and _tid_s != "__rate_limited__"
     _st_s = _LC.ai_task_status(_tid_s)
     assert _st_s and _st_s["status"] == "done" and \
-        "医生和信得过的人" in (_st_s["text"] or ""), _st_s
+        "不要自行停药" in (_st_s["text"] or "") and \
+        "尽快就医" in (_st_s["text"] or ""), _st_s
     ok.append("chat.sensitive.no_quota")
     ok.append("chat.sensitive.narrow")
     # R3018（真修#17）：polish 路径的 question 是模板 user 位裸文本——
@@ -5277,14 +5278,14 @@ def _run_inner() -> list[str]:
         "_trHFestCn" in _appsrc2 and "_trXFestCn" in _appsrc2, \
         "裂变三轮：host 清场/双时区复判缺"
     ok.append("frontend.r3439_sweep")
-    # R3418 P0/P1：掷筊三重闸（feCrisis→feSensitive→BIGQ，先于
+    # R3418 P0/P1 + R15：掷筊分级闸（feSafetyKind 内含危机/侵害/医疗/财务→BIGQ，先于
     # 种子判词）+ tarot/liuyao 提问钩危机闸 + 粉碎机双闸——
     # 缺一则高危问句拿到确定性吉凶判词。
     _orP = _appsrc2.index("function doOracle")
     _orSeg = _appsrc2[_orP:_orP + 1400]
-    assert "feCrisis(q)" in _orSeg and "feSensitive(q)" in _orSeg and \
+    assert "feSafetyKind(q)" in _orSeg and \
         "_ANSB_BIGQ.test" in _orSeg and "_orReplyCard" in _orSeg, \
-        "掷筊三重闸缺（crisis/sensitive/BIGQ 须在种子前）"
+        "掷筊分级闸缺（safety/BIGQ 须在种子前）"
     _tq = _appsrc2.index("function tarotQuestionHook")
     assert "feCrisis(question)" in _appsrc2[_tq:_tq + 900], \
         "tarotQuestionHook 危机闸缺"

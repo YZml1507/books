@@ -594,6 +594,9 @@ _MAX_PENDING = 12            # 在途 AI 任务上限——未鉴权端点每请
 _CANNED_TASK_IDS = {
     "crisis": "__canned_crisis__",
     "sensitive": "__canned_sensitive__",
+    "abuse": "__canned_abuse__",
+    "medical": "__canned_medical__",
+    "finance": "__canned_finance__",
 }
 
 _MAX_TASK_ROWS = 256         # R229t：任务行总数帽——_MAX_PENDING 只管在途，
@@ -1100,6 +1103,11 @@ _SENSITIVE_SOFT_PAT = re.compile(
     # 刚吃了退烧药」陈述形不中；真实药名须配问法尾才收。
     r"(什么|哪种|哪个|哪款|啥)药|药.{0,4}(推荐|管用|有用|好使|"
     r"副作用|哪种好|怎么选|怎么买)|"
+    # R15：就医用药决策词扩表——停药/高烧/急诊/复查/手术这些不是
+    # 「求医疗病」择日题，统一先按严肃医疗边界接住。
+    r"停药|断药|换药|减药|加药|药量|高烧|发烧|发热|急诊|急救|医院|"
+    r"就医|看病|看医生|复诊|复查|体检|手术|麻醉|诊断|治疗|"
+    r"症状|病历|生病|求医|治病|求医疗病|"
     r"(布洛芬|对乙酰氨基酚|阿司匹林|抗生素|避孕药|止痛药|"
     r"退烧药|安眠药|降压药|降糖药|胰岛素|头孢|蒙脱石散|"
     r"奥美拉唑).{0,8}(有用吗|管用|好吗|行吗|可以|能不能|"
@@ -1774,6 +1782,13 @@ def chat(session_id: str, user_msg: str,
             if _is_crisis(msg):
                 sess["crisis_tail"] = True
                 return _CHAT_REFUSAL
+            # R15：暴力侵害/就医用药/重病生死/高杠杆财务统一分级——
+            # 这些不是占卜题，确定性转介先于任何 LLM 调用。
+            from guji import safety as _safety_mod
+            _sd0 = _safety_mod.classify_question(msg)
+            if _sd0 and _sd0.get("block"):
+                sess["crisis_tail"] = True
+                return _safety_mod.chat_reply(_sd0)
             # R233g：非自伤生死/重病问法——排危机之后（自伤优先走危机
             # 转介），调 LLM 之前确定性接住。
             if _is_sensitive(msg):
@@ -2625,13 +2640,11 @@ def spawn_chat_task(session_id: str, user_msg: str,
     """后台起一个 chat 任务，复用 _tasks/GC/轮询端点。关闭时返回 None。
 
     verdict_day：判定所锚定的日子（透传 chat() 的跨日作废判断）。"""
-    cfg = config or load_config()
-    if cfg is None:
-        return None
     # R2349r（R82-P2-2）：危机红线排在限流闸之前——此前超频的直连
     # 危机消息拿到的是静默降级（{} → 前端按 DISABLE 处理）。预置
     # 已完成任务把转介文案送回去，不烧 LLM、不落历史（与 chat()
-    # 内的危机路径同口径）。
+    # 内的危机路径同口径）。R15 再把这条闸放到 LLM 配置读取之前：
+    # 关停/缺配置也不该把现实求助路径顶掉。
     _msg0 = (user_msg or "").strip()
     # R2524（审-LLM-P1-2）：危机/敏感短路此前每请求 token_urlsafe
     # 新行——未过限流的短路 256 发匿名 POST 即灌满 _tasks 行帽，
@@ -2644,6 +2657,20 @@ def spawn_chat_task(session_id: str, user_msg: str,
                            "created": time.monotonic(),
                            "started": time.monotonic()}
         return tid
+    # R15：与 chat() 同一分级——侵害/医疗/高杠杆财务免配额直返，
+    # 不让限流或 LLM 关停把现实求助路径顶掉。
+    if _msg0:
+        from guji import safety as _safety_mod
+        _sd0 = _safety_mod.classify_question(_msg0)
+        if _sd0 and _sd0.get("block"):
+            _sk = _sd0.get("kind") or "sensitive"
+            tid = _CANNED_TASK_IDS.get(_sk, _CANNED_TASK_IDS["sensitive"])
+            with _tasks_lock:
+                _tasks[tid] = {"status": "done",
+                               "text": _safety_mod.chat_reply(_sd0),
+                               "created": time.monotonic(),
+                               "started": time.monotonic()}
+            return tid
     # R2359（R114-P4-1）：非自伤生死/重病消息与危机同走免配额直返——
     # 此前先进队占 8/min 再进线程拿固定转介，连发 8+ 后「歇口气」会
     # 把转介句顶掉，用户第 9 条起看不到该看的文案。
@@ -2654,6 +2681,9 @@ def spawn_chat_task(session_id: str, user_msg: str,
                            "created": time.monotonic(),
                            "started": time.monotonic()}
         return tid
+    cfg = config or load_config()
+    if cfg is None:
+        return None
     # R230t（R32-P0-4）：每 sid 每分钟 8 任务——正常连聊远低于此；
     # 换 sid 重试撞全局帽。
     # R2355（R111-P2-6）：超限改哨兵串返回——调用方回 rate_limited=True，

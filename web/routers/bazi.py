@@ -110,7 +110,10 @@ def chat(req: ChatRequest) -> dict:
         # R3197：危机消息禁挂跳转——「不想活了给我抽张牌」走罐头
         # 转介时，气泡尾巴不能还跟一个「去抽牌」按钮。
         _act = services.chat_action_view(req.message)
-        if _act and not llm_polish._is_crisis(req.message):
+        from guji import safety as _safety_mod
+        _sd = _safety_mod.classify_question(req.message)
+        if _act and not llm_polish._is_crisis(req.message) and not (
+                _sd and _sd.get("block")):
             out["action"] = _act
     except Exception:
         pass

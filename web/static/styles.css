@@ -5872,3 +5872,17 @@ button.nr-retry{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
     bottom:max(14px, env(safe-area-inset-bottom, 14px));}
 }
 html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}
+
+/* ── R15（第十五轮）：严肃问题整页转介与重大决定降温 ───────────── */
+.safety-card{
+  border-color:var(--rose-deep);
+  background:linear-gradient(180deg, var(--card), var(--accent-soft));
+}
+.safety-card h2{margin-bottom:10px;}
+.safety-card p{line-height:1.75; margin:8px 0;}
+.safety-card .result-actions{margin-top:14px;}
+.safety-major{
+  display:block; line-height:1.7; padding:10px 12px; margin:10px 0;
+  border:1px solid var(--line); border-radius:12px; background:var(--accent-soft);
+}
+.field-hint{display:block; margin-top:1px; color:var(--muted); font-size:11px; line-height:1.25;}

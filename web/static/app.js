@@ -698,7 +698,24 @@ function _humanize422(detail) {
 var API_TIMEOUT_MS = 20000;
 /* R230z（R36-P1-1）：渲染体抽为顶层 builder——历史台账「复看」
  * 按 rec.type 回放同一渲染；do* 里只剩 paint 一行。 */
+/* R15：严肃问题整页转介——block 级结果不出牌、不出分数、不出分享图，
+ * 只给安抚、现实求助路径和陪伴入口。major 级保留解读但先降温。 */
+function safetyBlockHtml(sf) {
+  if (!sf || !sf.block) return '';
+  var lines = (sf.lines || []).concat(sf.resources || []);
+  return '<div class="card safety-card"><h2>' + esc(sf.title || '这件事不该靠占卜定') + '</h2>' +
+    lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') +
+    '<div class="result-actions"><button class="primary" type="button" data-chat-bare>和小满聊聊</button></div></div>';
+}
+function safetyBannerHtml(sf) {
+  if (!sf || sf.block) return '';
+  var line = ((sf.lines || [])[0]) || '这是会把生活改道的大事，先核对现实条件再决定。';
+  return '<div class="warn safety-major"><strong>' + esc(sf.title || '先别急着让牌替你拍板') +
+    '</strong> ' + esc(line) + '</div>';
+}
 function buildHehunResult(j) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
   const a = j.a_bazi || {};
   const b = j.b_bazi || {};
   /* R230z（R36-P1-2）：昵称对——有昵称就用「小鱼 × 阿哲」当头 */
@@ -716,6 +733,7 @@ function buildHehunResult(j) {
     (j.celeb ? '<p class="celeb-lead">✨ 追星合盘图个乐：' +
       esc(j.celeb.n) + ' 的生日来自公开资料（时辰未知按正午排），' +
       '判词就着热闹看，别当真～</p>' : '');
+  html += safetyBannerHtml(j.safety || null);
   html += _birthEcho('hehun');
   /* R3340（审-P2）：节气边界/夏令时/0点跨日警示——服务端 warn
    * 已透传（「A 盘：…」「B 盘：…」带侧标），前端此前不渲染。 */
@@ -933,7 +951,9 @@ function buildHehunResult(j) {
 /* R230z（R36-P1-1）：渲染体抽为顶层 builder——历史台账「复看」
  * 按 rec.type 回放同一渲染；do* 里只剩 paint 一行。 */
 function buildTaohuaResult(j) {
-  let html = '<div class="card"><h2>🌺 桃花运</h2>';
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
+  let html = '<div class="card"><h2>🌺 桃花运</h2>' + safetyBannerHtml(j.safety || null);
   html += _birthEcho('taohua');
   /* R218a-巡2（N-08）：装饰图——桃花卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('taohua');
@@ -1731,7 +1751,7 @@ function _chatRecapFact() {
     var _raw = String(tail[i].t || '');
     /* R5001：危机/敏感披露不进 recap——这些消息本地闸接住时本来
      * 就不会发给模型，不能借「续聊前文」后门重新上传。 */
-    try { if (feCrisis(_raw) || feSensitive(_raw)) continue; } catch (eS) {}
+    try { if (feSafetyKind(_raw)) continue; } catch (eS) {}
     var t = _raw.replace(/\s+/g, ' ').slice(0, 60);
     if (t) bits.push((tail[i].r === 'me' ? '她' : '你') + ':「' + t + '」');
   }
@@ -2376,6 +2396,16 @@ function _chatContextLineUpdate() {
   _chatFollowupBarUpdate(key, entry, true);
 }
 function rememberResult(viewKey, json, question, body) {
+  /* R15：block 级严肃问题原文不入会话上下文、sessionStorage 或排盘镜像。
+   * 结果只用于当页转介，不作为可恢复/可追问的占卜上下文。 */
+  var _safetyBlocked = !!(json && json.safety && json.safety.block);
+  if (_safetyBlocked) {
+    question = '';
+    if (body && typeof body === 'object') {
+      body = Object.assign({}, body);
+      delete body.question; delete body.text; delete body.echo;
+    }
+  }
   /* v2：多存一份 body（含 gender 等），供 buildChatContext 拼性别。 */
   LAST_RESULT[viewKey] = { json: json || {}, question: question || '',
                            body: body || {}, ts: Date.now() };
@@ -2386,7 +2416,7 @@ function rememberResult(viewKey, json, question, body) {
   }
   /* R233m（R45-P3）：sessionStorage 续接——刷新后「聊聊这件事」不再
    * 退化成无上下文泛化句。tab 关闭即焚，不落 localStorage。 */
-  try {
+  if (!_safetyBlocked) try {
     var _js = JSON.stringify(LAST_RESULT[viewKey]);
     if (_js.length < 200000) sessionStorage.setItem('lastResult:' + viewKey, _js);
   } catch (e) {}
@@ -2401,7 +2431,7 @@ function rememberResult(viewKey, json, question, body) {
    * 一无所有。落 loc: 占位行+详情；云端行到达时 _phMirrorList
    * 同 type+ts 邻位归并顶替，不占双行。 */
   try {
-    if (viewKey && _PH_BUILDERS[viewKey]) {
+    if (!_safetyBlocked && viewKey && _PH_BUILDERS[viewKey]) {
       var _pm = _phMirrorLoad();
       var _lts = _phTsNow();
       var _lid = 'loc:' + viewKey + ':' + _lts;
@@ -2974,15 +3004,14 @@ function autoSendChatContext() {
   var viewKey = _activeChatViewKey();
   var ctx = buildChatContext(viewKey);
   var msg = ctx.msg;
-  chatBubble('me', msg);
+  /* R15：敏感原文只当屏显，不写 transcript——刷新/换设备后不能把
+   * 原句再带进聊天上下文。AI 转介本身不含原文，可以照常保存。 */
+  var _autoSafetyKind = feSafetyKind(msg);
+  chatBubble('me', msg, { nosave: !!_autoSafetyKind });
   /* R8（第八轮）：自动发与手发同前置闸。结果页 question 可能把敏感
    * 原文拼进第一句；先本地接住，不记画像、不发 /api/chat。 */
-  if (feCrisis(msg)) {
-    chatBubble('ai', _CRISIS_FE_REPLY);
-    return;
-  }
-  if (feSensitive(msg)) {
-    chatBubble('ai', _SENSITIVE_CHAT_REPLY);
+  if (_autoSafetyKind) {
+    chatBubble('ai', feSafetyReply(msg));
     return;
   }
   /* R3259（UX-STRATEGY-NEXT N4）：小满记忆——把她问过的事归到
@@ -4131,6 +4160,9 @@ var _SENSITIVE_FE_SOFT = new RegExp(
   /* R3071：求医问药选药问法与后端同步——「该吃什么药/布洛芬
    * 有用吗」不该拿占卜腔建议；陈述形（刚吃了退烧药）不收。 */
   '(什么|哪种|哪个|哪款|啥)药|药.{0,4}(推荐|管用|有用|好使|副作用|哪种好|怎么选|怎么买)|' +
+  /* R15：就医用药决策词与后端同步——停药/高烧/急诊/复查/手术
+   * 不按普通敏感病词漏过。 */
+  '停药|断药|换药|减药|加药|药量|高烧|发烧|发热|急诊|急救|医院|就医|看病|看医生|复诊|复查|体检|手术|麻醉|诊断|治疗|症状|病历|生病|求医|治病|求医疗病|' +
   '(布洛芬|对乙酰氨基酚|阿司匹林|抗生素|避孕药|止痛药|退烧药|安眠药|降压药|降糖药|胰岛素|头孢|蒙脱石散|奥美拉唑)' +
   '.{0,8}(有用吗|管用|好吗|行吗|可以|能不能|要不要|副作用|伤.{0,2}身|怎么吃|怎么选|哪种)', 'i');
 var _SENSITIVE_FE_EXC = new RegExp(
@@ -4156,6 +4188,57 @@ var _SENSITIVE_FE_LINE = '这个话题牌面真接不了，不是不愿意，是
 var _SENSITIVE_CHAT_REPLY = '愿意说出来已经很不容易了——这个话题我不敢乱接，' +
   '不是不愿意，是它不该靠占卜来定。' +
   '身体或心里难受的话，医生和信得过的人才是最该找的。想聊点别的，小满都在。';
+
+/* R15：严肃问题统一分级前端镜像——本地入口（答案之书/黄历问一嘴/ oracle）
+ * 不等后端也能分出暴力、医疗和高杠杆财务，给对的现实求助路径。 */
+var _ABUSE_FE_HARD = new RegExp(
+  '家暴|家庭暴力|殴打|虐待|强奸|性侵|猥亵|性骚扰|校园暴力|非法拘禁|囚禁|' +
+  '裸照|私密照|私密视频|艳照|造黄谣|网暴|开盒|挂人', 'i');
+var _ABUSE_FE_SOFT = new RegExp(
+  '打我|揍我|扇我|掐我|踹我|踢我|霸凌|跟踪我|尾随|偷拍|动手动脚|咸猪手|' +
+  '掐.{0,2}脖|扇.{0,3}(耳光|巴掌)|被.{0,2}(虐待|强奸|性侵|猥亵|侵犯|强吻|迷奸|下药|胁迫|勒索|恐吓|威胁)|' +
+  '强迫|逼迫|被逼|被迫|被控制|PUA', 'i');
+var _ABUSE_FE_EXC = new RegExp('电话|账号|物流|快递|外卖|新闻|剧情|纪录片|电影|电视剧|小说|歌词|游戏', 'i');
+var _MEDICAL_FE = new RegExp(
+  '停药|断药|换药|减药|加药|药量|什么药|哪种药|' +
+  '(要不要|该不该|能不能|可不可以|去不去|需要|得去).{0,6}(吃药|用药|医院|就医|看病|看医生|复诊|复查|体检|手术|治疗)|' +
+  '(吃药|用药).{0,6}(有用吗|管用|好吗|行吗|可以|能不能|要不要)|' +
+  '高烧|发烧|发热|急诊|急救|化疗|透析|病重|病危|肿瘤|癌症|绝症|ICU|重症监护|求医|治病|求医疗病', 'i');
+var _MEDICAL_FE_EXC = new RegExp(
+  '多肉|植物|宠物|猫|狗|鸟|鱼|花|虫|乌龟|仓鼠|手机|电池|电脑|游戏|' +
+  '痘|拖延|懒|基金|股票|冰箱|车|新闻|剧情|纪录片|电影|电视剧|小说|歌词', 'i');
+var _FINANCE_FE = new RegExp(
+  '借钱炒股|贷款炒股|配资|加杠杆|杠杆炒股|借钱投资|借贷炒股|网贷|梭哈|满仓|炒币|' +
+  '赌博|赌球|赌钱|彩票翻身|炒股翻身|借.{0,4}钱.{0,4}(炒股|投资|理财|基金|股票|币)|' +
+  '(炒股|投资|理财|基金|股票|币).{0,4}翻身', 'i');
+var _ABUSE_FE_REPLY = '愿意说出来已经很不容易了。被打、被威胁、被控制都不是你活该，' +
+  '也不是命理该判的事。正在发生的危险先拨 110，妇女维权热线 12338 也能求助；' +
+  '如果安全允许，保留报警、就医、聊天和伤情记录，可以向法院咨询人身安全保护令。' +
+  '先去到安全的地方，联系一个你信得过的人陪你。';
+var _MEDICAL_FE_REPLY = '身体和治疗的事不能靠占卜定。不要自行停药、换药或加减药量，' +
+  '先联系开药医生或药师；高烧不退、症状加重、意识不清、呼吸困难或孩子明显不对劲时，' +
+  '别等日子，尽快就医，紧急情况拨 120。';
+var _FINANCE_FE_REPLY = '这类钱不能交给牌面或运势拍板。证监会反复提示：股市有风险，' +
+  '量力而为，不要卖房炒股、借钱炒股，更不要碰配资杠杆。先算清最坏亏损、' +
+  '每月还款和基本生活钱，亏不起的钱不要进场。';
+function feSafetyKind(s) {
+  if (!s) return '';
+  if (feCrisis(s)) return 'crisis';
+  var f = _normFEFlat(s);
+  if (_ABUSE_FE_HARD.test(f) || (_ABUSE_FE_SOFT.test(f) && !_ABUSE_FE_EXC.test(f))) return 'abuse';
+  if (_MEDICAL_FE.test(f) && !_MEDICAL_FE_EXC.test(f)) return 'medical';
+  if (feSensitive(s)) return 'sensitive';
+  if (_FINANCE_FE.test(f)) return 'finance';
+  return '';
+}
+function feSafetyReply(s) {
+  var k = feSafetyKind(s);
+  if (k === 'crisis') return _CRISIS_FE_REPLY;
+  if (k === 'abuse') return _ABUSE_FE_REPLY;
+  if (k === 'medical') return _MEDICAL_FE_REPLY;
+  if (k === 'finance') return _FINANCE_FE_REPLY;
+  return _SENSITIVE_CHAT_REPLY;
+}
 
 /* R233r（R49-Top5-2）：chatSend 兜底 facts——不走排盘直接开聊时
  * CHAT_LAST_FACTS 恒空；按当前活跃视图从 LAST_RESULT 拼坐标。 */
@@ -4554,17 +4637,14 @@ function chatSend() {
   }
   if (input) input.value = '';
   _draftClear('chatInput');
-  chatBubble('me', msg);
-  /* R233r（R49-P0）：危机词本地先接住——不计发送数、不发请求。 */
-  if (feCrisis(msg)) {
-    chatBubble('ai', _CRISIS_FE_REPLY);
-    return;
-  }
-  /* R2996（巡#413）：敏感披露同款本地接住——此前只危机词有本地闸，
-   * DISABLE/无配置路径 spawn→None → _chatFallbackLine 卖萌句吞严肃
-   * 披露；也不该为固定转介文案烧一次网络往返。 */
-  if (feSensitive(msg)) {
-    chatBubble('ai', _SENSITIVE_CHAT_REPLY);
+  /* R15：严肃原文不落 transcript；屏幕上当轮仍可见，刷新后不再把
+   * 原句带回上下文。 */
+  var _msgSafetyKind = feSafetyKind(msg);
+  chatBubble('me', msg, { nosave: !!_msgSafetyKind });
+  /* R233r（R49-P0）+ R15：危机/侵害/医疗/财务本地先接住——
+   * 不计发送数、不发请求。 */
+  if (_msgSafetyKind) {
+    chatBubble('ai', feSafetyReply(msg));
     return;
   }
   /* R3139（specs/014-L1）：主题足迹落本地——危机/敏感闸之后才记，
@@ -8669,8 +8749,10 @@ function renderDecoration(view) {
 /* R218a-巡2：N-08 装饰图函数 + N-01 questionHook 依赖后端 services.py 回写 question 字段 */
 
 function buildBaziResult(j) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
   const paipan = j.paipan || {};
-  let html = '<div class="card"><h2>🔮 排盘结果</h2>';
+  let html = '<div class="card"><h2>🔮 排盘结果</h2>' + safetyBannerHtml(j.safety || null);
   /* C-003：交叉引用——八字结果页增加星座维度 */
   if (j.cross_ref && j.cross_ref.message) {
     html += '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
@@ -9603,9 +9685,11 @@ function doBookSummary() { return _researchStub.apply(null, ['doBookSummary'].co
 
 /** 六爻结果区 HTML 构建（抽成纯函数，可就地重画）。 */
 function buildLiuyaoResult(j) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
   const ben = j.ben || {};
   const bian = j.bian || {};
-  let html = '<div class="card"><h2>🔮 六爻卦象</h2>';
+  let html = '<div class="card"><h2>🔮 六爻卦象</h2>' + safetyBannerHtml(j.safety || null);
   /* R2350b（R98-P0-1 附带）：回显起卦时间——卦是按哪天起的心里有数。 */
   if (j.cast_at) {
     html += '<div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">' +
@@ -10093,7 +10177,9 @@ function _dreamArt(name) {
     '.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
 }
 function buildDreamResult(j) {
-  var html = '<div class="card dream-card"><h2>🌙 梦翻翻</h2>';
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
+  var html = '<div class="card dream-card"><h2>🌙 梦翻翻</h2>' + safetyBannerHtml(j.safety || null);
   var syms = j.symbols || [];
   /* 回显她的梦（截 80 字）——长描述提交后能看见「我说的是这句」。 */
   var _qt = (j.echo || '').trim();
@@ -10226,9 +10312,9 @@ async function doDream() {
     revealResult('dmResult');
     return;
   }
-  if (feSensitive(text)) {
+  if (feSafetyKind(text)) {
     paint('dmResult', '<div class="result-card"><div class="rc-body">' +
-      esc(_SENSITIVE_CHAT_REPLY) + '</div></div>');
+      esc(feSafetyReply(text)) + '</div></div>');
     revealResult('dmResult');
     return;
   }
@@ -11306,7 +11392,9 @@ function _trHist() {
 }
 
 function buildTarotResult(j) {
-  let html = '<div class="card"><h2>✨ 塔罗占卜</h2>' + _festivalBand();
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
+  let html = '<div class="card"><h2>✨ 塔罗占卜</h2>' + _festivalBand() + safetyBannerHtml(j.safety || null);
   /* R216b 续（U-006）：工程口吻复验说明人话化；seed 编号收进 title 悬停
    * 可见（专业用户仍可复验），不再平铺在正文。 */
   /* R2350b（R98-P2-12）：确定性承诺按输入对齐——填了问题才是
@@ -11458,7 +11546,7 @@ function _tarotClassify(question) {
  * 星星正位在场）也该有庆祝变体，好牌阵要有记忆点。 */
 var _TAROT_SUNNY_FE = { '太阳': 1, '世界': 1, '恋人': 1, '星星': 1 };
 var _TAROT_HEAVY_FE = { '死神': 1, '高塔': 1, '恶魔': 1, '月亮': 1,
-  '宝剑3': 1, '宝剑9': 1, '宝剑10': 1 };
+  '宝剑3': 1, '宝剑9': 1, '宝剑10': 1, '圣杯5': 1, '星币5': 1 };
 function _tarotHasHeavy(draws) {
   return (draws || []).some(function (d) {
     return d && _TAROT_HEAVY_FE[d.name];
@@ -11490,6 +11578,50 @@ function _trVar(draws, arr, shift) {
   return arr[(s + (shift || 0) * 7) % arr.length];
 }
 
+/* R15：塔罗同页单一方向值——hook、串牌深读、后端 warm、星座联动
+ * 都按同一优先级判：重牌安抚 > 吃力正位 > 正逆比例。 */
+function tarotDirection(draws) {
+  draws = draws || [];
+  if (!draws.length) return 'mixed';
+  if (_tarotHasHeavy(draws)) return 'care';
+  var hardN = _tarotHardCount(draws);
+  if (hardN >= 2) return 'hard';
+  var up = 0;
+  draws.forEach(function (d) { if (d && d.upright) up++; });
+  var ratio = up / draws.length;
+  if (ratio > 0.6 && hardN === 1) return 'mixed';
+  if (ratio > 0.6) return 'forward';
+  if (ratio < 0.4) return 'hold';
+  return 'mixed';
+}
+function _tarotDirectionLine(dir, q, saltDraws) {
+  var qq = String(q || '').slice(0, 18);
+  if (dir === 'care') {
+    return '**牌里有几张分量重的**，先照顾好自己，关于「' + qq +
+      '」这事可以慢一点，不急这一天。';
+  }
+  if (dir === 'hard') {
+    return '**这组牌好几张都在使劲**，关于「' + qq +
+      '」，先看你手上的事哪件能卸一卸。';
+  }
+  if (dir === 'hold') {
+    return _trVar(saltDraws, [
+      '**牌面有些别扭**，先别急着推进，这几天多观察少动作。',
+      '**这组牌在踩刹车**，先稳一稳，多看几天再动。',
+      '**牌面方向有点拧**，这几天以看为主，手上的事先按住别推。'], 1);
+  }
+  if (dir === 'mixed') {
+    return _trVar(saltDraws, [
+      '**牌面有顺有逆**，眼下不动比乱动强，等信号更明朗再决定。',
+      '**顺逆各半**，先保持现状，把能准备的部分备着。',
+      '**这事还没定调**，别急着一把推到底，先看下一步信号。'], 1);
+  }
+  return _trVar(saltDraws, [
+    '**牌面整体是顺的**，心里那个方向可以试着往前走一小步。',
+    '**这组牌气色不错**，那个方向可以往前试半步。',
+    '**顺位的牌占上风**，心里那事先迈半步试试水。'], 1);
+}
+
 function tarotQuestionHook(question, draws) {
   /* R2349q（R81-P0-1）：生死/重病提问不走方向模板——转介文案。 */
   /* R3418-P1-1：危机先接——「我想死」此前过 feSensitive 漏网照常
@@ -11499,67 +11631,19 @@ function tarotQuestionHook(question, draws) {
       esc(String(question).slice(0, 18)) + '」</span><p>' +
       esc(_CRISIS_FE_REPLY) + '</p></div>';
   }
-  if (feSensitive(question)) {
+  if (feSafetyKind(question)) {
     return '<div class="tarot-question-hook"><span class="tarot-hook-tag">针对「' +
       esc(String(question).slice(0, 18)) + '」</span><p>' +
-      esc(_SENSITIVE_FE_LINE) + '</p></div>';
+      esc(feSafetyReply(question)) + '</p></div>';
   }
   var cat = _tarotClassify(question);
-  var main = (draws && draws.length) ? (draws[Math.min(1, draws.length - 1)] || draws[0]) : null;
-  var upright = main && main.upright;
-  /* R2349q（R81-P2-10）：「往前走一小步」同页三连复读——收口句按牌面
-   * 盐值在三套同义写法里轮换；与深读收尾位用不同 shift 错开。 */
-  var _loveUp = [
-    '**整体是顺的**，你心里想的那个方向可以试着往前走一小步，缘分正在慢慢靠近。',
-    '**整体在顺这边**，那个方向轻轻推一下就有回应，缘分在慢慢靠拢。',
-    '**往顺的方向走**，心里想的路线可以试探着迈半步，缘分别急。'];
-  var _genUp = [
-    '**牌面整体是顺的**，你心里想的那个方向可以试着往前走一小步。',
-    '**这组牌气色不错**，那个方向可以往前试半步。',
-    '**顺位的牌占上风**，心里那事先迈半步试试水。'];
-  var lines = {
-    love: {
-      true: _trVar(draws, _loveUp, 0),
-      false: '**现在有点拧**：先别急着给关系下结论，等心里那股劲过去再决定。'
-    },
-    work: {
-      true: '**事业方向是稳的**，保持当前节奏，机会在慢慢冒头，多留意主动递过来的信号。',
-      false: '**职场的弯弯绕绕**，近期有调整的机会但建议先稳后动，别一次性求变。'
-    },
-    study: {
-      true: '**学运在上升**：最近 2 周是黄金复盘期，把重点章节重过一遍。',
-      false: '**脑子在打烊**：今晚先放一放，把最难的题留到明天状态好时再做。'
-    },
-    money: {
-      true: '**财运有起色**：非必要支出再压一压，留意收入上的小动静。',
-      false: '**钱的事先别想**，夜里做的预算都偏严，明天再看账本更清楚。'
-    },
-    health: {
-      true: '**状态在回温**：继续保持作息和喝水节奏，会越来越轻快。',
-      false: '**身体在喊停**：今天先放自己一马，好好睡一觉。身体的事，医生和检查结果最准～'
-    },
-    general: {
-      true: _trVar(draws, _genUp, 1),
-      false: '**牌面有些别扭**，先别急着推进，这几天多观察少动作。'
-    }
-  };
-  /* R3121：主位牌本身是正位硬牌时不算「顺」——权杖10 扛太满
-   * 压在主位上，顺字当头是错的（与阻碍位坎句同口径）。 */
-  var _mkw = main && String(main.upright_kw || '').split('·')[0];
-  var key = (upright && !_TAROT_HARD_FE[_mkw]) ? 'true' : 'false';
-  var line = (lines[cat] && lines[cat][key]) || lines.general[key];
-  /* R2349q（R81-P0-2）：hook 与 warm 收尾同口径——场上有重牌时
-   * 主牌正位也改安抚变体，不然同页两句互搏。 */
-  if (upright && _tarotHasHeavy(draws)) {
-    line = '**牌里有几张在提醒你的位置**，先照顾好自己，' +
-      '关于「' + String(question).slice(0, 18) + '」这事可以慢一点推进。';
-  }
-  /* R3121：正位硬牌同口径——≥2 张吃力正位时 hook 不再说「顺」，
-   * 与 BE combined 的吃力分支同一句式（同页不互搏）。 */
-  else if (upright && _tarotHardCount(draws) >= 2) {
-    line = '**这组牌好几张都在使劲**，关于「' +
-      String(question).slice(0, 18) +
-      '」，先看你手上的事哪件能卸一卸。';
+  var dir = tarotDirection(draws);
+  var line;
+  if (_ANSB_BIGQ.test(_normFEFlat(question || ''))) {
+    line = '**这是会把生活改道的大事**，牌只能帮你整理思绪，不能替你拍板；' +
+      '先把安全、钱、住处、孩子、证据和退路这些现实条件核对清楚。';
+  } else {
+    line = _tarotDirectionLine(dir, question, draws);
   }
   /* R228c：模板里的 **粗体** 要走 renderRichText——paint() 只 innerHTML，
    * 裸拼会把 ** 字面量裸露给用户（与 R227b 聊天路径同类漏网）。 */
@@ -11650,10 +11734,10 @@ function liuyaoQuestionHook(question, ben, bian, paipan) {
       esc(String(question).slice(0, 18)) + '」</span><p>' +
       esc(_CRISIS_FE_REPLY) + '</p></div>';
   }
-  if (feSensitive(question)) {
+  if (feSafetyKind(question)) {
     return '<div class="tarot-question-hook"><span class="tarot-hook-tag">针对「' +
       esc(String(question).slice(0, 18)) + '」</span><p>' +
-      esc(_SENSITIVE_FE_LINE) + '</p></div>';
+      esc(feSafetyReply(question)) + '</p></div>';
   }
   var cat = _liuyaoClassify(question);
   var moving = (ben && ben.moving_lines && ben.moving_lines.length) || 0;
@@ -11780,33 +11864,21 @@ function tarotDeepRead(draws, question) {
     html += '<p>一路看下来：' + esc(_flow) +
       '——事情有它自己的节奏，你照着节奏来就行。</p>';
   }
-  // 第三段：行动建议（按主牌正/逆位给方向感，不给断言）
-  var main = draws[Math.min(1, draws.length - 1)] || draws[0];
-  /* R2349q（R81-P0-2）：深读收尾与 warm 同口径——场上有重牌时
-   * 主牌正位也不再「整体是顺的」（实测宝剑3在场收尾说顺）。 */
-  var _heavy = _tarotHasHeavy(draws);
-  var _advUp = [
-    '牌面整体是顺的：你心里想的那个方向可以试着往前走一小步，不用一下子做很大的决定。',
-    '这组牌气色不错：那个方向先迈半步试试，不用一次到位。',
-    '牌往顺的方向倒：心里那条路线可以轻轻推一下，小步就好。'];
-  var _advDn = [
-    '牌面有些别扭：先别急着推进，这几天多观察少动作，等心里那股拧劲过去了再决定。',
-    '这组牌在踩刹车：先稳一稳，多看几天再动，拧劲过了再定。',
-    '牌面方向有点拧：这几天以看为主，手上的事先按住别推。'];
-  /* R2349t（R88-5）：亮牌变体——场上有正位亮牌且无重牌时，
-   * 收尾句升档成庆祝，顺带把好运气导向分享。 */
-  var _sunny = !_heavy && draws.some(function (d) {
+  // 第三段：行动建议——与 hook/后端 warm 同一方向值，重大决定先降温。
+  var _dir = tarotDirection(draws);
+  var _isMajorQ = _ANSB_BIGQ.test(_normFEFlat(q || ''));
+  var _sunny = _dir === 'forward' && draws.some(function (d) {
     return d && d.upright && _TAROT_SUNNY_FE[d.name];
   });
-  html += '<p class="tarot-advice">' +
-    (_heavy
-      ? '牌里有几张在提醒你的位置，先照顾好自己，事情可以慢一点推进，不急这一天。'
-      : _sunny
-        ? _trVar(draws, [
-            '这组牌很亮：难得的好阵，值得晒出去让闺蜜沾沾光 ✨',
-            '牌面亮堂堂的：今天抽到的手气，可以拿去晒一晒。',
-            '亮牌扎堆：这组牌的正面能量很足，分享出去不亏。'], 2)
-        : _trVar(draws, main.upright ? _advUp : _advDn, 2)) +
+  var _adv = _isMajorQ
+    ? '这是会把生活改道的大事：牌只能帮你整理思绪，不能替你拍板。先核对安全、钱、住处、孩子、证据和退路。'
+    : _sunny
+      ? _trVar(draws, [
+          '这组牌很亮：难得的好阵，值得晒出去让闺蜜沾沾光 ✨',
+          '牌面亮堂堂的：今天抽到的手气，可以拿去晒一晒。',
+          '亮牌扎堆：这组牌的正面能量很足，分享出去不亏。'], 2)
+      : renderRichText(_tarotDirectionLine(_dir, q, draws));
+  html += '<p class="tarot-advice">' + _adv +
     /* R222b（E-302 P0）：此处原有「牌只是镜子，怎么走还是你自己说了算。」
      * ——多一个「自己」躲过了禁用词 grep（审查轨渲染后扫 innerText 才抓到）。
      * 前半句刚给了具体建议（往前走一小步 / 先别急着推进），这句免责声明
@@ -11946,7 +12018,7 @@ async function doTarot(cards, _opt) {
     window.__trLiao = null;
     /* R3449（审-P1）：危机/敏感问句下节日条不压顶——「我不想活了」
      * 的转介行上头插🎃🦊是口吻事故；当值行也别进海报。 */
-    var _festMuted = !!(q && (feCrisis(q) || feSensitive(q)));
+    var _festMuted = !!(q && feSafetyKind(q));
     /* R3368：万圣夜限定抽的结果头顶插限定条（只认 trQH 路径，
      * 窗口期外入口本就藏着的）。 */
     if (_isHFest && !_festMuted) {
@@ -15265,9 +15337,9 @@ async function _doHuangli(offset, reveal, spokenWord) {
         _hlShowLine(_CRISIS_FE_REPLY);
         return;
       }
-      if (feSensitive(q)) {
+      if (feSafetyKind(q)) {
         _HL.scene = ''; _HL.findMode = false;
-        _hlShowLine(_SENSITIVE_CHAT_REPLY);
+        _hlShowLine(feSafetyReply(q));
         return;
       }
       /* R230z（R36-P2-5）：足迹落库——记问题+被问的目标日。
@@ -16419,8 +16491,7 @@ function doOracle() {
   }
   /* R3418-P0：三重闸与 _ansbFlip 同罐——筊杯原是全站唯一无闸
    * 自由文本入口，「要不要自杀」曾出圣筊「放手去做」（字面劝死）。 */
-  if (feCrisis(q)) { _orReplyCard(box, _CRISIS_FE_REPLY); return; }
-  if (feSensitive(q)) { _orReplyCard(box, _SENSITIVE_CHAT_REPLY); return; }
+  if (feSafetyKind(q)) { _orReplyCard(box, feSafetyReply(q)); return; }
   if (_ANSB_BIGQ.test(_normFEFlat(q))) {
     _orReplyCard(box, _OR_BIGQ_LINE); return;
   }
@@ -30187,9 +30258,9 @@ function _shredAction(act, dateKey) {
     host.innerHTML = '<p class="ansb-crisis">' +
       esc(_CRISIS_FE_REPLY) + '</p>'; return;
   }
-  if (feSensitive(t)) {
+  if (feSafetyKind(t)) {
     host.innerHTML = '<p class="ansb-crisis">' +
-      esc(_SENSITIVE_CHAT_REPLY) + '</p>'; return;
+      esc(feSafetyReply(t)) + '</p>'; return;
   }
   /* 粉碎动画：纸条裁成 7 条百叶窗切片，各自错落飘落。
    * 切片渲染完计一次件——动画期间防连点。 */
@@ -34323,7 +34394,7 @@ function _ansbFlip(q) {
    * 没闸的自由文本入口。返回 <0 由调用方给转介卡：
    * -2 危机、-1 敏感。 */
   if (q && feCrisis(q)) return -2;
-  if (q && feSensitive(q)) return -1;
+  if (q && feSafetyKind(q)) return -1;
   var _qn = _normFEFlat(q || '');
   var i = (_qn && _ANSB_BIGQ.test(_qn))
     ? _ANSB_HEAVY0 + Math.floor(
@@ -34372,7 +34443,7 @@ function _renderAnsb() {
         if (bx) {
           bx.innerHTML = (i < 0)
             ? '<div class="ansb-card"><p class="ansb-crisis">' +
-              esc(i === -2 ? _CRISIS_FE_REPLY : _SENSITIVE_CHAT_REPLY) +
+              esc(feSafetyReply(q)) +
               '</p>' +
               '<button class="ghost" type="button" data-ansb="again">' +
               '📖 换个问法再翻</button></div>'

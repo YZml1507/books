@@ -3493,7 +3493,10 @@ def main() -> int:
                     "    mk('太阳','光明','阴影')])"
                     " ];}")
                 ok = (len(cases) == 2
-                      and "顺" not in cases[0]
+                      and "整体是顺" not in cases[0]
+                      and "往前走" not in cases[0]
+                      and "往前试" not in cases[0]
+                      and "迈半步" not in cases[0]
                       and "使劲" in cases[1]
                       and not errors)
                 detail = ("hardhook=" + "|".join(

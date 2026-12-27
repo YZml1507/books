@@ -2106,6 +2106,10 @@ def _tarot_combined_guidance(cards: list[dict], q: str) -> str:
                     "牌不凶但挺累：先看哪件事可以先分出去、放一放。")
         upright_count = sum(1 for c in cards if c.get("upright"))
         total = len(cards)
+        if upright_count > total * 0.6 and _hard_n == 1:
+            return ("牌面有顺有逆，先保持现状，等时机更明朗再动。"
+                    if not _alt else
+                    "顺逆都有：眼下不动比乱动强，再等等信号。")
         if upright_count < total * 0.4:
             return ("牌面有些别扭，先别急着推进，多观察几天。"
                     if not _alt else
@@ -2133,6 +2137,13 @@ def _tarot_combined_guidance(cards: list[dict], q: str) -> str:
     # 方向句之后给可验的行动锚，不停在「多观察几天」。
     upright_count = sum(1 for c in cards if c.get("upright"))
     total = len(cards)
+    if upright_count > total * 0.6 and _hard_n == 1:
+        return (f"牌面有顺有逆，关于「{q}」保持现状，等时机更明朗再动。"
+                "等的期间别干等：把手边能准备的那部分先备着，"
+                "信号一明你就能抢半步。"
+                if not _alt else
+                f"顺逆各半，「{q}」眼下不动比乱动强，再等等信号。"
+                "等的空档先备着能备的，信号一明直接动，不浪费等待。")
     if upright_count > total * 0.6:
         return (f"牌面整体是顺的，你问的「{q}」可以试着往前走一小步。"
                 "先看第一步走出去的两三天里事情是变顺还是更卡。"
