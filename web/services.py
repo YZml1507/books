@@ -16600,9 +16600,16 @@ def _cross_ref_tarot(cards: list[dict],
                         else "forward" if _ratio > 0.6
                         else "hold" if _ratio < 0.4 else "mixed")
             tarot_dir = card_dir
-            card_side = {"forward": "多数正位，是往前走的信号",
-                         "hold": "偏逆位，提示先别急",
-                         "mixed": "正逆各半"}[card_dir]
+            if _total == 1:
+                # R24：单牌不说「多数/各半」——一张牌没有比例可言。
+                _one = cards[0] if cards else {}
+                card_side = ("这张是逆位，提示先别急" if not _one.get("upright")
+                             else "这张牌不轻，先顺着它的提醒慢一点" if _hard_n == 1
+                             else "这张是正位，可以试着往前走")
+            else:
+                card_side = {"forward": "多数正位，是往前走的信号",
+                             "hold": "偏逆位，提示先别急",
+                             "mixed": "正逆各半"}[card_dir]
         relation = _signal_relation(card_dir, sign_direction(sign), "牌面")
         # R2500（R144-P2-1）：note 末尾无句号时与「牌面这边」直接粘连
         # 成跑连句（实屏「…脑子才转牌面这边偏逆位…」）——分隔符归一化。

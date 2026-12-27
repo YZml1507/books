@@ -1834,9 +1834,16 @@ function insertAiPolish(containerId, text, taskId) {
   var block = wrap.firstElementChild;
   if (!block) return false;
   /* R233k（R45-§2）：AI 润色到达是产品亮点，原静默 append 阅读中途
-   * 凭空多一块——入场动画 + 轻 toast 提示。 */
+   * 凭空多一块——入场动画 + 轻 toast 提示。
+   * R24：插进结果卡内部、tail/chat 收口动作之前；否则异步 AI 会落在
+   * 卡片和品牌底标之外，被用户当成页脚后的孤立残块。 */
   block.classList.add('ai-arrive');
-  node.appendChild(block);
+  var host = (node.classList && node.classList.contains('card'))
+    ? node : (node.querySelector(':scope > .card') || node.querySelector('.card') || node);
+  var anchor = host.querySelector('.result-share-actions') ||
+    host.querySelector('.tail-hook') || host.querySelector('.chat-entry');
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(block, anchor);
+  else host.appendChild(block);
   /* R3241（用户实测）：AI 正文逐字蹦——打字中只出纯文本，
    * 打完换回富文本终态（防 markdown 半截标签）。 */
   var _pt = block.querySelector('.ai-polish-text');
@@ -8973,18 +8980,19 @@ function buildBaziResult(j) {
   /* R218a-巡2（N-08）：装饰图——结果卡顶部加一行 SVG/CSS 装饰 banner。
    * 后续接入 /api/decoration 时把 url 套进 .deco-img 即可；本轮先给基础
    * 视觉装饰（CSS 渐变 + 文字锚定），零外部依赖、不动既有数据流。 */
-  html += renderDecoration('bazi');
+  /* R24：纯装饰 banner 和星座串台不再抢占首屏；cross-ref 移到人话
+   * 解读之后，先回答「这盘说什么」，再补「今天怎么呼应」。 */
+  var crossRefHtml = '';
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
+    crossRefHtml = '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
   }
   /* R208b：❤️ 收藏钮随「我的收藏」区块一并移除（用户裁决）。 */
   // 004 M3 T3.1：分享海报按钮（原生 Canvas，零依赖，D-151a）
   // R3217：两枚分享钮原都吃 .fav-btn absolute 同点位，第二枚只右移
   // 60px 根本不够（「年度运势图」~110px 宽）——实测互叠点不到。
   // 套 .share-row 横排容器，内部按钮改 static 不再算 right 偏移。
-  let shareHtml = '<div class="share-row">' +
-    '<button class="ghost fav-btn" type="button" id="shareBazi" ' +
-    'title="生成分享图">📸 分享图</button>';
+  let surpriseBtn = '';
+  let shareHtml = '<div class="result-actions result-share-actions">';
   /* R3165：年度运势图——年底/生日季晒图格式（年度干支+顺劲/使劲月
    * 榜），calc.yearly 在才出钮（兜底防空卡）。 */
   if (j.calc && j.calc.yearly && j.calc.yearly.ganzhi) {
@@ -9006,11 +9014,18 @@ function buildBaziResult(j) {
     /* R3485-P2-1：id 改 saZoneToggle——share 前缀会撞上
      * button.fav-btn[id^="share"] 的 CTA 渐变（展开钮长了一张
      * 「生成海报」脸，与真分享钮同排语义混淆）。 */
-    shareHtml += '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
+    surpriseBtn = '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
       'aria-expanded="false" aria-controls="saZone" ' +
       'title="盘里还藏着几件小惊喜">✨ 盘里小惊喜</button>';
   }
-  shareHtml += '</div>' +
+  /* R24：行动层级先读后晒——展开命盘内容的「小惊喜」排第一，
+   * 分享海报件退到后面；id 与生成逻辑零变化。 */
+  var shareTailHtml = shareHtml.slice(
+    '<div class="result-actions result-share-actions">'.length);
+  shareHtml = '<div class="result-actions result-share-actions">' + surpriseBtn +
+    '<button class="ghost fav-btn" type="button" id="shareBazi" ' +
+    'title="生成分享图">📸 分享图</button>' +
+    shareTailHtml + '</div>' +
     '<div class="sa-zone" id="saZone" hidden>' +
     '<button class="ghost fav-btn" type="button" id="shareFortuneDir" ' +
       'title="看看哪个方向旺你">🧭 旺你的方位</button>' +
@@ -9046,6 +9061,7 @@ function buildBaziResult(j) {
     '<div id="emCard"></div>' +
     '<div id="ncCard"></div>';
   {
+    var detailFolds = '';
     /* R215b：四柱/纳音收进折叠「看看你的生辰小卡」（R3212 单版化后恒走）。 */
     /* R215b：温柔模式首屏去工具感——四柱/纳音收进折叠「看看你的生辰小卡」，
      * 首屏只有一句人话生日线。事实零改动，只是呈现位置后移。 */
@@ -9060,32 +9076,32 @@ function buildBaziResult(j) {
       html += '<p class="nayin">🗓 你输入的是农历生日，四柱按公历换算得出' +
         '，遇到闰月也可以对照上面的日子核对。</p>';
     }
-    html += '<details class="paipan-fold"><summary>看看你的生辰小卡</summary>' +
-      '<div class="pill-row">';
-    /* R3233：时辰未知盘第 4 柱画「时辰未知」pill，不画默认午时。 */
+    /* R24：四柱速览常显为一行 pills；完整生辰/纳音细节与四柱图一起
+     * 后移到「细看这张盘」，不再把人话正文挤出手机首屏。 */
+    var pillarPills = '<div class="pill-row">';
     String(_pillarsHonest(paipan.render, j.hour_known)).split(/\s+/).forEach(function (p, i) {
       if (p.length >= 2) {
-        html += '<span class="pill" style="background:' + colorAt(i) + ';">' +
+        pillarPills += '<span class="pill" style="background:' + colorAt(i) + ';">' +
           esc(p) + '</span>';
       }
     });
-    html += '</div>';
+    pillarPills += '</div>';
+    html += '<div class="bazi-pillar-strip" aria-label="四柱速览">' + pillarPills + '</div>';
+    detailFolds += '<details class="paipan-fold"><summary>看看你的生辰小卡</summary>' +
+      pillarPills;
     if (paipan.nayin && paipan.nayin.length) {
-      html += '<p class="nayin">纳音：' + esc(paipan.nayin.join(' · ')) + '</p>';
+      detailFolds += '<p class="nayin">纳音：' + esc(paipan.nayin.join(' · ')) + '</p>';
     }
-    /* R2350b（R98-P1-5）：折叠卡里「日主/大运：逆/纳音」裸奔——
-     * 加一行小注把三个词一次翻完。 */
-    html += '<p class="nayin" style="color:var(--muted);font-size:11px">' +
+    detailFolds += '<p class="nayin" style="color:var(--muted);font-size:11px">' +
       '日主=出生那天的天干（你的本命五行）；大运=十年一轮的大方向，' +
       '「逆排」就是从月柱往前数；纳音是五行的传统叫法，当个小标签看就好</p>';
-    html += '</details>';
+    detailFolds += '</details>';
     /* R3254：命盘可视化（四柱格+五行雷达+地支关系）——用户点名
      * 的「能不能做成图」落在结果页可视区，不进折叠。
      * R3309（probe_first_screen 判据「结果区 ≤4 屏」）：展开态单卡
      * 6 屏，改默认收进折叠——点开即见图，零删减。 */
-    html += '<details class="plate-fold"><summary>🀄 看看你的四柱盘（图）</summary>' +
+    detailFolds += '<details class="plate-fold"><summary>🀄 看看你的四柱盘（图）</summary>' +
       _baziPlate(j) + '</details>';
-    html += shareHtml;
   }
   if (paipan.warn && paipan.warn.length) {
     html += '<p class="warn">' + esc(paipan.warn.join('；')) + '</p>';
@@ -9106,6 +9122,12 @@ function buildBaziResult(j) {
   /* R3309：skipLead——共情/L0 已在卡顶渲染过一次；foldSecs——逐条
    * 推演小节整组收折叠（结果区 ≤4 屏判据）。 */
   html += renderVoice(j, '📖 小满的解读', ['evidence'], true, true);
+  /* R24：读完核心人话后才出现串台提示与分享动作；动作仍是原 id、
+   * 原海报逻辑，只是不再压在正文前。 */
+  html += crossRefHtml;
+  html += shareHtml;
+  html += '<div class="result-detail-zone"><div class="result-detail-title">细看这张盘</div>' +
+    detailFolds;
   /* R3258：原三合一大折叠收敛为唯一原表折叠——推导链=上方散铺
    * 小节本体（逐字节同源），古籍=renderWarm 引文树（同源第二份），
    * 都摘掉；只留别处看不到的：排盘坐标原句 + 运算摘要 + 字段原表。 */
@@ -9116,6 +9138,7 @@ function buildBaziResult(j) {
   html += _yearlyStrip(j.calc);
   html += _klineFold(j.calc);
   html += _chengguFold(j.calc);
+  html += '</div>';
   html += tailHook('bazi');
   html += '</div>';
   return html;
@@ -11717,8 +11740,10 @@ function buildTarotResult(j) {
       '<div class="tarot-card-face tarot-card-back"><img class="tbimg" src="/static/tarot/card-back.jpg" alt="" onerror="this.outerHTML=\'🂠\'"></div>' +
       '<div class="tarot-card-face tarot-card-front">' + tarotFace(d) + '</div>' +
       '</div></div>' +
-      '<div class="tarot-pos">' + esc(d.position || ('第' + (i + 1) + '张')) +
-      '</div>' +
+      (draws.length > 1
+        ? '<div class="tarot-pos">' + esc(d.position || ('第' + (i + 1) + '张')) +
+          '</div>'
+        : '') +
       /* R232a（R40-A4/W5）：牌义折叠——后端算了整段 meaning 从未露出，
        * 「这张牌到底什么意思」是塔罗最高频追问。确定性文案零成本。 */
       (d.meaning
@@ -11735,14 +11760,18 @@ function buildTarotResult(j) {
   }
   /* R207b：塔罗深读——多牌综合叙事 + 针对用户的具体指引。
    * 确定性模板层（同输入同输出），写死前端不动 voice 基线。 */
-  html += tarotDeepRead(draws, j.question);
-  /* R221b：交叉引用收口 7/7——塔罗不收生日，引今天值宫 × 牌面正逆同调 */
+  if (draws.length > 1) html += tarotDeepRead(draws, j.question);
+  /* R221b：交叉引用收口 7/7——塔罗不收生日，引今天值宫 × 牌面正逆同调。
+   * R24：先读完核心牌面，再补今天怎么呼应；单牌尤其不能被串台
+   * 文案把正文挤出 SE 首屏。 */
+  var tarotCrossHtml = '';
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">🔮</span>' +
+    tarotCrossHtml = '<div class="cross-ref"><span class="cross-ref-icon">🔮</span>' +
       esc(j.cross_ref.message) +
       crossDirBadge(j.cross_ref, 'card_direction', '牌面') + '</div>';
   }
   html += renderVoice(j, '📖 牌面解读');
+  html += tarotCrossHtml;
   /* renderVoice 已统一收 AI 解读块；此处不再追加第二份（同步缓存命中时
    * 否则会出现两条一模一样的 AI 段）。 */
   html += tailHook('tarot');
@@ -30648,25 +30677,35 @@ function baziBirthdayLine(paipan) {
  * 的 X 拿来做字典 key。前端纯展示，零后端依赖。 */
 var _BAZI_PERSONAS = {
   '甲': { nick: '大树型人格', emoji: '🌳', desc: '直球有担当，朋友里的定海神针',
-          kw1: '原则感', kw2: '担当', tone: '#3E8E5A' },
+          hi: '大家拿不定主意时，你一句话就稳住全场',
+          kw1: '原则感', kw2: '担当', tone: '#3E8E5A', art: 'wood' },
   '乙': { nick: '柔韧藤蔓系', emoji: '🌿', desc: '以柔克刚，哪里都能活得很好',
-          kw1: '柔韧', kw2: '共情', tone: '#5BA379' },
+          hi: '气氛僵住时，你一句软话就把场子暖回来',
+          kw1: '柔韧', kw2: '共情', tone: '#5BA379', art: 'wood' },
   '丙': { nick: '小太阳',     emoji: '☀️', desc: '热情外放，自带打光板',
-          kw1: '热烈', kw2: '感染力', tone: '#E89C42' },
+          hi: '全员emo的下午，你一开口全场笑出声',
+          kw1: '热烈', kw2: '感染力', tone: '#E89C42', art: 'fire' },
   '丁': { nick: '氛围感小夜灯', emoji: '🕯️', desc: '细腻温暖，总能看见别人的情绪',
-          kw1: '细腻', kw2: '共情', tone: '#D86A4A' },
+          hi: '朋友低谷时，只有你注意到她没吃饭',
+          kw1: '细腻', kw2: '共情', tone: '#D86A4A', art: 'fire' },
   '戊': { nick: '人间靠山',   emoji: '⛰️', desc: '稳重靠谱，说到做到',
-          kw1: '稳', kw2: '靠谱', tone: '#815934' },
+          hi: '项目要崩时你顶上去，大家心里就有底',
+          kw1: '稳', kw2: '靠谱', tone: '#815934', art: 'earth' },
   '己': { nick: '全能后勤王', emoji: '🌾', desc: '包容能干，默默把一切安排好',
-          kw1: '包容', kw2: '细心', tone: '#A8884A' },
+          hi: '团灭边缘的旅行计划被你悄悄救活',
+          kw1: '包容', kw2: '细心', tone: '#A8884A', art: 'earth' },
   '庚': { nick: '锋利小刀型', emoji: '⚔️', desc: '果敢利落，讨厌拖泥带水',
-          kw1: '决断', kw2: '干脆', tone: '#7A5C2E' },
+          hi: '别人还在纠结，你已经把问题解决了',
+          kw1: '决断', kw2: '干脆', tone: '#7A5C2E', art: 'metal' },
   '辛': { nick: '精致主义家', emoji: '💎', desc: '讲究细节，审美在线',
-          kw1: '精致', kw2: '审美', tone: '#B8A89A' },
+          hi: '你随手搭配的细节，被全群追问链接',
+          kw1: '精致', kw2: '审美', tone: '#B8A89A', art: 'metal' },
   '壬': { nick: '机智水流派', emoji: '💧', desc: '脑子活，办法总比困难多',
-          kw1: '灵活', kw2: '机智', tone: '#5A8AB8' },
+          hi: '死局面前，你换个思路就盘活了',
+          kw1: '灵活', kw2: '机智', tone: '#5A8AB8', art: 'water' },
   '癸': { nick: '温柔治愈师', emoji: '🌸', desc: '心思细软，共情力满格',
-          kw1: '温柔', kw2: '治愈', tone: '#D89AB8' }
+          hi: '一句轻声安慰，比一百句道理都管用',
+          kw1: '温柔', kw2: '治愈', tone: '#D89AB8', art: 'water' }
 };
 function baziPersonaCard(j) {
   try {
@@ -30682,10 +30721,13 @@ function baziPersonaCard(j) {
     }
     return '<div class="bazi-persona" style="border-left:4px solid ' +
       persona.tone + ';">' +
-      '<div class="bazi-persona-emoji">' + persona.emoji + '</div>' +
+      '<div class="bazi-persona-emoji"><span aria-hidden="true">' + persona.emoji + '</span>' +
+      '<img class="bazi-persona-img" src="/static/cream/persona-' + persona.art + '.jpg" ' +
+      'alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>' +
       '<div class="bazi-persona-body">' +
       '<div class="bazi-persona-nick">' + esc(persona.nick) + '</div>' +
       '<div class="bazi-persona-desc">' + esc(persona.desc) + '</div>' +
+      '<div class="bazi-persona-hi">高光时刻：' + esc(persona.hi) + '</div>' +
       '<div class="bazi-persona-kws">' +
       '<span class="bazi-persona-kw">' + esc(persona.kw1) + '</span>' +
       '<span class="bazi-persona-kw">' + esc(persona.kw2) + '</span>' +

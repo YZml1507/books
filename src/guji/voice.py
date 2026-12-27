@@ -1606,15 +1606,11 @@ def warm_bazi(paipan: dict, calc: dict, interpretation: dict,
         day_master = render.split("日主：")[-1][:1] if "日主：" in render else ""
     interp = interpretation or {}
     reply = list(reply_bazi(day_master, calc, question, gender=gender))
-    # R214b：日主人设卡——「小太阳」式昵称 + 高光时刻，替代术语开场。
-    # 判据 1 纪律：有提问时首段必须回应提问——人设行追加在末尾而非开头。
-    persona = next((p for p in (COPY_BANK.get("gan_persona") or [])
-                    if p.get("gan") == day_master), None)
-    if persona and not (question or "").strip():
-        reply = [f"你是「{persona['nick']}」，{persona['desc']}。",
-                 f"高光时刻：{persona['hi']}。"] + reply
-    # 有提问时不插人设行：提问优先（判据 1），且避免推高结果区高度
-    # （判据 2 门柱）。人设卡只在无提问的首屏场景出现。
+    # R214b 的日主人设卡仍在结果页顶部；R24 起正文不再复述同一组
+    # 昵称/描述/高光时刻。
+    # R24：人设内容只由结果页顶部 persona 卡讲一次；reply 不再把
+    # 同两句复制进正文，避免用户刚看完卡片又原句重读。
+    # 有提问时首段仍由 reply_bazi 先回应提问；人设卡只负责视觉锚点。
     # R232b（R40-A5/W2）：scope=life 的大运表此前只进 pro 渲染——温柔
     # 用户选了「一生大运」也只看到单日口径。补一段人话收口：几岁起运
     # + 当下走在哪一运 + 下一运什么时候换。

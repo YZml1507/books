@@ -1316,6 +1316,13 @@ def _run_inner() -> list[str]:
         assert _cr.get(_k), (_ep, f"{_k} 缺失")
         # 塔罗/六爻不得出现本命星座字段（不收生日，编造即错）
         assert "zodiac_sign" not in _cr, (_ep, "不得编造本命星座", _cr)
+    # R24：单牌没有「多数/各半」比例——正位普通牌与吃力正位牌
+    # 都必须用单牌口吻，否则塔罗首屏先读一句语法别扭的串台。
+    _one_ok = client.post("/api/tarot", json={"seed": 2, "n": 1}).json()
+    _one_hard = client.post("/api/tarot", json={"seed": 4, "n": 1}).json()
+    _m1 = ((_one_ok.get("cross_ref") or {}).get("message") or "")
+    _m2 = ((_one_hard.get("cross_ref") or {}).get("message") or "")
+    assert "这张是正位" in _m1 and "多数正位" not in _m1 and         "这张牌不轻" in _m2 and "正逆各半" not in _m2,         ("R24塔罗单牌串台口吻", _m1, _m2)
     print("  cross_ref.relation PASS（3×3 矩阵 9 格各异，真在比较两个信号）")
     ok.append("cross_ref.relation")   # R228f：print-PASS 也进 ok[]（regress 闸门认这个表）
     # R220b（P0-3 返工回归）：「换一批」连点三次必须零重复。
@@ -5403,6 +5410,22 @@ def _run_inner() -> list[str]:
         ".ck-album > summary:hover" in _csssrc2, \
         "R23交互层级：按钮收口/抽屉分组排序/移动toast/summary反馈缺一"
     ok.append("frontend.round23_interaction_hierarchy")
+    # R24：结果页手账化——日主人设接本地 cream 插画；八字先结论/四柱，
+    # 分享与专业细节后置分组；塔罗分享和异步 AI 不再飞出结果卡。
+    assert "/static/cream/persona-" in _appsrc2 and "bazi-persona-img" in _appsrc2 and \
+        "bazi-pillar-strip" in _appsrc2 and "result-detail-zone" in _appsrc2 and \
+        "result-share-actions" in _appsrc2 and "细看这张盘" in _appsrc2 and \
+        "tarot-result-card > #shareTarot" in _csssrc2 and \
+        "result-detail-zone" in _csssrc2 and \
+        "persona-wood.jpg" in open("web/static/sw.js", encoding="utf-8").read() and \
+        "anchor.parentNode.insertBefore(block, anchor)" in _appsrc2, \
+        "R24结果页：人设插画/四柱速览/分享后置/细看分组/AI进卡缺一"
+    _r24b = client.post("/api/bazi", json={
+        "year": 1998, "month": 5, "day": 21, "hour": 10, "gender": "女"}).json()
+    _r24reply = ((_r24b.get("warm") or {}).get("reply") or [])
+    assert not any(str(x).startswith("你是「") or str(x).startswith("高光时刻：")
+                   for x in _r24reply[:2]),         ("R24人设正文去重", _r24reply[:2])
+    ok.append("frontend.round24_result_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

@@ -1620,11 +1620,18 @@ html[data-theme="dark"] .daily-mantra b{
   box-shadow:0 2px 10px rgba(184,134,11,.08);
 }
 .bazi-persona-emoji{
-  font-size:36px; line-height:1; flex-shrink:0;
-  width:54px; height:54px; display:flex;
+  font-size:34px; line-height:1; flex-shrink:0;
+  position:relative; overflow:hidden;
+  width:64px; height:64px; display:flex;
   align-items:center; justify-content:center;
-  background:rgba(255,255,255,.6); border-radius:50%;
+  background:rgba(255,255,255,.6); border-radius:18px;
   box-shadow:0 0 0 3px #F6E3C8;
+}
+.bazi-persona-emoji > span{position:relative; z-index:0;}
+.bazi-persona-img{
+  position:absolute; inset:0; z-index:1;
+  width:100%; height:100%; object-fit:cover;
+  border-radius:inherit;
 }
 .bazi-persona-body{flex:1; min-width:0;}
 .bazi-persona-nick{
@@ -6298,4 +6305,88 @@ html[data-theme="dark"] .pile-topic.active{
   border:1px solid var(--line);
   border:1px solid color-mix(in srgb, var(--rose-deep) 42%, var(--line));
   box-shadow:none;
+}
+
+/* ── R24（第二十四轮）：结果页手账化与行动层级收口 ─────────────
+ * 先结论、再细看、后分享；日主插画用本地 cream 资产，不再依赖 emoji 字体。 */
+.bazi-pillar-strip{margin:2px 0 10px;}
+.bazi-pillar-strip .pill-row{display:flex;flex-wrap:wrap;gap:6px;margin:0;}
+.bazi-pillar-strip .pill{white-space:nowrap;}
+.result-share-actions{justify-content:flex-start;margin:14px 0 8px;}
+.result-detail-zone{
+  margin:16px 0 4px;padding:10px 10px 6px;
+  border:1px solid var(--surface-line);border-radius:16px;
+  background:var(--card);
+}
+.result-detail-title{
+  margin:0 2px 6px;font-size:11px;line-height:1.3;font-weight:600;
+  letter-spacing:.08em;color:var(--muted);
+}
+.result-detail-zone details{margin:8px 0;}
+.result-detail-zone details > summary{
+  min-height:var(--tap);display:flex;align-items:center;
+  padding-top:9px;padding-bottom:9px;
+  color:var(--primary-ink);font-weight:600;
+}
+.result-detail-zone .paipan-fold > summary,
+.result-detail-zone .plate-fold > summary,
+.result-detail-zone .kline-fold > summary,
+.result-detail-zone .warm-pro-fold > summary{cursor:pointer;}
+html[data-theme="dark"] .result-detail-zone{background:#2E282C;border-color:#453C42;}
+
+/* 塔罗分享是读后动作：DOM 在尾部，视觉也不能借 absolute 飞回标题旁。 */
+.tarot-result-card > #shareTarot{position:static;margin:12px 0 0;}
+@media (max-width:520px){
+  .tarot-result-card > #shareTarot{width:100%;box-sizing:border-box;}
+}
+
+/* 三牌阵插画区固定高度：关键词两行时只影响文字区，不再压缩牌面。 */
+.tarot-grid-three .tarot-card-front .tart{height:112px;flex:none;}
+
+/* 今日穿搭展开时不再是 999px 药丸：整行变圆角矩形小卡，弧形边框不切字。 */
+.daily-meta-item:has(> .outfit-kit[open]){
+  flex:1 1 100%;width:100%;box-sizing:border-box;
+  align-items:flex-start;border-radius:16px;white-space:normal;
+}
+.daily-meta-item:has(> .outfit-kit[open]) .outfit-kit{width:100%;}
+
+/* R24 细看命盘：区内折叠统一成同一种手账行——同边框、同 44px
+ * 命中、同右侧 chevron；不再四种子样式混排。 */
+.bazi-result-card .result-detail-zone details{
+  margin:8px 0;padding:0;border:1px solid var(--surface-line);
+  border-radius:12px;background:var(--card);
+}
+.bazi-result-card .result-detail-zone details > summary{
+  position:relative;display:flex;align-items:center;gap:6px;
+  box-sizing:border-box;min-height:var(--tap);
+  padding:10px 34px 10px 12px;border:0;border-radius:12px;
+  background:transparent;color:var(--primary-ink);
+  font-size:14px;font-weight:600;list-style:none;
+}
+.bazi-result-card .result-detail-zone details > summary::-webkit-details-marker{display:none;}
+.bazi-result-card .result-detail-zone details > summary::after{
+  content:"";width:7px;height:7px;flex:none;margin-left:auto;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+.bazi-result-card .result-detail-zone details[open] > summary{
+  border-bottom:1px solid var(--border);border-radius:12px 12px 0 0;
+}
+.bazi-result-card .result-detail-zone details[open] > summary::after{
+  transform:translateY(2px) rotate(225deg);
+}
+.bazi-result-card .result-detail-zone details[open]{padding-bottom:10px;}
+.bazi-result-card .result-detail-zone details[open] > *:not(summary){
+  margin-left:12px;margin-right:12px;
+}
+@media (max-width:520px){
+  .tarot-grid-three .tarot-card-front .tart{height:min(110px,28vw);}
+}
+.bazi-result-card .result-detail-zone .yearly-strip-wrap{
+  margin:8px 0;padding:10px 12px;border:1px solid var(--surface-line);
+  border-radius:12px;background:var(--card);
+}
+.bazi-persona-hi{font-size:12.5px;line-height:1.55;color:var(--secondary);margin:3px 0 6px;}
+@media (min-width:760px){
+  .bazi-result-card .warm-wrap > *{max-width:68ch;}
 }
