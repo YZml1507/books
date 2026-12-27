@@ -5426,6 +5426,21 @@ def _run_inner() -> list[str]:
     assert not any(str(x).startswith("你是「") or str(x).startswith("高光时刻：")
                    for x in _r24reply[:2]),         ("R24人设正文去重", _r24reply[:2])
     ok.append("frontend.round24_result_hierarchy")
+    # R25：手账抽屉内部也要有 mini-IA；旧 id/事件保留但重复入口收编，
+    # 分享墙按主次与解锁状态重排，手账件展开才有容器边界。
+    assert 'id="djTodayBody"' in _idxsrc and 'id="djPersonalBody"' in _idxsrc and \
+        'id="djLuckyBody"' in _idxsrc and 'daily-disclaimer' in _idxsrc and \
+        'id="wapBannerGo"' not in _idxsrc and \
+        'class="wap-banner-go" id="dailyWap"' in _idxsrc, \
+        "R25手账结构：三段容器/免责声明/唯一开运入口缺一"
+    assert 'djTodayBody' in _appsrc2 and 'djPersonalBody' in _appsrc2 and \
+        'dailyTomorrowRow' in _appsrc2 and 'mood-history' in _appsrc2 and \
+        '.dj-section-title' in _csssrc2 and '.mood-history' in _csssrc2 and \
+        '#checkinShare:not(:disabled)' in _csssrc2 and \
+        '.ck-share-row .checkin-share:disabled{order:9;}' in _csssrc2 and \
+        '.ck-album[open]' in _csssrc2 and '.ck-fl-sum::before{content:none;}' in _csssrc2, \
+        "R25手账层级：动态归位/心情历/分享主次/子抽屉边界缺一"
+    ok.append("frontend.round25_journal_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

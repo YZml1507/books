@@ -8340,8 +8340,11 @@ async function loadDaily() {
       _tmrEl.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _tmrGo(); }
       });
+      var _personalBox = el('djPersonalBody');
       var _metaBox = document.querySelector('#dailyCard .daily-meta');
-      if (_metaBox && _metaBox.parentNode) {
+      if (_personalBox) {
+        _personalBox.appendChild(_tmrEl);
+      } else if (_metaBox && _metaBox.parentNode) {
         _metaBox.parentNode.insertBefore(_tmrEl, _metaBox.nextSibling);
       }
     }
@@ -8373,6 +8376,14 @@ async function loadDaily() {
      * 引流节奏是前一晚发「明天穿什么」，预告行挂一颗晒图钮：
      * 今晚晒出明天的五行穿搭，朋友看到回来查自己的（日更内容
      * 矩阵钩的晚间档）。无 tm.outfit 静默缺席。 */
+    var _tmrRow = el('dailyTomorrowRow');
+    if (!_tmrRow && _tmrEl && _tmrEl.parentNode) {
+      _tmrRow = document.createElement('div');
+      _tmrRow.id = 'dailyTomorrowRow';
+      _tmrRow.className = 'daily-tomorrow-row';
+      _tmrEl.parentNode.insertBefore(_tmrRow, _tmrEl);
+      _tmrRow.appendChild(_tmrEl);
+    }
     var _tmsEl = el('dailyTomorrowShare');
     if (!_tmsEl && _tmrEl) {
       _tmsEl = document.createElement('button');
@@ -8387,13 +8398,18 @@ async function loadDaily() {
                          'daily-outfit');
         }
       });
-      _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
+      if (_tmrRow) _tmrRow.appendChild(_tmsEl);
+      else _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
     }
     if (_tmsEl) {
       var _tmOk = !!(tm && tm.outfit && tm.outfit.tiers &&
                      tm.outfit.tiers.length);
       _tmsEl.hidden = !_tmOk;
       _tmsEl._tm = _tmOk ? tm : null;
+    }
+    if (_tmrRow) {
+      _tmrRow.hidden = !!(_tmrEl && _tmrEl.hidden) &&
+        (!_tmsEl || _tmsEl.hidden);
     }
     /* R20（用户直报）：dailyTomorrow/dailyTomorrowShare 也在
      * metaRow.nextSibling 落座且晚于收纳钮创建——实测 390 档把
@@ -8413,7 +8429,11 @@ async function loadDaily() {
           showView('huangli');
         }
       });
-      if (_tmrEl && _tmrEl.parentNode) _tmrEl.parentNode.insertBefore(_recEl, _tmrEl);
+      if (_tmrEl && _tmrEl.parentNode) {
+        var _tmrAnchor = el('dailyTomorrowRow') || _tmrEl;
+        var _recHost = _tmrAnchor.parentNode || _tmrEl.parentNode;
+        _recHost.insertBefore(_recEl, _tmrAnchor);
+      }
       else {
         var _metaBox2 = document.querySelector('#dailyCard .daily-meta');
         if (_metaBox2 && _metaBox2.parentNode) _metaBox2.parentNode.appendChild(_recEl);
@@ -24378,7 +24398,7 @@ function _renderMoodRow(lv) {
     row.id = 'moodRow'; row.className = 'mood-row';
     /* R21：心情记录属于拆完后的手账层，不再插在抽卡结果和
      * 功能入口之间把首页继续撑高。 */
-    var _journalBody = el('dailyJournalBody');
+    var _journalBody = el('djTodayBody') || el('dailyJournalBody');
     if (_journalBody) _journalBody.insertBefore(row, _journalBody.firstChild);
     else anchor.parentNode.insertBefore(row, anchor.nextSibling);
   }
@@ -24406,8 +24426,14 @@ function _renderMoodRow(lv) {
   /* R3321-P2：回执 span 挂 aria-live——「记下了」读得出。 */
   html += '<span class="mood-ans" id="moodAns" aria-live="polite"' +
     (picked === '' ? ' hidden' : '') + '></span>';
-  html += '<span class="mood-cal" id="moodCal"></span>';
+  html += '<details class="mood-history" id="moodHistory"><summary><span>心情历与周复盘</span></summary><span class="mood-cal" id="moodCal"></span></details>';
   row.innerHTML = html;
+  /* R25：窄屏默认收起心情历；宽屏空间够，沿用原样展开免得为
+   * 「整齐」反而多出一条摘要行。 */
+  var _mh0 = el('moodHistory');
+  if (_mh0 && window.matchMedia && window.matchMedia('(min-width: 900px)').matches) {
+    _mh0.open = true;
+  }
   /* 心情历：近 14 天由远到近色点 */
   var cal = '', has = false;
   var _wk = [0, 0, 0, 0], _wkN = 0, _wkTiredLowLv = 0;
@@ -24446,6 +24472,8 @@ function _renderMoodRow(lv) {
         (dd.getMonth() + 1) + '/' + dd.getDate() + ' 未打卡"></i>';
   }
   var mc = el('moodCal');
+  var _mh = el('moodHistory');
+  if (_mh) _mh.hidden = !has && _wkN < 2;
   if (mc) {
     var _calHtml = has
       ? '<span class="mood-cal-tag">心情历</span>' + cal : '';
@@ -24486,6 +24514,7 @@ function _renderMoodRow(lv) {
     /* R3262（R17）：统计同步心情罐子——每 7 点解锁场景图。 */
     _moodJarSync(_mt);
     if (_mt >= 5) {
+      if (_mh) _mh.hidden = false;
       var _MILE = { 7: 1, 14: 1, 21: 1, 30: 1, 50: 1, 100: 1 };
       var _mtxt = _MILE[_mt]
         ? '第 ' + _mt + ' 个心情点进罐——你把自己照顾得比想象的好'
@@ -24678,7 +24707,9 @@ function _dailyMetaItem(id, html) {
     /* R3248b：personal 粒是多行文本块——挪出胶囊行自立一块（不进 +N）。 */
     n.className = (id === 'dailyPersonal' || id === 'dailyQianWin')
                             ? 'daily-mine-block' : 'daily-meta-item';
-    if ((id === 'dailyPersonal' || id === 'dailyQianWin') &&
+    if ((id === 'dailyPersonal' || id === 'dailyQianWin') && el('djPersonalBody')) {
+      el('djPersonalBody').appendChild(n);
+    } else if ((id === 'dailyPersonal' || id === 'dailyQianWin') &&
         _metaRow && _metaRow.parentNode) {
       _metaRow.parentNode.insertBefore(n, _metaRow.nextSibling);
     } else if (_metaRow) {
@@ -25925,7 +25956,7 @@ function renderCheckin(dateKey) {
     '</span></summary><div class="ck-journal-body">' +
     '<div class="ck-group-label ck-group-rhythm">本周节奏</div>' +
     _goalHtml + _wqHtml + _wluHtml +
-    _ckPattern(dateKey) + _ddayHtml + _xmasHtml +
+    _ckPattern(dateKey) + _ddayHtml +
     /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
      * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
     '<div class="ck-group-label ck-group-share">晒一晒与提醒</div>' +
@@ -26028,6 +26059,7 @@ function renderCheckin(dateKey) {
       '<details class="ck-album ck-shred"><summary>🗑️ 烦恼粉碎机' +
       '<span id="shredSum"></span></summary>' +
       '<div class="ck-album-body" id="shredBody"></div></details>' +
+      _xmasHtml +
       /* R78（用户实测首页排序，判断权按调研结论裁）：写给未来的自己
        * 原先排在打卡问句之前——那是 renderCheckin 拼接顺序的产物，
        * 不是 IA 裁决。D-918 只修过它的「空盒」（82px 大空盒收成

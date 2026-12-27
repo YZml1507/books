@@ -6390,3 +6390,104 @@ html[data-theme="dark"] .result-detail-zone{background:#2E282C;border-color:#453
 @media (min-width:760px){
   .bazi-result-card .warm-wrap > *{max-width:68ch;}
 }
+
+/* ── R25（第二十五轮）：手账抽屉 mini-IA、嵌套边界与分享墙收口 ── */
+.dj-section{min-width:0;}
+.dj-section + .dj-section{margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);}
+.dj-section-title{flex:none;margin:0 0 2px;font-size:11px;line-height:1.3;
+  font-weight:600;letter-spacing:.08em;color:var(--muted);}
+.dj-section-body{min-width:0;}
+.dj-section .daily-meta{margin-top:8px;}
+.dj-section .mood-row{margin-top:8px;padding-top:0;border-top:0;}
+.dj-section .daily-xingzuo{margin-top:8px;}
+.daily-disclaimer{margin-top:10px;font-size:11px;color:var(--muted);text-align:center;}
+
+/* 心情行：选择、回执和两个轻链接先排成紧凑工具行；点阵/周复盘收成
+ * 渐进披露，未产生历史时不占位。 */
+.mood-history{flex-basis:100%;min-width:0;margin-top:4px;}
+.mood-history[hidden]{display:none;}
+.mood-history > summary{position:relative;box-sizing:border-box;min-height:var(--tap);
+  display:flex;align-items:center;padding:5px 22px 5px 0;
+  color:var(--muted);font-size:11.5px;cursor:pointer;list-style:none;}
+.mood-history > summary::-webkit-details-marker{display:none;}
+.mood-history > summary::after{content:"";position:absolute;right:4px;
+  width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);}
+.mood-history[open] > summary::after{transform:translateY(2px) rotate(225deg);}
+.mood-history .mood-cal{margin-top:2px;padding-top:6px;border-top:1px dashed var(--border);}
+.mood-week-link,.mood-backfill{min-height:var(--tap);display:inline-flex;align-items:center;}
+.mood-week-link-wrap{flex-basis:auto;margin-top:0;}
+.mood-links-lead{margin-left:auto;}
+@media (max-width:899px){
+  .mood-week-link-wrap{order:0;}
+}
+
+/* 明日预告与晒图钮同属一条提醒；宽屏并成一行，窄屏按钮靠右换行。 */
+.daily-tomorrow-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
+  margin-top:10px;}
+.daily-tomorrow-row .daily-tomorrow{flex:1 1 420px;min-width:0;margin-top:0;}
+.daily-tomorrow-row .daily-tomorrow-share{flex:none;margin:0 0 0 auto;}
+
+/* 桌面开运图是左文右图预览，不需要用 224px 高图把抽屉再撑胖。 */
+@media (min-width:601px){
+  .wap-banner{padding-top:12px;padding-bottom:12px;}
+  .wap-banner-img{height:140px;}
+}
+/* 穿搭卡在胶囊流里置尾：展开时不再把财神方位等后续粒挤散；宽屏
+ * 五档行限宽，消除色标到说明之间的大跨度扫视。 */
+#dailyOutfit{order:9;}
+@media (min-width:760px){
+  .outfit-row{max-width:620px;}
+}
+
+/* 手账件是上一层抽屉的子列表：缩进对齐，收起态只读行；展开后才出现
+ * 明确容器边界，跨年许愿不再像游离在粉碎机旁边的平级白卡。 */
+.ck-group-label{margin-left:0;margin-right:0;}
+.ck-group-journal ~ .ck-album,
+.ck-group-journal ~ .ck-fl,
+.ck-group-journal ~ .fl-done{margin-left:10px;}
+.ck-album,.ck-fl,.fl-done{margin-top:0;border-top:1px dashed var(--border);}
+.ck-group-journal + .ck-album{border-top:0;}
+.ck-album>summary,.fl-done>summary{position:relative;padding-right:24px;}
+.ck-album>summary::before{content:none;}
+.ck-album>summary::after,.fl-done>summary::after{content:"";position:absolute;right:4px;
+  width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);}
+.ck-album[open]>summary::after,.fl-done[open]>summary::after{
+  transform:translateY(2px) rotate(225deg);}
+.ck-album[open],.fl-done[open]{margin-top:6px;margin-bottom:6px;padding:0 10px 8px;
+  border:1px solid var(--border);border-radius:12px;background:var(--bg);}
+.ck-album[open]>summary,.fl-done[open]>summary{padding-right:24px;}
+
+.fl-done>summary{list-style:none;}
+.fl-done>summary::-webkit-details-marker{display:none;}
+.ck-fl{position:relative;padding-right:24px;}
+.ck-fl::after{content:"";position:absolute;right:6px;top:50%;width:7px;height:7px;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;color:var(--muted);
+  transform:translateY(-50%) rotate(-45deg);}
+.ck-fl-sum{flex:1 1 auto;min-width:0;text-align:left;}
+.ck-fl-sum::before{content:none;}
+/* 季节功课归入「我的手账件」；长句功课保持不换行容器外溢，按钮不被挤飞。 */
+.ck-quest.ck-xmas,.ck-quest.ck-nytease{order:11;}
+.ck-quest:not(.ck-dday){flex-wrap:nowrap;}
+.ck-quest:not(.ck-dday) .ck-quest-btn,.ck-quest:not(.ck-dday) .ck-quest-n{flex:none;}
+
+/* 分享墙：桌面 3 列终结 479px 扁长条；唯一主分享动作有更暖的权重；
+ * 未解锁月报/年报沉底，不再拦腰打断可用动作流。 */
+#checkinShare:not(:disabled){background:var(--accent-soft);
+  border-color:var(--rose-soft);color:var(--rose-deep);font-weight:700;}
+.ck-share-row .checkin-share:disabled{order:9;}
+@media (min-width:768px){
+  .ck-share-row{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+
+/* 两层抽屉展开后也给收尾边界，避免内容直接接到下一张卡。 */
+.daily-journal[open],.ck-journal[open]{padding-bottom:8px;}
+.daily-journal[open]{border-bottom:1px dashed var(--border);}
+.ck-group-journal ~ .ck-quest.ck-xmas,
+.ck-group-journal ~ .ck-quest.ck-nytease{margin-left:10px;}
+/* 只剩分享图/护身符两颗后也不拉成半屏宽胶囊：宽屏居中成组。 */
+@media (min-width:768px){
+  .daily-ghost-grid{grid-template-columns:repeat(2,minmax(120px,180px));
+    justify-content:center;}
+}

@@ -471,73 +471,58 @@ try {
     <details class="daily-journal" id="dailyJournal">
       <summary><span>今日手账小卡<span class="daily-journal-sub">心情、贵人、明日和开运小物都收在这里</span></span></summary>
       <div class="daily-journal-body" id="dailyJournalBody">
-    <!-- R233f（R43-P3-17）：窄屏横滚区需可键盘聚焦，否则 Tab 进不去 -->
-    <div class="daily-meta" tabindex="0" role="region" aria-label="今日提示">
-      <!-- R216b 续3（U-010）：术语跟一句人话短注，首页自己先说人话。 -->
-      <!-- R2363（R117-P0-3）：贵人+合拍并一粒，高共鸣钩子位置前移。 -->
-      <!-- R2349g（R68-P0-2）：天乙贵人按日干只有 ~5 组值，叠日支六合
-           「合拍生肖」做第二层，日签天天有新鲜组合。 -->
-      <div class="daily-meta-item" data-group="yiji" title="天乙贵人，传统里最帮你的方位/时段 · 今天最合得来的属相">🍀 今日贵人 <strong id="dailyNoble">—</strong> · 💞 合拍 <strong id="dailyPal">—</strong></div>
-      <!-- R230h（R20-F4）：这两条来自「小满碎碎念」彩蛋文案池，不是
-           老黄历宜忌——标签措辞与黄历卡的「宜/忌」正交，免得两视图同名
-           打架（daily 宜「约个饭」撞上黄历忌出行的名义冲突）。 -->
-      <div class="daily-meta-item" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌">✅ 宜试试 <strong id="dailyDo">—</strong> · 🚫 先缓缓 <strong id="dailyDont">—</strong></div>
-    </div>
-    <!-- R76（用户裁决·#15）：锁屏壁纸不再是 ghost 行里一枚要猜的小胶囊。
-         9:16 成品此前只有「🖼 开运图」一个入口，好图全藏在按钮后面——
-         用户原话「人本来就是视觉动物」。改成通栏横幅：真图满铺、文字坐
-         磨砂pill不压画、右上角「换一张」在底图池里挑（R8x：24 张日轮换
-         +限定主题图，选中的那张同时决定点横幅后生成的成品。
-         R8x（用户反馈）：白 pill 换图钮在淡彩画面上太抢戏、把画衬糊了——
-         改暗色磨砂小圆钮只留图标（aria-label 保留，无障碍不掉）。
-         点横幅=生成（与 ghost 行同一条管线，弹层里选存壁纸 9:16 /
-         存头像 1:1），换图只换预览不生成，两个都是 button、不嵌套。 -->
-    <div class="wap-banner" id="wapBanner">
-      <img class="wap-banner-img" id="wapBannerImg" src="" alt="今日开运图底图"
-           decoding="async">
-      <span class="wap-banner-scrim" aria-hidden="true"></span>
-      <span class="wap-banner-tag" aria-hidden="true">9:16 锁屏尺寸</span>
-      <button class="wap-banner-swap" id="wapSwap" type="button"
-              title="换一张底图" aria-label="换一张底图">🔄</button>
-      <button class="wap-banner-go" id="wapBannerGo" type="button"
-              aria-label="打开今日开运图，可存成锁屏或头像">
-        <span class="wap-banner-lb">🖼 今日开运图</span>
-        <span class="wap-banner-sub">小满今天给你画了张，存锁屏刚刚好</span>
-      </button>
-    </div>
-    <!-- R229z续23（R11-每日免责缺口）：首页卡面此前无免责 -->
-    <div style="font-size:11px;color:var(--muted);margin-top:6px;">仅供娱乐，新的一天照常过 ✨</div>
-    <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
-    <div class="daily-xingzuo" id="dailyXingzuo" hidden>
-      <span class="dx-label" id="dxLabel">—</span>
-      <span class="dx-note" id="dxNote">—</span>
-    </div>
-    <div class="daily-ghost-grid">
-    <!-- R198b（US5）：今日运势分享图入口 -->
-    <button class="ghost" type="button" id="shareDaily"
-            title="生成分享图" aria-label="把今日运势存成分享图">📸 分享图</button>
-    <!-- R3415（用户裁决）：朗读钮拆除——浏览器 TTS 对中文长文
-         只读两三个字就断，体验残废不如没有。 -->
-    <!-- R3264（R29）：今日护身符——晒今日开运色/幸运数/财神方位 -->
-    <button class="ghost" type="button" id="shareLucky"
-            title="生成今日护身符" aria-label="生成今日护身符分享图">🧿 护身符</button>
-    <!-- R3325-B（R76 用户裁决·合并入口）：开运头像不再是独立钮。
-         它与壁纸本就是同一张源图的两种裁剪（app_wallpaper.js 的 _sq
-         分支只决定裁不裁方），两个按钮会让人以为是两张图——用户原话
-         「他们其实是同一张图然后再以不同的裁剪方式展示出来而已」。
-         调研（BulkPicTools 中文平台尺寸速查）确认两个比例都有真实用途：
-         微信头像必须 1:1、手机壁纸 9:16，删哪个都是砍分享出口；而
-         ReelWand 又警告「生成时就该设好比例，别事后裁」。所以合并不删：
-         一个「开运图」入口，比例改到海报弹层里选（存壁纸 9:16 / 存头像 1:1）。
-         R76 同时撤掉日历提醒——.ics 要用户手动导入、手机上至少 4 步，
-         做不到真系统集成的半成品比没有更让人失望。 -->
-    <!-- R3317（调研-A）：每日开运图——底图按日轮换+判词/开运色叠字，
-         可直接存成锁屏（小红书 29 元/张的需求面，我们免费每天发）。 -->
-    <!-- R3322-P3：去掉静态 disabled——弱网首帧灰钮看着像坏了；
-         handler 自带「运势还没出来」toast 引导，点了有回应。 -->
-    <button class="ghost" type="button" id="dailyWap"
-            title="生成今日开运图，可存壁纸或头像" aria-label="生成今日开运图，可存壁纸或头像">🖼 开运图</button>
-    </div>
+        <!-- R25：抽屉内部也给 mini-IA——今天状态 / 专属提醒 / 开运分享，
+             不再把十二个异构块平铺成一屏多的杂物瀑布。 -->
+        <section class="dj-section" aria-labelledby="djTodayTitle">
+          <div class="dj-section-title" id="djTodayTitle">今天心情与宜忌</div>
+          <div class="dj-section-body" id="djTodayBody">
+            <!-- R233f（R43-P3-17）：窄屏横滚区需可键盘聚焦，否则 Tab 进不去 -->
+            <div class="daily-meta" tabindex="0" role="region" aria-label="今日提示">
+              <div class="daily-meta-item" data-group="yiji" title="天乙贵人，传统里最帮你的方位/时段 · 今天最合得来的属相">🍀 今日贵人 <strong id="dailyNoble">—</strong> · 💞 合拍 <strong id="dailyPal">—</strong></div>
+              <div class="daily-meta-item" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌">✅ 宜试试 <strong id="dailyDo">—</strong> · 🚫 先缓缓 <strong id="dailyDont">—</strong></div>
+            </div>
+            <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
+            <div class="daily-xingzuo" id="dailyXingzuo" hidden>
+              <span class="dx-label" id="dxLabel">—</span>
+              <span class="dx-note" id="dxNote">—</span>
+            </div>
+          </div>
+        </section>
+        <section class="dj-section" aria-labelledby="djPersonalTitle">
+          <div class="dj-section-title" id="djPersonalTitle">给你的专属提醒</div>
+          <div class="dj-section-body" id="djPersonalBody"></div>
+        </section>
+        <section class="dj-section" aria-labelledby="djLuckyTitle">
+          <div class="dj-section-title" id="djLuckyTitle">开运小物与分享</div>
+          <div class="dj-section-body" id="djLuckyBody">
+            <!-- R76+R25：横幅本身就是唯一「开运图」入口；dailyWap 保留
+                 既有 id/事件契约并移进横幅，wapBannerGo 这枚重复按钮退役。 -->
+            <div class="wap-banner" id="wapBanner">
+              <img class="wap-banner-img" id="wapBannerImg" src="" alt="今日开运图底图"
+                   decoding="async">
+              <span class="wap-banner-scrim" aria-hidden="true"></span>
+              <span class="wap-banner-tag" aria-hidden="true">9:16 锁屏尺寸</span>
+              <button class="wap-banner-swap" id="wapSwap" type="button"
+                      title="换一张底图" aria-label="换一张底图">🔄</button>
+              <button class="wap-banner-go" id="dailyWap" type="button"
+                      title="生成今日开运图，可存壁纸或头像"
+                      aria-label="生成今日开运图，可存成锁屏或头像">
+                <span class="wap-banner-lb">🖼 今日开运图</span>
+                <span class="wap-banner-sub">小满今天给你画了张，存锁屏刚刚好</span>
+              </button>
+            </div>
+            <div class="daily-ghost-grid">
+              <!-- R198b（US5）：今日运势分享图入口 -->
+              <button class="ghost" type="button" id="shareDaily"
+                      title="生成分享图" aria-label="把今日运势存成分享图">📸 分享图</button>
+              <!-- R3264（R29）：今日护身符——晒今日开运色/幸运数/财神方位 -->
+              <button class="ghost" type="button" id="shareLucky"
+                      title="生成今日护身符" aria-label="生成今日护身符分享图">🧿 护身符</button>
+            </div>
+          </div>
+        </section>
+        <!-- R229z续23（R11-每日免责缺口）：首页卡面此前无免责；R25 置底，做整张手账卡的底注。 -->
+        <div class="daily-disclaimer">仅供娱乐，新的一天照常过 ✨</div>
       </div>
     </details>
     <!-- R228c：aria-expanded 由 loadDailyDetail 随展开/收起同步 -->
