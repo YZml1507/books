@@ -1629,7 +1629,10 @@ def warm_bazi(paipan: dict, calc: dict, interpretation: dict,
             _nxt = next((d for d in dy
                          if (d.get("year_start") or 0) > _now_y), None)
             seg = []
-            if qi is not None:
+            _qd = calc.get("qi_yun_date")
+            if qi is not None and _qd:
+                seg.append(f"约 {_qd} 起运（{qi} 岁）")
+            elif qi is not None:
                 seg.append(f"约 {qi} 岁起运")
             if _cur:
                 seg.append(f"眼下走在第{_cur['index']}运「{_cur['pillar']}」"
@@ -1661,8 +1664,11 @@ def warm_bazi(paipan: dict, calc: dict, interpretation: dict,
     # X年」流年锚时，年度主基调行不再重复铺同一坐标。
     if (_yr.get("ganzhi") and _yr.get("gan_rel")
             and not any(f"今年{_yr['year']}" in _ln for _ln in reply)):
+        _yr_head = (f"今年{_yr['year']}是{_yr['ganzhi']}年"
+                    if not _yr.get("note")
+                    else f"今年{_yr['year']}立春前仍属{_yr['ganzhi']}年")
         reply.append(
-            f"今年{_yr['year']}是{_yr['ganzhi']}年，{_yr['ganzhi'][0]}"
+            f"{_yr_head}，{_yr['ganzhi'][0]}"
             f"对你日主{day_master}是「{_yr['gan_rel']}」"
             + (f"（{_g0[0]}）：{_g0[1]}" if _g0 else "")
             + "，年度主基调，不是日程表。")

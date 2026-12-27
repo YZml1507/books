@@ -286,20 +286,60 @@ def _run_inner() -> list[str]:
                      and j.get("evidence")
                      and any(e.get("work_id") in ZI_PING_WORKS
                              for e in j.get("evidence", []))))
-    # R230a-18（R13-P1-3 钉扎）：hour_known=False → 响应带该键且 warm
-    # reply 首部有时柱默认午时声明；缺省（True）时不该出现该键（additive
-    # 键序约定——_expect_keys 精确比对依赖这一点）。
+    # R230a-18/R12：hour_known=False → 响应带该键且 warm 首部明示三柱
+    # 诚实口径；缺省（True）时不该出现该键（additive 键序约定——
+    # _expect_keys 精确比对依赖这一点）。
     _hk = client.post("/api/bazi", json={"year": 1990, "month": 1, "day": 1,
                                          "hour": 12, "gender": "男",
                                          "hour_known": False}).json()
     assert _hk.get("hour_known") is False, "hour_known=False 须回显"
     _wr = (_hk.get("warm") or {}).get("reply") or []
-    assert _wr and "时辰" in _wr[0] and "中午" in _wr[0], \
+    assert _wr and "时辰" in _wr[0] and "三柱" in _wr[0], \
         ("bazi.hour_unknown.prepend", _wr[:1])
     _hk2 = client.post("/api/bazi", json={"year": 1990, "month": 1, "day": 1,
                                           "hour": 12, "gender": "男"}).json()
     assert "hour_known" not in _hk2, "hour_known 缺省不得出现"
     ok.append("bazi.hour_unknown")
+    # R12 钉扎：未知时辰五行/十神/地支只按三柱；交节日必须提示边界；
+    # 晚子时保持六十甲子时序连续。
+    _r12u = client.post("/api/bazi", json={"year": 1992, "month": 11,
+                                           "day": 8, "hour": 12,
+                                           "hour_known": False,
+                                           "gender": "女"}).json()
+    _r12fe = (_r12u.get("calc") or {}).get("five_elements") or {}
+    _r12rel = (_r12u.get("calc") or {}).get("relations") or []
+    assert "火" in (_r12fe.get("missing") or []) and \
+        not any("时支" in str(r) for r in _r12rel) and \
+        len((_r12u.get("paipan") or {}).get("nayin") or []) == 3, \
+        ("bazi.r12.three_pillars", _r12fe, _r12rel,
+         (_r12u.get("paipan") or {}).get("nayin"))
+    _r12b = client.post("/api/bazi", json={"year": 1990, "month": 2,
+                                           "day": 4, "hour": 12,
+                                           "hour_known": False,
+                                           "gender": "男"}).json()
+    assert any("交节日" in w for w in
+               (_r12b.get("paipan") or {}).get("warn", [])), \
+        ("bazi.r12.unknown_boundary", (_r12b.get("paipan") or {}).get("warn"))
+    from guji.bazi import compute as _bc12
+    assert (_bc12(2024, 5, 1, 22, "男").hour,
+            _bc12(2024, 5, 1, 23, "男").hour,
+            _bc12(2024, 5, 2, 0, "男").hour) == ("丁亥", "戊子", "戊子"), \
+        "bazi.r12.late_zi_sequence"
+    _r12life = client.post("/api/bazi", json={"year": 1990, "month": 1,
+                                              "day": 7, "hour": 12,
+                                              "gender": "男",
+                                              "scope": "life"}).json()
+    assert (((_r12life.get("calc") or {}).get("dayun") or [{}])[0]
+            .get("year_start") == 1990
+            and (_r12life.get("calc") or {}).get("qi_yun_date")
+            == "1990-07-14"), \
+        ("bazi.r12.qiyun_year", (_r12life.get("calc") or {}).get("dayun"),
+         (_r12life.get("calc") or {}).get("qi_yun_date"))
+    from guji.paipan_history import _honest_hour_render as _hh12
+    assert "时辰未知" in _hh12(
+        "壬申年 辛亥月 戊子日 戊午时　日主：戊", 0), \
+        "bazi.r12.history_honest_render"
+    ok.append("bazi.r12_boundaries")
     # R4671f：称骨钉扎——1990-01-01 午时 = 己巳5+腊月5+初五16+午10
     # = 36钱=三两六钱；hour_known=False 时给 unavailable 不默认午时。
     _cg = client.post("/api/bazi", json={"year": 1990, "month": 1, "day": 1,
@@ -1861,6 +1901,22 @@ def _run_inner() -> list[str]:
                      and len(j.get("dayun_hits", [])) == 8
                      and j.get("dayun_hits", [])[0]["relation"] == "合"
                      and j["dayun_hits"][0]["year_start"] == 1997))
+    # R12：大运应期按区间重叠对称匹配——甲乙互换后命中年份/冲合不得翻转。
+    _h12a = client.post("/api/hehun", json={"a_year": 1990,
+        "a_month": 5, "a_day": 15, "a_hour": 10, "a_gender": "男",
+        "b_year": 1992, "b_month": 8, "b_day": 20, "b_hour": 14,
+        "b_gender": "女"}).json()
+    _h12b = client.post("/api/hehun", json={"a_year": 1992,
+        "a_month": 8, "a_day": 20, "a_hour": 14, "a_gender": "女",
+        "b_year": 1990, "b_month": 5, "b_day": 15, "b_hour": 10,
+        "b_gender": "男"}).json()
+    _h12sa = [(d.get("year_start"), d.get("relation"))
+              for d in _h12a.get("dayun_hits") or []]
+    _h12sb = [(d.get("year_start"), d.get("relation"))
+              for d in _h12b.get("dayun_hits") or []]
+    assert _h12sa and _h12sa == _h12sb, \
+        ("hehun.dayun.symm", _h12sa, _h12sb)
+    ok.append("hehun.dayun.symm")
 
     # ── 错误路径：400 参数校验 / 422 计算失败 / 404 不存在 ────────────
     _expect_400("err.addr.scheme",
@@ -4472,6 +4528,12 @@ def _run_inner() -> list[str]:
     assert _pf2 == ["生日：2003-99-99", "x"], _pf2
     _pf3 = _svc.chat_profile_facts([])
     assert _pf3 == [], _pf3
+    # R12：2024-02-06 腊月立春后——生肖按春节界仍属兔，年命按立春界
+    # 已是甲辰/龙；事实层必须附双口径说明，免得同屏看似矛盾。
+    _pf4 = _svc.chat_profile_facts(["生日：2024-02-06"])
+    assert any(f == "她的生肖：属兔" for f in _pf4) and \
+        any("甲辰年生" in f for f in _pf4) and \
+        any("按八字立春界属龙" in f for f in _pf4), _pf4
     ok.append("chat.profile_facts")
     # R3126（specs/013-P2）：partner 档案同款展开——TA的生日确定性
     # 展开成 TA 的日主/星座（聊「他」时小满手里得有 TA 的坐标）。

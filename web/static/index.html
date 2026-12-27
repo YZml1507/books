@@ -711,8 +711,8 @@ try {
           <div class="field"><label for="gender">性别</label>
             <select id="gender"><option value="" disabled selected>排盘性别</option><option>女</option><option>男</option></select></div>
         </div>
-        <!-- 时辰可选：不知道就留空（后端 hour 必填 → baziBody 里空则给默认 12，
-             并附 not_hour_known 提示语义；契约零改动）。 -->
+        <!-- 时辰可选：不知道就留空。服务端仍用占位午时排柱形，
+             但五行/十神/关系只按年/月/日三柱计算并明示不确定。 -->
         <div class="row compact-mixed">
           <div class="field"><label for="hour">出生时辰（可留空）</label>
             <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>

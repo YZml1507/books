@@ -2411,7 +2411,8 @@ function rememberResult(viewKey, json, question, body) {
         question: '',
         result: json,
         result_summary: { paipan_render:
-          ((json && json.paipan && json.paipan.render) || '') }
+          _pillarsHonest((json && json.paipan && json.paipan.render) || '',
+                         json && json.hour_known) }
       };
       _phMirrorList(_pm, [_lrec]);
       _phMirrorDetail(_pm, _lrec);
@@ -2528,7 +2529,7 @@ function buildChatContext(viewKey) {
   } else if (viewKey === 'bazi') {
     /* paipan.render 实测形如「庚午年 辛巳月 庚辰日 壬午时　日主：庚　大运：逆」
      * ——用全角空格切出四柱段与日主，避免把「大运：逆」也塞进口语句。 */
-    var pp = (j.paipan || {}).render || '';
+    var pp = _pillarsHonest((j.paipan || {}).render || '', j.hour_known);
     var _seg = pp.split('　');
     var pillars = _seg[0] || '';
     var dm = (j.paipan || {}).day_master ||
@@ -4737,15 +4738,14 @@ function colorAt(i) {
   return MODULE_COLORS[i % MODULE_COLORS.length];
 }
 
-/* R3233（循环优化-2）：时辰未知的盘，四柱渲染仍画「x午时」——默认午时
- * 长得跟真时辰一模一样，用户会当成自己的时辰。渲染层统一把第 4 柱
- * 换成「时辰未知」，事实层（后端排盘/十神）不动；hourKnown 只认
- * false 才换（undefined/true 一律原样，默认不缺显示）。 */
+/* R3233/R12：时辰未知的盘，占位「x午时」长得跟真时辰一模一样，
+ * 用户会当成自己的时辰。渲染层统一把第 4 柱换成「时辰未知」；
+ * R12 起事实层五行/十神/关系也按三柱算，这里只保证卡面/聊天/prompt
+ * 不泄露占位柱。hourKnown 只认 false 才换。 */
 function _pillarsHonest(render, hourKnown) {
   if (hourKnown !== false) return render || '';
-  var _t = String(render || '').split(/\s+/);
-  if (_t.length >= 4 && /时$/.test(_t[3])) _t[3] = '时辰未知';
-  return _t.join(' ');
+  return String(render || '').replace(
+    /^(\S+\s+\S+\s+\S+\s+)\S+时/, '$1时辰未知');
 }
 
 /* ── 视图切换 ──────────────────────────────────────────────── */
@@ -9086,7 +9086,8 @@ function _yearlyStrip(calc) {
     }).join('');
     return '<div class="yearly-strip-wrap"><div class="yearly-strip-head">' +
       '📅 ' + esc(String(y.year)) + '年逐月 · ' + esc(y.ganzhi || '') +
-      '年·' + esc(y.gan_rel || '') + '基调</div>' +
+      '年' + (y.note ? '（' + esc(y.note) + '）' : '') + '·' +
+      esc(y.gan_rel || '') + '基调</div>' +
       '<div class="yearly-strip">' + cells + '</div></div>';
   } catch (e) { return ''; }
 }
@@ -9126,8 +9127,8 @@ function _baziPlate(j) {
     var POS = ['年', '月', '日', '时'];
     var cells = pillars.map(function (p, i) {
       var gan = p[0], zhi = p[1] || '';
-      /* 时辰未知的第 4 柱只画「？？」——十神是按默认午时算的，
-       * 字都是未知还挂神煞是误导，一起压掉。 */
+      /* 时辰未知的第 4 柱只画「？？」——五行/十神/关系本就不
+       * 参与未知时柱，字都是未知还挂神煞是误导，一起压掉。 */
       var missCell = (i === 3 && hourMiss);
       var gGod = missCell ? '' :
         ((i === 2) ? '日主' : (gods[POS[i] + '干'] || ''));
@@ -9432,7 +9433,7 @@ async function submitBazi(event) {
       const _warmFacts = (j.warm && j.warm.details || [])
         .map(function (d) { return d.title + '：' + (d.lines || []).slice(0, 2).join('；'); })
         .slice(0, 3);
-      const _pp = paipan.render || '';
+      const _pp = _pillarsHonest(paipan.render || '', j.hour_known);
       CHAT_LAST_FACTS = (_pp ? ['四柱：' + _pp] : []).concat(_warmFacts);
       /* R2516（用户反馈「小满回复泛泛」）：把已生成的解读句喂进坐标——
        * 此前模型只有孤立标签（四柱/元素），回复只能空共情；有了解读原句
@@ -15958,7 +15959,9 @@ function _phRenderMirrorList(listEl, m) {
     _localItems.map(function (it) {
       var _t = _fmtWhen(it.ts);
       var _tL = _PH_TYPE_LABEL[it.type] || '记录';
-      var _r = (it.result_summary && it.result_summary.paipan_render) || '';
+      var _r = _pillarsHonest(
+        (it.result_summary && it.result_summary.paipan_render) || '',
+        it.result && it.result.hour_known);
       /* R3200：类型筛选——镜像行同带 data-type。 */
       return '<div class="ph-item" data-id="' + esc(String(it.id)) + '"' +
         ' data-type="' + esc(it.type || 'bazi') + '">' +
@@ -21760,7 +21763,9 @@ function _saOpen(j) {
  * 比较解读正是当下流行玩法，贴出去一次就是一次曝光+回流钩。 */
 function _promptText(j, body) {
   var _pillars = (j && j.paipan && j.paipan.render)
-    ? _pillarsHonest(j.paipan.render, !!j.hour_known) : '';
+    /* R12：已知时辰响应缺省 hour_known 键，不能用 !!undefined 判 false；
+     * _pillarsHonest 内部只把严格 false 当未知。 */
+    ? _pillarsHonest(j.paipan.render, j.hour_known) : '';
   var _dm = (j && j.paipan && j.paipan.day_master) || '';
   var _counts = (j && j.calc && j.calc.five_elements &&
                  j.calc.five_elements.counts) || {};
@@ -21769,7 +21774,9 @@ function _promptText(j, body) {
     /* R3465-P1（审子实锤）：农历生日不带历法标注贴出去，外部
      * AI 会按公历重排——全盘错。标上「农历」，公历不标（默认）。 */
     _bd = (body.calendar_type === 'lunar' ? '农历 ' : '') +
-      body.year + '年' + (body.month || '?') + '月' +
+      body.year + '年' +
+      (body.calendar_type === 'lunar' && body.lunar_leap ? '闰' : '') +
+      (body.month || '?') + '月' +
       (body.day || '?') + '日' +
       (body.hour_known && body.hour != null ? ' ' + body.hour + '时'
         : '（时辰未知）') +

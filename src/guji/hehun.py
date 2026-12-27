@@ -313,30 +313,38 @@ def dayun_relation(b_a: Bazi, birth_a: int, b_b: Bazi, birth_b: int) -> list[dic
     out: list[dict] = []
     # R233u（R53-P2-2）：按年份窗口对齐而非 zip 序号——两人起运年龄
     # 不同时，序号配对会把相差数年的两段运拿来比冲合。
+    # R12：旧实现只取甲运起点落在乙哪步运里，甲乙互换结果会翻转，也会
+    # 漏掉同两段大运长达数年的真实重叠。改为对称区间重叠；重叠不足 2
+    # 年视为擦边，不拿来做应期判断。
     for da in la:
         ya = da.get("year_start")
         if ya is None:
             continue
-        db = next((d for d in lb
-                   if d.get("year_start") is not None
-                   and d["year_start"] <= ya < d["year_start"] + 10), None)
-        if db is None:
-            continue
-        za, zb = da["pillar"][1], db["pillar"][1]
-        if SIX_CLASH.get(za) == zb:
-            rel = "冲"
-        elif SIX_COMBINE.get(za) == zb:
-            rel = "合"
-        else:
-            continue
-        out.append({
-            "index": da["index"],
-            "pillar_a": da["pillar"], "pillar_b": db["pillar"],
-            "relation": rel,
-            "year_start": da["year_start"],
-            "start_age_a": da["start_age"], "end_age_a": da["end_age"],
-            # R232c（contract 闸抓出）：乙侧岁数此前没随响应回吐——
-            # 前端「约几岁」列读不到恒显 '—'。
-            "start_age_b": db["start_age"], "end_age_b": db["end_age"],
-        })
+        for db in lb:
+            yb = db.get("year_start")
+            if yb is None:
+                continue
+            overlap_start = max(ya, yb)
+            overlap_end = min(ya + 10, yb + 10)
+            if overlap_end - overlap_start < 2:
+                continue
+            za, zb = da["pillar"][1], db["pillar"][1]
+            if SIX_CLASH.get(za) == zb:
+                rel = "冲"
+            elif SIX_COMBINE.get(za) == zb:
+                rel = "合"
+            else:
+                continue
+            out.append({
+                "index": da["index"],
+                "pillar_a": da["pillar"], "pillar_b": db["pillar"],
+                "relation": rel,
+                "year_start": overlap_start,
+                "year_end": overlap_end,
+                "start_age_a": da["start_age"], "end_age_a": da["end_age"],
+                # R232c（contract 闸抓出）：乙侧岁数此前没随响应回吐——
+                # 前端「约几岁」列读不到恒显 '—'。
+                "start_age_b": db["start_age"], "end_age_b": db["end_age"],
+            })
+    out.sort(key=lambda d: (d["year_start"], d["index"]))
     return out

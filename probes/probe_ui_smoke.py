@@ -3234,7 +3234,7 @@ def main() -> int:
             #   (a) .warm-pro-fold 只剩一个（用户实测两个三角都叫
             #       「专业视角」，合并为 排盘坐标·推导链·古籍 三折一）；
             #   (b) .bazi-plate 可见：四柱格 4 柱、日柱标「日主」、
-            #       五行雷达 svg、地支关系色块。
+            #       五行雷达 svg；关系图用已知时辰且确有关系的盘子验收。
             # bazi 用例的 #result 驻留DOM 直接断言；空则补提交一次。
             try:
                 _bp = page.evaluate("""(() => {
@@ -3293,17 +3293,57 @@ def main() -> int:
                                 .length,
                         };
                     })()""")
+                # R12：未知时辰只按三柱算关系。默认表单（时辰留空）在
+                # 1990-05-15 这张盘上本就没有三柱关系；旧用例误把假午时
+                # 造出的「午午自刑」当成关系图验收。拆成两段：先验未知
+                # 时辰第 4 柱不挂十神，再补 0 点已知时辰验真实子午冲/
+                # 半合能画出关系图。
                 ok = (_bp and len(_bp.get("proFolds") or []) == 1 and
                       _bp.get("cells") == 4 and
                       _bp.get("dayGod") == "日主" and
                       _bp.get("radar") and _bp.get("badges", 0) >= 1 and
-                      (_bp.get("relmap") or _bp.get("rels", 0) >= 1) and
                       _bp.get("gbRows") == 5 and
                       _bp.get("missGods", 1) == 0)
+                _bk = {}
+                if ok:
+                    # 结果渲染后时辰输入可随折叠层收起；这段补验目标
+                    # 是「换一次已知时辰重算」，不是折叠层本身，直接派生
+                    # input/click 事件避免被可见性误伤。
+                    page.evaluate("""() => {
+                        const h = document.getElementById('hour');
+                        h.value = '0';
+                        h.dispatchEvent(new Event('input', {bubbles: true}));
+                        h.dispatchEvent(new Event('change', {bubbles: true}));
+                        document.getElementById('submit').click();
+                    }""")
+                    page.wait_for_function(
+                        "() => !!document.querySelector("
+                        "'#result .bp-relmap, #result .bp-rel')",
+                        timeout=20000)
+                    _bk = page.evaluate("""(() => {
+                        const r = document.getElementById('result');
+                        return {
+                            rels: r.querySelectorAll('.bp-rel').length,
+                            relmap: !!r.querySelector('.bp-relmap'),
+                            edges: r.querySelectorAll(
+                                '.bp-relmap path').length,
+                            missGods: r.querySelectorAll(
+                                '.bp-cell:nth-child(4) .bp-gods span')
+                                .length,
+                        };
+                    })()""")
+                    page.evaluate("""() => {
+                        const h = document.getElementById('hour');
+                        h.value = '';
+                        h.dispatchEvent(new Event('input', {bubbles: true}));
+                        h.dispatchEvent(new Event('change', {bubbles: true}));
+                    }""")
+                    ok = bool((_bk.get("relmap") or _bk.get("rels", 0) >= 1)
+                              and _bk.get("missGods", 0) >= 1)
                 results.append({
                     "name": "ui:bazi.plate",
                     "ok": bool(ok),
-                    "detail": f"{_bp}"})
+                    "detail": f"unknown={_bp} known0={_bk}"})
             except Exception as exc:
                 results.append({"name": "ui:bazi.plate", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})

@@ -16,12 +16,14 @@
     精度约 ±15 分钟；出生时刻落在节前后 30 分钟内时置 warn（边界出生需人工核对，
     不假装精确）。日柱用儒略日数 mod 60。
   * 时柱按"五鼠遁"（日干推子时干）；月干按"五虎遁"（年干推寅月干）。
-  * 晚子时口径（R228p 补记）：23:00-24:00 出生**不换日柱**（按当日日干推
-    子时，不采用「夜子时日柱归次日」一派）。两派在命理上并存，本项目
-    取不换日一派并在 warn 里提示——用户若按晚子时派自查，会差一个日柱。
+  * 晚子时口径（R228p 补记/R12 修正）：23:00-24:00 出生**不换日柱**，
+    但时柱按次日日干起五鼠遁，保持六十甲子时序连续（丁亥→戊子→己丑）。
+    不采用「夜子时日柱归次日」一派；两派在命理上并存，本项目取不换日
+    一派并在 warn 里提示——用户若按子初换日派自查，会差一个日柱。
 """
 from __future__ import annotations
 
+import calendar
 import functools
 import math
 from dataclasses import dataclass, field
@@ -280,10 +282,19 @@ def day_ganzhi(dt: datetime) -> tuple[str, int]:
     return GAN[idx % 10] + ZHI[idx % 12], idx
 
 
-def hour_ganzhi(day_gan: str, hour: int) -> str:
-    """时柱：五鼠遁。时支 = (hour+1)//2 % 12（23-1 点子时）。"""
+def hour_ganzhi(day_gan: str, hour: int,
+                late_zi_next_day: bool = True) -> str:
+    """时柱：五鼠遁。时支 = (hour+1)//2 % 12（23-1 点子时）。
+
+    R12：晚子时不换日柱，但 23 点的时干仍按次日日干起算；否则 23 点
+    会倒回当日早子时，六十甲子时序断档。`late_zi_next_day=False` 只用于
+    夏令时回拨等已经显式换算出「前一晚 23 点属于哪次日」的对照场景。
+    """
     zhi = (hour + 1) // 2 % 12
-    gan = (WUSHU[day_gan] + zhi) % 10
+    eff_gan = day_gan
+    if hour == 23 and late_zi_next_day:
+        eff_gan = GAN[(GAN.index(day_gan) + 1) % 10]
+    gan = (WUSHU[eff_gan] + zhi) % 10
     return GAN[gan] + ZHI[zhi]
 
 
@@ -337,14 +348,16 @@ def _jie_time(dt: datetime, year: int, after: bool) -> datetime | None:
         return None
     prev = None
     for t in cands:
-        if t < dt:
+        # R12：出生恰好落在交节时刻时，月柱已经切入新节；逆排取「上一个节」
+        # 也必须把这个节视为边界本身（0 岁起运），否则错跳回上一个节差 10 岁。
+        if t <= dt:
             prev = t
         else:
             break
     return prev
 
 
-def _dayun_pillars(month_pillar: str, direction: str, count: int = 8) -> list[str]:
+def _dayun_pillars(month_pillar: str, direction: str, count: int = 10) -> list[str]:
     """大运干支序列：月柱起，顺排 +1 / 逆排 -1（六十甲子），每运 10 年。
 
     例：月柱 丁丑 顺排 → 戊寅 己卯 庚辰…；逆排 → 丙子 乙亥 甲戌…
@@ -408,8 +421,23 @@ def compute(year: int, month: int, day: int, hour: int,
     else:
         ref_jie = _jie_time(dt, year, after=False)
     qi_yun_age = None
+    qi_yun_date = None
     if ref_jie is not None:
         qi_yun_age = abs((ref_jie - dt).total_seconds()) / 86400 / 3.0  # 岁
+        # R12：起运年份不能按「出生年+四舍五入岁数」粗算。传统口径按
+        # 三天折一年、一天折四月、一时辰折十天（360 日象征年）换算后，
+        # 加回真实出生日期；否则 1 月出生 0.5 岁起运会错报到下一年。
+        _units = qi_yun_age * 360.0
+        _whole = int(_units)
+        _qy, _rem = divmod(_whole, 360)
+        _qm, _qd = divmod(_rem, 30)
+        _frac_days = _units - _whole + _qd
+        _tm = (dt.month - 1) + _qm + _qy * 12
+        _yy = dt.year + _tm // 12
+        _mm = _tm % 12 + 1
+        _dd = min(dt.day, calendar.monthrange(_yy, _mm)[1])
+        qi_yun_date = (datetime(_yy, _mm, _dd, dt.hour, dt.minute, dt.second)
+                       + timedelta(days=_frac_days)).date().isoformat()
     # 大运干支：月柱起逐运 ±1，每运 10 年（从起运岁开始）
     dayun_pillars = _dayun_pillars(month_pillar, dayun_dir)
 
@@ -425,7 +453,9 @@ def compute(year: int, month: int, day: int, hour: int,
     near = None
     _right = 1800 if minute else 5400
     for y in (year - 1, year, year + 1):
-        for name in TERM_LONGITUDE:
+        # R12：只有十二「节」会切换月柱（立春还切年柱）；春分等十二中气
+        # 不改变年月柱，不应对用户报「月柱/年柱边界」。
+        for name in JIE_TO_ZHI:
             t = term_time(y, name) + timedelta(hours=8)
             _d = (t - dt).total_seconds()
             if -1800 <= _d <= _right:
@@ -455,20 +485,29 @@ def compute(year: int, month: int, day: int, hour: int,
                 _dst_active = False
             if (dt.month, dt.day) == (_dem, _ded) and hour >= 2:
                 _dst_active = False
-            _alt_hp = hour_ganzhi(day_pillar[0], (hour - 1) % 24)
-            # R3344（审-中）：hour==0 时 _alt_hp 同为子时（0/23 同档），
-            # 仅比时柱的闸会把 0 点特例警示整段掐死——放宽放行。
-            if _dst_active and (_alt_hp != hour_pillar or hour == 0):
-                _dst_msg = (
+            _alt_hour = (hour - 1) % 24
+            # 钟面 0 点回拨到前一晚 23 点时，晚子时的「次日」就是本盘当日，
+            # 所以不能再让 hour_ganzhi 默认再顺移一天。
+            _alt_hp = hour_ganzhi(day_pillar[0], _alt_hour,
+                                  late_zi_next_day=(hour != 0))
+            if _dst_active and hour == 0:
+                try:
+                    _dst_prev_day, _ = day_ganzhi(dt - timedelta(days=1))
+                except Exception:
+                    _dst_prev_day = "前一天"
+                warns.append(
                     f"{year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
-                    f"当时钟面时间，时柱也可能是 {_alt_hp}")
-                # R3340（审-P2）：0 点特例——窗口期钟面 0 点 = 标准时
-                # 前一日 23 点，不只差时柱，日柱也可能差一天。
-                if hour == 0:
-                    _dst_msg += "，而且日柱也可能是前一天"
-                warns.append(_dst_msg + "——拿不准就两个都看看")
+                    f"当时钟面 0 点，标准时其实是前一晚 23 点——时柱同为"
+                    f"{hour_pillar}，但日柱要核对前一天 {_dst_prev_day}")
+            elif _dst_active and _alt_hp != hour_pillar:
+                warns.append(
+                    f"{year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
+                    f"当时钟面时间，时柱也可能是 {_alt_hp}——拿不准就两个都看看")
     if hour == 23:
-        warns.append("23点后属夜子时：本盘按当日排日柱（另一派会归入次日）")
+        _next_day, _ = day_ganzhi(dt + timedelta(days=1))
+        warns.append(
+            "23点后属夜子时：本盘日柱按当日、时柱按次日子时连续起算"
+            f"（子初换日派会把日柱一并归入次日 {_next_day}）")
     if hour == 0:
         # R3330（审-低）：0 点跨日边界——记忆里的「0 点」若其实是
         # 前一晚 24 点，日柱就差一天。明示前一日柱候选供人工核对。
@@ -485,13 +524,18 @@ def compute(year: int, month: int, day: int, hour: int,
     try:
         from .lunar import solar_to_lunar
         _lx = solar_to_lunar(dt.year, dt.month, dt.day)
+        lichun = term_time(year, "立春") + timedelta(hours=8)
         if _lx.get("month") == 1 and not _lx.get("is_leap"):
-            lichun = term_time(year, "立春") + timedelta(hours=8)
             if dt < lichun:
                 # R230a-7（R13-P2-2）：原文案「正月初一换年派会取上一年」
                 # 恰好说反——正月初一派取的是本年（新干支），立春派才取旧年。
                 warns.append("正月出生且在立春前：本盘年柱按立春换年"
                              "（正月初一换年派会取本年干支）")
+        elif _lx.get("month") == 12 and not _lx.get("is_leap") and dt >= lichun:
+            # R12：立春早于春节时，腊月出生已被立春派切入新年干支；与生肖/
+            # 称骨的正月初一界并存，必须显式说明，否则同屏看似矛盾。
+            warns.append("腊月出生但已过立春：本盘年柱按立春换年"
+                         "（正月初一换年派仍取上一年干支）")
     except Exception:
         pass
 
@@ -507,7 +551,8 @@ def compute(year: int, month: int, day: int, hour: int,
               "jie": jie[0] if jie else None,
               "jdn": jdn(year, month, day),
               "qi_yun_age": qi_yun_age,        # 起运岁数（约，3天=1岁）
-              "dayun_pillars": dayun_pillars,  # 大运干支（每运10年）
+              "qi_yun_date": qi_yun_date,      # 起运公历日期（约）
+              "dayun_pillars": dayun_pillars,  # 大运干支（每运10年，预生成10步）
               },
     )
 

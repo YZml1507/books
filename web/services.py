@@ -216,6 +216,34 @@ def _dedup_evidence(evidence: list[dict], limit: int = 12) -> list[dict]:
     return out
 
 
+def _honest_hour_render(render: str, hour_known: bool = True) -> str:
+    """时辰未知时把占位时柱替换为「时辰未知」，保留其余原排版。"""
+    if hour_known is not False:
+        return render
+    m = re.match(r"^(\S+\s+\S+\s+\S+\s+)\S+时(.*)$", render or "")
+    return (m.group(1) + "时辰未知" + m.group(2)) if m else render
+
+
+def _unknown_hour_term_boundary(year: int, month: int, day: int,
+                                gender: str) -> str:
+    """R12：时辰未知且出生日跨十二「节」时，年/月柱可能随时辰翻转。
+
+    返回空串表示当天 00:00 与 23:59 的年月柱一致；否则返回警示文案。
+    """
+    try:
+        _b0 = bazi_compute(year, month, day, 0, gender, minute=0)
+        _b1 = bazi_compute(year, month, day, 23, gender, minute=59)
+        if _b0.year == _b1.year and _b0.month == _b1.month:
+            return ""
+        if _b0.year != _b1.year:
+            return ("没填时辰又正逢立春交节日：年柱、月柱和大运顺逆都可能"
+                    "随时辰翻转，先别当定盘。")
+        return ("没填时辰又正逢交节日：月柱可能随时辰翻转，"
+                "先别当定盘。")
+    except Exception:
+        return ""
+
+
 def bazi(req) -> dict:
     """八字排盘 + 运算层（按 scope 分支）+ 古籍引文 + 确定性解读。
 
@@ -233,15 +261,17 @@ def bazi(req) -> dict:
     ask_date = req.ask_date or _today_cn().isoformat()
     if req.scope == "range":
         try:
-            calc_out = calc_range(b, req.range_start, req.range_end, req.ask_hour)
+            calc_out = calc_range(b, req.range_start, req.range_end, req.ask_hour,
+                                  hour_known=(req.hour_known is not False))
         except ValueError as exc:                # 倒序 / 超 31 天 → 400
             raise ValidationError(str(exc)) from exc
         calc_out["scope"] = "range"
     elif req.scope == "life":
-        calc_out = calc_life(b, by)
+        calc_out = calc_life(b, by, hour_known=(req.hour_known is not False))
         calc_out["scope"] = "life"
     else:
-        calc_out = bazi_calc(b, ask_date=ask_date, ask_hour=req.ask_hour)
+        calc_out = bazi_calc(b, ask_date=ask_date, ask_hour=req.ask_hour,
+                             hour_known=(req.hour_known is not False))
         calc_out["scope"] = "day"
     # R3393：流年K线全 scope 附带——只依赖出生年+命盘坐标，与范围无关。
     # day/range 用户也能拿到「人生走势」这块可晒件。
@@ -271,7 +301,15 @@ def bazi(req) -> dict:
     # 抠日主（格式一改静默丢事实）。显式给字段消掉这个脆弱点。
     # R3308（审-中3）：sun_sign 也显式透出——前端自己的固定日期表判座
     # 在边界日错座（双鱼↔白羊 3/20 这类），让前端改用后端节气精判值。
-    paipan_out = {"render": b.render(), "nayin": b.nayin, "warn": b.warn,
+    _unknown_boundary = ""
+    if req.hour_known is False:
+        _unknown_boundary = _unknown_hour_term_boundary(by, bm, bd, req.gender)
+        if _unknown_boundary and _unknown_boundary not in b.warn:
+            b.warn.append(_unknown_boundary)
+    paipan_out = {"render": b.render(),
+                  "nayin": (b.nayin if req.hour_known is not False
+                            else b.nayin[:3]),
+                  "warn": b.warn,
                   "day_master": b.day[0],
                   "sun_sign": xingzuo_mod.sun_sign(
                       bm, bd, year=by,
@@ -288,12 +326,16 @@ def bazi(req) -> dict:
                            req.question, gender=req.gender,
                            hour_known=(req.hour_known is not False))
 
-    # R230a-7（R13-P1-3）：时辰留空 → warm reply 首部明示时柱是默认午时，
+    # R230a-7/R12：时辰留空 → warm reply 首部明示三柱诚实口径，
     # 响应带 hour_known 供前端卡面标注。此前静默按午时排。
     if req.hour_known is False:
-        warm["reply"] = ["没填时辰：我按中午 12 点排的盘，"
-                          "年/月/日三柱不受影响，大方向可参考。"] + list(
-                              warm.get("reply") or [])
+        if _unknown_boundary:
+            _hk_line = ("没填时辰：五行和关系只按年/月/日三柱看；"
+                        "但这天正逢交节，年月柱和大运顺逆要补时辰后才能定。")
+        else:
+            _hk_line = ("没填时辰：五行和关系只按年/月/日三柱看；"
+                        "这天年月柱不随时辰变化，大方向可参考。")
+        warm["reply"] = [_hk_line] + list(warm.get("reply") or [])
 
     # R187b（specs/006）：AI 润色层，additive 附加。失败/关闭 → None，
     # 前端整块不渲染；LLM 永远不是承重墙（D-244a）。
@@ -331,7 +373,9 @@ def bazi(req) -> dict:
         # R230m：cross_ref 的「今天」锚起问日（前端已传 todayIso()）。
         "cross_ref": _cross_ref_bazi(b, req.gender, bm, bd,
                                      today_iso=req.ask_date,
-                                     year=by, hour=req.hour),
+                                     year=by,
+                                     hour=(req.hour if req.hour_known is not False
+                                           else None)),
         # R2350g（R106-F3）：回显换算后的公历生日——农历输入时前端拿着
         # 它才能落「我的生日」档案（banner/倒计时全走公历比对）。
         "birth_solar": {"y": by, "m": bm, "d": bd},
@@ -396,8 +440,8 @@ def taohua(req) -> dict:
     # R2349s（R84-P1-12）：时辰未知明示——此前前端静默预填 10 点，
     # 用户以为排的是真时辰。
     if getattr(req, "hour_known", True) is False:
-        warm["reply"] = ["没填时辰：我按中午 12 点排的盘，"
-                         "桃花主要看年/月/日三柱，大方向不变。"] + list(
+        warm["reply"] = ["没填时辰：桃花只按年/月/日三柱看，"
+                         "大方向不变。"] + list(
                              warm.get("reply") or [])
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
@@ -408,7 +452,9 @@ def taohua(req) -> dict:
         "ai_polish": ai_polish,
         # R220b：交叉引用铺到桃花——星座桃花信号 × 八字强度叠加
         "cross_ref": _cross_ref_taohua(bm, bd, t.strength,
-                                       year=by, hour=req.hour),
+                                       year=by,
+                                       hour=(req.hour if req.hour_known is not False
+                                             else None)),
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
     }
     # R230z（R36-P1-1）：桃花也进排盘历史台账（原来只有 bazi 落库）
@@ -597,9 +643,9 @@ def hehun(req) -> dict:
         # a_bazi.render，此前键缺席恒 undefined（死 pill）；甲乙卡也
         # 用它做四柱悬停。
         "a_bazi": {"year": ba.year, "day": ba.day, "day_master": ba.day_master,
-                   "render": ba.render()},
+                   "render": _honest_hour_render(ba.render(), req.a_hour_known)},
         "b_bazi": {"year": bb.year, "day": bb.day, "day_master": bb.day_master,
-                   "render": bb.render()},
+                   "render": _honest_hour_render(bb.render(), req.b_hour_known)},
         # R3340（审-P2）：A/B 两盘的节气边界/夏令时/0点跨日警示
         # 此前在合婚响应整体丢掉——静默拿可能错的盘出判词。
         "warn": [f"A 盘：{w}" for w in (ba.warn or [])] +
@@ -656,7 +702,7 @@ def hehun(req) -> dict:
                              warm.get("reply") or [])
     if _unk:
         warm["reply"] = [f"{'和'.join(_unk)}的时辰没填。"
-                         "那边按中午 12 点排的，主线不受影响。"
+                         "主线按年/月/日三柱看，不拿占位午时当依据。"
                          ] + list(warm.get("reply") or [])
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
@@ -674,9 +720,11 @@ def hehun(req) -> dict:
         # req.a_*/b_* 是农历值，直接判座错座且配对判词整体翻转。
         "cross_ref": _cross_ref_hehun(ba, bb,
                                      (_ay, _am, _ad,
-                                      getattr(req, "a_hour", None)),
+                                      (req.a_hour if req.a_hour_known is not False
+                                       else None)),
                                      (_by, _bm, _bd,
-                                      getattr(req, "b_hour", None))),
+                                      (req.b_hour if req.b_hour_known is not False
+                                       else None))),
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
     }
     # R230z（R36-P1-1）：合婚进台账；name 用昵称对（缺省 我 × TA）
@@ -712,7 +760,8 @@ def qiming(req) -> dict:
             day=_qd, hour=req.hour, gender=req.gender,
             top_n=min(max(req.top_n, 1), 100),
             seed=req.seed, style=getattr(req, "style", "all"),
-            avoid_chars=getattr(req, "avoid_chars", "") or "")
+            avoid_chars=getattr(req, "avoid_chars", "") or "",
+            hour_known=(getattr(req, "hour_known", True) is not False))
     except Exception as exc:
         raise ValidationError(f"起名计算失败：{_friendly_calc_err(exc)}") from exc
     ai_polish = None
@@ -727,9 +776,17 @@ def qiming(req) -> dict:
     out["warm"] = voice.warm_qiming(out, req.surname, req.gender)
     # R2349s（R84-P1-12）：时辰留空明示——不再静默按预填 12 点排。
     if getattr(req, "hour_known", True) is False:
-        out["warm"]["reply"] = ["没填时辰：按中午 12 点排的盘，"
-                                "五行分布按年/月/日三柱看，名字照挑。"] + list(
-                                    out["warm"].get("reply") or [])
+        _qb = _unknown_hour_term_boundary(_qy, _qm, _qd, req.gender)
+        if _qb:
+            if _qb not in out.setdefault("warn", []):
+                out["warn"].append(_qb)
+            out["warm"]["reply"] = ["没填时辰：五行分布只按年/月/日三柱看；"
+                                    "但这天正逢交节，年月柱要补时辰后才能定。"] + list(
+                                        out["warm"].get("reply") or [])
+        else:
+            out["warm"]["reply"] = ["没填时辰：五行分布只按年/月/日三柱看，"
+                                    "名字照挑。"] + list(
+                                        out["warm"].get("reply") or [])
     if req.calendar_type == "lunar":   # R3206：农历换算明示
         out["warm"]["reply"] = ["填的是农历生日：已换算成公历排的盘。"] + list(
             out["warm"].get("reply") or [])
@@ -740,7 +797,9 @@ def qiming(req) -> dict:
     # R3340（审-P1）：判座用换算后公历坐标+年+时辰走节气精判——
     # 此前拿 req.month/day 原值（农历输入下是农历月日）且函数只
     # 吃 (m,d) 走民用粗表，与同响应 bazi 精判口径一页两分叉。
-    out["cross_ref"] = _cross_ref_qiming(_qm, _qd, year=_qy, hour=req.hour)
+    out["cross_ref"] = _cross_ref_qiming(
+        _qm, _qd, year=_qy,
+        hour=(req.hour if getattr(req, "hour_known", True) is not False else None))
     if ai_task_id:
         out["ai_task_id"] = ai_task_id
     # R230z（R36-P1-1）：起名进台账（原来只有 bazi 落库）
@@ -14197,6 +14256,8 @@ def chat_result_verdicts(ref: str | None) -> list[str]:
             out.append(f"桃花强度：{j['strength']}")
     elif view == "bazi":
         _pp = ((j.get("paipan") or {}).get("render") or "")
+        if j.get("hour_known") is False:
+            _pp = _honest_hour_render(_pp, False)
         _seg = _pp.split("　")
         if _seg[0]:
             out.append(f"四柱：{_seg[0]}")
@@ -14330,6 +14391,14 @@ def chat_profile_facts(facts: list[str]) -> list[str]:
                     out.append(
                         f"{_who}的年命：{_ny9}命"
                         f"（{_nb9.year}年生）")
+                    # R12：腊月立春后生肖（春节界）与年命（八字立春界）
+                    # 可能合法地不一样；同屏不说明会像算错。
+                    if _nb9.year and len(_nb9.year) >= 2 and _nb9.year[1] != _zz9:
+                        _sx_bazi = "鼠牛虎兔龙蛇马羊猴鸡狗猪"[
+                            "子丑寅卯辰巳午未申酉戌亥".index(_nb9.year[1])]
+                        out.append(
+                            "口径说明：生肖按正月初一换年，年命按八字立春换年"
+                            f"——按八字立春界属{_sx_bazi}。")
             except Exception:
                 pass
             # R4066：生日倒数事实——问「我生日还有几天」手里有真值；
