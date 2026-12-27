@@ -5406,9 +5406,8 @@ def _run_inner() -> list[str]:
         "ck-group-share" in _appsrc2 and "ck-group-label" in _csssrc2 and \
         ".ck-group-journal{order:10;}" in _csssrc2 and \
         ".ck-group-share{order:20;}" in _csssrc2 and \
-        "width:min(360px,calc(100vw - 24px))" in _csssrc2 and \
         ".ck-album > summary:hover" in _csssrc2, \
-        "R23交互层级：按钮收口/抽屉分组排序/移动toast/summary反馈缺一"
+        "R23交互层级：按钮收口/抽屉分组排序/summary反馈缺一"
     ok.append("frontend.round23_interaction_hierarchy")
     # R24：结果页手账化——日主人设接本地 cream 插画；八字先结论/四柱，
     # 分享与专业细节后置分组；塔罗分享和异步 AI 不再飞出结果卡。
@@ -5531,6 +5530,26 @@ def _run_inner() -> list[str]:
         '.daily-card:not(.mini-compact).checkin-opt.ck-back{height:66px;box-sizing:border-box;' in _cssflat30, \
         "R30四签：margin 清除/桌面限宽/扣牌等高样式缺一"
     ok.append("frontend.round30_tarot_checkin_grid")
+    # R31：提示层减负与关键图标本地化。toast 语义图标、首屏问候、
+    # 查看完整解读、聊聊这件事都走本地 SVG；toast 不再继承按钮 margin，
+    # 移动端也不固定拉成 360px 宽条。
+    assert 'id="i-check"' in _idxsrc and 'id="i-alert"' in _idxsrc and \
+        'id="i-error"' in _idxsrc and 'id="i-sun"' in _idxsrc and \
+        'id="i-search"' in _idxsrc, \
+        "R31提示层：本地 SVG symbol 缺一"
+    assert 'var icon = kind === \'error\' ? \'#i-error\'' in _appsrc2 and \
+        '\'<use href="#i-chat"/></svg><span>聊聊这件事</span>\'' in _appsrc2 and \
+        '\'<use href="#i-search"/></svg><span>\'' in _appsrc2 and \
+        "'☀️ 早呀，今日玄学搭子'" not in _appsrc2 and \
+        "'🔍 查看完整解读 →'" not in _appsrc2 and \
+        "showToast('日签每天更新：点第一张卡看今天的 ✨'" not in _appsrc2, \
+        "R31提示层：toast/行动/问候仍依赖系统 emoji"
+    _cssflat31 = "".join(_csssrc2.split())
+    assert 'width:max-content;max-width:calc(100vw-24px);' in _cssflat31 and \
+        '.toast-x{border:0;background:transparent;color:inherit;font-size:14px;line-height:1;padding:6px;min-width:44px;min-height:44px;margin:0;' in _cssflat31 and \
+        '#dailyGreet{display:inline-flex;align-items:center;gap:5px;}' in _cssflat31, \
+        "R31提示层：toast 减负/问候布局样式缺一"
+    ok.append("frontend.round31_toast_icons")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

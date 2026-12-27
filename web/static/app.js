@@ -1572,8 +1572,12 @@ function showToast(msg, kind) {
    * 完全静默。error 走 alert（打断式），其余 status+polite。 */
   if (kind === 'error') { t.setAttribute('role', 'alert'); }
   else { t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); }
-  var icon = kind === 'error' ? '⛔' : (kind === 'warn' ? '⚠️' : '✅');
-  t.innerHTML = '<span class="toast-icon">' + icon + '</span>' +
+  /* R31：语义图标走本地 SVG。✅/⚠️/⛔ 在无彩色 emoji 字体的
+   * Linux/旧机上会变方框，轻提示反而像加载失败。 */
+  var icon = kind === 'error' ? '#i-error' :
+    (kind === 'warn' ? '#i-alert' : (kind === 'info' ? '#i-sparkle' : '#i-check'));
+  t.innerHTML = '<span class="toast-icon"><svg class="ui-icon" aria-hidden="true">' +
+    '<use href="' + icon + '"/></svg></span>' +
     '<span class="toast-msg">' + esc(_msgStr) + '</span>' +
     /* R233k（R45-§1）：error toast 8s 干等不可控——补关闭钮；
      * pointer-events 在 CSS 侧 re-enable。 */
@@ -2932,7 +2936,8 @@ function attachChatEntry(container) {
    * （invalid HTML）——委托与判重都走 .chat-entry 类即可，id 摘掉。 */
   /* R218a-巡4（A-b）：图标按钮补 aria-label */
   btn.setAttribute('aria-label', '打开小满聊天，聊聊这件事');
-  btn.textContent = '💬 聊聊这件事';
+  btn.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+    '<use href="#i-chat"/></svg><span>聊聊这件事</span>';
   card.appendChild(btn);
   /* R2350d（R100-P1-1）：结果卡零品牌露出——手动截图发小红书
    * 看不出出处。挂聊天入口的卡（≈全部结果卡）底部统一一行
@@ -7120,12 +7125,15 @@ async function loadDaily() {
     var _greet = el('dailyGreet');
     if (_greet) {
       var _hr = new Date().getHours();
-      _greet.textContent =
-        (_hr >= 5 && _hr < 11) ? '☀️ 早呀，今日玄学搭子' :
-        (_hr >= 11 && _hr < 14) ? '🌤 午安，今日玄学搭子' :
-        (_hr >= 14 && _hr < 18) ? '🌟 下午好，今日玄学搭子' :
-        (_hr >= 18 && _hr < 23) ? '🌙 晚上好，今日玄学搭子' :
-        '🌙 夜安，今日玄学搭子';
+      /* R31：时段图标本地化——文案保持原来的语气，图标不再依赖
+       * 系统 emoji 字体。 */
+      var _gm = (_hr >= 5 && _hr < 11) ? ['#i-sun', '早呀，今日玄学搭子'] :
+        (_hr >= 11 && _hr < 14) ? ['#i-sun', '午安，今日玄学搭子'] :
+        (_hr >= 14 && _hr < 18) ? ['#i-sparkle', '下午好，今日玄学搭子'] :
+        (_hr >= 18 && _hr < 23) ? ['#i-moon', '晚上好，今日玄学搭子'] :
+        ['#i-moon', '夜安，今日玄学搭子'];
+      _greet.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+        '<use href="' + _gm[0] + '"/></svg><span>' + _gm[1] + '</span>';
     }
     const dateEl = el('dailyDate');
     /* R233q：日期补星期——「2026-09-20 周日」比裸日期更像签 */
@@ -8781,7 +8789,9 @@ async function loadDailyDetail() {
   var _syncBtn = function () {
     if (!_btn) return;
     _btn.setAttribute('aria-expanded', target.hidden ? 'false' : 'true');
-    _btn.textContent = target.hidden ? '🔍 查看完整解读 →' : '🔍 收起完整解读 ↑';
+    _btn.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+      '<use href="#i-search"/></svg><span>' +
+      (target.hidden ? '查看完整解读 →' : '收起完整解读 ↑') + '</span>';
   };
   if (target.dataset.loaded === '1') {
     target.hidden = !target.hidden;
@@ -15435,7 +15445,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
     /* R230d（R16-P2-6）：黄历卡没有 .card 容器，paint 的自动挂钮
      * 找不到宿主——手动挂「聊聊这件事」（其他五个视图都有）。 */
     html += '<button class="chat-entry" type="button" data-chat-entry ' +
-      'aria-label="打开小满聊天，聊聊这件事">💬 聊聊这件事</button>';
+      'aria-label="打开小满聊天，聊聊这件事"><svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg><span>聊聊这件事</span></button>';
     paint('hlResult', html);
     pollAiPolish('hlResult', j.ai_task_id);   /* R3189 */
     /* R228x：判词落地「挑吉日」——场景已选时异步查近期宜它的日子
@@ -21224,7 +21234,7 @@ if (document.readyState === 'loading') {
           !location.search) {
         window.localStorage.setItem('ret_tip', '1');
         setTimeout(function () {
-          showToast('日签每天更新：点第一张卡看今天的 ✨', 'ok');
+          showToast('日签每天更新：点第一张卡看今天的', 'ok');
         }, 1500);
       }
     } catch (e) {}

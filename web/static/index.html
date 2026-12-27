@@ -366,6 +366,11 @@ try {
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 1 0 9.5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9C1.7 8 3.6 5 6.7 5c1.9 0 3.4 1 4.2 2.4L12 8.8l1.1-1.4C13.9 6 15.4 5 17.3 5c3.1 0 5 3 3.9 6-1.7 4.4-9.2 9-9.2 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.3 15.3 4.7 4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.2 12.2 2.6 2.6 5-5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 21 19.5H3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4.5M12 16.8v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m9 9 6 6M15 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
@@ -430,7 +435,7 @@ try {
   <div class="daily-card" id="dailyCard" tabindex="-1">
     <!-- R230x（V-1）：礼盒收进顶行 flex 流，不再绝对定位压日期 -->
     <div class="daily-top">
-      <span class="daily-label" id="dailyGreet">🌟 今日玄学搭子</span>
+      <span class="daily-label" id="dailyGreet"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>今日玄学搭子</span></span>
       <span class="daily-date" id="dailyDate">加载中…</span>
       <!-- R20（用户直报）：账号入口前置——登录/注册原先只埋在「排盘历史」
            视图里，用户进店第一眼看不到。这枚钮常驻日卡顶行（首页第一屏、
@@ -535,7 +540,7 @@ try {
     </details>
     <!-- R228c：aria-expanded 由 loadDailyDetail 随展开/收起同步 -->
     <button class="daily-more" id="dailyMore" type="button"
-      aria-expanded="false" aria-controls="dailyDetail">🔍 查看完整解读 →</button>
+      aria-expanded="false" aria-controls="dailyDetail"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg><span>查看完整解读 →</span></button>
     <!-- #dailyMore 的落点：原来只有按钮没有处理器也没有容器（R000a-03） -->
     <!-- R229z续23（R10-#22）：异步装入的解读正文要能被朗读 -->
     <div class="daily-detail" id="dailyDetail" hidden></div>
