@@ -674,11 +674,11 @@ def _run_inner() -> list[str]:
     # R229z续21b（R9-P1-1）：交节日同日两答钉扎——?date=D（hour=0）与
     # 同日 now()（交节后）必须同建除/同月支（黄历=日历日粒度产品）。
     from guji.huangli import day_query as _dq6
-    from guji.bazi import term_time as _tt6
+    from guji.bazi import term_time_cst as _ttc6
     # 抽 4 个节气日：交节时刻前后两读必须一致
     for _tn, _ty in (("立春", 2026), ("立夏", 2025), ("立秋", 2024),
                      ("立冬", 2027)):
-        _term_dt = _tt6(_ty, _tn)
+        _term_dt = _ttc6(_ty, _tn)
         _a = _dq6(_dt6(_term_dt.year, _term_dt.month, _term_dt.day, 0))
         _b = _dq6(_dt6(_term_dt.year, _term_dt.month, _term_dt.day, 23))
         assert _a["jianchu"] == _b["jianchu"], \
@@ -698,19 +698,33 @@ def _run_inner() -> list[str]:
                 ("huangli.yiji.conflict_keys", _qq["date"],
                  _qq["conflict"], _qq["conflict_family"])
     ok.append("huangli.yiji.resolved")
-    # R2351（R108-§3.2 钉扎）：±13min 近似把 12 个跨午夜交节推错
-    # 日期——修正表落地后，逐条钉 CST 日期（参照：sxtwl/lunar_python）。
-    for _tn, _ty, _md in (("寒露", 1912, (10, 9)), ("大雪", 1917, (12, 8)),
-                          ("雨水", 1923, (2, 19)), ("谷雨", 1950, (4, 20)),
-                          ("冬至", 1951, (12, 23)), ("惊蛰", 2014, (3, 6)),
-                          ("小暑", 2016, (7, 7)), ("小暑", 2045, (7, 7)),
-                          ("惊蛰", 2047, (3, 6)), ("春分", 2051, (3, 20)),
-                          ("大寒", 2082, (1, 20)), ("立夏", 2097, (5, 5))):
-        _t8 = _tt6(_ty, _tn) + _td0(hours=8)
+    # R2351/R13：跨午夜交节逐条钉东八区民用日期。1972 年前按
+    # GB/T 33661-2017 现代编算口径用 UT1+8，不把今天的原子时 UTC
+    # 向前投影；故 1911 立夏在 5-7、1951 冬至在 12-23，均与 HKO
+    # 历年公农历对照表一致。分钟级公开历表把 23:59:xx 四舍五入到
+    # 次日 00:00 时，节气日期仍以未舍入的真实交节瞬间为准。
+    for _tn, _ty, _md in (("立夏", 1911, (5, 7)), ("寒露", 1912, (10, 9)),
+                          ("大雪", 1917, (12, 8)), ("雨水", 1923, (2, 19)),
+                          ("谷雨", 1950, (4, 20)), ("冬至", 1951, (12, 23)),
+                          ("惊蛰", 2014, (3, 6)), ("小暑", 2016, (7, 7)),
+                          ("小暑", 2045, (7, 7)), ("惊蛰", 2047, (3, 6)),
+                          ("春分", 2051, (3, 20)), ("大寒", 2082, (1, 20)),
+                          ("春分", 2084, (3, 20)), ("立夏", 2097, (5, 5))):
+        _t8 = _ttc6(_ty, _tn)
         assert (_t8.month, _t8.day) == _md, \
             ("huangli.term.flipday", _tn, _ty,
              f"{_t8.month}-{_t8.day}", _md)
     ok.append("huangli.term.flipday")
+    # R13：DE440s 秒级锚点——2024 立春与紫金山/HKO 公开分钟吻合；
+    # 1981 大暑是现网旧低精度式全区间最大误差点。
+    for _ty, _tn, _expect in (
+            (2024, "立春", _dt6(2024, 2, 4, 16, 27, 8)),
+            (1981, "大暑", _dt6(1981, 7, 23, 6, 39, 42)),
+            (2026, "立春", _dt6(2026, 2, 4, 4, 2, 8))):
+        _delta13 = abs((_ttc6(_ty, _tn) - _expect).total_seconds())
+        assert _delta13 <= 2, ("solar_terms.de440_anchor",
+                               _ty, _tn, _ttc6(_ty, _tn), _expect)
+    ok.append("solar_terms.de440_anchor")
     # R2351（R108-§四.3 钉扎）：find_good_days 不再越 2100 域推日；
     # 1900-01-31 前 lunar 三键空时带「表外」说明（不再是静默空串）。
     from guji.huangli import find_good_days as _fgd9, day_query as _dq9

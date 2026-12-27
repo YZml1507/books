@@ -996,7 +996,8 @@ def _reply_temporal(question: str, calc: dict,
         _off = {"今年": 0, "明年": 1, "后年": 2, "流年": 0}[
             _ym.group(0)]
         _ly_y = _now_y + _off
-        from .bazi import GAN as _GAN, ZHI as _ZHI, term_time as _tt
+        from .bazi import (GAN as _GAN, ZHI as _ZHI,
+                           term_time_cst as _ttc)
         _idx = (_ly_y - 4) % 60
         _ly_gz = _GAN[_idx % 10] + _ZHI[_idx % 12]
         from .bazi_calc import ten_god as _bc_ten_god
@@ -1006,8 +1007,8 @@ def _reply_temporal(question: str, calc: dict,
             _note = ""
             if _ym.group(0) == "今年":
                 try:
-                    _lc = _tt(_ly_y, "立春")
-                    if _today_cn().date() < _lc.date():
+                    _lc = _ttc(_ly_y, "立春")
+                    if _today_cn() < _lc.date():
                         _note = ("（立春前其实还在上一年的气场里，"
                                  "这是个传统口径提示）")
                 except Exception:

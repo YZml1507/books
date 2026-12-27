@@ -14869,7 +14869,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
             (h.ji ? '（吉）' : '（凶）') + '">' + esc(h.branch) + '</span>';
         }).join('') + '</div>';
     }
-    /* R233w（R52-P3-9）：交节当日透明化——±15min 精度边界直接亮给用户。 */
+    /* R233w/R13：交节当日透明化——CST 交节时刻直接亮给用户。 */
     if (j.term_today) {
       html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
         esc('交节：' + j.term_today.name + ' ' + j.term_today.time) + '</div>';

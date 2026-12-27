@@ -3653,7 +3653,7 @@ def _bday_next(today: date, mo: int, d: int) -> date | None:
 
 def _next_named_day(msg: str, today: date, allow_ambi: bool = False,
                     personal: dict | None = None):
-    from guji.bazi import TERM_LONGITUDE, term_time
+    from guji.bazi import TERM_LONGITUDE, term_time, term_time_cst
     # R4131：个人纪念日先判——「我生日/TA 生日那天…」比节气名
     # 优先（生日数据来自客户端档案事实表）。
     if personal:
@@ -3759,7 +3759,7 @@ def _next_named_day(msg: str, today: date, allow_ambi: bool = False,
     # 寒食节——清明前一天（冬至后105日古制）。
     if "寒食" in msg:
         for _cy9 in (today.year, today.year + 1):
-            _qd9 = term_time(_cy9, "清明").date()
+            _qd9 = term_time_cst(_cy9, "清明").date()
             _hs9 = _qd9 - timedelta(days=1)
             if _hs9 >= today:
                 return _hs9, "寒食节"

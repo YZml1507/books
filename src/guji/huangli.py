@@ -15,12 +15,13 @@
   - 建除十二值各对应宜忌事项（通行规则，写死）
   - 输入事项（婚嫁/开业/出行/动土/搬家/安葬）→ 给出某日宜/忌
 
-节气时刻复用 bazi.term_time（Meeus 太阳黄经二分求解，±15min 精度）。
+节气时刻复用 bazi.term_time_cst；1900–2100 为 DE440s 秒级压缩表
+（1972 年前 UT1+8、之后 UTC+8）。
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from .bazi import term_time, jdn, ZHI
+from .bazi import term_time_cst, jdn, ZHI
 
 # --------------------------------------------------------------------------------------
 # 建除十二值（十二值星）
@@ -68,7 +69,7 @@ def _month_zhi_index(dt: datetime) -> int:
     cands = []
     for y in (year - 1, year, year + 1):
         for name, zhi in jies:
-            cands.append((term_time(y, name) + timedelta(hours=8), zhi))
+            cands.append((term_time_cst(y, name), zhi))
     cands.sort()
     prev_zhi = 2  # 默认寅
     for t, zhi in cands:
@@ -662,15 +663,15 @@ def day_query(dt: datetime) -> dict:
     if _zhi_idx == (_month_zhi_index(dt) + 6) % 12:
         _flags.append("月破")
     try:
-        from .bazi import term_time as _tt
+        from .bazi import term_time_cst as _tt
         _tom = dt + timedelta(days=1)
         for _y in (dt.year - 1, dt.year, dt.year + 1):
             for _tn in ("春分", "夏至", "秋分", "冬至"):
-                if (_tt(_y, _tn) + timedelta(hours=8)).date() == _tom.date() \
+                if _tt(_y, _tn).date() == _tom.date() \
                         and "四离" not in _flags:
                     _flags.append("四离")
             for _tn in ("立春", "立夏", "立秋", "立冬"):
-                if (_tt(_y, _tn) + timedelta(hours=8)).date() == _tom.date() \
+                if _tt(_y, _tn).date() == _tom.date() \
                         and "四绝" not in _flags:
                     _flags.append("四绝")
     except Exception:
@@ -683,8 +684,8 @@ def day_query(dt: datetime) -> dict:
     # 春节~立春窗口此前按下一干支年冲岁破，错标十来天。与 bazi.compute
     # 的立春界同口径重算。
     try:
-        _lichun = term_time(dt.year, "立春") + timedelta(hours=8)
-        _ty = dt.year - 1 if dt < _lichun else dt.year
+        _lichun = term_time_cst(dt.year, "立春")
+        _ty = dt.year - 1 if dt.date() < _lichun.date() else dt.year
         _yz = ZHI[(_ty - 4) % 12]
         if ZHI[(_zhi_idx + 6) % 12] == _yz:
             _flags.append("岁破")
@@ -700,14 +701,14 @@ def day_query(dt: datetime) -> dict:
         if _mv:
             yi = [w for w in yi if w not in _mv]
             ji = sorted(set(ji) | _mv)
-    # R233w（R52-P3-9）：交节时刻 ±15min 精度对日粒度的残余风险——
-    # 与其藏着，把「今日交节 + CST 时刻」透明化回吐；用户看到
-    # 「交在 23:5X」自然明白日粒度边界，这也是黄历卡本该有的信息。
+    # R233w（R52-P3-9）：交节日粒度边界透明化——把「今日交节 +
+    # 东八区时刻」回吐；用户看到「交在 23:5X」自然明白日粒度边界，
+    # 这也是黄历卡本该有的信息。
     _term_today = None
     try:
         from .bazi import TERM_LONGITUDE
         for _tn in TERM_LONGITUDE:
-            _t = term_time(dt.year, _tn) + timedelta(hours=8)
+            _t = term_time_cst(dt.year, _tn)
             if _t.date() == dt.date():
                 _term_today = {"name": _tn, "time": _t.strftime("%H:%M")}
                 break

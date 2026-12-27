@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from .bazi import Bazi, day_ganzhi, hour_ganzhi, GAN, ZHI, compute, term_time
+from .bazi import Bazi, day_ganzhi, hour_ganzhi, GAN, ZHI, compute, term_time_cst
 
 # --------------------------------------------------------------------------------------
 # 基础规则表（写死、可核对）
@@ -433,7 +433,7 @@ def _yearly_block(b: "Bazi", now: datetime | None = None) -> dict | None:
         if _now.tzinfo is not None:
             _now = _now.astimezone(timezone(timedelta(hours=8))).replace(tzinfo=None)
         _cy = _now.year
-        _lichun = term_time(_cy, "立春") + timedelta(hours=8)
+        _lichun = term_time_cst(_cy, "立春")
         _flow_year = _cy - 1 if _now < _lichun else _cy
         _cidx = (_flow_year - 4) % 60
         _cgz = GAN[_cidx % 10] + ZHI[_cidx % 12]
