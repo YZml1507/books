@@ -293,6 +293,8 @@ button, input, select, textarea{ font-family:var(--font-sans); }
   padding:28px 32px; margin:28px 0 24px;
   box-shadow:var(--shadow); position:relative; overflow:hidden;
 }
+/* 程序聚焦的 reading stop，不是交互控件；同 funcGrid 口径去可视环。 */
+.daily-card:focus,.daily-card:focus-visible{outline:none;}
 /* R230x（V-1）：礼盒收进顶行做 flex 子项——绝对定位时坐标系算岔，
  * 375px 下压住日期末位字（审查轨实测差 ~13px）。进流后永不叠字。 */
 .daily-card-gift{
@@ -373,18 +375,19 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 }
 .da-title{font-size:13px; color:var(--secondary); font-weight:600;
   text-align:center; margin-bottom:10px;}
-.da-row{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;}
-.da-cell{display:grid; gap:4px; min-width:0; margin:0; font-size:12px; line-height:1.2; color:var(--muted);}
+.da-row{display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:8px;}
+.da-cell{display:grid; gap:4px; min-width:0; margin:0; font-size:12px; line-height:1.2; color:var(--muted);
+  grid-column:span 3;}
 .da-row input.da-in, .da-row select{width:100%; min-width:0; height:44px;
   padding:6px; font-size:16px; text-align:center;}
 .da-row input.da-in{appearance:textfield;}
 .da-in::-webkit-inner-spin-button,.da-in::-webkit-outer-spin-button{appearance:none; margin:0;}
-.da-row select{grid-column:span 2;}
+.da-row select{grid-column:span 3;}
 .da-leapw:not([hidden]){display:inline-flex;}
 .da-leapw{grid-column:1/-1; align-items:center; gap:4px; font-size:13px;
   color:var(--secondary); margin:0; cursor:pointer;}
 .da-leapw input{width:auto; min-height:0; margin:0;}
-.da-btn{grid-column:1/-1; min-height:44px; margin:0; padding:8px 14px; font-size:14px;}
+.da-btn{grid-column:span 6; min-height:44px; margin:0; padding:8px 10px; font-size:14px;}
 .da-note{margin-top:8px; text-align:center; font-size:11.5px; color:var(--muted); line-height:1.45;}
 /* R11：登录墙先给价值预览（NN/g login-wall：先证明价值再要注册）。
  * 账号卡归位到「我的」后不再显示——它不是账号页的常驻广告。 */
@@ -393,9 +396,25 @@ button, input, select, textarea{ font-family:var(--font-sans); }
   border:1px solid rgba(184,134,11,.18); color:var(--secondary);
   font-size:12.5px; line-height:1.55;}
 .auth-wall:not([hidden]) .auth-value{display:block;}
+/* R21：移动端登录墙门面——迎客小熊不再依赖背景 cover 运气，
+ * 窄屏也能看见“有人开门”的第一印象。 */
+.auth-hello{display:flex; align-items:center; gap:12px; margin:0 0 10px;}
+.auth-hello-bear{width:72px; height:72px; flex:0 0 auto; object-fit:cover;
+  border-radius:22px; border:1px solid var(--border);
+  box-shadow:0 5px 18px rgba(145,94,52,.18); background:var(--accent-soft);}
+.auth-hello-title{font-family:"ZCOOL KuaiLe",var(--font-serif);
+  font-size:22px; line-height:1.1; color:var(--primary-ink); letter-spacing:.03em;}
+.auth-hello-sub{margin-top:4px; font-size:12px; line-height:1.5; color:var(--secondary);}
+@media (max-width:400px){
+  .auth-hello{gap:10px;}
+  .auth-hello-bear{width:64px; height:64px; border-radius:19px;}
+  .auth-hello-title{font-size:20px;}
+}
 @media (max-width:359px){
   .da-row{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .da-cell{grid-column:span 1;}
   .da-row select{grid-column:auto;}
+  .da-btn{grid-column:1/-1;}
 }
 .daily-cover.open{opacity:0; pointer-events:none;}
 /* R2349p（R80-P1-4）：封面 .45s 淡出期间文字残影叠在日签上——
@@ -482,6 +501,9 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 .daily-stars .star-mid{color:#999184;}
 .daily-stars .star-bad{color:var(--rose-deep);}
 .daily-summary{font-size:16px; color:var(--text); margin-top:14px; line-height:1.8;}
+/* R21：数据落地后撤掉 CLS 预留高。194px 移动预占只服务加载中，
+ * 留着会在短判词下面制造一大段空白。 */
+.daily-summary.is-loaded{min-height:0;}
 /* R3259（N1）：小满留言——判词配署名+头像，系统播报→有人惦念 */
 .xm-say{display:flex; gap:10px; align-items:flex-start; margin-top:12px;}
 /* R72（本轮首页六审·抱怨2）：小熊头像 30px 圆裁——圆裁原理是「聚焦
@@ -943,11 +965,14 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
   border:1px dashed rgba(166,117,74,.35);}
 .daily-mantra:active b{transform:scale(.97);}
 /* R3350：咒语行尾 ❤️ 收藏钮——空壳心=可收，实心+「已收」=已在册 */
-.mantra-fav{display:inline-block; vertical-align:middle; margin-left:6px;
+.mantra-fav{display:inline-flex; align-items:center; justify-content:center;
+  gap:4px; vertical-align:middle; margin-left:6px;
   font-size:12px; line-height:1.5; padding:2px 9px; border-radius:99px;
   color:var(--secondary); background:rgba(214,137,90,.08);
   border:1px dashed rgba(166,117,74,.30); cursor:pointer;
   -webkit-tap-highlight-color:transparent;}
+.mantra-fav svg{width:15px; height:15px; flex:none;}
+.mantra-fav.got svg path{fill:currentColor;}
 .mantra-fav:hover{background:rgba(214,137,90,.18);}
 .mantra-fav:active{transform:scale(.94);}
 .mantra-fav.got{color:var(--primary-ink); border-style:solid;
@@ -1083,6 +1108,8 @@ html[data-theme="dark"] .daily-mantra b{
  * 右侧，不再剩一枚孤儿钮独占一行（strip 135px→约 100px）。 */
 .daily-card-line .dc-acts{margin-left:auto; display:flex;
   align-items:center; gap:7px; flex:none;}
+.daily-card-line .dc-acts .sign-peek,
+.daily-card-line .dc-acts .dc-more{margin-top:0;}
 .daily-card-line .dc-acts .dc-more{margin-left:0;}
 /* R3426：牌意卡内大图——完整牌面可看清。 */
 .sign-card .tc-img{width:150px; height:auto; border-radius:10px;
@@ -1250,7 +1277,12 @@ html[data-theme="dark"] .daily-mantra b{
   font-size:15px; font-weight:600; color:var(--secondary);
   margin:0 0 12px 2px; letter-spacing:.5px;
 }
-@media (max-width:560px){ .ia-label{font-size:14px;} }
+@media (max-width:560px){
+  .ia-label{font-size:14px; margin-bottom:8px;}
+  #homeMain .ia-group[data-group="ask"]{margin-top:14px;}
+  .daily-cover:not(.open):not(.mini){min-height:140px;}
+  .daily-ask{padding:12px 14px;}
+}
 /* R228l：.section-title 死样式删除（零引用）。 */
 
 /* ── R205b（用户反馈①②）：最近解读右侧可收缩侧边栏 + 单条删除 ── */
@@ -1320,6 +1352,14 @@ html[data-theme="dark"] .daily-mantra b{
   /* R3338：移动窄屏小满留言真高 ~194px（判词折行多）——桌面 65px
      的预占在移动端不够用，按实测上调。 */
   .daily-summary{min-height:194px;}
+  /* R21：咒语与收藏心在同一行；今日牌先整行题名，再把缩略牌和
+   * 两枚 44px 动作钮放同一行。消除窄屏两行之间的空白带。 */
+  .daily-mantra{font-size:13px;}
+  .daily-mantra b{padding-left:7px; padding-right:7px; margin-left:2px;}
+  .mantra-fav{margin-left:4px;}
+  .daily-card-line{row-gap:8px;}
+  .daily-card-line .dc-text{flex:1 1 100%; order:-1;}
+  .daily-card-line .dc-acts{margin-left:auto;}
   .recent-toggle{left:auto; right:12px; width:44px; height:44px;
     bottom:14px;
     /* R2353（R110-P2-10）：max()/env() 不认的老内核整行丢弃——先纯 px 兜底再覆盖。 */
@@ -2786,6 +2826,11 @@ html[data-theme="dark"] .tr-xfest-strip{
 .scene-chip b{display:block; font-size:13px; font-weight:600;}
 .scene-chip i{display:block; font-style:normal; font-size:11px; color:var(--secondary); margin-top:2px;}
 .scene-chip:hover{border-color:var(--hover-line); transform:translateY(-1px);}
+@media (max-width:560px){
+  .scene-bar{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;
+    padding-bottom:2px; margin-bottom:10px;}
+  .scene-bar::-webkit-scrollbar{display:none;}
+}
 /* R3249i（UX-AUDIT D）：五行人格小卡——大字型名+暖行，轻测试结果页 */
 .renge-card{margin-top:6px; text-align:center; padding:18px 14px;}
 .renge-nick{font-size:30px; font-weight:800; color:var(--primary-ink);
@@ -2922,6 +2967,30 @@ html[data-theme="dark"] .daily-dims .dim-bar{background:#352E33;}
 html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .checkin-fx{min-height:20px; margin-top:8px; font-size:13px; /* R228n：#D4547E→--accent-ink（白底 3.9→4.87） */
   color:var(--accent-ink); animation:fxCardIn .4s ease;}
+/* R21：拆礼后信息收口——主仪式（问句/四签/反馈）直接可见，
+ * 目标、功课、分享、签册等次要手账件统一进一个轻展开。 */
+.ck-journal{margin-top:12px; border-top:1px dashed var(--border); padding-top:8px;}
+.ck-journal>summary{cursor:pointer; list-style:none; display:flex;
+  align-items:center; justify-content:space-between; gap:10px;
+  min-height:44px; color:var(--secondary); font-size:13px; font-weight:600;}
+.ck-journal>summary::-webkit-details-marker{display:none;}
+.ck-journal>summary::after{content:'▸'; color:var(--muted); font-size:14px;}
+.ck-journal[open]>summary::after{content:'▾';}
+.ck-journal-sub{display:block; font-size:11px; color:var(--muted); font-weight:400;
+  line-height:1.4; margin-top:1px;}
+.ck-journal-body{padding-top:2px;}
+/* R21：整张日签卡的外层手账抽屉。拆开礼物后的第一屏只保留
+ * 今日结论、四签仪式和深入解读入口；次级小件仍可一键取回。 */
+.daily-journal{margin-top:12px; border-top:1px dashed var(--border); padding-top:4px;}
+.daily-journal>summary{cursor:pointer; list-style:none; display:flex;
+  align-items:center; justify-content:space-between; gap:10px;
+  min-height:44px; color:var(--secondary); font-size:13px; font-weight:600;}
+.daily-journal>summary::-webkit-details-marker{display:none;}
+.daily-journal>summary::after{content:'▸'; color:var(--muted); font-size:14px;}
+.daily-journal[open]>summary::after{content:'▾';}
+.daily-journal-sub{display:block; font-size:11px; color:var(--muted); font-weight:400;
+  line-height:1.4; margin-top:1px;}
+.daily-journal-body{padding-top:2px;}
 
 /* ── R215b：温柔模式生日线 + 生辰小卡折叠 ── */
 .bazi-birthday{font-size:14px; color:#B0576E; margin:10px 0 4px;
@@ -2998,21 +3067,16 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 
 /* ── R218a-巡2（N-05）：全局 toast 提示 ───────────── */
 .toast-stack{
-  /* R2345（R62-P2）：top 16→26——原与顶部欢迎条同高同色相邻像一条，
-   * 下移+加深投影分层。
-   * R2349m（R76-P1-3）：fixed 元素吃不到 body 的 env() padding——
-   * 刘海机 top 直接 calc 安全区。 */
-  position:fixed; left:50%; top:12px;
-  /* R2353（R110-P2-10）：同上——env()/calc 不认时 toast 栈不可见 */
-  top:calc(env(safe-area-inset-top, 0px) + 12px);
+  /* R21：轻提示改底部胶囊——顶部是品牌/礼盒视觉区，错误之外
+   * 不该一进来先盖两块暗卡。底部留出导航与 home indicator。 */
+  position:fixed; left:50%; bottom:18px;
+  bottom:calc(env(safe-area-inset-bottom, 0px) + 18px);
   transform:translateX(-50%);
   z-index:300; display:flex; flex-direction:column; gap:8px;
   pointer-events:none; max-width:min(420px, 92vw);
 }
-/* R2500（R144-P3-8）：toast 叠盖首屏日签/结果卡上缘 3.5s——
- * 窄屏下移到首卡之下再叠。 */
-@media (max-width:560px){
-  .toast-stack{top:calc(env(safe-area-inset-top, 0px) + 64px);}
+@media (max-width:839px){
+  .toast-stack{bottom:calc(env(safe-area-inset-bottom, 0px) + 72px);}
 }
 .toast-item{
   display:flex; align-items:center; gap:8px;
@@ -3022,7 +3086,7 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
   box-shadow:0 4px 16px rgba(0,0,0,.15);
   /* R231a（R35-P2-12）：info 级 toast 换雾蓝——燕麦棕语义不明 */
   border-left:4px solid var(--c-bazi);
-  opacity:0; transform:translateY(-8px);
+  opacity:0; transform:translateY(8px);
   transition:opacity .2s ease, transform .2s ease;
 }
 .toast-item.show{opacity:1; transform:translateY(0);}
@@ -5717,7 +5781,8 @@ html[data-theme="dark"] .tr-liao-strip{
 .daily-card.mini-compact .daily-checkin .checkin-fx,
 .daily-card.mini-compact .daily-checkin .ck-share-row,
 .daily-card.mini-compact .daily-checkin .ck-album,
-.daily-card.mini-compact .daily-checkin .ck-fl{display:none;}
+.daily-card.mini-compact .daily-checkin .ck-fl,
+.daily-card.mini-compact .daily-checkin .ck-journal{display:none;}
 .daily-card.mini-compact .checkin-q{font-size:13px; margin:8px 0 6px;}
 .daily-card.mini-compact .daily-checkin .checkin-opts{gap:6px;}
 .daily-card.mini-compact .checkin-opt{min-height:40px; padding:5px 9px; border-radius:13px;}
@@ -5740,6 +5805,7 @@ html[data-theme="dark"] .tr-liao-strip{
 .daily-card.mini-compact > div:not([class]):not([id]){display:none;}
 .daily-card.mini-compact .daily-more{margin-top:8px; min-height:40px;}
 .daily-card.mini-compact .daily-checkin,
+.daily-card.mini-compact .daily-journal,
 .daily-card.mini-compact .daily-more{display:none;}
 .home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}
 .home-main:has(.daily-card.mini-compact) .ia-group{margin-top:14px;}
@@ -5825,6 +5891,48 @@ button.nr-retry{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
 /* 回看态只保留真分享与聊天入口；原结果内的分享/收藏/惊喜钮依赖
  * 提交时闭包，缓存回放里没有真动作，统一收起不当死钮。 */
 .is-replay .fav-btn{display:none !important;}
+/* ── R21（第二十一轮）：移动端三目的地底部导航 ───────────── */
+.bottom-nav{
+  position:fixed; left:0; right:0; bottom:0; z-index:160;
+  display:none; height:58px;
+  height:calc(58px + env(safe-area-inset-bottom, 0px));
+  box-sizing:border-box;
+  padding:5px 10px calc(5px + env(safe-area-inset-bottom, 0px));
+  background:rgba(255,253,250,.94);
+  -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  border-top:1px solid var(--surface-line);
+  box-shadow:0 -8px 24px rgba(91,65,70,.08);
+}
+.bottom-nav-btn{
+  flex:1; min-width:0; min-height:48px; margin:0; padding:4px 4px 3px;
+  border:0; border-radius:15px; background:transparent; color:var(--secondary);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; font-size:11px; line-height:1.1; cursor:pointer;
+  box-shadow:none;
+}
+.bottom-nav-btn svg{width:21px; height:21px;}
+.bottom-nav-btn.is-active{color:var(--primary-ink); background:var(--accent-soft); font-weight:600;}
+.bottom-nav-btn:active{transform:none;}
+.bottom-nav-btn:focus-visible{outline:2px solid var(--primary-ink); outline-offset:2px;}
+@media (max-width:839px){
+  .bottom-nav{display:flex;}
+  .wrap{padding-bottom:84px;
+    padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
+  /* 移动端聊天入口迁入正式导航；桌面仍保留原 FAB。 */
+  .recent-toggle{display:none !important;}
+  .back-top{
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 70px) !important;
+  }
+}
+html[data-theme="dark"] .bottom-nav{
+  background:rgba(43,37,41,.94); border-top-color:var(--control-line);
+  box-shadow:0 -8px 24px rgba(0,0,0,.22);
+}
+html[data-theme="dark"] .bottom-nav-btn{color:var(--secondary);}
+html[data-theme="dark"] .bottom-nav-btn.is-active{color:var(--primary-ink); background:#3A3237;}
+@media (prefers-reduced-motion:reduce){
+  .bottom-nav-btn{transition:none;}
+}
 .back-top{
   position:fixed; right:16px; z-index:150;
   bottom:20px;

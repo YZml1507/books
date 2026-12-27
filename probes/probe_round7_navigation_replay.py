@@ -217,13 +217,13 @@ def main() -> int:
             shown = page.evaluate(
                 """() => {
                   const b = document.querySelector('#backTop');
-                  const f = document.querySelector('#recentToggle');
+                  const nav = document.querySelector('#bottomNav');
                   const rb = b.getBoundingClientRect();
-                  const rf = f.getBoundingClientRect();
-                  const overlap = !(rb.right + 8 <= rf.left || rf.right + 8 <= rb.left ||
-                    rb.bottom + 8 <= rf.top || rf.bottom + 8 <= rb.top);
+                  const rn = nav ? nav.getBoundingClientRect() : null;
+                  /* R21：移动 FAB 退役，回顶钮的新邻避对象是底部导航。 */
+                  const overlap = rn ? rb.bottom + 8 > rn.top : false;
                   return {hidden: b.hidden, w: rb.width, h: rb.height,
-                    x: rb.x, fabX: rf.x, overlap};
+                    x: rb.x, navTop: rn ? rn.top : null, overlap};
                 }""")
             print(f"回顶触发：initial={initial_hidden} down={down_hidden} shown={shown}")
             if not initial_hidden or not down_hidden:
@@ -234,7 +234,7 @@ def main() -> int:
                 if shown["w"] < 43.5 or shown["h"] < 43.5:
                     failures.append(f"回顶钮触控盒不足：{shown['w']}×{shown['h']}")
                 if shown["overlap"]:
-                    failures.append("回顶钮与聊天 FAB 相交或过近")
+                    failures.append("回顶钮与底部导航相交或过近")
                 page.click("#backTop")
                 page.wait_for_function("() => window.scrollY <= 5", timeout=5000)
                 after_click = page.evaluate(

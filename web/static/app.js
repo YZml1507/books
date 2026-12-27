@@ -1552,7 +1552,8 @@ function showToast(msg, kind) {
       return;
     }
   }
-  while (_items.length >= 3) { _items[0].remove(); _items = stack.querySelectorAll('.toast-item'); }
+  /* R21：底部 toast 靠近移动导航，最多两枚，避免轻提示反客为主。 */
+  while (_items.length >= 2) { _items[0].remove(); _items = stack.querySelectorAll('.toast-item'); }
   var t = document.createElement('div');
   t.className = 'toast-item toast-' + (kind || 'info');
   /* R228d：toast 是全站唯一的错误通道——不补 live region，API 错误对读屏
@@ -3815,6 +3816,7 @@ function chatOpen() {
       window.matchMedia('(pointer: coarse)').matches;
     if (inp && window.innerWidth > 767 && !_coarse) inp.focus();
   }, 300);
+  try { bottomNavSync(); } catch (eBN) {}
 }
 
 function chatEmptyGuide() {
@@ -4828,6 +4830,51 @@ function _pillarsHonest(render, hourKnown) {
     /^(\S+\s+\S+\s+\S+\s+)\S+时/, '$1时辰未知');
 }
 
+/* ── R21：移动端底部三目的地导航 ─────────────────────────── */
+function bottomNavSync() {
+  var nav = el('bottomNav');
+  if (!nav) return;
+  var sb = el('recentSidebar');
+  var chatting = !!(sb && sb.classList.contains('open'));
+  var view = document.body.dataset.view || 'home';
+  nav.querySelectorAll('.bottom-nav-btn').forEach(function (btn) {
+    var key = btn.dataset.bnav || '';
+    var on = chatting ? key === 'chat'
+      : key === 'account' ? view === 'account'
+      : key === 'home' ? view !== 'account'
+      : false;
+    btn.classList.toggle('is-active', on);
+    if (on) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+window.bottomNavSync = bottomNavSync;
+
+function initBottomNav() {
+  var nav = el('bottomNav');
+  if (!nav || nav.dataset.bound) return;
+  nav.dataset.bound = '1';
+  nav.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.bottom-nav-btn') : null;
+    if (!btn) return;
+    var key = btn.dataset.bnav || '';
+    var sb = el('recentSidebar');
+    if (key !== 'chat' && sb && sb.classList.contains('open')) {
+      var close = el('recentClose');
+      if (close) close.click();
+    }
+    if (key === 'chat') {
+      chatOpen();
+    } else if (key === 'account') {
+      showView('account');
+    } else {
+      showView('home');
+    }
+    bottomNavSync();
+  });
+  bottomNavSync();
+}
+
 /* ── 视图切换 ──────────────────────────────────────────────── */
 
 function showView(viewId) {
@@ -5076,6 +5123,7 @@ function showView(viewId) {
       if (window.__loadPaipanHistory) window.__loadPaipanHistory();
     }, 0);
   }
+  try { bottomNavSync(); } catch (eBN3) {}
   /* R7：切页/首页位置恢复的程序化滚动不参与「用户上滚意图」判定。 */
   window.__backTopQuietUntil = Date.now() + 1200;
   try { if (window.__backTopReset) window.__backTopReset(); } catch (eBT) {}
@@ -7211,7 +7259,7 @@ async function loadDaily() {
           /* R3368（审-P1-1）：文字全包进单个 span——裸文本段各自
            * 成 flex 项，窄屏被挤到 min-content（CJK 一字）逐字
            * 竖排不可读。 */
-          '<span class="dc-text">🃏 今日牌 <b>' + esc(_dc.name) +
+          '<span class="dc-text">今日牌 <b>' + esc(_dc.name) +
           '</b> · ' + (_dc.upright ? '正位' : '逆位') +
           ' <i>' + esc(_dc.keywords || '') + '</i></span>' +
           /* R12：两枚动作钮包 .dc-acts——窄屏整组换行，不再剩
@@ -7347,6 +7395,8 @@ async function loadDaily() {
      * 没存档的用户照旧看通版。 */
     var _pLine = (j.personal && j.personal.line) ? j.personal.line : '';
     setText('dailySummary', _pLine || (j.summary || ''));
+    var _dsLoaded = el('dailySummary');
+    if (_dsLoaded) _dsLoaded.classList.add('is-loaded');
     /* R3260（N5 金句化收尾）：通版判词是签诗池里的可截图句——
      * 上「」金句样式拉开与普通说明文的层级；个人行是事实句
      * （你的日主×今天），保持朴素不抢戏。 */
@@ -8396,6 +8446,7 @@ async function loadDaily() {
      * （__lastDaily 仍空就重拉）。 */
     var _ds = el('dailySummary');
     if (_ds) {
+      _ds.classList.add('is-loaded');
       _ds.innerHTML = '运势计算暂时不可用：' + esc(_humanizeErr(e.message)) +
         ' <button type="button" class="ghost daily-retry" id="dailyRetry">' +
         '再来一次</button>';
@@ -17004,6 +17055,7 @@ function initChatSidebar() {
       try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
     }
     _mainInert(open);   /* R228n：Tab 不许穿透到遮罩下的主区 */
+    try { bottomNavSync(); } catch (eBN2) {}
     /* 关闭时若焦点还在侧栏里，还给悬浮入口钮 */
     if (!open && sb.contains(document.activeElement) && tgl) {
       try { tgl.focus(); } catch (e) {}
@@ -19327,6 +19379,7 @@ function init() {
   try { initChatSidebar(); } catch (eCS) { console.warn('[init] chatSidebar', eCS); }
   /* R3255：初始化互相隔离——一个模块抛错不再把后面的入口全拖死。 */
   try { initViews(); } catch (eV) { console.warn('[init] views', eV); }
+  try { initBottomNav(); } catch (eBN) { console.warn('[init] bottomNav', eBN); }
   try { initBazi(); } catch (eB) { console.warn('[init] bazi', eB); }
   try { initReading(); } catch (eR) { console.warn('[init] reading', eR); }
   try { initDivination(); } catch (eD) { console.warn('[init] divination', eD); }
@@ -19444,7 +19497,7 @@ function init() {
         var _askNow = el('dailyAsk');
         _askVisible = !!(_askNow && !_askNow.hidden);
       } catch (eAV) {}
-      if (_ct && _askVisible) _ct.textContent = '先填生日，拆你的专属礼物';
+      if (_ct && _askVisible) _ct.textContent = '填好生日，拆开今天';
     }
     /* R3243（用户实测·重构）：表单挪出封套成独立副卡——绑定移到
      * _bindDailyAsk（判档显隐+提交+历法联动），封面只管拆开。 */
@@ -19506,8 +19559,10 @@ function init() {
       catch (e) {}
       setTimeout(function () {
         _cleanup();
-        /* R38-P3-3：开封后焦点移交首个内容控件，不再丢回 body 从头爬 */
-        var _dm = el('dailyMore');
+        /* R38-P3-3：开封后焦点移交内容区，不再丢回 body 从头爬。
+         * R21：不能落在「完整解读」按钮上——它现在位于两层手账抽屉之后，
+         * 浏览器为聚焦它会直接跳过今日结论和四签仪式。 */
+        var _dm = el('dailyCard');
         if (_dm && _dm.focus) { try { _dm.focus(); } catch (e) {} }
       }, 500);
     };
@@ -19600,9 +19655,9 @@ function init() {
     _ask.hidden = _hasMe;
     if (!_hasMe) {
       var _coverSub = document.querySelector('.daily-cover-sub');
-      if (_coverSub) _coverSub.textContent = '填完下面生日，就能拆开';
+      if (_coverSub) _coverSub.textContent = '填完就能拆';
       var _coverLabel = document.querySelector('.daily-cover-label');
-      if (_coverLabel) _coverLabel.textContent = '先填生日，拆你的专属礼物';
+      if (_coverLabel) _coverLabel.textContent = '填好生日，拆开今天';
     }
     if (_hasMe) return;
     if (_ask.dataset.bound) return;         /* 幂等——重复调用只刷显隐 */
@@ -24250,7 +24305,11 @@ function _renderMoodRow(lv) {
   if (!row) {
     row = document.createElement('div');
     row.id = 'moodRow'; row.className = 'mood-row';
-    anchor.parentNode.insertBefore(row, anchor.nextSibling);
+    /* R21：心情记录属于拆完后的手账层，不再插在抽卡结果和
+     * 功能入口之间把首页继续撑高。 */
+    var _journalBody = el('dailyJournalBody');
+    if (_journalBody) _journalBody.insertBefore(row, _journalBody.firstChild);
+    else anchor.parentNode.insertBefore(row, anchor.nextSibling);
   }
   var today = todayIso();
   if (lv === 'g' || lv === 'l') {
@@ -25776,14 +25835,17 @@ function renderCheckin(dateKey) {
     (!saved ? '<div class="ck-hint">🎴 牌背都扣着呢——心里想着' +
               '今天想要的事，抽一张</div>' : '') +
     '<div class="checkin-opts" role="group" aria-labelledby="checkinQ">' + opts + '</div>' +
-    _duelHtml + _hugHtml + _goalHtml + _wqHtml + _wluHtml +
-    _ckPattern(dateKey) + _ddayHtml + _xmasHtml +
-    /* R3314（R3309-P1）：判词句原排在 5 枚分享钮之后——390×844 视口
-     * 实测 y=879 在折线下，最暖的一句定制文案打完卡看不到。提到
-     * 分享钮之前。 */
-    /* R3317-E：信卡收下钮——本周不再弹。 */
+    _duelHtml + _hugHtml +
+    /* R21（第二十一轮）：判词句紧贴抽卡结果；其余手账/分享件收口。
+     * 首页不再把目标、功课、倒数、节日、七八枚分享钮和签册一次性
+     * 垂成五千像素的信息瀑布。 */
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
     (saved ? pickCheckinFeedback(saved, dateKey) : '') + '</div>' +
+    '<details class="ck-journal"><summary><span>目标、签册与分享' +
+    '<span class="ck-journal-sub">功课、许愿、相册和分享都收在这里</span>' +
+    '</span></summary><div class="ck-journal-body">' +
+    _goalHtml + _wqHtml + _wluHtml +
+    _ckPattern(dateKey) + _ddayHtml + _xmasHtml +
     /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
      * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
     '<div class="ck-share-row">' +
@@ -25893,7 +25955,8 @@ function renderCheckin(dateKey) {
        * 性低频入口（写完就走，几天后才回来收信）。低频入口垫在日活
        * 前面，等于拿最短路径放最不常用的件。移到打卡区收尾：日活在
        * 前，入口不消失，且与它真正的「回访时机」（信到日）分开。 */
-      _flEntryHtml;
+      _flEntryHtml +
+      '</div></details>';
   /* R3379：周记信晒图——取卡片里真实渲染的小记文本进海报。 */
   var _wls = box.querySelector('#wlShare');
   if (_wls && !_wls.dataset.bound) {
@@ -28601,7 +28664,10 @@ function _mantraFavSync(t, d) {
   if (!t) { b.hidden = true; return; }
   var got = _mantraFavHas(t, d);
   b.hidden = false;
-  b.textContent = got ? '❤️ 已收' : '🤍';
+  /* R21：空心/实心不再押系统 emoji 字体（Linux/无彩色字体下只剩
+   * 空白胶囊）；沿用 Round20 内联 SVG 图标层。 */
+  b.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>' +
+    (got ? '<span>已收</span>' : '');
   b.classList.toggle('got', got);
   b.setAttribute('aria-pressed', got ? 'true' : 'false');
   b.title = got ? '这句已经在咒语册里啦' : '把这句收进咒语册';
@@ -34442,7 +34508,7 @@ function humanCite(citation) {
       /* R2349g（R68-P1-1）：拆礼封面句 4→8。R20：未建档时先导向表单，
        * 不再让封面 CTA 与生日表单同级竞争。 */
       if (cv && _v <= 1) cv.textContent = _askOpen
-        ? '先填生日，拆你的专属礼物'
+        ? '填好生日，拆开今天'
         : _dayPick([
         '点开看看，今天你的玄学搭子运',
         '今天的小包裹，拆开看看',

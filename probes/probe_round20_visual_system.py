@@ -136,9 +136,9 @@ def main() -> int:
               };
             }""")
             print("礼物组：", gift)
-            if gift["coverText"] != "先填生日，拆你的专属礼物":
+            if gift["coverText"] != "填好生日，拆开今天":
                 failures.append(f"未建档封面未先导向生日：{gift['coverText']}")
-            if gift["sub"] != "填完下面生日，就能拆开":
+            if gift["sub"] != "填完就能拆":
                 failures.append(f"礼物副标题未说明下一步：{gift['sub']}")
             if gift["gap"] > 2 or gift["childX"] > 2 or gift["childW"] > 2:
                 failures.append(f"礼物封面/表单未合成连续组：{gift}")
@@ -162,7 +162,7 @@ def main() -> int:
             print("未建档回访礼物组：", revisit)
             if revisit["mini"] or revisit["gap"] > 2:
                 failures.append(f"未建档回访礼物组退回分裂态：{revisit}")
-            if revisit["text"] != "先填生日，拆你的专属礼物":
+            if revisit["text"] != "填好生日，拆开今天":
                 failures.append(f"未建档回访封面未导向生日：{revisit['text']}")
 
             # 2) 塔罗空态、入口合并、三牌牌义全宽面板。
@@ -186,8 +186,10 @@ def main() -> int:
                 failures.append(f"塔罗重复入口未合并：{landing}")
             if not landing["submitInDrawer"] or landing["drawerOpen"]:
                 failures.append("自定义抽牌按钮未收进高级设置")
-            if landing["fab"] == "none":
-                failures.append("进入叶页后聊天 FAB 仍隐藏")
+            # R21：移动端正式由底部导航接管聊天入口，叶页也不再恢复 FAB；
+            # 桌面 FAB 的留存由本文件后面的 1280px 段继续钉住。
+            if landing["fab"] != "none":
+                failures.append("移动叶页聊天 FAB 未随底部导航退役")
 
             page.click("#trQ3")
             page.wait_for_selector(".tarot-grid-three", timeout=10000)

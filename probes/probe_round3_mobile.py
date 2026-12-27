@@ -180,7 +180,8 @@ def main() -> int:
             for height in (844, 667):
                 page.set_viewport_size({"width": 390, "height": height})
                 if not page.locator("#recentSidebar.open").count():
-                    page.click("#recentToggle")
+                    # R21：移动聊天入口由底部导航承担，FAB 已退役。
+                    page.click('[data-bnav="chat"]')
                     page.wait_for_timeout(450)
                 if height == 844:
                     # 异步补读 toast 最常见的遮挡路径：侧栏开着时新提示

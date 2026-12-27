@@ -254,11 +254,18 @@ try {
         <span class="auth-wall-sub">☾ 推门进来，坐吧</span>
       </div>
       <div class="acct-card" id="accountCard">
+        <div class="auth-hello">
+          <img class="auth-hello-bear" src="/static/cream/gate-bear.jpg" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="this.remove()">
+          <div>
+            <div class="auth-hello-title">欢迎回铺子</div>
+            <div class="auth-hello-sub">不登录也能直接玩，登录只为换设备带走你的小档案</div>
+          </div>
+        </div>
         <div class="acct-head">
-          <span aria-hidden="true">⚙️</span> 小满账号
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 小满账号
           <span class="acct-sub" id="acctStatus">查一下云端…</span>
         </div>
-        <div class="auth-value">先看价值再决定登不登：今日判词、八字/桃花/合盘、诗经好名和塔罗都能直接玩；注册只为换设备同步你的档案。</div>
+        <div class="auth-value">今日判词、塔罗和排盘都能先玩；先逛逛也完全没问题。</div>
         <div class="acct-form" id="acctForm">
           <!-- R28-b（用户直报「登录和注册应该点击不同的按钮显示要填的东西
                应该不一样才对呀，你这个怎么一样」）：改成显式分段控件——
@@ -348,6 +355,7 @@ try {
 <!-- R20（第二十轮）：首屏/关键控件轻量 SVG 图标层——功能含义不再依赖
      用户系统 emoji 字体；内容文案里的装饰性 emoji 不在本层处理。 -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 11.2 12 4.8l7.5 6.4v8.3h-5.2v-5.2H9.7v5.2H4.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 19.5c.7-3.3 2.7-5 5.5-5s4.8 1.7 5.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v12M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 8c-1.8 0-4-.8-4-2.5C8 3.9 9.9 3.5 11 4.7c.6.7 1 2 1 3.3Zm0 0c1.8 0 4-.8 4-2.5 0-1.6-1.9-2-3-.8-.6.7-1 2-1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -417,7 +425,7 @@ try {
 
   <!-- 每日运势 -->
   <div class="home-gift">
-  <div class="daily-card" id="dailyCard">
+  <div class="daily-card" id="dailyCard" tabindex="-1">
     <!-- R230x（V-1）：礼盒收进顶行 flex 流，不再绝对定位压日期 -->
     <div class="daily-top">
       <span class="daily-label" id="dailyGreet">🌟 今日玄学搭子</span>
@@ -446,7 +454,7 @@ try {
         （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
         <button class="mantra-fav" id="mantraFav" type="button" hidden
           title="收下这句咒语" aria-label="收藏今日咒语"
-          aria-pressed="false">🤍</button>
+          aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg></button>
         <div class="daily-card-line" id="dailyTarot"></div>
         <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
         <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
@@ -458,6 +466,11 @@ try {
     </div>
     <!-- R214b：今日玄学搭子打卡互动（纯前端） -->
     <div class="daily-checkin" id="dailyCheckin"></div>
+    <!-- R21：拆开后先给今日结论与抽卡仪式；心情、贵人、明日预告、
+         开运图和分享钮全部收成一层手账抽屉，不再垂成信息瀑布。 -->
+    <details class="daily-journal" id="dailyJournal">
+      <summary><span>今日手账小卡<span class="daily-journal-sub">心情、贵人、明日和开运小物都收在这里</span></span></summary>
+      <div class="daily-journal-body" id="dailyJournalBody">
     <!-- R233f（R43-P3-17）：窄屏横滚区需可键盘聚焦，否则 Tab 进不去 -->
     <div class="daily-meta" tabindex="0" role="region" aria-label="今日提示">
       <!-- R216b 续3（U-010）：术语跟一句人话短注，首页自己先说人话。 -->
@@ -525,6 +538,8 @@ try {
     <button class="ghost" type="button" id="dailyWap"
             title="生成今日开运图，可存壁纸或头像" aria-label="生成今日开运图，可存壁纸或头像">🖼 开运图</button>
     </div>
+      </div>
+    </details>
     <!-- R228c：aria-expanded 由 loadDailyDetail 随展开/收起同步 -->
     <button class="daily-more" id="dailyMore" type="button"
       aria-expanded="false" aria-controls="dailyDetail">🔍 查看完整解读 →</button>
@@ -549,7 +564,7 @@ try {
        副卡，任何设备永远完整可见。JS 判档：me 有生日整块隐藏；
        填一半点封面会被拦下提示补完（手误点开不再直接出通版）。 -->
   <div class="daily-ask" id="dailyAsk" hidden>
-    <div class="da-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>填个生日，拆开照着你的盘包的专属礼物</span></div>
+    <div class="da-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>写下生日，小满照你的盘包</span></div>
     <div class="da-row">
       <label class="da-cell da-cell-y"><span>年</span><input class="da-in" data-k="y" type="number" inputmode="numeric"
              min="1900" max="2100" placeholder="4位年" aria-label="出生年"></label>
@@ -571,7 +586,7 @@ try {
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
       <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
-    <div class="da-note">填完年月日（时辰可空），点按钮或点封面——礼物会拆开变成照着你的盘包的专属运势</div>
+    <div class="da-note">年月日必填，时辰可空；性别会影响大运</div>
   </div>
   </div>
 
@@ -1659,6 +1674,21 @@ try {
             </div>
     </div>
   </aside>
+
+  <!-- R21（第二十一轮）：移动端三目的地底部导航——首页/小满/我的。
+       桌面仍由右下 FAB 与首页功能卡承担；导航本身是 body 级覆盖层，
+       聊天侧栏打开时由 _mainInert 统一隔离。 -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="主要导航">
+    <button type="button" class="bottom-nav-btn" data-bnav="home" aria-current="page">
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-home"/></svg><span>首页</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="chat" data-chat-entry data-chat-bare>
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg><span>小满</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="account">
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>我的</span>
+    </button>
+  </nav>
 
   <!-- R209b：聊天并入左侧统一栏（chat-panel 抽屉退役）。 -->
 

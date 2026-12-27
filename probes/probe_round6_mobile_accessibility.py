@@ -86,6 +86,9 @@ def main() -> int:
                   /* 封套要求先填生辰；本轮只测 hero 触控几何，直接走
                    * 产品自己的 cleanup 路径解除封面/inert。 */
                   if (window.__dailyCoverCleanup) window.__dailyCoverCleanup();
+                  /* R21：开运图 hero 收在「今日手账小卡」抽屉里，先按用户路径展开。 */
+                  var _j = document.querySelector('#dailyJournal');
+                  if (_j) _j.open = true;
                   document.querySelector('#wapBanner').scrollIntoView({block:'center'});
                 }""")
             page.wait_for_timeout(120)
@@ -114,24 +117,28 @@ def main() -> int:
                 if not hero["hitIsGo"]:
                     failures.append("换图钮扩大后串抢主 CTA 命中")
 
-            # 2) 横屏矮窗：FAB 命中域不被 transform 缩到 37px。
-            # 第二十轮起首页刻意不摆 FAB（已有场景/功能卡入口），先切叶页测。
+            # 2) 横屏矮窗：R21 起移动 FAB 正式退役，底部导航聊天目的地
+            # 必须在 700×390 下仍保持 ≥44px 命中域。
             page.evaluate("() => showView('tarot')")
             page.wait_for_timeout(250)
             page.set_viewport_size({"width": 700, "height": 390})
             page.wait_for_timeout(300)
             fab = page.evaluate(
                 """() => {
-                  const b = document.querySelector('#recentToggle');
+                  const old = document.querySelector('#recentToggle');
+                  const b = document.querySelector('[data-bnav="chat"]');
                   const r = b.getBoundingClientRect();
                   const hit = document.elementFromPoint(
                     r.left + r.width / 2, r.top + r.height / 2);
                   return {w: r.width, h: r.height,
-                          hit: hit === b || b.contains(hit)};
+                          hit: hit === b || b.contains(hit),
+                          oldFab: getComputedStyle(old).display};
                 }""")
-            print(f"横屏 FAB：{fab}")
+            print(f"横屏底部聊天导航：{fab}")
+            if fab["oldFab"] != "none":
+                failures.append(f"横屏移动 FAB 未退役：{fab}")
             if fab["w"] < 44 or fab["h"] < 44 or not fab["hit"]:
-                failures.append(f"横屏 FAB 命中域异常：{fab}")
+                failures.append(f"横屏底部聊天导航命中域异常：{fab}")
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(300)
 

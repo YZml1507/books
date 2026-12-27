@@ -448,7 +448,10 @@ def main() -> int:
                  "acctGuest", "acctHistoryLink",
                  # R4947：冲突出口需要双设备/云端状态编排，超出单页冒烟；
                  # probes/probe_round4_continuity.py 覆盖出现、点选、回读。
-                 "acctUseCloud", "acctUseLocal"}
+                 "acctUseCloud", "acctUseLocal",
+                 # R21：移动底部导航的三态点击/聊天 inert/桌面隐藏由
+                 # probes/probe_round21_home_nav.py 专项覆盖。
+                 "bottomNav"}
     # 显式豁免：须写理由；空集合也要保留表结构（新按钮默认要进用例表）
     NO_CASE = {
         "chatSendBtn": "聊天流走 e2e（testing-xiaoman-e2e skill）+真实模型验证，"
@@ -1026,7 +1029,11 @@ def main() -> int:
                 page.evaluate(
                     "() => { window.__origCS = window.chatSend;"
                     " window.chatSend = function(){}; }")
-                page.wait_for_selector('#dailyMood', timeout=8000)
+                # R21：情绪接应行收进「今日手账小卡」抽屉；先按用户路径展开。
+                page.evaluate(
+                    "var j=document.getElementById('dailyJournal');"
+                    "if(j)j.open=true")
+                page.wait_for_selector('#dailyMood', state='visible', timeout=8000)
                 page.click('#dailyMood')
                 page.wait_for_timeout(600)
                 st = page.evaluate(
@@ -1657,6 +1664,11 @@ def main() -> int:
                 _n2 = page.evaluate(
                     "JSON.parse(localStorage.getItem('mantraFav')"
                     "||'[]').length")
+                # R21：meta 小链先进外层「今日手账小卡」抽屉；再按
+                # 原有 +N 折叠逻辑展开（真实路径同）。
+                page.evaluate(
+                    "var j=document.getElementById('dailyJournal');"
+                    "if(j)j.open=true")
                 # meta 小链在 +N 折叠里的话先展开再点（真实路径同）
                 _gvisible = page.evaluate(
                     "(() => { const g = document.getElementById("
@@ -3743,10 +3755,14 @@ def main() -> int:
                             '#dailyCover', state='detached', timeout=2500)
                     except Exception:
                         pass
+                    # R21：明天预告收进「今日手账小卡」抽屉；先展开再点。
+                    page.evaluate(
+                        "var j=document.getElementById('dailyJournal');"
+                        "if(j)j.open=true")
                     # goto_view(home) 会重跑 loadDaily——等预告重新
                     # 出字（hidden 摘除）再点
                     page.wait_for_selector(
-                        '#dailyTomorrow:not([hidden])', timeout=8000)
+                        '#dailyTomorrow:not([hidden])', state='visible', timeout=8000)
                     # 封面 inert 摘除时序在批量跑下不稳——dispatchEvent
                     # 走真实 handler 路径，跳过分层命中判定
                     page.dispatch_event('#dailyTomorrow', 'click')
@@ -4113,21 +4129,26 @@ def main() -> int:
                 "ok": overflow <= 0,
                 "detail": f"横向溢出 {overflow}px（≤0 为通过）",
             })
-            # R2503（V-01）：FAB 窄屏应挪右下 44px——R2345 的规则曾误置于
-            # @media print 块内从未生效（375px 实测 left:16px/52px 压标题）。
-            # 钉住 ≤600px 下 rect 贴近视口右缘且宽 44px。
+            # R21：移动 FAB 退役，聊天目的地由底部导航承担；钉住 375px
+            # 下旧 FAB 不显示、底部导航三枚目的地可见。桌面 FAB 留存由
+            # probes/probe_round21_home_nav.py 专项钉住。
             fab = page.evaluate(
                 """() => { const el = document.getElementById('recentToggle');
+                    const nav = document.getElementById('bottomNav');
                     const cs = getComputedStyle(el);
-                    return {left: cs.left, right: cs.right, w: cs.width,
+                    const nc = nav ? getComputedStyle(nav) : null;
+                    return {display: cs.display,
+                            navDisplay: nc ? nc.display : 'missing',
+                            navCount: nav ? nav.querySelectorAll('.bottom-nav-btn').length : 0,
                             vw: document.documentElement.clientWidth}; }""")
-            fab_ok = (fab["w"] == "44px" and fab["right"] == "12px")
+            fab_ok = (fab["display"] == "none" and
+                      fab["navDisplay"] == "flex" and fab["navCount"] == 3)
             results.append({
                 "name": "ui.fab.mobile_right",
                 "ok": fab_ok,
-                "detail": (f"recentToggle @375px: right={fab['right']} "
-                           f"left={fab['left']} w={fab['w']}"
-                           f"（应 right=12px w=44px）"),
+                "detail": (f"recentToggle @375px display={fab['display']} "
+                           f"bottomNav={fab['navDisplay']}/{fab['navCount']}"
+                           f"（应 none/flex/3）"),
             })
             # R211b（spec §7 US8' 判据 a）：快乐体真正上屏——R210b 的规则
             # 漏掉 .brand-title/h2，页面无 h1 导致全站零命中。此用例钉住

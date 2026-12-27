@@ -2859,7 +2859,7 @@ def _run_inner() -> list[str]:
     # 调研口径是 Nielsen「使用频率决定位置」——日活件在前、一次性
     # 低频入口收尾。钉源码序防重构挪回去。
     assert "_flHtml + _flEntryHtml +" not in _appsrc_g and \
-        _appsrc_g.index("_flEntryHtml;") > _appsrc_g.index(
+        _appsrc_g.index("_flEntryHtml +") > _appsrc_g.index(
             '\'<div class="checkin-q" id="checkinQ">\' +'), \
         ("home.ia.fl-entry-after-checkin",)
     ok.append("home.ia")

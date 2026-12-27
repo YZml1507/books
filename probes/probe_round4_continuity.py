@@ -45,10 +45,14 @@ def post_json(base: str, path: str, obj: dict) -> dict:
 
 
 def open_chat(page) -> None:
-    """第二十轮后首页 FAB 隐藏；按当前视图点真实可见入口。"""
-    if page.locator("#recentToggle").is_visible():
+    """按当前导航体系点真实可见聊天入口。"""
+    if page.locator('[data-bnav="chat"]').is_visible():
+        page.click('[data-bnav="chat"]')
+    elif page.locator("#recentToggle").is_visible():
         page.click("#recentToggle")
     else:
+        page.evaluate("() => showView('home')")
+        page.wait_for_timeout(200)
         page.click(".func-chat")
 
 
