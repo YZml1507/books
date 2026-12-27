@@ -6491,3 +6491,87 @@ html[data-theme="dark"] .result-detail-zone{background:#2E282C;border-color:#453
   .daily-ghost-grid{grid-template-columns:repeat(2,minmax(120px,180px));
     justify-content:center;}
 }
+
+/* ── R26（第二十六轮）：专属提醒卡信息层级与渐进披露 ── */
+.daily-mine-block{line-height:1.6;}
+.dp-line{min-width:0;}
+.dp-line + .dp-line{margin-top:6px;}
+.dp-energy-line{font-size:13.5px;line-height:1.55;}
+.dp-energy-line .daily-energy{padding:3px 10px;font-size:13px;line-height:1.55;}
+.dp-energy-line .daily-energy strong{font-size:18px;line-height:1;margin:0 1px;}
+.dp-verdict-line{margin-top:8px;padding:7px 9px;border-radius:10px;
+  background:rgba(122,86,56,.055);line-height:1.6;}
+.dp-social-line{font-size:12.5px;line-height:1.55;color:var(--text);}
+.dp-social-line .e-week-low{margin-top:0;}
+.dp-week-line{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);}
+.dp-notice-line{margin-top:6px;padding:6px 8px;border-radius:10px;
+  background:rgba(232,106,138,.055);font-size:12.5px;line-height:1.5;}
+.dp-notice-line .qw-nav{display:inline-flex;align-items:center;min-height:32px;
+  margin-top:0;}
+/* 小型静态图先给趋势与峰值 takeaway；柱与说明分区，窄屏不再互相挤压。 */
+.e-week{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;
+  align-items:end;margin:0;}
+.e-week-bars{display:flex;align-items:flex-end;gap:5px;}
+.e-week-note{margin:0;padding:0 0 2px;font-size:11.5px;line-height:1.45;
+  color:var(--muted);}
+@media (max-width:359px){
+  .e-week{grid-template-columns:1fr;}
+  .e-week-note{padding-bottom:0;}
+}
+/* 次级依据只收进一个 details：summary 本身就是目录，不做碎片化多折叠。 */
+.dp-more{margin-top:8px;padding-top:2px;border-top:1px dashed var(--border);}
+.dp-more > summary{position:relative;box-sizing:border-box;min-height:var(--tap);
+  display:flex;align-items:center;gap:8px;padding:4px 24px 4px 0;
+  color:var(--primary-ink);font-size:12.5px;font-weight:650;
+  cursor:pointer;list-style:none;}
+.dp-more > summary::-webkit-details-marker{display:none;}
+.dp-more > summary::after{content:"";position:absolute;right:4px;top:50%;
+  width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-65%) rotate(45deg);}
+.dp-more[open] > summary::after{transform:translateY(-35%) rotate(225deg);}
+.dp-more-count{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted);}
+.dp-more-body{padding:0 0 2px;}
+.dp-more-line{margin-top:6px;font-size:12.5px;line-height:1.6;color:var(--text);}
+.dp-more-line .e-week-low{margin-top:0;}
+.dp-more-line .daily-energy-tm{margin-right:6px;}
+html[data-theme="dark"] .dp-verdict-line{background:rgba(255,255,255,.055);}
+html[data-theme="dark"] .dp-notice-line{background:rgba(232,106,138,.09);}
+/* 能量/判词是「章 + 解释」的两段式 flex；窄屏解释整行落下，不在句中挤断。 */
+.dp-energy-line,.dp-verdict-line{display:flex;flex-wrap:wrap;align-items:center;
+  gap:3px 8px;}
+/* 判词解释很长，flex 会把它困在章右侧窄列；恢复自然 inline 流转，
+ * 第二行可用满卡宽，移动端少一行。 */
+.dp-verdict-line{display:block;}
+
+/* R26 并行审计补刀：专属提醒区的可读性与触控硬伤。 */
+/* 浅色「对你」章原用淡紫 primary，合成对比仅约 1.5:1；改深紫 ink。 */
+.daily-mine{color:var(--primary-ink);}
+/* 能量章保持暖金，但字色加深过 AA；暗色规则仍由前面的高特异度覆盖。 */
+.daily-energy{color:#835B12;}
+/* 暗色昨日接续条此前仍是米白底淡米字（约 1.8:1）。 */
+html[data-theme="dark"] .daily-recall-btn{background:var(--card);color:#EDE1CF;}
+/* 明日预告本体回到 44px 触控契约。 */
+.daily-tomorrow{min-height:var(--tap);}
+/* 昨日接续也补齐明确 44px 行高。 */
+.daily-recall-btn{min-height:var(--tap);box-sizing:border-box;
+  display:flex;align-items:center;}
+/* 窄屏晒明日穿搭不再孤悬右下：整行落地，与预告组成一张连续小卡。 */
+@media (max-width:600px){
+  .daily-tomorrow-row{align-items:stretch;}
+  .daily-tomorrow-row .daily-tomorrow{flex:1 1 100%;}
+  .daily-tomorrow-row .daily-tomorrow-share{width:100%;margin:0;}
+}
+/* 古话不是普通灰字：在详情里给 44px 命中、轻提示与清晰焦点环。 */
+.dp-more .dq-line{position:relative;display:flex;align-items:center;gap:8px;
+  min-height:var(--tap);box-sizing:border-box;padding:7px 8px;border-radius:10px;
+  line-height:1.5;}
+.dp-more .dq-line::after{content:"轻触抄走";flex:none;margin-left:auto;
+  font-size:10px;color:var(--muted);}
+.dp-more .dq-line:hover{background:rgba(122,86,56,.06);opacity:1;}
+.dp-more .dq-line:focus-visible{outline:3px solid var(--primary-ink);
+  outline-offset:2px;opacity:1;}
+/* 今日签「解签」小钮宽度也回 44px 下限。 */
+#signPeekBtn{min-width:44px;box-sizing:border-box;}
+/* 「轻触抄走」不是正文一部分：小标签化，避免混进诗句阅读流。 */
+.dp-more .dq-line::after{background:var(--card);border:1px solid var(--border);
+  border-radius:999px;padding:1px 6px;}

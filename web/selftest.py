@@ -5441,6 +5441,23 @@ def _run_inner() -> list[str]:
         '.ck-album[open]' in _csssrc2 and '.ck-fl-sum::before{content:none;}' in _csssrc2, \
         "R25手账层级：动态归位/心情历/分享主次/子抽屉边界缺一"
     ok.append("frontend.round25_journal_hierarchy")
+    # R26：专属提醒卡从 <br> 文本瀑布改成语义层级——能量/判词/周趋势
+    # 先扫读，古话/通版/年度/生辰依据收进单一 details；图表直接写峰值分。
+    assert '_pcEnergy' in _appsrc2 and '_pcMine' in _appsrc2 and \
+        '_pcWeek' in _appsrc2 and '_pcMore' in _appsrc2 and \
+        'dp-more' in _appsrc2 and '_pc2.join' not in _appsrc2 and \
+        '最足（' in _appsrc2 and 'ariaParts' in _appsrc2, \
+        "R26专属提醒：语义分轨/详情披露/峰值分缺一"
+    assert '.dp-verdict-line' in _csssrc2 and '.e-week-bars' in _csssrc2 and \
+        '.dp-more > summary' in _csssrc2 and '.dp-more-line' in _csssrc2, \
+        "R26专属提醒：层级/图表/details 样式缺一"
+    assert '.daily-mine{color:var(--primary-ink);}' in _csssrc2 and \
+        '.daily-energy{color:#835B12;}' in _csssrc2 and \
+        'html[data-theme="dark"] .daily-recall-btn{background:var(--card);color:#EDE1CF;}' in _csssrc2 and \
+        '.daily-tomorrow{min-height:var(--tap);}' in _csssrc2 and \
+        '.dp-more .dq-line' in _csssrc2 and '#signPeekBtn{min-width:44px;' in _csssrc2, \
+        "R26专属提醒：对比度/暗色接续/触控热区缺一"
+    ok.append("frontend.round26_personal_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

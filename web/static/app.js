@@ -7662,10 +7662,15 @@ async function loadDaily() {
       /* R3245（用户实测「填什么都是小吉」）：个人冲合判词当头——
        * 通判 level 是大家同款，「对你」这层才是你的盘与今天的对位。 */
       var _mine = j.personal.mine;
-      /* R3248 续：🪞 日主行已升到大字 summary 位，胶囊里不再复述，
-       * 改挂通版天气粒（通判语义保留可见）；各行 join 拼装——
-       * 前置段缺省时不留孤悬 <br>。 */
-      var _pc2 = [];
+      /* R3248 续：🪞 日主行已升到大字 summary 位，胶囊里不再复述。
+       * R26：个性块不再把九类信息用 <br> 平铺——先按「主读数 / 判词 /
+       * 周趋势 / 限时提醒 / 次级依据」分轨，末尾再包成可扫读层级。 */
+      var _pcEnergy = [];
+      var _pcMine = [];
+      var _pcSocial = [];
+      var _pcWeek = [];
+      var _pcNotice = [];
+      var _pcMore = [];
       /* R3621：今日能量分置顶——数字先行（电量足不足一眼见），
        * 依据由下行日主十神/日支对位行承担，不重复解释。 */
       var _en = j.personal.energy;
@@ -7676,8 +7681,8 @@ async function loadDaily() {
          * 同标签不同算法，用户读成 bug。产品既有「通版/对你」口径
          * （R3245、开运色「今日通版」），这里补「对你·」前缀，
          * 两数各归其位；算法一律不动。 */
-        _pc2.push('<span class="daily-energy">' +
-          '⚡ 对你·今日能量 ' + esc(_en.score) + ' 分</span> ' +
+        _pcEnergy.push('<span class="daily-energy">' +
+          '⚡ 对你·今日能量 <strong>' + esc(_en.score) + '</strong> 分</span> ' +
           esc(_en.line || ''));
       }
       /* R3624：晚间预告——20 点后挂「明天 N 分」轻回访钩；
@@ -7688,7 +7693,7 @@ async function loadDaily() {
          * 比分多了「明天适合什么」的提示（标与后端
          * parity 钉扎表同源）。 */
         var _tmTag = _TEN_GOD_TAG[_enT.god] || '';
-        _pc2.push('<span class="daily-energy daily-energy-tm">' +
+        _pcMore.push('<span class="daily-energy daily-energy-tm">' +
           '🌙 明天 ' + esc(_enT.score) + ' 分' +
           (_tmTag ? '·' + esc(_tmTag) + '日' : '') + '</span>' +
           ' <span style="font-size:12px;opacity:.75;">' +
@@ -7698,7 +7703,7 @@ async function loadDaily() {
        * 「TA 今天怎么样」一眼钩；没存 CP 不出行。 */
       var _enP = j.personal.partner_energy;
       if (_enP && _enP.score) {
-        _pc2.push('<span class="daily-energy">' +
+        _pcSocial.push('<span class="daily-energy">' +
           '💞 TA 今天 ' + esc(_enP.score) + ' 分</span>' +
           ' <span style="font-size:12px;opacity:.75;">' +
           (_enP.score >= 70 ? '状态不错，可以拉 TA 一起' :
@@ -7718,7 +7723,7 @@ async function loadDaily() {
             var _dwd3 = ['周日', '周一', '周二', '周三',
                          '周四', '周五', '周六'];
             var _pdd = new Date(_ppk.d + 'T00:00:00');
-            _pc2.push('<span class="e-week-low">💞 ' +
+            _pcSocial.push('<span class="e-week-low">💞 ' +
               (_ppk.d === _today ? '今天' :
                (_dwd3[_pdd.getDay()] || '')) +
               '你们俩都电满（你 ' + esc(_wk3[_mpk].s) +
@@ -7738,7 +7743,7 @@ async function loadDaily() {
         var _bars = _wk.map(function (w, i) {
           var _dt = new Date(w.d + 'T00:00:00');
           var _isToday = (w.d === todayIso());
-          var _h = Math.max(10, Math.round((w.s - 40) * 0.45));
+          var _h = Math.max(12, Math.round((w.s - 35) * 0.65));
           var _lbl = i === 0 ? '今' : _wd[_dt.getDay()];
           return '<div class="e-col' + (_isToday ? ' e-today' : '') + '">' +
             '<div class="e-bar" style="height:' + _h + 'px"' +
@@ -7756,12 +7761,20 @@ async function loadDaily() {
         var _peak = _wk[_peakI] || {};
         var _pkTag = _TEN_GOD_TAG[_peak.g] || '';
         var _pkAct = _TEN_GOD_ACT[_peak.g] || '';
-        _pc2.push('<div class="e-week" role="img" aria-label="本周能量走向">' +
-          _bars +
-          '<span class="e-week-note">周' +
-          _wd[new Date(_wk[_peakI].d + 'T00:00:00').getDay()] +
-          '最足' + (_pkTag ? '·' + esc(_pkTag) + '日' : '') +
-          (_pkAct ? '，' + esc(_pkAct) : '') + '</span></div>');
+        var _ariaParts = _wk.map(function (w, i) {
+          var _dtA = new Date(w.d + 'T00:00:00');
+          var _labA = i === 0 ? '今天' : '周' + _wd[_dtA.getDay()];
+          return _labA + ' ' + w.s + ' 分';
+        });
+        var _peakWd = _wd[new Date(_wk[_peakI].d + 'T00:00:00').getDay()];
+        _pcWeek.push('<div class="e-week" role="img" aria-label="' +
+          esc('本周能量走向：' + _ariaParts.join('，') +
+              '；周' + _peakWd + '最高 ' + _peak.s + ' 分') + '">' +
+          '<div class="e-week-bars">' + _bars + '</div>' +
+          '<div class="e-week-note">周' + _peakWd +
+          '最足（' + esc(_peak.s) + ' 分）' +
+          (_pkTag ? '·' + esc(_pkTag) + '日' : '') +
+          (_pkAct ? '，' + esc(_pkAct) : '') + '</div></div>');
         /* R3629：低谷日提醒——周内最低分 ≤55 才补一句，温柔不吓；
          * 分不低就不多嘴。 */
         var _lowI = 0;
@@ -7769,14 +7782,14 @@ async function loadDaily() {
           if (w.s < _wk[_lowI].s) _lowI = i;
         });
         if (_wk[_lowI].s <= 55 && _lowI !== _peakI) {
-          _pc2.push('<div class="e-week-low">周' +
+          _pcMore.push('<div class="e-week-low">周' +
             _wd[new Date(_wk[_lowI].d + 'T00:00:00').getDay()] +
             '偏低（' + esc(_wk[_lowI].s) + ' 分）——那天慢一点、' +
             '别硬扛，小满陪你</div>');
         }
       }
       var _qwh = _qianWinHook();
-      if (_qwh) _pc2.push(_qwh);
+      if (_qwh) _pcNotice.push(_qwh);
       /* R3701：每日古话——一日一句经典原文+人话注，
        * 古籍域的轻日更钩（不搬运注疏，只给宽慰）。 */
       try {
@@ -7792,7 +7805,7 @@ async function loadDaily() {
           } catch (eM) {}
           /* R3746：点古话行抄走——「「原文」——出处」进剪贴板，
            * 拿去贴便签/发消息（同日同句契约不动，只是抄走）。 */
-          _pc2.push('<span class="e-week-low dq-line" role="button"' +
+          _pcMore.push('<span class="e-week-low dq-line" role="button"' +
             ' tabindex="0" data-dq="' +
             esc('「' + _dq.t + '」——' + _dq.s) +
             '" title="点一下抄走这句">📜 ' + _dqForYou +
@@ -7801,13 +7814,13 @@ async function loadDaily() {
         }
       } catch (eDQ) {}
       if (_mine) {
-        _pc2.push('<span class="daily-mine ' +
+        _pcMine.push('<span class="daily-mine ' +
           esc(_mine.tone || 'flat') + '">' +
           '🧭 对你：' + esc(_mine.verdict || '') + '</span> ' +
           esc(_mine.line || ''));
       }
       if (j.summary) {
-        _pc2.push('<span style="font-size:12px;opacity:.85;">' +
+        _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
           '☁️ 今日通版：' + esc(j.summary) + '</span>');
       }
       if (j.personal.year_line) {
@@ -7819,16 +7832,40 @@ async function loadDaily() {
         if (_yd.taisui) _ybits.push('今年' + _yd.taisui + '，大事多点耐心');
         if (_yd.ts_dir) _ybits.push('太岁在' + _yd.ts_dir);
         if (_yd.sp_dir) _ybits.push('岁破在' + _yd.sp_dir);
-        _pc2.push('<span style="font-size:12px;opacity:.85;">' +
+        _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
           '📅 ' + esc(j.personal.year_line) +
           (_ybits.length ? ' · ' + esc(_ybits.join('，')) : '') +
           '</span>');
       }
       if (_bdayTxt) {
-        _pc2.push('<span class="daily-bday">你的生辰 · ' +
+        _pcMore.push('<span class="daily-bday">你的生辰 · ' +
           esc(_bdayTxt) + '</span>');
       }
-      _dailyMetaItem('dailyPersonal', _pc2.join('<br>'));
+      var _dpPrev = el('dailyPersonal');
+      var _dpOldMore = _dpPrev && _dpPrev.querySelector
+        ? _dpPrev.querySelector('.dp-more') : null;
+      var _dpMoreWasOpen = !!(_dpOldMore && _dpOldMore.open);
+      var _dpWrap = function (arr, cls) {
+        return arr.map(function (x) {
+          return '<div class="dp-line ' + cls + '">' + x + '</div>';
+        }).join('');
+      };
+      var _dpHtml =
+        _dpWrap(_pcEnergy, 'dp-energy-line') +
+        _dpWrap(_pcMine, 'dp-verdict-line') +
+        _dpWrap(_pcWeek, 'dp-week-line') +
+        _dpWrap(_pcSocial, 'dp-social-line') +
+        _dpWrap(_pcNotice, 'dp-notice-line');
+      if (_pcMore.length) {
+        _dpHtml += '<details class="dp-more"' +
+          (_dpMoreWasOpen ? ' open' : '') + '><summary>' +
+          '<span>更多今日线索</span>' +
+          '<span class="dp-more-count">' + _pcMore.length + ' 条</span>' +
+          '</summary><div class="dp-more-body">' +
+          _dpWrap(_pcMore, 'dp-more-line') +
+          '</div></details>';
+      }
+      _dailyMetaItem('dailyPersonal', _dpHtml);
       /* R3746：古话行点按/回车抄走——委派挂一次在常驻容器上
        * （行本身随重渲换新）。 */
       var _dpEl = el('dailyPersonal');
