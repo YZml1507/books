@@ -421,13 +421,15 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 /* input.da-in（元素+类）与全局 input[type=number] 同权重、靠后赢，
  * 不砸 !important——iOS <16px 聚焦缩放风险由 14px→16px 桌面无碍，
  * 窄屏档保持 16px。 */
-input.da-in{width:auto; flex:0 1 58px; min-width:48px;
-  padding:8px 6px; min-height:40px; text-align:center;}
-/* R3368（审-P2-8）：年份框 58px 裁 placeholder 第 4 位 */
-input.da-in[data-k="y"]{flex-basis:76px; min-width:70px;}
-/* R3241：时辰框「时辰·可空」5 字 @16px ≈ 92px——basis 96 收缩后
- * 实测截掉「空」字，提 basis+min-width 双保险。 */
-input.da-in[data-k="h"]{flex-basis:104px; min-width:100px;}
+/* R11：NN/g 占位符准则——占位符不替代标签。生日年月日改为常驻
+ * 微型标签，输入框只留格式提示；窄屏仍按字段成组换行，不再靠
+ * 会消失的示例日期猜栏位。 */
+.da-cell{display:inline-flex; flex-direction:column; align-items:flex-start;
+  gap:2px; font-size:10.5px; line-height:1; color:var(--muted);}
+input.da-in{width:auto; flex:0 1 50px; min-width:46px;
+  padding:8px 5px; min-height:40px; text-align:center;}
+input.da-in[data-k="y"]{flex-basis:66px; min-width:62px;}
+input.da-in[data-k="h"]{flex-basis:72px; min-width:68px;}
 select.da-cal, select.da-gender{flex:0 1 auto; width:auto; min-height:44px; padding:8px 8px;}
 .da-leapw{display:inline-flex; align-items:center; gap:4px; font-size:13px;
   color:var(--secondary); margin:0; min-height:40px; cursor:pointer;}
@@ -437,6 +439,13 @@ select.da-cal, select.da-gender{flex:0 1 auto; width:auto; min-height:44px; padd
 .da-btn{flex:1 1 140px; min-height:40px; padding:8px 14px; font-size:14px;}
 .da-note{margin-top:8px; text-align:center; font-size:11.5px;
   color:var(--muted); letter-spacing:.02em;}
+/* R11：登录墙先给价值预览（NN/g login-wall：先证明价值再要注册）。
+ * 账号卡归位到「我的」后不再显示——它不是账号页的常驻广告。 */
+.auth-value{display:none; margin:8px 0 10px; padding:9px 10px;
+  border-radius:12px; background:rgba(255,255,255,.58);
+  border:1px solid rgba(184,134,11,.18); color:var(--secondary);
+  font-size:12.5px; line-height:1.55;}
+.auth-wall:not([hidden]) .auth-value{display:block;}
 @media (max-width:600px){
   .daily-ask{max-width:96%; padding:12px 10px 10px;}
   .da-title{font-size:12px;}

@@ -124,6 +124,7 @@ def main() -> int:
                 page.fill("#acctY", "1990")
                 page.fill("#acctM", "5")
                 page.fill("#acctD", "15")
+                page.click("#acctGF")
                 page.click("#acctGo")
                 return wait_true(
                     page,
@@ -219,6 +220,7 @@ def main() -> int:
             page.fill("#year", "1990")
             page.fill("#month", "5")
             page.fill("#day", "15")
+            page.select_option("#gender", "女")
             page.click("#submit")
             if not wait_true(page, "() => !!document.querySelector('#result .ai-polish')", 10000):
                 failures.append("异步 AI 块未插入八字结果")
@@ -259,6 +261,7 @@ def main() -> int:
 
             # 第二次测算返回 404：轮询终态必须在结果旁留轻提示，而不是静默消失。
             page.fill("#hour", "19")
+            page.select_option("#gender", "女")
             page.click("#submit")
             if not wait_true(page, "() => !!document.querySelector('#result .ai-polish-fail')", 10000):
                 failures.append("AI 任务 404 后没有轻量失败提示")

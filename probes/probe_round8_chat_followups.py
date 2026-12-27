@@ -149,6 +149,7 @@ def main() -> int:
 
             # 先出一张八字，让 CHAT_LAST_FACTS 驻留旧坐标；再出塔罗。
             page.evaluate("() => showView('bazi')")
+            page.select_option('#gender', '女')
             page.click("#submit")
             if not wait_true(
                 page,
@@ -252,6 +253,7 @@ def main() -> int:
                 page.click("#recentClose")
                 page.wait_for_timeout(250)
             page.evaluate("() => showView('renge')")
+            page.select_option('#rg_gender', '女')
             page.click("#rgSubmit")
             if not wait_true(
                 page,

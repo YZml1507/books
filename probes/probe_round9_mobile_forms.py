@@ -97,8 +97,9 @@ def main() -> int:
             page.wait_for_timeout(1000)
             page.evaluate("() => window.__dailyCoverCleanup && window.__dailyCoverCleanup()")
 
-            # 五行人格默认示例值：可以玩，但不能伪装成用户档案落盘。
+            # 五行人格默认示例值：性别显式选后可以玩，但不能伪装成用户档案落盘。
             page.evaluate("() => showView('renge')")
+            page.select_option('#rg_gender', '女')
             page.click("#rgSubmit")
             if not wait_true(
                 page,
@@ -115,9 +116,11 @@ def main() -> int:
               }));
               document.querySelectorAll('[data-touched]').forEach(n => delete n.dataset.touched);
               document.querySelectorAll('[data-me]').forEach(n => delete n.dataset.me);
+              ['gender','th_gender','b_gender','hh_a_gender','hh_b_gender','rg_gender','qm_gender']
+                .forEach(id => { const n = document.getElementById(id); if (n) n.selectedIndex = 0; });
               _meFillAll();
             }""")
-            gender_state = page.evaluate("""() => ['gender','th_gender','b_gender','hh_a_gender']
+            gender_state = page.evaluate("""() => ['gender','th_gender','b_gender','hh_a_gender','rg_gender']
               .map(id => { const n = document.getElementById(id);
                 return { id, value: n.value, index: n.selectedIndex }; })""")
             print("性别回填：", gender_state)
@@ -126,7 +129,8 @@ def main() -> int:
                     failures.append(f"男档案回填异常：{row}")
 
             # 五行人格主动改生日：成功后接续写 me，且不丢既有 h/g/n。
-            page.evaluate("() => showView('renge')")
+            # 这里专测主动链路；先视为自动开测已发生，避免与在途自动盘抢响应。
+            page.evaluate("() => { _rgAutoDone = true; showView('renge'); }")
             page.fill("#rg_year", "1992")
             page.fill("#rg_month", "7")
             page.fill("#rg_day", "16")
@@ -136,7 +140,11 @@ def main() -> int:
                 page.click("#rgSubmit")
             if not _rg_resp_info.value.ok:
                 failures.append(f"五行人格主动测算接口失败：{_rg_resp_info.value.status}")
-            page.wait_for_timeout(500)
+            if not wait_true(
+                page,
+                "() => { const m = JSON.parse(localStorage.getItem('me') || 'null'); return !!(m && m.y === 1992 && m.m === 7 && m.d === 16); }",
+                15000):
+                failures.append("五行人格主动测算后未接续写档案")
             if not wait_true(
                 page,
                 "() => !!document.querySelector('#rgResult .renge-card')",
@@ -146,7 +154,7 @@ def main() -> int:
                 "() => JSON.parse(localStorage.getItem('me') || 'null')")
             if not me_after or [me_after.get("y"), me_after.get("m"), me_after.get("d")] != [1992, 7, 16]:
                 failures.append(f"五行人格未写回 me：{me_after}")
-            elif me_after.get("g") != "m" or me_after.get("h") != 19 or me_after.get("n") != "阿树" or me_after.get("lunar") is not None:
+            elif me_after.get("g") != "男" or me_after.get("h") != 19 or me_after.get("n") != "阿树" or me_after.get("lunar") is not None:
                 failures.append(f"五行人格写回覆盖既有档案键或旧农历标注未清：{me_after}")
 
             # 桃花：先出完整结果，再改错时辰；旧结果卡保留，错误贴字段。
@@ -184,6 +192,8 @@ def main() -> int:
 
             # 合婚：错误字段藏在折叠 details 时，自动展开、滚动并聚焦。
             page.evaluate("() => showView('hehun')")
+            page.select_option('#hh_a_gender', '女')
+            page.select_option('#hh_b_gender', '男')
             page.click("#hhSubmit")
             if not wait_true(
                 page,

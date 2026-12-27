@@ -37,8 +37,8 @@ PY = sys.executable
 PORT = 8232
 PAYLOAD = {"year": 1998, "month": 7, "day": 20, "hour": 14,
            "gender": "女", "question": "感情运怎么样？", "ask_date": "2026-08-20"}
-# R190b 踩坑记录（写在代码里防再犯）：提问框 id 是 `question` 不是 `q`，
-# 性别是 <select id="gender"> 默认「男」。填错会让浏览器那次请求与本脚本的
+# R190b 踩坑记录（写在代码里防再犯）：提问框 id 是 `question` 不是 `q`；
+# R11 起性别无默认项，必须显式 select_option。填错会让浏览器那次请求与本脚本的
 # API 调用参数不同，evidence 集合随之不同，判据 B 报假 FAIL（2 段"缺失"）。
 # 判据 B 的正确做法：不拿自己另发的 API 响应去比，而是**拦截浏览器实际发出的
 # 请求体**、用同一份参数重放取 evidence，再与页面文本比对。

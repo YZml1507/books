@@ -255,7 +255,8 @@ def _name_summary(req: dict) -> str:
     shichen = f"{_SC[(hour + 1) // 2 % 12]}时" if hour is not None else "时辰未知"
     cal = f"（农历{'闰' if req.get('lunar_leap') else ''}）" \
         if req.get("calendar_type") == "lunar" else ""
-    gender = "男" if req.get("gender") == "男" else "女"
+    _g = req.get("gender")
+    gender = "男" if _g == "男" else ("女" if _g == "女" else "性别未填")
     return f"{req.get('year')}-{req.get('month'):02d}-{req.get('day'):02d} {shichen} {gender}{cal}"
 
 

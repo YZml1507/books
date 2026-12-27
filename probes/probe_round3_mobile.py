@@ -131,6 +131,14 @@ def main() -> int:
             ]
             for view, btn, result, share, marker_sel, marker_text in cases:
                 page.evaluate("(v) => showView(v)", view)
+                # R11：性别显式必选，无默认项；探针按真实用户先选再提交。
+                if view == "qiming":
+                    page.select_option("#qm_gender", "女")
+                elif view == "taohua":
+                    page.select_option("#th_gender", "女")
+                elif view == "hehun":
+                    page.select_option("#hh_a_gender", "女")
+                    page.select_option("#hh_b_gender", "男")
                 page.click(btn)
                 wait_text(page, result, 100)
                 page.wait_for_timeout(500)

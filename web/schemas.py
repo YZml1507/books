@@ -107,7 +107,8 @@ class BaziRequest(BaseModel):
     # R230a-7（R13-P1-3）：时辰留空时前端补 12 并置 False——后端拿到
     # 标志给提示，不再静默按午时排。旧客户端不传此键 → 默认 True 兼容。
     hour_known: bool = True
-    gender: str = "男"
+    # R11：性别参与大运顺逆，缺省必须报错；不能再静默按男/女排。
+    gender: str = ""
     # R229c：自由文本上限 200（TarotRequest 同款）——否则超长串原样回显
     # 进 warm.reply 撑破横屏（R5 审计 P1，实测 scrollWidth 3105px）。
     question: str | None = Field(None, max_length=200)
@@ -329,7 +330,8 @@ class QimingRequest(BaseModel):
     month: int = Field(..., description="月 1-12")
     day: int = Field(..., description="日 1-31")
     hour: int = Field(..., description="时 0-23")
-    gender: str = "男"
+    # R11：性别参与大运顺逆，缺省必须报错；不能再静默按男/女排。
+    gender: str = ""
     # R2349s（R84-P1-12）：时辰留空时前端补 12 并置 False——不再静默按
     # 固定时辰排。旧客户端不传 → 默认 True 兼容。
     hour_known: bool = True
@@ -541,7 +543,7 @@ class HehunRequest(BaseModel):
     a_month: int = Field(..., description="甲 月 1-12")
     a_day: int = Field(..., description="甲 日 1-31")
     a_hour: int = Field(..., description="甲 时 0-23")
-    a_gender: str = "男"
+    a_gender: str = ""   # R11：缺省报错，不静默按男排
     # R2349s（R84-P1-12）：时辰不详侧前端补 12 + 置 False——不再静默
     # 按 10 点排盘参与判定。
     a_hour_known: bool = True
@@ -549,7 +551,7 @@ class HehunRequest(BaseModel):
     b_month: int = Field(..., description="乙 月 1-12")
     b_day: int = Field(..., description="乙 日 1-31")
     b_hour: int = Field(..., description="乙 时 0-23")
-    b_gender: str = "女"
+    b_gender: str = ""   # R11：缺省报错，不静默按女排
     b_hour_known: bool = True
     # R230z（R36-P1-2）：双方昵称（可空）——结果卡/海报/历史记录/存这对
     # 全部以「小鱼 × 阿哲」呈现，不再是冷冰冰的甲/乙。

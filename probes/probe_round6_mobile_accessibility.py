@@ -218,6 +218,7 @@ def main() -> int:
             page.evaluate("() => showView('bazi')")
             page.wait_for_timeout(250)
             try:
+                page.select_option('#gender', '女')
                 page.click('#submit', timeout=2500)
                 page.wait_for_function(
                     "() => document.querySelector('#result .bazi-plate')",

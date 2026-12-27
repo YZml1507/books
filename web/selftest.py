@@ -1898,13 +1898,19 @@ def _run_inner() -> list[str]:
                                                  "year": 1900, "month": 1,
                                                  "day": 1, "hour": 10}))
     _expect_400("err.hehun.year",
-                client.post("/api/hehun", json={"a_year": 1800, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1800, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     # R2349s（R84-P0-1/P1-5）：未成年与同盘两道人话闸 standing 覆盖。
     _expect_400("err.hehun.minor",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 2018, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
@@ -1952,46 +1958,75 @@ def _run_inner() -> list[str]:
     # R150b（D-196b）：hehun 乙侧 b_year/b_month/b_day 三条 400 校验分支
     # standing 覆盖——甲侧先抛 400 时乙侧代码路径从未执行。
     _expect_400("err.hehun.b_year",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1800, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.b_month",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 13,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.b_day",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 0, "b_hour": 14}))
     # R154b（D-200b）：hehun 甲侧 a_month/a_day/a_hour + 乙侧 b_hour 四条
     # 400 校验分支 standing 覆盖（year 断言不构成 month/day/hour 的覆盖）。
     _expect_400("err.hehun.a_month",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 13,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 13,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.a_day",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 0, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.a_hour",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 24,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.b_hour",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 24}))
+    _expect_400("err.hehun.gender_missing",
+                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                                                "a_day": 15, "a_hour": 10,
+                                                "b_year": 1992, "b_month": 8,
+                                                "b_day": 20, "b_hour": 14}))
     # R164b（D-210b）：hehun 端点 422 排盘失败分支 standing 覆盖——err.hehun.*
     # 全为 400 参数校验断言，422 是 compute 抛异常路径（a 侧 1990-02-30）。
     _expect_422("err.hehun.paipan_fail",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 2,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 2,
                                                 "a_day": 30, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
@@ -2011,27 +2046,39 @@ def _run_inner() -> list[str]:
     _expect_400("err.huangli.day",
                 client.get("/api/huangli", params={"date": "2026-01-32"}))
     _expect_400("err.bazi.year",
-                client.post("/api/bazi", json={"year": 1800, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1800, "month": 5,
                                                "day": 15, "hour": 10}))
     # R161b（D-207b）：bazi month/day/hour 三条 400 校验分支 standing 覆盖
     # ——err.bazi.year 只测年份范围。实测 month=13/day=32/hour=25 均 400。
     _expect_400("err.bazi.month",
-                client.post("/api/bazi", json={"year": 1990, "month": 13,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 13,
                                                "day": 15, "hour": 10}))
     _expect_400("err.bazi.day",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 32, "hour": 10}))
     _expect_400("err.bazi.hour",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 25}))
     # R163b（D-209b）：bazi 端点 422 排盘失败分支 standing 覆盖——err.bazi.*
     # 全为 400 参数校验断言，422 是 compute 抛异常路径（1990-02-30 不存在）。
     _expect_422("err.bazi.paipan_fail",
-                client.post("/api/bazi", json={"year": 1990, "month": 2,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 2,
                                                "day": 30, "hour": 10}))
     # R229c/k：①非法日期的 422 detail 不许漏英文异常原文（人话化钉扎）；
     # ②question max_length=200 的 pydantic 422 钉扎（bazi/liuyao 各一）。
-    _r = client.post("/api/bazi", json={"year": 1990, "month": 2,
+    _r = client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 2,
                                         "day": 30, "hour": 10})
     assert "这一天不存在" in str(_r.json().get("detail", "")), (
         "err.bazi.paipan_friendly", _r.status_code, _r.text[:200])
@@ -2041,7 +2088,9 @@ def _run_inner() -> list[str]:
     # _expect_422（它要求 detail 为业务异常字符串）。
     for _n, _resp in (
         ("err.bazi.question_too_long",
-         client.post("/api/bazi", json={"year": 1990, "month": 5,
+         client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                         "day": 15, "hour": 10,
                                         "question": "啊" * 300})),
         ("err.liuyao.question_too_long",
@@ -2054,32 +2103,46 @@ def _run_inner() -> list[str]:
     # R139b（D-185b）：bazi calendar_type/scope/gender 三条 400 校验分支
     # standing 覆盖——err.bazi.year 只测年份范围。
     _expect_400("err.bazi.calendar",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "garbage"}))
     _expect_400("err.bazi.scope",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "garbage"}))
     _expect_400("err.bazi.gender",
                 client.post("/api/bazi", json={"year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "gender": "中"}))
+    # R11：性别参与大运顺逆——省略 gender 也必须报错，不得按旧默认男排。
+    _expect_400("err.bazi.gender_missing",
+                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                                               "day": 15, "hour": 10}))
     # R150b（D-196b）：bazi lunar 三条 400 校验分支 standing 覆盖——lunar
     # 缺失 / lunar_month=13 / lunar_day=31。
     _expect_400("err.bazi.lunar_missing",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar"}))
     _expect_400("err.bazi.lunar_month",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar",
                                                "lunar_year": 1990,
                                                "lunar_month": 13,
                                                "lunar_day": 15}))
     _expect_400("err.bazi.lunar_day",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar",
                                                "lunar_year": 1990,
@@ -2088,7 +2151,9 @@ def _run_inner() -> list[str]:
     # R156b（D-202b）：bazi lunar_year 超范围（lunar_to_solar ValueError 捕获
     # 分支）400 校验 standing 覆盖——形状校验不构成运行时换算失败的覆盖。
     _expect_400("err.bazi.lunar_year",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar",
                                                "lunar_year": 1800,
@@ -2098,7 +2163,9 @@ def _run_inner() -> list[str]:
     # 这个 false rejection）。下游干支/节气是天文算法不受表界限制，现按
     # YEAR_HI+1 放行——钉正向契约：2100-12-15 → 200 且日柱干支非空。
     check("bazi.lunar_spillover_2101",
-          client.post("/api/bazi", json={"year": 1990, "month": 5,
+          client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                          "day": 15, "hour": 10,
                                          "calendar_type": "lunar",
                                          "lunar_year": 2100,
@@ -2123,25 +2190,35 @@ def _run_inner() -> list[str]:
                         (j.get("paipan") or {}).get("warn", [])))
     # 四条 400 校验分支 standing 覆盖。
     _expect_400("err.bazi.ask_hour",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "ask_hour": 24}))
     _expect_400("err.bazi.ask_date",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "ask_date": "garbage"}))
     # R174b（D-221b）：bazi ask_date 年份越界分支 standing 覆盖——
     # err.bazi.ask_date 只测格式错误（"garbage"）。实测 1800-01-01 → 400。
     _expect_400("err.bazi.ask_date_year",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "ask_date": "1800-01-01"}))
     _expect_400("err.bazi.range_missing",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range"}))
     _expect_400("err.bazi.range_format",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range",
                                                "range_start": "garbage",
@@ -2149,13 +2226,17 @@ def _run_inner() -> list[str]:
     # R152b（D-198b）：bazi range 运行时值域校验（calc_range 内 ValueError
     # →400）两条 standing 覆盖——倒序（end 早于 start）、超 31 天。
     _expect_400("err.bazi.range_order",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range",
                                                "range_start": "2026-02-01",
                                                "range_end": "2026-01-01"}))
     _expect_400("err.bazi.range_span",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range",
                                                "range_start": "2026-01-01",
@@ -2163,11 +2244,15 @@ def _run_inner() -> list[str]:
     # R2349s（R84-P2-15）：姓氏放宽到 1-2 字（复姓合法）——非法输入
     # 改三字符断言 400。
     _expect_400("err.qiming.surname",
-                client.post("/api/qiming", json={"surname": "张伟伟",
+                client.post("/api/qiming", json={
+                                               "gender": "女",
+                                               "surname": "张伟伟",
                                                  "year": 1990, "month": 5,
                                                  "day": 15, "hour": 10}))
     _expect_400("err.qiming.surname_blank",
-                client.post("/api/qiming", json={"surname": " ",
+                client.post("/api/qiming", json={
+                                               "gender": "女",
+                                               "surname": " ",
                                                  "year": 1990, "month": 5,
                                                  "day": 15, "hour": 10}))
     # R140b（D-186b）：qiming gender/year 两条 400 校验分支 standing 覆盖。
@@ -2175,6 +2260,10 @@ def _run_inner() -> list[str]:
                 client.post("/api/qiming", json={"surname": "李", "year": 1990,
                                                  "month": 1, "day": 1,
                                                  "hour": 12, "gender": "中"}))
+    _expect_400("err.qiming.gender_missing",
+                client.post("/api/qiming", json={"surname": "李", "year": 1990,
+                                                 "month": 1, "day": 1,
+                                                 "hour": 12}))
     _expect_400("err.qiming.year",
                 client.post("/api/qiming", json={"surname": "李", "year": 1800,
                                                  "month": 1, "day": 1,
@@ -3858,8 +3947,8 @@ def _run_inner() -> list[str]:
     _exp = sorted([
         ("六爻起卦", ""),
         ("考研二战来得及吗", "考研二战来得及吗"),
-        ("1996-08-16 时辰未知 女", ""),
-        ("1996-08-16 时辰未知 女", "工作怎么样"),
+        ("1996-08-16 时辰未知 性别未填", ""),
+        ("1996-08-16 时辰未知 性别未填", "工作怎么样"),
     ], key=lambda p: (p[0], p[1]))
     assert _pairs == _exp, ("paipan.sensitive_strip", _pairs)
     ok.append("paipan.sensitive_strip")

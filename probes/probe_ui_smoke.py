@@ -197,6 +197,15 @@ FILL = {
     "oracle":         {"#orText": "今晚吃面还是吃饭"},
 }
 
+# R11：性别不再提供静默默认值——凡提交链路上后端用它推大运，
+# 探针必须像真人一样显式选择。
+SELECT_FILL = {
+    "bazi":  {"#gender": "女"},
+    "qiming": {"#qm_gender": "女"},
+    "taohua": {"#th_gender": "女"},
+    "hehun": {"#hh_a_gender": "女", "#hh_b_gender": "男"},
+}
+
 # 标签切换用例：点 .rtab[data-rsec=X] 后 #X 必须可见。
 # 从 HTML 实际存在的 data-rsec 值取，不写死——写死会在标签增减时静默漏测。
 TAB_CASES = ["rsec-search", "rsec-research", "rsec-addr", "rsec-compare",
@@ -618,6 +627,8 @@ def main() -> int:
         "dailyPersonalCta": "日卡 meta 行动态生成按钮（档案缺失时才有），"
                             "点击=showView('xingzuo')+开 birthDrawer——"
                             "导航链路已由 deep.* 用例覆盖",
+        "dailyGenderGo": "完整日签缺性别时的动态补选钮——点击=showView('bazi')"
+                         "纯导航零请求；导航链路已由 deep.* 用例覆盖",
         "signPeekBtn": "解签展开钮——生成在日卡 meta 行内，toggle 本地"
                        " signCard hidden，零请求零副作用",
         "tarotPeekBtn": "同上模式：今日牌牌意展开钮",
@@ -908,6 +919,7 @@ def main() -> int:
                     " return !!(w && !w.hidden); }")
                 for _k, _v in (("y", "2000"), ("m", "1"), ("d", "1")):
                     page.fill(f"#dailyAsk [data-k='{_k}']", _v)
+                page.select_option("#dailyAsk .da-gender", "女")
                 page.click("#dailyAsk .da-btn")
                 page.wait_for_timeout(2500)
                 st = page.evaluate(
@@ -974,6 +986,7 @@ def main() -> int:
                     for _k, _v in (("y", "1991"), ("m", "4"), ("d", "4"),
                                    ("h", "8")):
                         page.fill(f"#dailyAsk [data-k='{_k}']", _v)
+                    page.select_option("#dailyAsk .da-gender", "女")
                     page.click("#dailyAsk .da-btn")
                     # R4：提交→落档异步，轮询等而非裸等。
                     try:
@@ -1189,6 +1202,7 @@ def main() -> int:
                 page.evaluate("localStorage.removeItem('me')")
                 goto_view('bazi')
                 page.wait_for_selector("#view-bazi.active", timeout=5000)
+                page.select_option('#gender', '女')
                 with page.expect_response(
                         lambda r: r.url.endswith('/api/bazi')
                         and r.request.method == 'POST',
@@ -1211,7 +1225,7 @@ def main() -> int:
                     year.value = year.defaultValue;
                     year.dataset.me = '1';
                     year.dataset.touched = '1';
-                    gender.selectedIndex = 0;
+                    gender.selectedIndex = 1;   // R11：0 是占位项，1 才是女
                     gender.dataset.me = '1';
                     gender.dataset.touched = '1';
                     _meFill('me', {y: 'year', m: 'month', d: 'day',
@@ -1238,9 +1252,9 @@ def main() -> int:
                 _select_to_first = page.evaluate("""() => {
                     const gender = document.getElementById('gender');
                     gender.value = '男';
-                    gender.selectedIndex = 1;
+                    gender.selectedIndex = 2;   // 男
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
-                    gender.selectedIndex = 0;
+                    gender.selectedIndex = 1;   // 再改回女，仍算用户动过
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
                     return _fieldsUntouched(['year', 'month', 'day',
                         'hour', 'minute', 'calendar_type', 'gender']);
@@ -1256,7 +1270,7 @@ def main() -> int:
                     });
                     _meFillAll();
                     const gender = document.getElementById('gender');
-                    gender.selectedIndex = 0;
+                    gender.selectedIndex = 1;   // 女
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
                     document.getElementById('question').value = '性别回填边界';
                 }""")
@@ -1291,7 +1305,7 @@ def main() -> int:
                     year.value = '1991';
                     year.dispatchEvent(new Event('input', {bubbles: true}));
                     const gender = document.getElementById('gender');
-                    gender.selectedIndex = 1;
+                    gender.selectedIndex = 2;   // 男
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
                 }""")
                 page.wait_for_timeout(1600)
@@ -1451,6 +1465,7 @@ def main() -> int:
                 page.fill('#b_year', '2000')
                 page.fill('#b_month', '1')
                 page.fill('#b_day', '1')
+                page.select_option('#b_gender', '女')
                 page.click('#birthSubmit')
                 page.wait_for_function(
                     """() => {
@@ -2029,6 +2044,7 @@ def main() -> int:
                 for _k, _v in (("rg_year", "1998"), ("rg_month", "8"),
                                ("rg_day", "12")):
                     page.fill(f"#{_k}", _v)
+                page.select_option('#rg_gender', '女')
                 page.click('#rgSubmit')
                 page.wait_for_selector('#rgResult .renge-card',
                                        timeout=15000)
@@ -2444,6 +2460,7 @@ def main() -> int:
                 page.wait_for_timeout(600)
                 page.evaluate(
                     "document.getElementById('birthDrawer').open = true")
+                page.select_option('#b_gender', '女')
                 page.click('#birthSubmit')
                 page.wait_for_function(
                     "document.getElementById('birthResult')"
@@ -2463,6 +2480,7 @@ def main() -> int:
             try:
                 goto_view('qiming')
                 # 深链用例 reload 过页面——qmResult 为空，重提交再收 ♡
+                page.select_option('#qm_gender', '女')
                 page.click('#qmSubmit')
                 page.wait_for_selector(
                     '#qmResult .qm-fav', timeout=20000)
@@ -3019,6 +3037,8 @@ def main() -> int:
                             page.wait_for_timeout(150)
                     for sel, val in FILL.get(name, {}).items():
                         page.fill(sel, val)
+                    for sel, val in SELECT_FILL.get(name, {}).items():
+                        page.select_option(sel, val)
                     # R228d：#hlSubmit 住在 <details id=hlPickDrawer> 内，
                     # 抽屉默认收起 → 按钮对真人也不可点（v5 自选日期改版后
                     # 探针没跟上）。先程序化开抽屉——与真人点「选日期 ▾」
@@ -3245,6 +3265,7 @@ def main() -> int:
                 })()""")
                 if _bp.get("resubmit"):
                     goto_view('bazi')
+                    page.select_option('#gender', '女')
                     page.click('#submit')
                     page.wait_for_function(
                         "() => { const r = document.getElementById('result');"
@@ -3866,6 +3887,7 @@ def main() -> int:
                     "  if (e) e.value = m[k]; }"
                     " const q = document.getElementById('question');"
                     " if (q) q.value = '啊'.repeat(300); }")
+                page.select_option("#gender", "女")
                 page.click("#submit")
                 page.wait_for_selector(".toast-item", timeout=8000)
                 tmsg = page.inner_text(".toast-item .toast-msg") or ""
@@ -3908,6 +3930,7 @@ def main() -> int:
                 # 此前 reload/init 期的杂散噪声与本用例无关，排空。
                 errors.clear()
                 try:
+                    page.select_option("#gender", "女")
                     page.click("#submit")
                     page.wait_for_selector(".ai-polish", timeout=25000)
                     page.wait_for_timeout(300)
@@ -3962,6 +3985,7 @@ def main() -> int:
             errors.clear()
             goto_view("bazi")
             try:
+                page.select_option("#gender", "女")
                 page.click("#submit")
                 page.wait_for_timeout(4000)
                 depth = page.evaluate(

@@ -47,7 +47,9 @@ BAZI = {"year": 1998, "month": 7, "day": 20, "hour": 14, "gender": "女",
         "question": "感情运怎么样？", "ask_date": "2026-08-20"}
 TAOHUA = {"year": 1998, "month": 7, "day": 20, "hour": 14, "gender": "女"}
 HEHUN = {"a_year": 1998, "a_month": 7, "a_day": 20, "a_hour": 14,
-         "b_year": 1996, "b_month": 3, "b_day": 5, "b_hour": 9}
+         "a_gender": "女",
+         "b_year": 1996, "b_month": 3, "b_day": 5, "b_hour": 9,
+         "b_gender": "男"}
 QIMING = {"surname": "林", "year": 1998, "month": 7, "day": 20, "hour": 14,
           "gender": "女"}
 ENDPOINTS = [("/api/bazi", BAZI), ("/api/taohua", TAOHUA),

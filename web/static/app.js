@@ -8471,13 +8471,27 @@ async function loadDailyDetail() {
   target.hidden = false;
   busy('dailyDetail', '小满正在看今天的盘…');   /* R233k：统一三点加载态 */
   const today = new Date();
+  var _meDg = _meGet('me') || {};
+  var _dg = _genderCn(val('gender')) || _genderCn(_meDg.g);
+  if (!_dg) {
+    /* R11：完整解读会用性别推大运顺逆；不知道就明说并引导补选，
+     * 不再静默按女盘展开。 */
+    target.classList.remove('is-working');
+    target.innerHTML = '<div class="no-evidence">完整解读要按性别看大运。' +
+      '先到「八字排盘」选个性别排一张，再回来看～' +
+      '<div style="margin-top:10px"><button type="button" id="dailyGenderGo">去排盘补选</button></div></div>';
+    var _dgGo = document.getElementById('dailyGenderGo');
+    if (_dgGo) _dgGo.addEventListener('click', function () { showView('bazi'); });
+    _syncBtn();
+    return;
+  }
   try {
     const j = await postJSON('/api/bazi', {
       year: today.getFullYear(),
       month: today.getMonth() + 1,
       day: today.getDate(),
       hour: 12,
-      gender: val('gender') || '女',
+      gender: _dg,
       scope: 'day',
       /* R230h（R20-F6）：流日锚浏览器日——盘按浏览器生辰、流日按
        * 服务器日，跨零点窗口会一屏混进两个「今天」。 */
@@ -8569,7 +8583,7 @@ function baziBody() {
     day: num('day'),
     hour: (hourRaw === '' || hourRaw == null) ? 12 : num('hour'),
     hour_known: !(hourRaw === '' || hourRaw == null),
-    gender: val('gender') || '女',
+    gender: _genderCn(val('gender')),
     calendar_type: calendar,
     scope: scope
   };
@@ -9363,6 +9377,11 @@ async function submitBazi(event) {
     if (_badRange('range_hour', 0, 23)) {
       _failField('range_hour', 'result', '区间时辰填 0–23'); return;
     }
+    /* R11：性别参与大运顺逆，不能静默默认女。显式必选，错误贴字段。 */
+    if (!_genderCn(body.gender)) {
+      _failField('gender', 'result', '排盘性别会决定大运顺逆，先选一个');
+      return;
+    }
     /* R2350e（R101-P2-3）：range 端此前无年份界——1500 直发后端
      * 出 200（与 ask_date 的 1900–2100 口径不一致）。 */
     if (body.scope === 'range') {
@@ -9399,7 +9418,7 @@ async function submitBazi(event) {
       : { y: body.year, m: body.month, d: body.day };
     if (!_fieldsUntouched(['year','month','day','hour','minute',
                            'calendar_type','lunar_year','lunar_month',
-                           'lunar_day','gender']))
+                           'lunar_day']))
     _meSave('me', { y: _bs.y, m: _bs.m, d: _bs.d,
       h: body.hour_known ? body.hour : null, g: body.gender,
       lunar: (body.calendar_type === 'lunar')
@@ -10414,6 +10433,10 @@ async function doQiming() {
   if (_badRange('qm_hour', 0, 23)) {
     _failField('qm_hour', 'qmResult', '时辰填 0–23，不知道就留空'); return;
   }
+  if (!_genderCn(val('qm_gender'))) {
+    _failField('qm_gender', 'qmResult', '排盘性别会决定大运顺逆，先选一个');
+    return;
+  }
   _qmBusy = true;
   busy('qmResult', '起名中…');
   try {
@@ -10427,7 +10450,7 @@ async function doQiming() {
       day: num('qm_day'),
       hour: (_qmHour === '') ? 12 : num('qm_hour'),
       hour_known: _qmHour !== '',
-      gender: val('qm_gender') || '女',
+      gender: _genderCn(val('qm_gender')),
       /* R224b（审查轨 R221a 抓到）：原来这里发 top_n: 20，而「换一批」的
        * 互斥分段能力取决于 池长//top_n —— 池 30 字时 30//20 = 1 段，
        * 第 2/3 批必然回到同一段，实测前三批交集 13-14/20（等于原地打转）。
@@ -10570,6 +10593,10 @@ async function doTaohua() {
   if (_badRange('th_hour', 0, 23)) {
     _failField('th_hour', 'thResult', '时辰填 0–23，不知道就留空'); return;
   }
+  if (!_genderCn(val('th_gender'))) {
+    _failField('th_gender', 'thResult', '排盘性别会决定大运顺逆，先选一个');
+    return;
+  }
   busy('thResult', '计算中…');
   try {
     /* R2349s（R84-P1-12）：时辰留空 = 不详。 */
@@ -10580,19 +10607,18 @@ async function doTaohua() {
       day: num('th_day'),
       hour: (_thHour === '') ? 12 : num('th_hour'),
       hour_known: _thHour !== '',
-      gender: val('th_gender') || '女'
+      gender: _genderCn(val('th_gender'))
     };
     _lunarPack(_thLunar, _LUNAR_KEYS_STD, num('th_year'), num('th_month'),
                num('th_day'), checked('th_leap'), _thBody);
     const j = await postJSON('/api/taohua', _thBody);
     if (_gen !== _TH_GEN) return;   /* R2502 */
     /* R3239：桃花表单同走统一落档器——农历换算入档、公历清旧标注。 */
-    if (!_fieldsUntouched(['th_year','th_month','th_day','th_hour',
-                           'th_gender']))
+    if (!_fieldsUntouched(['th_year','th_month','th_day','th_hour']))
       await _meSaveFromBirth('me', {
         lunar: _thLunar, y: num('th_year'), m: num('th_month'),
         d: num('th_day'), h: (_thHour === '') ? null : num('th_hour'),
-        g: val('th_gender') || '女', leap: checked('th_leap') });
+        g: _genderCn(val('th_gender')), leap: checked('th_leap') });
     _meFillAll();   /* R230y */
     _LAST_BIRTH.taohua = num('th_year') + '-' + num('th_month') +
       '-' + num('th_day') + (_thLunar ? '（农历）' : '');
@@ -12307,6 +12333,14 @@ async function doHehun() {
   if (_badRange('hh_b_hour', 0, 23)) {
     _failField('hh_b_hour', 'hhResult', '时辰填 0–23，不知道就留空'); return;
   }
+  if (!_genderCn(val('hh_a_gender'))) {
+    _failField('hh_a_gender', 'hhResult', '你的排盘性别会决定大运顺逆，先选一个');
+    return;
+  }
+  if (!_genderCn(val('hh_b_gender'))) {
+    _failField('hh_b_gender', 'hhResult', 'TA 的排盘性别会决定大运顺逆，先选一个');
+    return;
+  }
   busy('hhResult', '计算中…');
   try {
     /* R2349s（R84-P1-12）：时辰留空 = 不详——补 12 并置标志位。 */
@@ -12317,13 +12351,13 @@ async function doHehun() {
       a_day: num('hh_a_day'),
       a_hour: (_hhAH === '') ? 12 : num('hh_a_hour'),
       a_hour_known: _hhAH !== '',
-      a_gender: val('hh_a_gender') || '女',
+      a_gender: _genderCn(val('hh_a_gender')),
       b_year: num('hh_b_year'),
       b_month: num('hh_b_month'),
       b_day: num('hh_b_day'),
       b_hour: (_hhBH === '') ? 12 : num('hh_b_hour'),
       b_hour_known: _hhBH !== '',
-      b_gender: val('hh_b_gender') || '女',
+      b_gender: _genderCn(val('hh_b_gender')),
       /* R230z（R36-P1-2）：昵称（可空）——后端回显进结果/海报/历史
        * R3247：明星侧昵称置 null——台账标题回落「我 × TA」，
        * 明星选择不进账本；结果卡/海报仍用 j.*_name 注入显示。 */
@@ -12368,20 +12402,20 @@ async function doHehun() {
        * 昵称非空才动键（原 delete _recMe.n 语义保留）。 */
       var _optsMe = { lunar: val('hh_b_cal') === 'lunar',
         y: num('hh_b_year'), m: num('hh_b_month'), d: num('hh_b_day'),
-        h: num('hh_b_hour'), g: val('hh_b_gender') || '女',
+        h: num('hh_b_hour'), g: _genderCn(val('hh_b_gender')),
         leap: checked('hh_b_leap') };
       if (val('hh_b_name')) _optsMe.n = val('hh_b_name');
       if (!_fieldsUntouched(['hh_b_year','hh_b_month','hh_b_day',
-                             'hh_b_hour','hh_b_gender']))
+                             'hh_b_hour']))
         await _meSaveFromBirth('me', _optsMe);
       var _optsPa = { lunar: val('hh_a_cal') === 'lunar',
         y: num('hh_a_year'), m: num('hh_a_month'), d: num('hh_a_day'),
-        h: num('hh_a_hour'), g: val('hh_a_gender') || '女',
+        h: num('hh_a_hour'), g: _genderCn(val('hh_a_gender')),
         leap: checked('hh_a_leap') };
       if (val('hh_a_name')) _optsPa.n = val('hh_a_name');
       /* R3247：A 侧是明星公开生日（_celebOn('a')）不落 TA 档案。 */
       if (!_celebOn('a') && !_fieldsUntouched(['hh_a_year','hh_a_month','hh_a_day',
-                             'hh_a_hour','hh_a_gender']))
+                             'hh_a_hour']))
         await _meSaveFromBirth('me:partner', _optsPa);
       if (_oldP && (String(_oldP.y) !== String(num('hh_a_year')) ||
                     String(_oldP.m) !== String(num('hh_a_month')) ||
@@ -12393,15 +12427,15 @@ async function doHehun() {
     } else {
       var _optsMeA = { lunar: val('hh_a_cal') === 'lunar',
         y: num('hh_a_year'), m: num('hh_a_month'), d: num('hh_a_day'),
-        h: num('hh_a_hour'), g: val('hh_a_gender') || '女',
+        h: num('hh_a_hour'), g: _genderCn(val('hh_a_gender')),
         leap: checked('hh_a_leap') };
       if (val('hh_a_name')) _optsMeA.n = val('hh_a_name');
       if (!_fieldsUntouched(['hh_a_year','hh_a_month','hh_a_day',
-                             'hh_a_hour','hh_a_gender']))
+                             'hh_a_hour']))
         await _meSaveFromBirth('me', _optsMeA);
       var _optsPaB = { lunar: val('hh_b_cal') === 'lunar',
         y: num('hh_b_year'), m: num('hh_b_month'), d: num('hh_b_day'),
-        h: num('hh_b_hour'), g: val('hh_b_gender') || '女',
+        h: num('hh_b_hour'), g: _genderCn(val('hh_b_gender')),
         leap: checked('hh_b_leap') };
       if (val('hh_b_name')) _optsPaB.n = val('hh_b_name');
       /* R3247：B 侧是明星公开生日（_celebOn('b')）不落 TA 档案。 */
@@ -12409,7 +12443,7 @@ async function doHehun() {
        * 发起人——me:partner 已有内容且生日不同先两段式确认，
        * 一闪而过的 toast 不算知情。 */
       if (!_celebOn('b') && !_fieldsUntouched(['hh_b_year','hh_b_month','hh_b_day',
-                             'hh_b_hour','hh_b_gender'])) {
+                             'hh_b_hour'])) {
         var _pa0 = _meGet('me:partner');
         var _paDiff = !!(_pa0 &&
           (+_pa0.y !== +_optsPaB.y || +_pa0.m !== +_optsPaB.m ||
@@ -12533,9 +12567,9 @@ async function doHehun() {
        * 尾段四位 = 两侧历法/闰月（R3313 审-P1-4，旧 12 段 chip
        * 无尾段照常按公历解）。 */
       var _sA = [num('hh_a_year'), num('hh_a_month'), num('hh_a_day'),
-                 num('hh_a_hour'), val('hh_a_gender') || '女'];
+                 num('hh_a_hour'), _genderCn(val('hh_a_gender'))];
       var _sB = [num('hh_b_year'), num('hh_b_month'), num('hh_b_day'),
-                 num('hh_b_hour'), val('hh_b_gender') || '女'];
+                 num('hh_b_hour'), _genderCn(val('hh_b_gender'))];
       var _tA = [val('hh_a_cal') === 'lunar' ? 'l' : '',
                  checked('hh_a_leap') ? '1' : ''];
       var _tB = [val('hh_b_cal') === 'lunar' ? 'l' : '',
@@ -16434,10 +16468,16 @@ async function doRenge() {
     _failField('rg_year', 'rgResult', '年份要在 1900–2100 之间');
     return;
   }
+  var _rgMe = _meGet('me') || {};
+  var _rgG = _genderCn(val('rg_gender')) || _genderCn(_rgMe.g);
+  if (!_rgG) {
+    _failField('rg_gender', 'rgResult', '排盘性别会决定大运顺逆，先选一个');
+    return;
+  }
   busy('rgResult', '小满正在看你是哪一型…');
   try {
     var j = await postJSON('/api/bazi', {
-      year: y, month: m, day: d, hour: 12, gender: '女', scope: 'day',
+      year: y, month: m, day: d, hour: 12, gender: _rgG, scope: 'day',
       ask_date: todayIso()
     });
     /* R9（第九轮表单）：人格页是很多人的第一入口——主动改过生日
@@ -16453,7 +16493,7 @@ async function doRenge() {
       var _rgOld = _meGet('me');
       var _rgSame = !!(_rgOld && Number(_rgOld.y) === y &&
         Number(_rgOld.m) === m && Number(_rgOld.d) === d);
-      var _rgRec = { y: y, m: m, d: d };
+      var _rgRec = { y: y, m: m, d: d, g: _rgG };
       if (!_rgSame) _rgRec.lunar = null;
       _meSave('me', _rgRec);
     }
@@ -17558,7 +17598,9 @@ function initDivination() {
   /* R2502：包一层隔断 click 事件实参——doTarot 的 cards 形参不应
    * 收到 MouseEvent（靠 Array.isArray 收编只是兜底）。 */
   /* R3249i：五行人格轻测试入口 */
-  on('rgSubmit', function () { return doRenge(); });
+  /* R11：老客进页会自动开测一次；用户趁在途改生日再点，不能吞掉
+   * 最后一次意图（否则结果停在自动盘，主动测算也不写回档案）。 */
+  on('rgSubmit', function () { return doRenge(); }, true);
   on('trSubmit', function () { return doTarot(); });
   /* R3249e（UX-AUDIT C·塔罗）：三档快捷钮——抽一张/三张/自己抽，
    * 新客不碰牌阵下拉。按钮仍走 doTarot/_trPickOpen 原有路径。 */
@@ -17965,8 +18007,13 @@ function initDivination() {
       showToast('这是明星的公开生日，就不往 TA 档案里存啦～', 'info');
       return;
     }
-    if (_fieldsUntouched([_p+'year', _p+'month', _p+'day', _p+'hour', _p+'gender'])) {
+    if (_fieldsUntouched([_p+'year', _p+'month', _p+'day', _p+'hour'])) {
       showToast('先填一下 TA 的真实生日再存，现在还是示例值', 'warn');
+      return;
+    }
+    var _pgSave = _genderCn(val(_p+'gender'));
+    if (!_pgSave) {
+      _failField(_p+'gender', 'hhResult', '排盘性别会决定大运顺逆，先选一个');
       return;
     }
     /* R3313（审-P1-3）：原 _meSave 直存 y/m/d——TA 选「农历」的原始
@@ -17975,7 +18022,7 @@ function initDivination() {
     var _opts = {
       lunar: val(_p+'cal') === 'lunar',
       y: num(_p+'year'), m: num(_p+'month'), d: num(_p+'day'),
-      h: num(_p+'hour'), g: val(_p+'gender') || '女',
+      h: num(_p+'hour'), g: _pgSave,
       leap: checked(_p+'leap')
     };
     /* R9（第九轮表单）：这颗「先存 TA」此前无校验裸写——2 月 31 日、
@@ -18462,15 +18509,19 @@ async function _hhDailyRender(ref) {
   var body = {
     a_year: +p[0], a_month: +p[1], a_day: +p[2],
     a_hour: p[3] === '' ? 12 : +p[3], a_hour_known: p[3] !== '',
-    a_gender: p[4] || '女',
+    a_gender: _genderCn(p[4]),
     b_year: +p[5], b_month: +p[6], b_day: +p[7],
     b_hour: p[8] === '' ? 12 : +p[8], b_hour_known: p[8] !== '',
-    b_gender: p[9] || '男',
+    b_gender: _genderCn(p[9]),
     /* R3431-P2（审）：全站唯一没传 client_date 的锚点——海外
      * 时区用户零点前后看到的指数按服务器 CST 翻篇，与本地
      * 「今天」错位一天。 */
     client_date: todayIso()
   };
+  if (!body.a_gender || !body.b_gender) {
+    /* R11：旧 chip 若缺性别，不偷偷按默认性别算今日合拍。 */
+    box.hidden = true; box.innerHTML = ''; return;
+  }
   var title = p.slice(10, 12).filter(Boolean).join(' × ') || '你们';
   var j;
   try {
@@ -19281,7 +19332,10 @@ function init() {
           }
         });
         var _gE = _ask.querySelector('[data-k="g"]');
-        if (_gE && _meA.g) _gE.value = _meA.g;
+        if (_gE && _meA.g) {
+          var _gcPre = _genderCn(_meA.g);
+          if (_gcPre) _gE.value = _gcPre;
+        }
         var _calE0 = _ask.querySelector('.da-cal');
         if (_calE0 && _meA.lunar) {
           _calE0.value = 'lunar';
@@ -19333,8 +19387,10 @@ function init() {
         var clr = function () {
           f.removeAttribute('aria-invalid');
           f.removeEventListener('input', clr);
+          f.removeEventListener('change', clr);
         };
         f.addEventListener('input', clr);
+        f.addEventListener('change', clr);
         /* R3320-P3：红框但不聚焦——软键盘收起后用户看不见错在哪。 */
         try { f.focus(); } catch (eFoc) {}
       }
@@ -19359,6 +19415,11 @@ function init() {
     if (h !== null && (!(h >= 0 && h <= 23) || !/^\d+$/.test(hraw))) {
       _bad('h', '时辰填 0–23，不知道就留空'); return;
     }
+    var _gEl0 = node.querySelector('.da-gender');
+    var _gc0 = _genderCn(_gEl0 && _gEl0.value);
+    if (!_gc0) {
+      _bad('g', '性别会决定大运顺逆，先选一个'); return;
+    }
     /* 公历存在性校验——2/31、4/31 这类「范围合法但不存在」的日
      * 此前直接落档，me 存进不存在的生日。Date 往返比对分量。 */
     if (cal !== 'lunar') {
@@ -19381,9 +19442,8 @@ function init() {
         if (!_cj || !_cj.solar) throw new Error('农历没换算成');
         sy = _cj.year; sm = _cj.month; sd = _cj.day;
       }
-      var _gEl = node.querySelector('.da-gender');
       _meSave('me', { y: sy, m: sm, d: sd, h: h,
-        g: (_gEl && _gEl.value === '男') ? '男' : '女',
+        g: _gc0,
         /* R3233：与主表单同口径——档案记公历坐标+农历原值标注，
          * 小档案条「（农历x年x月x日）」才有据。 */
         lunar: (cal === 'lunar')
@@ -19767,6 +19827,7 @@ function init() {
       ['year', 'month', 'day', 'hour', 'gender',
        'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
        'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+       'rg_year', 'rg_month', 'rg_day', 'rg_gender',
        'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
        'hh_a_gender', 'hh_a_name',
        'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
@@ -19793,6 +19854,7 @@ function init() {
         ['year', 'month', 'day', 'hour', 'gender',
          'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
          'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+         'rg_year', 'rg_month', 'rg_day', 'rg_gender',
          'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
          'hh_a_gender', 'hh_a_name',
          'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
@@ -20169,15 +20231,15 @@ function init() {
         if (_vp === 'hehun' && _invFull) {
           /* R2400（R130-P1-1）：进邀请态先把 A 侧清零——init 早段的
            * _meFillAll 已按默认映射把受邀者自己的生日填过这些格子，
-           * 没给的字段不能留着那份值冒充发起人的盘。性别是必填位，
-           * 没带就占位「女」（与提交/后端回落口径一致）。 */
+           * 没给的字段不能留着那份值冒充发起人的盘。性别决定大运顺逆，
+           * R11 起没带就保持空白，由受邀者/发起人显式补选。 */
           ['hh_a_year','hh_a_month','hh_a_day','hh_a_hour','hh_a_name'
           ].forEach(function (_cid) {
             var _ce = document.getElementById(_cid);
             if (_ce) { _ce.value = ''; delete _ce.dataset.me; }
           });
           var _ag0 = document.getElementById('hh_a_gender');
-          if (_ag0) { _ag0.value = '女'; delete _ag0.dataset.me; }
+          if (_ag0) { _ag0.selectedIndex = 0; delete _ag0.dataset.me; }
           [['ay','hh_a_year',1],['am','hh_a_month',1],['ad','hh_a_day',1],
            ['ah','hh_a_hour',1],['ag','hh_a_gender',0],['an','hh_a_name',0]
           ].forEach(function (p) {
@@ -20242,13 +20304,9 @@ function init() {
           /* R2348（R66-P2）：邀请态下 B 侧档案源=me——置位后补跑一次
            * 回填（init 早段的 _meFillAll 还按默认映射填过 hh_b）。 */
           try { _meFillAll(); } catch (eM) {}
-          /* R2349p（R80-P2）：受邀者=B=「我」，面向小红书女性用户——
-           * 档案没带性别时出厂默认「男」不合适；昵称例也从阿哲换成中性。 */
+          /* R2349p（R80-P2）：昵称例换成中性。性别 R11 起显式必选，
+           * 不再替受邀者猜女/男。 */
           try {
-            var _bgr = document.getElementById('hh_b_gender');
-            if (_bgr && !_bgr.dataset.me && _bgr.selectedIndex <= 0) {
-              _bgr.value = '女';
-            }
             var _bnm = document.getElementById('hh_b_name');
             if (_bnm) _bnm.placeholder = '可空，如：小梨';
           } catch (eN) {}
@@ -26434,6 +26492,9 @@ function _fieldsUntouched(ids) {
     if (!node) continue;
     var untouched = (node.dataset.invite !== '1')
       && (node.dataset.touched !== '1')
+      /* R11：data-me 说明这里不是出厂示例，而是已有档案回填进来的值。
+       * 不能因为生日碰巧等于示例生日，就把「只改性别」误判成没动过。 */
+      && (node.dataset.me !== '1')
       && ((node.tagName === 'SELECT')
         ? (node.selectedIndex <= 0)
         : (String(node.value) === String(node.defaultValue)));
@@ -26527,7 +26588,9 @@ async function _meSaveFromBirth(key, opts) {
   var _w0 = null;
   try { _w0 = localStorage.getItem('wipeAt'); } catch (eW) {}
   try {
-    var rec = { h: opts.h, g: opts.g, lunar: null };
+    var rec = { h: opts.h, lunar: null };
+    var _optG = _genderCn(opts.g);
+    if (_optG) rec.g = _optG;
     if ('n' in opts) rec.n = opts.n;
     if (opts.lunar) {
       var cj = await postJSON('/api/lunar/convert',
@@ -26667,7 +26730,7 @@ function _meFillAll() {
   _meFill('me', { y: 'th_year', m: 'th_month', d: 'th_day', h: 'th_hour', g: 'th_gender' });
   /* R9（第九轮表单）：五行人格是同人生日轻测试——此前只靠进页
    * _rgEnter 手动补，同 tab 存档后不在本页就不同步。纳入统一回填。 */
-  _meFill('me', { y: 'rg_year', m: 'rg_month', d: 'rg_day' });
+  _meFill('me', { y: 'rg_year', m: 'rg_month', d: 'rg_day', g: 'rg_gender' });
   /* R2348（R66-P2）：邀请链落地时受邀者=B 侧=本人——档案源要翻成 me
    * （原写死 me:partner，受邀者存的伴侣档多半就是发起人自己→两侧同盘）。 */
   if (window.__hhInviteMode) {
@@ -26740,7 +26803,7 @@ function _renderMeStrip() {
   var _av = '';
   try { _av = __avatarOf(); } catch (eA) {}
   if (!_av && me.n) {
-    try { _av = __avatarPick(me.n, _genderCode(me.g) || 'f'); } catch (eP) {}
+    try { _av = __avatarPick(me.n, _genderCode(me.g)); } catch (eP) {}
   }
   _av = String(_av).replace(/[^a-z0-9.\-_]/gi, '');
   /* R73（用户实测 2026-11-18）：档案行整块可点→账号页。此前头像
@@ -26839,7 +26902,9 @@ function __avatarPick(n, g) {
         'avatar-f4.jpg', 'avatar-f5.jpg', 'avatar-f6.jpg'],
     m: ['avatar-m1.jpg', 'avatar-m2.jpg', 'avatar-m3.jpg']
   };
-  var _pl = _POOL[(g === 'm') ? 'm' : 'f'], _h = 0, _s = String(n || '');
+  var _pl = (g === 'm') ? _POOL.m
+    : (g === 'f' ? _POOL.f : _POOL.f.concat(_POOL.m));
+  var _h = 0, _s = String(n || '');
   for (var i = 0; i < _s.length; i++) {
     _h = (_h * 31 + _s.charCodeAt(i)) & 0x7fffffff;
   }
@@ -26847,13 +26912,13 @@ function __avatarPick(n, g) {
 }
 window.__avatarPick = __avatarPick;
 function __avatarOf() {
-  var _av = '', _n = '', _g = 'f';
+  var _av = '', _n = '', _g = '';
   try {
     var _m = JSON.parse(localStorage.getItem('me') || 'null');
     if (_m) {
       _av = _m.av ? String(_m.av).replace(/[^a-z0-9.\-_]/gi, '') : '';
       _n = _m.n ? String(_m.n) : '';
-      _g = _genderCode(_m.g) || 'f';
+      _g = _genderCode(_m.g);
     }
   } catch (e) {}
   return _av || __avatarPick(_n, _g);
@@ -30768,6 +30833,7 @@ function baziPersonaCard(j) {
             ['year', 'month', 'day', 'hour', 'gender',
              'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
              'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+             'rg_year', 'rg_month', 'rg_day', 'rg_gender',
              'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
              'hh_a_gender', 'hh_a_name',
              'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
@@ -31711,6 +31777,7 @@ function baziPersonaCard(j) {
           ['year', 'month', 'day', 'hour', 'gender',
            'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
            'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+           'rg_year', 'rg_month', 'rg_day', 'rg_gender',
            'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
            'hh_a_gender', 'hh_a_name',
            'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
@@ -31900,7 +31967,7 @@ function baziPersonaCard(j) {
            'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
            'hh_b_gender', 'hh_b_name', 'hh_b_cal', 'hh_b_leap',
            'hh_question',
-           'rg_year', 'rg_month', 'rg_day',
+           'rg_year', 'rg_month', 'rg_day', 'rg_gender',
            'ly_year', 'ly_month', 'ly_day', 'ly_hour', 'ly_question',
            'ly_seed',
            'qm_surname', 'qm_year', 'qm_month', 'qm_day', 'qm_hour',
@@ -32499,7 +32566,10 @@ function baziPersonaCard(j) {
         m: ['avatar-m1.jpg', 'avatar-m2.jpg', 'avatar-m3.jpg']
       };
       function _pickAvatar(g) {
-        var _p = _AVATAR_POOL[g] || _AVATAR_POOL.f;
+        var _c = _genderCode(g);
+        var _p = _c === 'm' ? _AVATAR_POOL.m
+          : (_c === 'f' ? _AVATAR_POOL.f
+            : _AVATAR_POOL.f.concat(_AVATAR_POOL.m));
         return _p[Math.floor(Math.random() * _p.length)];
       }
       /* R25（用户直报「首页用户名旁边没有头像」）：me.av 会缺——老账号
@@ -32518,7 +32588,7 @@ function baziPersonaCard(j) {
        * 第二套算法。 */
       function _acctGender() {
         var _on = document.querySelector('.acct-gender-btn.is-on');
-        return (_on && _on.getAttribute('data-g')) || 'f';
+        return _genderCode(_on && _on.getAttribute('data-g'));
       }
       /* R22：性别软分段钮（幂等） */
       function _bindGender() {
@@ -32609,19 +32679,31 @@ function baziPersonaCard(j) {
       async function _saveBirthThen(okMsg) {
         var f = _readFields();
         if (!f) return false;
-        var _err = _birthErr(f.b);
-        if (_err) { showToast(_err, 'warn'); return false; }
-        if (f.b.y == null) {
-          /* R22：没填生辰也要分头像——头像跟性别走，不跟生辰走 */
-          try { _meSave('me', { av: _pickAvatar(f.g), g: f.g || 'f' }); }
+        var _noBirth = f.b && f.b.y == null && f.b.m == null &&
+          f.b.d == null && f.b.h == null;
+        if (!_noBirth) {
+          var _err = _birthErr(f.b);
+          if (_err) { showToast(_err, 'warn'); return false; }
+        }
+        var _gcF = _genderCn(f.g);
+        if (_noBirth) {
+          /* R22：没填生辰也要分头像；R11 起性别未知只分中性随机头像，
+           * 不把未知性别写成女。 */
+          var _recA = { av: _pickAvatar(f.g) };
+          if (_gcF) _recA.g = _gcF;
+          try { _meSave('me', _recA); }
           catch (eA0) {}
           showToast(okMsg, 'info'); return true;
+        }
+        if (!_gcF) {
+          showToast('性别会决定大运顺逆，点一下女生/男生再注册', 'warn');
+          return false;
         }
         try {
           await _meSaveFromBirth('me', {
             y: +f.b.y, m: +f.b.m, d: +f.b.d,
             h: f.b.h == null ? null : +f.b.h, n: f.n,
-            g: f.g || 'f', av: _pickAvatar(f.g) });
+            g: _gcF, av: _pickAvatar(f.g) });
         } catch (eB) {
           showToast('生辰没存上，礼物先按通版开', 'warn');
         }
@@ -32676,6 +32758,14 @@ function baziPersonaCard(j) {
         .addEventListener('click', async function () {
           var f = _readFields();
           if (!f) return;
+          /* R11：填了生辰就必须显式选性别；否则宁可先不建档，也不把
+           * 未知性别按女生写进档案。 */
+          var _hasBirth = !!(f.b && (f.b.y != null || f.b.m != null ||
+            f.b.d != null || f.b.h != null));
+          if (_hasBirth && !_genderCn(f.g)) {
+            showToast('性别会决定大运顺逆，点一下女生/男生再注册', 'warn');
+            return;
+          }
           try {
             var r = await postJSON('/api/account/register', {
               nickname: f.n, passcode: f.p }, { silent: true });
@@ -32710,8 +32800,10 @@ function baziPersonaCard(j) {
                * 只挑 h/g/lunar/n/y/m/d，av 会被它整丢掉；这里补上，
                * 首份云备份才带得了头像。 */
               try {
-                _meSave('me', { av: _pickAvatar(_acctGender()),
-                                g: _acctGender() });
+                var _gcReg = _genderCn(_acctGender());
+                var _recReg = { av: _pickAvatar(_acctGender()) };
+                if (_gcReg) _recReg.g = _gcReg;
+                _meSave('me', _recReg);
               } catch (eAvR) {}
               /* R75d（用户实测「新注册了一个账号，头像还是之前那个号的，
                  没有及时更新过来」）：头像在 _meSave 里才落地，而
@@ -32807,7 +32899,7 @@ function baziPersonaCard(j) {
                     await _meSaveFromBirth('me', {
                       y: +f.b.y, m: +f.b.m, d: +f.b.d,
                       h: f.b.h == null ? null : +f.b.h, n: f.n,
-                      g: f.g || 'f', av: _pickAvatar(f.g) });
+                      g: _genderCn(f.g), av: _pickAvatar(f.g) });
                     _push(false, true);
                     showToast('生辰补上啦，已同步到云端', 'info');
                   } catch (eBL) {}
@@ -33790,11 +33882,15 @@ function baziPersonaCard(j) {
     var m = Number((document.getElementById('b_month') || {}).value);
     var d = Number((document.getElementById('b_day') || {}).value);
     var hv = (document.getElementById('b_hour') || {}).value;
-    var g = (document.getElementById('b_gender') || {}).value || '女';
+    var g = _genderCn((document.getElementById('b_gender') || {}).value);
     if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) {
       _failField(!y || y < 1900 || y > 2100 ? 'b_year'
         : (m < 1 || m > 12 ? 'b_month' : 'b_day'),
         'birthResult', '日期看起来不太对，检查一下年月日再试～');
+      return;
+    }
+    if (!g) {
+      _failField('b_gender', 'birthResult', '排盘性别会决定大运顺逆，先选一个');
       return;
     }
     var _bLunar = val('b_cal') === 'lunar';
@@ -33831,7 +33927,7 @@ function baziPersonaCard(j) {
        * 此前判词锚旧档案，档案条说「测算时自动代入」但眼前的卡没换
        * （次日才生效）。 */
       var _meDirty = !_fieldsUntouched(
-        ['b_year','b_month','b_day','b_hour','b_gender']);
+        ['b_year','b_month','b_day','b_hour']);
       if (_meDirty) {
         await _meSaveFromBirth('me', {
           lunar: _bLunar, y: y, m: m, d: d,
