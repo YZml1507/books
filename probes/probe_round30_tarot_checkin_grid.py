@@ -121,7 +121,10 @@ def main() -> int:
                         failures.append(f"{label} 移动缩略牌尺寸异常：{v['thumb']}")
                     if abs(v["acts"]["x"] - v["text"]["x"]) > 1 or v["acts"]["t"] < v["text"]["b"] - 1:
                         failures.append(f"{label} 移动动作未与文本同列相邻：{v}")
-                    if v["tarot"]["h"] > 76:
+                    # 320px 窄机题名会按字体自然折成两行；不为了压高度
+                    # 隐藏关键词。390px 常见机应仍保持单行紧凑。
+                    limit = 76 if v["tarot"]["w"] > 300 else 96
+                    if v["tarot"]["h"] > limit:
                         failures.append(f"{label} 今日牌行过高：{v['tarot']['h']}")
                 heights = [o["h"] for o in v["opts"]]
                 if len(v["opts"]) != 4 or any(o["mt"] != 0 for o in v["opts"]):
