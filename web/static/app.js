@@ -1593,8 +1593,20 @@ async function api(path, options) {
 /* R218a-巡2（N-05）：全局 toast——错误/警告/成功共用。3.5s 自动消失，
  * 多次调用堆叠，z-index 最高（遮在 modal 之上）。additive，不动既有
  * 任何 DOM 结构。 */
+function _toastCleanText(s) {
+  /* R58：toast 已有本地语义图标，消息首尾的系统 emoji 只是装饰；
+   * 在无彩色 emoji 字体的设备上会退成方框。只剥首尾，正文里的
+   * 用户内容/有意义符号不动。 */
+  var _raw = String(s == null ? '' : s);
+  var _out = _raw
+    .replace(/^[\s\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F]+/u, '')
+    .replace(/[\s\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F]+$/u, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  return _out || _raw.trim();
+}
 function showToast(msg, kind) {
-  msg = _humanizeErr(msg);   /* R229z续17+：phFetch 等裸 fetch 的英文错误尾 */
+  msg = _toastCleanText(_humanizeErr(msg));   /* R229z续17+：phFetch 等裸 fetch 的英文错误尾 */
   /* R4944：聊天侧栏打开时，被动 info/成功类提示不再压上屏——异步
    * 「小满又补了一句」这类回声在结果页已可见；warn/error 是用户
    * 当前操作的反馈或失败状态，仍保留。 */
@@ -22559,6 +22571,8 @@ var _FD_DIR = {
 var _WX_WOKE = { '木':'土', '火':'金', '土':'水', '金':'木', '水':'火' };
 var _WX_KEWO = { '木':'金', '火':'水', '土':'木', '金':'火', '水':'土' };
 var _WX_SHWO = { '木':'水', '火':'木', '土':'火', '金':'土', '水':'金' };
+var _FD_WX_ICON = { '木': 'i-leaf', '火': 'i-flame', '土': 'i-mountain',
+  '金': 'i-gem', '水': 'i-drop' };
 var _FD_TOPIC = {
   all: { n: '综合旺方', tip: function (d) { return d.tip; } },
   cai: { n: '求财', k: '财位',
@@ -22647,12 +22661,13 @@ function _fdCard(j, tp) {
       '<button class="ghost fav-btn fd-tp" type="button" ' +
         'id="fdT_tao" data-tp="tao">桃花人缘</button>' +
     '</div>' +
-    '<div class="fd-dir">' + _p.d.glyph + ' <strong>' +
+    '<div class="fd-dir">' + _uiSvg(_FD_WX_ICON[_p.wx] || 'i-compass') +
+      ' <strong>' +
       esc(_p.d.dir) + '</strong></div>' +
-    '<div class="sm-tip">🧭 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">🏙️ ' + esc(_p.d.vibe) +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.d.vibe) +
       (_p.d.cities ? '——像' + esc(_p.d.cities) + '这类' : '') + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.tip) + '</div>' +
     '<div class="sm-note">方位按你盘里的十神推，图个顺劲儿——' +
       '真搬家还得看工作在哪儿</div>' +
     '<button class="ghost fav-btn" type="button" id="fdShare" ' +
@@ -22748,12 +22763,12 @@ function _gdCard(j) {
     '<img class="sm-hero" src="' + esc(_p.b.img) + '" alt="' +
       esc(_p.b.name) + '" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="gd-beast">' + _p.b.glyph + ' <strong>' +
+    '<div class="gd-beast"><strong>' +
       esc(_p.b.name) + '</strong></div>' +
-    '<div class="sm-tip">🛡️ ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">✨ ' + esc(_p.b.vibe) + '</div>' +
-    '<div class="sm-tip">💬 ' + esc(_p.b.guard) + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.b.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.b.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.b.guard) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.b.tip) + '</div>' +
     '<div class="sm-note">图腾按你盘里的喜用推，图个念想——' +
       '真养宠物还得看缘分跟房东</div>' +
     '<button class="ghost fav-btn" type="button" id="gdShare" ' +
@@ -22897,10 +22912,10 @@ function _crBracelet(j) {
   _push(_wxP, '喜用');
   _push(_wxT, '最浓');
   var _txt = beads.map(function (b) {
-    return b.glyph + b.name + '（' + b.role + '）';
+    return b.name + '（' + b.role + '）';
   }).join(' + ');
   var _short = beads.map(function (b) {
-    return b.glyph + b.name; }).join(' + ');
+    return b.name; }).join(' + ');
   return { beads: beads, text: _txt, short: _short };
 }
 function _crCard(j) {
@@ -22913,14 +22928,14 @@ function _crCard(j) {
     '<img class="sm-hero" src="' + esc(_CR_IMG[_p.wx] || '') + '" alt="' +
       esc(_p.g.name) + '" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="cr-gem">' + _p.g.glyph + ' <strong>' +
+    '<div class="cr-gem"><strong>' +
       esc(_p.g.name) + '</strong></div>' +
-    '<div class="sm-tip">🔮 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">✨ ' + esc(_p.g.vibe) + '</div>' +
-    '<div class="sm-tip">📿 ' + esc(_p.g.wear) + '</div>' +
-    (_br.beads.length ? '<div class="sm-tip">📿 三珠手串：' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.g.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.g.wear) + '</div>' +
+    (_br.beads.length ? '<div class="sm-tip">三珠手串：' +
       esc(_br.text) + '</div>' : '') +
-    '<div class="sm-tip">💡 ' + esc(_p.g.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.g.tip) + '</div>' +
     '<div class="sm-note">晶石按你盘里的喜用推，图个念想——' +
       '真想买先量好预算，别冲动消费</div>' +
     '<button class="ghost fav-btn" type="button" id="crShare" ' +
@@ -23009,9 +23024,9 @@ function _saCard(j) {
         return b2.frac - a.frac; })[0] : null;
   var _h = '<div class="sa-card sm-card">' +
     '<div class="sa-strip">' + _strip + '</div>' +
-    '<div class="sm-tip">🎨 ' + esc(_leg) + '</div>' +
+    '<div class="sm-tip">' + esc(_leg) + '</div>' +
     (_top
-      ? '<div class="sm-tip">✨ 你盘里最浓的是' + esc(_top.wx) +
+      ? '<div class="sm-tip">你盘里最浓的是' + esc(_top.wx) +
         /* R3480：「土气」=老土歧义，行名改「行」。 */
         '行——色谱里它占最大一片</div>'
       : '') +
@@ -23151,12 +23166,12 @@ function _icCard(j) {
     '<img class="sm-hero" src="' + esc(_p.f.img) + '" alt="' +
       esc(_p.f.name) + '" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="ic-fig">' + _p.f.glyph + ' <strong>' +
+    '<div class="ic-fig"><strong>' +
       esc(_p.f.name) + '</strong></div>' +
-    '<div class="sm-tip">🧭 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">✨ ' + esc(_p.f.vibe) + '</div>' +
-    '<div class="sm-tip">💬 ' + esc(_p.f.role) + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.f.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.f.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.f.role) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.f.tip) + '</div>' +
     '<div class="sm-note">角色按你日主推，图个像不像——' +
       '真人生剧本还得自己写</div>' +
     '<button class="ghost fav-btn" type="button" id="icShare" ' +
@@ -23380,10 +23395,10 @@ function _emCard(j) {
   var _h = '<div class="em-card sm-card">' +
     '<canvas class="em-cv" width="240" height="240" ' +
       'aria-label="灵魂纹样图"></canvas>' +
-    '<div class="sm-tip">🧿 ' + esc(_p.e.glyph) + ' ' +
-      esc(_p.e.name) + '——' + esc(_p.e.vibe) + '</div>' +
-    '<div class="sm-tip">🧭 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.e.tip) + '</div>' +
+    '<div class="sm-tip"><strong>' + esc(_p.e.name) + '</strong>——' +
+      esc(_p.e.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.e.tip) + '</div>' +
     '<div class="sm-note">纹样按你日主和五行分布生成，一人一纹——' +
       '图个念想，真纹身还得三思</div>' +
     '<button class="ghost fav-btn" type="button" id="emShare" ' +
@@ -23506,10 +23521,10 @@ function _ncCard(j) {
     '<img class="sm-hero" src="' + esc(_NC_IMG[_ncWx] || '') + '" alt="' +
       '命盘印记" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="nc-head">📇 <strong>灵魂名片</strong></div>';
+    '<div class="nc-head"><strong>灵魂名片</strong></div>';
   rows.forEach(function (r) {
-    _h += '<div class="sm-tip nc-row">' + r.ic + ' <strong>' + r.k +
-      '</strong> ' + esc((r.g ? r.g + ' ' : '') + r.v) + '</div>';
+    _h += '<div class="sm-tip nc-row"><strong>' + r.k +
+      '</strong> ' + esc(r.v) + '</div>';
   });
   _h += '<div class="sm-note">六件各按你盘里的五行推——' +
       '点开各卡看细账，名片图个念想</div>' +
@@ -25344,14 +25359,14 @@ function _xmShopLine() {
   try {
     if (window.__lastDaily && window.__lastDaily.mercury &&
         window.__lastDaily.mercury.on) {
-      return '💫 水逆这些天，小满把店里的每件小事都多看了一遍';
+      return '水逆这些天，小满把店里的每件小事都多看了一遍';
     }
   } catch (eM) {}
-  return (h >= 23 || h < 5) ? '🏮 小满还醒着，灯给你留着' :
-    h < 10 ? '🍵 小满刚开门，在擦柜台' :
-    h < 14 ? '📜 小满在理今天的签' :
-    h < 18 ? '🫖 小满在店里翻书煮茶' :
-    h < 22 ? '🕯️ 小满在灯下理签' : '🏮 小满还醒着，灯给你留着';
+  return (h >= 23 || h < 5) ? '小满还醒着，灯给你留着' :
+    h < 10 ? '小满刚开门，在擦柜台' :
+    h < 14 ? '小满在理今天的签' :
+    h < 18 ? '小满在店里翻书煮茶' :
+    h < 22 ? '小满在灯下理签' : '小满还醒着，灯给你留着';
 }
 
 function _moodShowAnswer(m, lv) {
@@ -28574,7 +28589,7 @@ function _chatChipsPersonalize() {
         var _cbox4 = box.querySelector('.chat-empty-chips');
         _chatToolInsert(box, _memEl);
       }
-      _memEl.innerHTML = '<span class="chat-memory-label">📌 小满记得你提过</span>' +
+      _memEl.innerHTML = '<span class="chat-memory-label">小满记得你提过</span>' +
         '<span class="chat-memory-list">' +
         _mems.map(function (x) {
           return '<button type="button" class="chat-empty-chip chat-memory-chip" ' +
@@ -28605,7 +28620,7 @@ function _chatChipsPersonalize() {
       }
       /* R3314（R3309-P2）：usage:d:* 按天去重计数，「次」虚——
        * 改成与数据口径一致的「天」。 */
-      _wvEl.innerHTML = '🌾 这周小满陪了你 ' + _wv + ' 天 ' +
+      _wvEl.innerHTML = '这周小满陪了你 ' + _wv + ' 天 ' +
         '<button type="button" id="shareWeekly" class="chat-empty-chip">生成本周小报</button>';
       var _sw = el('shareWeekly');
       if (_sw) _sw.addEventListener('click', function () {
@@ -28628,9 +28643,9 @@ function _chatChipsPersonalize() {
           var _cbox5 = box.querySelector('.chat-empty-chips');
           _chatToolInsert(box, _ckEl);
         }
-        var _ckTxt = _diff === 1 ? '🌾 昨天没见你，小满今天也在'
-                    : _diff === 2 ? '🌾 两天没见你，小满这盏灯还亮着'
-                    : '🌾 你不在的日子小满也在，今天想测什么？';
+        var _ckTxt = _diff === 1 ? '昨天没见你，小满今天也在'
+                    : _diff === 2 ? '两天没见你，小满这盏灯还亮着'
+                    : '你不在的日子小满也在，今天想测什么？';
         _ckEl.textContent = _ckTxt;
       } else if (_ckEl) { _ckEl.remove(); }
     } else if (_ckEl) { _ckEl.remove(); }
@@ -29055,7 +29070,7 @@ function _chatChipsPersonalize() {
         : (_dlv === '凶'
            ? '——今天签面偏缓，先喝杯热的再说'
            : '——想再看看就跟我说');
-      _memo.textContent = '📌 上次你聊起' + _best + '的事（' + _mm +
+      _memo.textContent = '上次你聊起' + _best + '的事（' + _mm +
         '）' + _mtail;
     } else if (_memo) { _memo.remove(); }
   } catch (eTP2) {}
@@ -29151,7 +29166,7 @@ function _chatChipsPersonalize() {
         _arch.className = 'chat-empty-arch';
         _chatToolInsert(box, _arch);
       }
-      _arch.textContent = '📋 你的' + _ARCH[_ak] + '上次看是 ' +
+      _arch.textContent = '你的' + _ARCH[_ak] + '上次看是 ' +
         _ad.slice(5).replace('-', '月') + '日（' + _adays +
         ' 天前）——换季了，想重新看看就点上面的卡';
     } else if (_arch) { _arch.remove(); }
@@ -29174,7 +29189,7 @@ function _chatChipsPersonalize() {
         var _cbox9 = box.querySelector('.chat-empty-chips');
         _chatToolInsert(box, _mline);
       }
-      _mline.textContent = '🧠 ' + _mTxt;
+      _mline.textContent = _mTxt;
     } else if (_mline) { _mline.remove(); }
   } catch (eMLR) {}
   try { _chatToolsSummary(); } catch (eTS) {}

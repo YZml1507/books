@@ -5614,6 +5614,35 @@ def _run_inner() -> list[str]:
         '(12, 31): "跨年封愿关窗"' in _svcsrc57, \
         "R57动作图标一致性：系统 emoji 按钮/周信相机/下周事件清理缺一"
     ok.append("frontend.round57_action_icon_consistency")
+    # R58：深层结构图标收尾。toast 已有本地语义图标，消息首尾不再
+    # 携带装饰性系统 emoji；分区标题/聊天记忆行/八字深层解释行不靠
+    # 平台 emoji 做结构符号。正文里的情绪表达与塔罗/月相等有意义符号保留。
+    assert 'function _toastCleanText(s)' in _appsrc2 and \
+        '_toastCleanText(_humanizeErr(msg))' in _appsrc2 and \
+        '消息首尾的系统 emoji 只是装饰' in _appsrc2 and \
+        '📌 小满记得你提过' not in _appsrc2 and \
+        "🌾 这周小满陪了你" not in _appsrc2 and \
+        "📌 上次你聊起" not in _appsrc2 and \
+        "📋 你的" not in _appsrc2 and \
+        "🧠 ' + _mTxt" not in _appsrc2 and \
+        '🏮 小满还醒着' not in _appsrc2 and \
+        '🕯️ 小满在灯下' not in _appsrc2 and \
+        '<div class="sm-tip">🧭 ' not in _appsrc2 and \
+        '<div class="sm-tip">💡 ' not in _appsrc2 and \
+        '<div class="nc-head">📇 ' not in _appsrc2 and \
+        'sm-tip nc-row"><strong>' in _appsrc2 and \
+        'var _FD_WX_ICON' in _appsrc2 and \
+        "_uiSvg(_FD_WX_ICON[_p.wx]" in _appsrc2 and \
+        '<div class="gd-beast"><strong>' in _appsrc2 and \
+        '<div class="cr-gem"><strong>' in _appsrc2 and \
+        '<div class="ic-fig"><strong>' in _appsrc2 and \
+        'return b.glyph + b.name' not in _appsrc2 and \
+        'esc((r.g ?' not in _appsrc2 and \
+        '✨ 今天想看点什么' not in _idxsrc and \
+        '✨ 相关功能（同一张盘）' not in _idxsrc and \
+        '⚙️ 账号' not in _idxsrc, \
+        "R58深层结构图标：toast/标题/聊天记忆/八字解释行清理缺一"
+    ok.append("frontend.round58_deep_icon_cleanup")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
