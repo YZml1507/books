@@ -5721,6 +5721,47 @@ def _run_inner() -> list[str]:
         '.mc-bar{display:none;' in _cssflat37, \
         "R37默契挑战：一题一屏/44px/回看/自写题紧凑样式缺一"
     ok.append("frontend.round37_mochi_stepper")
+    # R38：轻仪式页——签文懒加载先有骨架；咒语册空册不因深链时序写
+    # undefined；签筒/答案书走本地奶油图，结构动作走 SVG；低频历史
+    # 默认折叠但 DOM 完整；触控约 44px，非必要动效尊重减少动态。
+    assert 'id="i-book"' in _idxsrc and 'id="i-beads"' in _idxsrc and \
+        'id="i-knock"' in _idxsrc and \
+        '<use href="#i-scroll"/></svg> 每日一签' in _idxsrc and \
+        '<use href="#i-book"/></svg> 答案之书' in _idxsrc and \
+        '<use href="#i-knock"/></svg> 敲敲木鱼' in _idxsrc and \
+        '<use href="#i-beads"/></svg> 我的咒语册' in _idxsrc, \
+        "R38轻仪式页：标题/本地 SVG symbol 缺一"
+    assert 'function _uiSvg(icon, cls)' in _appsrc2 and \
+        'function _mbSlots() { return _MB_SLOTS || 6; }' in _appsrc2 and \
+        'function _qianLoadingHtml()' in _appsrc2 and \
+        'function _qianCorpusReady()' in _appsrc2 and \
+        'if (!_qianCorpusReady()) qnBoxEl.innerHTML = _qianLoadingHtml();' in _appsrc2 and \
+        'window.QIAN.length === 100' in _appsrc2 and \
+        'data-qian="retry"' in _appsrc2 and \
+        "act === 'back' || act === 'retry'" in _appsrc2 and \
+        '/static/cream/cream-icon-qian.jpg' in _appsrc2 and \
+        '/static/cream/cream-icon-ansb.jpg' in _appsrc2 and \
+        '<details class="qian-hist"><summary>' in _appsrc2 and \
+        '<details class="ansb-hist"><summary>' in _appsrc2 and \
+        '最近抽过的签' in _appsrc2 and '最近翻过的页' in _appsrc2 and \
+        '_uiSvg(\'i-download\') + \'<span>晒这支签</span></button>\'' in _appsrc2 and \
+        '_uiSvg(\'i-beads\') + \'<span>今日念一遍</span>\'' in _appsrc2, \
+        "R38轻仪式页：骨架/空册兜底/本地视觉/历史折叠逻辑缺一"
+    _cssflat38 = "".join(_csssrc2.split())
+    assert '.qian-loading' in _cssflat38 and '.qian-sk::after' in _cssflat38 and \
+        '.qian-hist>summary{min-height:44px;display:flex;' in _cssflat38 and \
+        '.ansb-hist>summary{min-height:44px;display:flex;' in _cssflat38 and \
+        '.qian-tpick{' in _cssflat38 and 'min-height:44px;margin:0;' in _cssflat38 and \
+        '.ansb-flip{margin:0;min-width:200px;min-height:44px;' in _cssflat38 and \
+        '.ansb-q{width:100%;max-width:300px;padding:10px12px;min-height:44px;' in _cssflat38 and \
+        '.mb-today{' in _cssflat38 and 'min-height:44px;margin:0;' in _cssflat38 and \
+        '.muyu-acts.ghost{min-height:44px;margin:0;' in _cssflat38 and \
+        '#view-qianh2.card-sub,#view-ansbh2.card-sub,' in _cssflat38 and \
+        '#view-muyuh2.card-sub,#view-mantrah2.card-sub{' in _cssflat38 and \
+        '.qian-tube.is-shaking.qian-tube-img,' in _cssflat38 and \
+        '.ansb-card{animation:none;}' in _cssflat38, \
+        "R38轻仪式页：触控/折叠/紧凑/减少动态样式缺一"
+    ok.append("frontend.round38_light_ritual")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

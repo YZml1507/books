@@ -1017,7 +1017,8 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
   box-shadow:none; border-radius:0; font-weight:400;
   letter-spacing:normal; line-height:1.6; min-height:22px; margin:0;
   width:auto; transition:none;
-  display:inline-flex; align-items:center;}
+  display:inline-flex; align-items:center; gap:4px;}
+.mantra-book-link .ui-icon{width:13px;height:13px;flex:none;}
 .mantra-book-link:hover{color:var(--accent-ink);
   text-decoration:underline;}
 /* R3350：咒语册格页（view-mantra）——软格卡+行尾小动作，
@@ -1037,7 +1038,7 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
 .mb-acts{display:flex; gap:6px; margin-top:auto; flex-wrap:wrap;}
 .mb-act{flex:1 0 auto; border:none; border-radius:99px; padding:4px 8px;
   font-size:11.5px; cursor:pointer; color:var(--primary-ink);
-  white-space:nowrap;
+  white-space:nowrap; margin:0; min-height:36px;
   background:rgba(214,137,90,.12);
   -webkit-tap-highlight-color:transparent;}
 .mb-act:hover{background:rgba(214,137,90,.22);}
@@ -1048,10 +1049,12 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
 .mb-ritual{display:flex; align-items:center; gap:8px; flex-wrap:wrap;
   margin:6px 0 2px;}
 .mb-today{border:none; border-radius:99px; padding:7px 16px;
-  font-size:13px; font-weight:600; cursor:pointer; min-height:36px;
+  font-size:13px; font-weight:600; cursor:pointer; min-height:44px; margin:0;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
   background:linear-gradient(135deg,#f4b8c9,#e89bb5);
   color:#fff; box-shadow:0 2px 8px rgba(232,155,181,.35);
   transition:transform .15s ease, box-shadow .2s ease;}
+.mb-today .ui-icon{width:15px;height:15px;flex:none;}
 .mb-today:hover{background:linear-gradient(135deg,#f0aec2,#e492ad);
   transform:none; box-shadow:0 3px 10px rgba(232,155,181,.38);}
 .mb-today:active{transform:scale(.96);}
@@ -5910,20 +5913,56 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
 
 /* ============ R3388 每日一签 ============ */
 .qian-box { display: flex; flex-direction: column; gap: 12px; }
-.qian-tube { text-align: center; padding: 22px 14px 18px;
+.qian-tube { text-align: center; padding: 18px 14px 16px;
   border: 1.5px dashed var(--line, #e0d4c0); border-radius: 16px;
-  background: var(--accent-soft, #fdf1e4); }
-.qian-tube-img { font-size: 52px; line-height: 1; margin-bottom: 8px;
-  transform-origin: 50% 90%; }
+  background: var(--accent-soft, #fdf1e4);
+  display: flex; flex-direction: column; align-items: center; }
+/* R38：签筒主视觉用本地奶油图，不再押系统 emoji 字体。 */
+.qian-tube-img { width: 88px; height: 88px; object-fit: cover;
+  border-radius: 26px; margin: 0 0 8px; transform-origin: 50% 90%;
+  box-shadow: 0 8px 24px rgba(160,110,60,.16); }
 .qian-tube.is-shaking .qian-tube-img {
   animation: qianShake .18s ease-in-out 6; }
 @keyframes qianShake {
   0%, 100% { transform: rotate(-7deg); }
   50% { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .qian-tube.is-shaking .qian-tube-img,
+  .qian-love.is-shaking { animation: none; }
+}
+/* R38：懒签文加载骨架——首访/深链先给状态和结构，不留整片空白。 */
+.qian-loading { text-align: center; padding: 24px 14px 20px;
+  border: 1.5px dashed var(--line); border-radius: 16px;
+  background: var(--accent-soft); display: flex; flex-direction: column;
+  align-items: center; gap: 9px; }
+.qian-loading-img { width: 72px; height: 72px; object-fit: cover;
+  border-radius: 22px; opacity: .88; }
+.qian-loading-t { font-size: 13px; font-weight: 700; color: var(--primary-ink); }
+.qian-sk { width: min(260px, 82%); height: 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 58%, transparent); overflow: hidden;
+  position: relative; }
+.qian-sk::after { content: ''; position: absolute; inset: 0;
+  transform: translateX(-100%); background: linear-gradient(90deg, transparent,
+  rgba(255,255,255,.55), transparent); animation: qianSk 1.2s ease-in-out infinite; }
+.qian-sk-wide { width: min(300px, 92%); }
+.qian-sk-short { width: min(180px, 62%); }
+@keyframes qianSk { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .qian-sk::after { animation: none; }
+}
+.qian-load-error { text-align: center; padding: 28px; display: flex;
+  flex-direction: column; align-items: center; gap: 10px; }
+.qian-load-error-img { width: 64px; height: 64px; object-fit: cover; border-radius: 18px; }
 .qian-tube-t { font-size: 15px; font-weight: 600;
   color: var(--primary-ink, #7a4f2b); }
-.qian-tube-s { font-size: 12px; color: var(--secondary); margin: 4px 0 14px; }
+.qian-tube-s { font-size: 12px; color: var(--secondary); margin: 4px 0 0; }
 .qian-draw { min-width: 168px; }
+/* R38：抽签/节日签是主仪式动作，清掉全局按钮 20px 继承间距并抬 44px。 */
+#view-qian .mc-go { margin: 0; min-height: 44px; display: inline-flex;
+  align-items: center; justify-content: center; gap: 6px; }
+#view-qian .mc-go .ui-icon, #view-qian .ghost .ui-icon,
+.qian-review-tag .ui-icon, .qian-love-t .ui-icon, .qian-hist>summary .ui-icon {
+  width: 16px; height: 16px; flex: none; }
 .qian-note { font-size: 11.5px; color: var(--muted); margin: 10px 0 0; }
 /* R3861：签页窗前预告行（捣蛋/桃花/福签倒计时）。 */
 .qian-tease { margin: 0 0 12px; text-align: center; }
@@ -5966,7 +6005,7 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   border-radius: 10px; padding: 9px 12px; }
 .qian-det { margin-top: 10px; }
 .qian-det summary { font-size: 12.5px; color: var(--secondary);
-  cursor: pointer; }
+  cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .qian-det-body { padding: 8px 2px 2px; font-size: 12.5px;
   color: var(--secondary); line-height: 1.8; }
 .qian-yi { color: var(--primary-ink, #7a4f2b); }
@@ -5977,26 +6016,43 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   margin-top: 14px; flex-wrap: wrap; }
 .qian-acts .qian-note { margin: 0; }
 .qian-hist { border: 1px solid var(--line, #e0d4c0); border-radius: 14px;
-  padding: 10px 12px; background: var(--card, #fffdfa); }
+  padding: 0; background: var(--card, #fffdfa); overflow: hidden; }
+.qian-hist>summary { min-height: 44px; display: flex; align-items: center;
+  gap: 6px; padding: 8px 12px; cursor: pointer; list-style: none;
+  color: var(--secondary); font-size: 12px; font-weight: 600; }
+.qian-hist>summary::-webkit-details-marker { display: none; }
+.qian-hcount { margin-left: auto; color: var(--muted); font-weight: 400; }
+.qian-hchev { transition: transform .15s ease; }
+.qian-hist[open] .qian-hchev { transform: rotate(90deg); }
+.qian-hist-list { padding: 2px 12px 8px; border-top: 1px dashed var(--line, #e0d4c0); }
 .qian-htitle { font-size: 12px; font-weight: 600;
   color: var(--secondary); margin-bottom: 6px; }
 .qian-hrow { display: flex; gap: 10px; width: 100%; border: none;
-  background: none; padding: 7px 4px; font-size: 12.5px;
+  background: none; padding: 7px 4px; font-size: 12.5px; margin: 0;
+  min-height: 44px; align-items: center;
   color: var(--text, #3e3428); cursor: pointer; text-align: left;
   border-top: 1px dashed var(--line, #e0d4c0); }
 .qian-hrow:first-of-type { border-top: none; }
 .qian-hrow:active { background: var(--accent-soft, #fdf1e4); }
 .qian-hname { margin-left: auto; color: var(--secondary); font-size: 12px; }
+.qian-hbadge { display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 999px; margin-right: 4px;
+  background: var(--accent-soft, #fdf1e4); color: var(--primary-ink);
+  font-size: 11px; flex: none; }
+.qian-review-tag, .qian-love-t { display: flex; align-items: center; gap: 5px; }
+.qian-love-t { justify-content: center; }
+.qian-say { display: flex; align-items: flex-start; gap: 6px; }
+.qian-say .ui-icon { width: 15px; height: 15px; flex: none; margin-top: 3px; }
 @media (max-width: 420px) {
   .qian-poem { font-size: 15.5px; }
 }
 .qian-topics { display: flex; flex-wrap: wrap; gap: 7px;
-  justify-content: center; margin: 0 0 14px; }
-/* R3401：问事签 chip 抬到 36px 触控线。 */
+  justify-content: center; margin: 14px 0; }
+/* R38：问事签 chip 抬到 44px 触控线，并清掉全局按钮 20px 继承间距。 */
 .qian-tpick { border: 1.5px solid var(--line, #e0d4c0);
   background: var(--card, #fffdfa); color: var(--secondary);
-  border-radius: 999px; padding: 5px 13px; font-size: 12.5px;
-  cursor: pointer; min-height: 36px; }
+  border-radius: 999px; padding: 8px 14px; font-size: 12.5px;
+  cursor: pointer; min-height: 44px; margin: 0; }
 .qian-tpick.is-on { border-color: var(--primary);
   background: var(--primary); color: #fff; font-weight: 600; }
 .qian-topic-tag { font-size: 11px; font-weight: 600;
@@ -6031,25 +6087,40 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   .kline-legend { font-size: 10.5px; gap: 3px 8px; }
 }
 
+/* R38：四个轻仪式叶页在手机上标题+副题必然换行；让副题整行落下，
+ * 避免“半句挂在标题后、半句掉下一行”的断口。 */
+@media (max-width: 420px) {
+  #view-qian h2 .card-sub, #view-ansb h2 .card-sub,
+  #view-muyu h2 .card-sub, #view-mantra h2 .card-sub {
+    display: block; padding-left: 0; margin-top: 2px;
+  }
+}
+
 /* ── R3394 答案之书 ── */
 .ansb-box { display: flex; flex-direction: column; gap: 12px; }
-.ansb-book { text-align: center; padding: 26px 14px 22px;
+.ansb-book { text-align: center; padding: 20px 14px 18px;
   background: linear-gradient(160deg, rgba(255,250,240,.92),
     rgba(250,238,220,.85));
-  border: 1px solid var(--line, #eadfd0); border-radius: 16px; }
-.ansb-book-emoji { font-size: 46px; }
-.ansb-book-t { font-size: 16.5px; font-weight: 600; margin: 10px 0 2px; }
+  border: 1px solid var(--line, #eadfd0); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; }
+/* R38：书本主视觉用本地奶油图；保留 ansb-book-emoji 类名让翻页动画选择器兼容。 */
+.ansb-book-emoji { width: 88px; height: 88px; object-fit: cover;
+  border-radius: 24px; margin: 0; box-shadow: 0 8px 24px rgba(160,110,60,.16); }
+.ansb-book-t { font-size: 16.5px; font-weight: 600; margin: 0; }
 .ansb-book-s { font-size: 12.5px; color: var(--muted);
-  margin-bottom: 14px; }
-.ansb-q { width: 100%; max-width: 300px; padding: 10px 12px;
+  margin: 0; }
+.ansb-q { width: 100%; max-width: 300px; padding: 10px 12px; min-height: 44px;
   border: 1px solid var(--line, #eadfd0); border-radius: 999px;
   font-size: 13.5px; text-align: center; background: #fffdf9;
   color: var(--text, #3e3428); }
 .ansb-q:focus-visible { outline: 2px solid var(--primary);
   outline-offset: 1px; }
-.ansb-flip { margin-top: 14px; min-width: 200px; min-height: 46px;
-  font-size: 15px; }
-.ansb-note { font-size: 11px; color: var(--muted); margin-top: 12px;
+.ansb-flip { margin: 0; min-width: 200px; min-height: 44px;
+  font-size: 15px; display: inline-flex; align-items: center;
+  justify-content: center; gap: 6px; }
+#view-ansb .mc-go .ui-icon, #view-ansb .ghost .ui-icon,
+.ansb-hist>summary .ui-icon { width: 16px; height: 16px; flex: none; }
+.ansb-note { font-size: 11px; color: var(--muted); margin: 0;
   opacity: .75; }
 .ansb-book.is-flipping .ansb-book-emoji {
   animation: ansbFlip 1.6s ease-in-out; }
@@ -6061,7 +6132,8 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   100% { transform: rotateY(0); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ansb-book.is-flipping .ansb-book-emoji { animation: none; }
+  .ansb-book.is-flipping .ansb-book-emoji,
+  .ansb-card { animation: none; }
 }
 .ansb-card { padding: 22px 16px 18px; text-align: center;
   background: linear-gradient(165deg, rgba(255,251,244,.95),
@@ -6094,12 +6166,22 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   opacity: .85; }
 .ansb-acts { display: flex; gap: 10px; justify-content: center;
   margin-top: 16px; flex-wrap: wrap; }
-.ansb-acts .ghost { min-height: 42px; }
-.ansb-hist { margin-top: 4px; }
+.ansb-acts .ghost { min-height: 44px; margin: 0; display: inline-flex;
+  align-items: center; justify-content: center; gap: 6px; }
+.ansb-hist { margin-top: 4px; border: 1px solid var(--line, #eadfd0);
+  border-radius: 14px; overflow: hidden; background: var(--card, #fffdfa); }
+.ansb-hist>summary { min-height: 44px; display: flex; align-items: center;
+  gap: 6px; padding: 8px 12px; cursor: pointer; list-style: none;
+  color: var(--muted); font-size: 12px; }
+.ansb-hist>summary::-webkit-details-marker { display: none; }
+.ansb-hcount { margin-left: auto; font-size: 11px; }
+.ansb-hchev { transition: transform .15s ease; }
+.ansb-hist[open] .ansb-hchev { transform: rotate(90deg); }
+.ansb-hist-list { padding: 2px 10px 6px; border-top: 1px dashed rgba(160,130,95,.18); }
 .ansb-htitle { font-size: 12px; color: var(--muted);
   margin-bottom: 6px; }
-.ansb-hrow { display: flex; align-items: baseline; gap: 8px;
-  font-size: 12.5px; padding: 5px 2px;
+.ansb-hrow { display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; padding: 5px 2px; min-height: 44px;
   border-bottom: 1px dashed rgba(160,130,95,.18); }
 .ansb-hrow:last-child { border-bottom: 0; }
 .ansb-hd { color: var(--muted); flex: 0 0 auto; font-size: 11px; }
@@ -6112,14 +6194,14 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
 }
 
 /* ── R3424 敲敲木鱼 ── */
-.muyu-box { display: flex; flex-direction: column; gap: 14px; }
-.muyu-stage { position: relative; text-align: center; padding: 18px 0 4px;
+.muyu-box { display: flex; flex-direction: column; gap: 10px; }
+.muyu-stage { position: relative; text-align: center; padding: 10px 0 2px;
   overflow: hidden; }
 .muyu-fish { appearance: none; background: none; border: 0; padding: 0;
-  cursor: pointer; border-radius: 50%;
+  cursor: pointer; border-radius: 50%; margin: 0;
   transition: transform .08s ease-out;
   -webkit-tap-highlight-color: transparent; }
-.muyu-fish img { width: min(200px, 58vw); height: auto; display: block;
+.muyu-fish img { width: min(184px, 56vw); height: auto; display: block;
   border-radius: 50%; user-select: none; -webkit-user-select: none;
   box-shadow: 0 10px 30px rgba(160,110,60,.28); }
 .muyu-fish:active { transform: scale(.94); }
@@ -6140,13 +6222,13 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   15% { opacity: 1; }
   100% { transform: translateY(-56px) scale(1.1); opacity: 0; }
 }
-.muyu-hint { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
-.muyu-stats { text-align: center; padding: 6px 0 2px; }
-.muyu-stat-big { font-size: 44px; font-weight: 700; line-height: 1.1;
+.muyu-hint { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.muyu-stats { text-align: center; padding: 0; }
+.muyu-stat-big { font-size: 40px; font-weight: 700; line-height: 1.1;
   color: var(--primary, #b0703c); font-variant-numeric: tabular-nums; }
 .muyu-stat-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 .muyu-stat-row { display: flex; gap: 14px; justify-content: center;
-  font-size: 12.5px; color: var(--muted); margin-top: 10px;
+  font-size: 12.5px; color: var(--muted); margin-top: 6px;
   flex-wrap: wrap; }
 .muyu-stat-row b { color: var(--text, #3e3428); font-weight: 600; }
 .muyu-global { text-align: center; font-size: 12px; color: var(--muted);
@@ -6155,13 +6237,16 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
   align-self: center; }
 .muyu-acts { display: flex; gap: 10px; justify-content: center;
   margin-top: 4px; flex-wrap: wrap; }
-.muyu-acts .ghost { min-height: 42px; }
+.muyu-acts .ghost { min-height: 44px; margin: 0; display: inline-flex;
+  align-items: center; justify-content: center; gap: 6px; }
+.muyu-acts .ghost .ui-icon { width: 16px; height: 16px; flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .muyu-fish.is-hit { animation: none; }
   .muyu-float { animation: none; opacity: 0; }
 }
 @media (max-width: 420px) {
-  .muyu-stat-big { font-size: 38px; }
+  .muyu-stat-big { font-size: 36px; }
+  .muyu-fish img { width: min(176px, 56vw); }
 }
 
 /* ── R3425 今日合拍指数卡（合婚页，已存 CP 日更分）── */

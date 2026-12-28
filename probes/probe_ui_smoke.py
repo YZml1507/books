@@ -1926,6 +1926,10 @@ def main() -> int:
                 _hr = page.evaluate(
                     "document.querySelectorAll('#qianBox .qian-hrow').length")
                 if _hr:
+                    # R38：历史默认折叠但行在 DOM；回看前先按用户路径展开。
+                    page.evaluate(
+                        "document.querySelector('#qianBox details.qian-hist')"
+                        "?.setAttribute('open','')")
                     page.click('#qianBox .qian-hrow >> nth=0')
                     page.wait_for_selector('#qianBox .qian-review-tag',
                                            timeout=5000)

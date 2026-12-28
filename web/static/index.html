@@ -393,6 +393,9 @@ try {
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m5 19 1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L9 18.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m14.5 6 3 3M6.5 15.5l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .4l2.4-2.4a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-6-.4L5.6 12a4 4 0 0 0 5.7 5.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4.5h8v5a4 4 0 0 1-8 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 6H4.8a3.2 3.2 0 0 0 3.4 4.5M16 6h3.2a3.2 3.2 0 0 1-3.4 4.5M12 13.5v3M8.5 19.5h7M10 16.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.2C10.4 4.9 8.1 4.5 5 4.8v13.6c3.1-.3 5.4.1 7 1.4 1.6-1.3 3.9-1.7 7-1.4V4.8c-3.1-.3-5.4.1-7 1.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.2v13.6M8 8.5h1.8M8 11.5h1.8M14.2 8.5H16M14.2 11.5H16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-beads" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="13.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14.5" cy="17.8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9.5" cy="17.8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="13.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 19.8h2l-1 2.2Z" fill="currentColor"/></symbol>
+  <symbol id="i-knock" viewBox="0 0 24 24"><path d="M6 12.2c0-4 2.7-6.7 6.6-6.7 3.6 0 6 2.2 6 5.5 0 3.1-2.2 5.3-6 5.3H6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M6 12.2v3.8c0 1.5 2.5 2.7 6 2.7 4.2 0 6.8-1.7 6.8-4.2M15.5 8.5l4.7-2.4M18.5 5.2l2 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14.2" cy="5.8" r="1" fill="currentColor"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
@@ -1602,7 +1605,7 @@ try {
        /深链 ?view=mantra 进，与 view-moodweek 同模式。 -->
   <div class="view" id="view-mantra">
     <div class="card">
-      <h2><span aria-hidden="true">📖</span> 我的咒语册 <span class="card-sub">收来的好句子 · 只给你一个人看</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-beads"/></svg> 我的咒语册 <span class="card-sub">收来的好句子 · 只给你一个人看</span></h2>
       <div id="mantraBookBody" class="mb-body"></div>
     </div>
   </div>
@@ -1620,13 +1623,13 @@ try {
        _renderQian 画；语料懒载 qian_data.js。 -->
   <div class="view" id="view-qian">
     <div class="card">
-      <h2><span aria-hidden="true">🎋</span> 每日一签 <span class="card-sub">观音灵签 · 百签真本</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 每日一签 <span class="card-sub">观音灵签 · 百签真本</span></h2>
       <div id="qianBox" class="qian-box"></div>
     </div>
   </div>
   <div class="view" id="view-ansb">
     <div class="card">
-      <h2><span aria-hidden="true">📖</span> 答案之书 <span class="card-sub">把犹豫放进这一页</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg> 答案之书 <span class="card-sub">把犹豫放进这一页</span></h2>
       <div id="ansbBox" class="ansb-box"></div>
     </div>
   </div>
@@ -1635,7 +1638,7 @@ try {
        _renderMuyu 画；敲击音效走 WebAudio（无音频资产）。 -->
   <div class="view" id="view-muyu">
     <div class="card">
-      <h2><span aria-hidden="true">🪵</span> 敲敲木鱼 <span class="card-sub">敲一下 · 烦心事轻一点</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-knock"/></svg> 敲敲木鱼 <span class="card-sub">敲一下 · 烦心事轻一点</span></h2>
       <div id="muyuBox" class="muyu-box"></div>
     </div>
   </div>

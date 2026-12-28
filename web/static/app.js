@@ -29236,6 +29236,11 @@ function _mantraFavSync(t, d) {
   b.title = got ? '这句已经在咒语册里啦' : '把这句收进咒语册';
   b.setAttribute('aria-label', got ? '今日咒语已收藏' : '收藏今日咒语');
 }
+/* R38：轻仪式页共用本地图标——这些位置在无彩色 emoji 字体的
+ * Linux/安卓环境里会退成方框；结构含义必须不押系统字体。 */
+function _uiSvg(icon, cls) {
+  return '<svg class="ui-icon ' + (cls || '') + '" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
 function _mantraBookMeta() {
   /* 册入口——日卡 meta 行小链，攒了才现身（空册不占地）。
    * R3376：连念天数并进小链（念环的每日钩）。 */
@@ -29243,10 +29248,10 @@ function _mantraBookMeta() {
   var _mst0 = n ? _manifestStreak() : 0;
   _dailyMetaItem('dailyMantraBook', n
     ? '<button type="button" class="mantra-book-link" id="mantraBookGo">' +
-      '📖 咒语册 · 已攒 ' + n + ' 句' +
+      _uiSvg('i-book') + '<span>咒语册 · 已攒 ' + n + ' 句' +
       (_mst0 ? ' · 连念 ' + _mst0 + ' 天' : '') +
       /* R3420-P2-2：同连签——150 天 GC 顶披露口径。 */
-      (_mst0 >= 150 ? '（按近 150 天）' : '') + '</button>'
+      (_mst0 >= 150 ? '（按近 150 天）' : '') + '</span></button>'
     : '');
   var g = el('mantraBookGo');
   if (g && !g.dataset.bound) {
@@ -29262,12 +29267,15 @@ function _mantraBookMeta() {
  * 待收空格」：空格补到至少 _MB_SLOTS 格，格面直接写明入口是今日咒语
  * 旁那颗 🤍；句数够了空格自动退场，格子往下长。 */
 var _MB_SLOTS = 6;
+/* R38：深链落地时 init 可能仍在 defer 脚本求值中途，var 虽提升但值
+ * 尚未赋上；读取必须走带兜底的函数，否则空册直接写 undefined。 */
+function _mbSlots() { return _MB_SLOTS || 6; }
 function _mbBlank(n) {
   var out = '';
   for (var i = 0; i < n; i++) {
     out += '<div class="mb-cell mb-blank">' +
       '<div class="mb-t mb-t-blank">待　收</div>' +
-      '<div class="mb-d">今日咒语旁那颗 🤍</div></div>';
+      '<div class="mb-d">今日咒语旁那颗小心心</div></div>';
   }
   return out;
 }
@@ -29281,7 +29289,7 @@ function _renderMantraBook() {
   /* R3376 显化打卡环：「今日念一遍」——点过记 manifest:<date>
    * 并把今日咒语顺手进剪贴板；连念天数进册头。 */
   var _mst = _manifestStreak(), _mdone = _manifestDone(todayIso());
-  var _blank = Math.max(0, _MB_SLOTS - a.length);
+  var _blank = Math.max(0, _mbSlots() - a.length);
   body.innerHTML = (a.length
       ? '<div class="mb-count">攒了 <strong>' + a.length +
         '</strong> 句 · 满 40 最旧的先出册</div>'
@@ -29289,8 +29297,9 @@ function _renderMantraBook() {
     '<div class="mb-ritual"><button type="button" class="mb-today' +
       (_mdone ? ' got' : '') + '" data-mb="today"' +
       (_mdone ? ' disabled' : '') + '>' +
-      (_mdone ? '✅ 今日已念' : '📿 今日念一遍') +
-      (_mst ? ' · 连念 ' + _mst + ' 天' : '') + '</button>' +
+      (_mdone ? _uiSvg('i-check') + '<span>今日已念</span>'
+               : _uiSvg('i-beads') + '<span>今日念一遍</span>') +
+      (_mst ? '<span class="mb-streak"> · 连念 ' + _mst + ' 天</span>' : '') + '</button>' +
       (_mdone ? ''
              : '<span class="mb-rit-tip">点一下，今天的咒语复制走，' +
                '顺手也收进册子</span>') +
@@ -29316,9 +29325,9 @@ function _renderMantraBook() {
     }).join('') + _mbBlank(_blank) + '</div>' +
     (_blank
       ? '<div class="mb-hint">还有 <strong>' + _blank +
-        '</strong> 个空格等着——在今日咒语旁边点那颗 🤍 就收进来' +
-        '（点上面的「📿 今日念一遍」也会顺手收今天这句）</div>'
-      : '<div class="mb-hint">前 ' + _MB_SLOTS + ' 格都收满了——' +
+        '</strong> 个空格等着——在今日咒语旁边点那颗小心心就收进来' +
+        '（点上面的「今日念一遍」也会顺手收今天这句）</div>'
+      : '<div class="mb-hint">前 ' + _mbSlots() + ' 格都收满了——' +
         '再收的句子排在后面，格子自己往下长</div>');
   /* 委托绑在容器上（innerHTML 重渲不掉绑定）——copy/del 同链路。 */
   if (!body.dataset.bound) {
@@ -30520,13 +30529,30 @@ function _renderMochi() {
  * 观音不忍心看你连着低（签小签同款机制，贴安抚基调）。
  * 历史：qian:hist JSON [{d,n}] 倒序 30 条，备份/wipe/GC 走 qian: 前缀。 */
 var _qianJsLoad = null;
+function _qianCorpusReady() {
+  return !!(window.QIAN && Array.isArray(window.QIAN) &&
+            window.QIAN.length === 100);
+}
 function _qianData(cb) {
-  if (window.QIAN) { cb(); return; }
+  if (_qianCorpusReady()) { cb(); return; }
+  if (window.QIAN && !_qianCorpusReady()) {
+    try { window.QIAN = undefined; } catch (eBadQ) {}
+  }
   if (!_qianJsLoad) {
     _qianJsLoad = new Promise(function (res, rej) {
       var s = document.createElement('script');
       s.src = '/static/qian_data.js' + _assetSuffix();
-      s.onload = function () { res(); };
+      s.onload = function () {
+        /* R38：HTTP/缓存层也可能“成功”给出空壳或半截脚本——onload
+         * 不等于语料可用。没拿到百签数组时按失败处理，否则签页会
+         * 永远停在骨架。 */
+        if (_qianCorpusReady()) {
+          res();
+          return;
+        }
+        _qianJsLoad = null;
+        rej(new Error('签文没加载上：网好了再点一次'));
+      };
       s.onerror = function () {
         _qianJsLoad = null;
         rej(new Error('签文没加载上：网好了再点一次'));
@@ -30540,11 +30566,11 @@ function _qianData(cb) {
     toast(e && e.message ? e.message : '签文没加载上');
     var _bx = document.getElementById('qianBox');
     if (_bx) _bx.innerHTML =
-      '<div class="ph-empty" style="text-align:center;padding:28px;">' +
-      '<div style="font-size:32px;">🎋</div>' +
+      '<div class="ph-empty qian-load-error">' +
+      '<img class="qian-load-error-img" src="/static/cream/cream-icon-qian.jpg" alt="" width="64" height="64">' +
       '<div>签文没加载上——检查下网再试</div>' +
-      '<button class="mc-go" type="button" onclick="_renderQian()" ' +
-      'style="margin-top:10px;">重试</button></div>';
+      '<button class="mc-go qian-retry" type="button" data-qian="retry">' +
+      _uiSvg('i-refresh') + '<span>重试</span></button></div>';
   });
 }
 function _qianIdxOf(dk) {
@@ -30814,16 +30840,16 @@ function _qianSlipHtml(n, opts) {
     : (o.hw ? '捣蛋' : _qianTopic(o.review ? o.review : todayIso())));
   var h = '<div class="qian-slip' + (o.review ? ' is-review' : '') + '">';
   if (o.review) {
-    h += '<div class="qian-review-tag">📅 ' + esc(o.review) + ' 抽的那支</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-calendar') + '<span>' + esc(o.review) + ' 抽的那支</span></div>';
   }
   if (o.love) {
-    h += '<div class="qian-review-tag">🌸 双十一·桃花签</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-heart') + '<span>双十一·桃花签</span></div>';
   }
   if (o.cny) {
-    h += '<div class="qian-review-tag">🧧 新春福签</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-gift') + '<span>新春福签</span></div>';
   }
   if (o.hw) {
-    h += '<div class="qian-review-tag">🎃 万圣·捣蛋签</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-sparkle') + '<span>万圣·捣蛋签</span></div>';
   }
   h += '<div class="qian-head"><span class="qian-no">第' + n + '签</span>' +
        (_tp ? '<span class="qian-topic-tag">问' + esc(_tp) + '</span>' : '') +
@@ -30835,20 +30861,20 @@ function _qianSlipHtml(n, opts) {
        '<div class="qian-poem">' +
        q.poem.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') +
        '</div>' +
-       '<div class="qian-say">💬 ' + esc(q.say) + '</div>' +
+       '<div class="qian-say">' + _uiSvg('i-chat') + '<span>' + esc(q.say) + '</span></div>' +
        /* R3411-P1-5（终审）：桃花签卖点「婚姻断语为吉」在卡面
         * 拿不出证据——判词本体在 xj。love 时把仙机·婚姻项抽出
         * 上屏，让「管感情」有据可晒。 */
        (o.love && q.xj && /婚姻\s+\S+/.test(q.xj)
-         ? '<div class="qian-say">🌸 仙机·婚姻：' +
-           esc((q.xj.match(/婚姻\s+(\S+)/) || [])[1] || '') + '</div>'
+         ? '<div class="qian-say">' + _uiSvg('i-heart') + '<span>仙机·婚姻：' +
+           esc((q.xj.match(/婚姻\s+(\S+)/) || [])[1] || '') + '</span></div>'
          : '') +
        /* R3622：捣蛋签卖点「宜动」同理把仙机·移徙项抽出上屏，
         * 「换个花样动起来」有据可晒。 */
        (o.hw && q.xj && /移徙\s+\S+/.test(q.xj)
-         ? '<div class="qian-say">🎃 仙机·移徙：' +
+         ? '<div class="qian-say">' + _uiSvg('i-sparkle') + '<span>仙机·移徙：' +
            esc((q.xj.match(/移徙\s+(\S+)/) || [])[1] || '') +
-           '——老话讲，就是宜换个花样动起来</div>'
+           '——老话讲，就是宜换个花样动起来</span></div>'
          : '') +
        /* R3641/R3643：捣蛋签×今日能量交叉——签说宜动，再按
         * 你今天的电量缀一句。仅今天的签挂——回看历史签
@@ -30860,10 +30886,10 @@ function _qianSlipHtml(n, opts) {
                   window.__lastDaily.personal.energy &&
                   window.__lastDaily.personal.energy.score;
          } catch (eE3) {}
-         return _es3 ? '<div class="qian-say">⚡ 你今天能量 ' +
+         return _es3 ? '<div class="qian-say">' + _uiSvg('i-bolt') + '<span>你今天能量 ' +
            esc(_es3) + ' 分——' +
            (_es3 >= 70 ? '签宜动、电也足，真宜动' :
-            '签让动但你电偏低，动一半就好') + '</div>' : '';
+            '签让动但你电偏低，动一半就好') + '</span></div>' : '';
        })() : '') +
        /* R3674：桃花签×TA 能量交叉——管感情的签捎一句
         * 心里那位的电量（已存另一半才挂；回看历史签不挂，
@@ -30875,11 +30901,11 @@ function _qianSlipHtml(n, opts) {
                   window.__lastDaily.personal.partner_energy &&
                   window.__lastDaily.personal.partner_energy.score;
          } catch (eP3) {}
-         return _pe3 ? '<div class="qian-say">💞 TA 今天电量 ' +
+         return _pe3 ? '<div class="qian-say">' + _uiSvg('i-heart') + '<span>TA 今天电量 ' +
            esc(_pe3) + ' 分——' +
            (_pe3 >= 70 ? '签说好，TA 电也足，可以约' :
             _pe3 < 55 ? '签说好但 TA 今天分低，好事改天也不迟' :
-            '签说好，顺顺的一天') + '</div>' : '';
+            '签说好，顺顺的一天') + '</span></div>' : '';
        })() : '') +
        '<details class="qian-det"><summary>解曰与典故</summary>' +
        '<div class="qian-det-body">' +
@@ -30899,7 +30925,7 @@ function _qianSlipHtml(n, opts) {
        (o.love ? ' data-love="1"' : '') +
        (o.cny ? ' data-cny="1"' : '') +
        (o.hw ? ' data-hw="1"' : '') + '>' +
-       '📸 晒这支签</button>' +
+       _uiSvg('i-download') + '<span>晒这支签</span></button>' +
        (o.cny
          ? '<div class="qian-note">' +
            (_qianCnyLastDay()
@@ -30954,12 +30980,16 @@ function _qianHistHtml() {
            (x.lv ? ' data-lv="1"' : '') +
            (x.cn ? ' data-cn="1"' : '') +
            (x.hw ? ' data-hw="1"' : '') + '><span>' + esc(md) + '</span>' +
-           '<span>' + (x.lv ? '🌸 ' : x.cn ? '🧧 ' : (x.hw ? '🎃 ' : '')) + '第' + x.n + '签 · ' +
+           '<span>' + (x.lv ? '<span class="qian-hbadge">桃</span>' : x.cn ? '<span class="qian-hbadge">福</span>' : (x.hw ? '<span class="qian-hbadge">动</span>' : '')) + '第' + x.n + '签 · ' +
            esc(q.luck) + '</span>' +
            '<span class="qian-hname">' + esc(q.name) + '</span></button>';
   }).join('');
-  return '<div class="qian-hist"><div class="qian-htitle">最近抽过的签</div>' +
-         rows + '</div>';
+  /* R38：历史是低频回看，不该把当日签面继续往下顶；details 关闭时
+   * 行仍在 DOM，打开后原回看链一字不改。 */
+  return '<details class="qian-hist"><summary>' + _uiSvg('i-scroll') +
+         '<span>最近抽过的签</span><span class="qian-hcount">' + h.length +
+         ' 条</span><span class="qian-hchev" aria-hidden="true">›</span></summary>' +
+         '<div class="qian-hist-list">' + rows + '</div></details>';
 }
 /* R3403：桃花签区——窗口内才现身，独立于今日签（另一支）。 */
 function _qianLoveHtml() {
@@ -30967,10 +30997,10 @@ function _qianLoveHtml() {
   var lv = _qianLoveIdxOf(todayIso());
   if (lv) return _qianSlipHtml(lv, { love: 1 });
   return '<div class="qian-love" id="qianLove">' +
-    '<div class="qian-love-t">🌸 双十一·桃花签</div>' +
+    '<div class="qian-love-t">' + _uiSvg('i-heart') + '<span>双十一·桃花签</span></div>' +
     '<div class="qian-love-s">只出「婚姻」断语为吉的签——今天这支管感情</div>' +
     '<button class="mc-go" type="button" data-qian="love">' +
-    '抽一支桃花签</button></div>';
+    _uiSvg('i-heart') + '<span>抽一支桃花签</span></button></div>';
 }
 /* R3622：捣蛋签区——万圣窗口内现身，独立于今日签。 */
 function _qianHwHtml() {
@@ -30987,7 +31017,7 @@ function _qianHwHtml() {
     var _lastN = _hhs[0].n;
     var _lastQ = window.QIAN ? QIAN[_lastN - 1] : null;
     return '<div class="qian-love" id="qianHw">' +
-      '<div class="qian-love-t">🎃 捣蛋签收官了</div>' +
+      '<div class="qian-love-t">' + _uiSvg('i-sparkle') + '<span>捣蛋签收官了</span></div>' +
       '<div class="qian-love-s">这几天你抽到 ' + _hhs.length +
       ' 支「宜动」签' +
       (_lastQ ? '——最新是「' + esc(_lastQ.name) + '」' : '') +
@@ -31000,10 +31030,10 @@ function _qianHwHtml() {
   var hw = _qianHwIdxOf(todayIso());
   if (hw) return _qianSlipHtml(hw, { hw: 1 });
   return '<div class="qian-love" id="qianHw">' +
-    '<div class="qian-love-t">🎃 万圣·捣蛋签</div>' +
+    '<div class="qian-love-t">' + _uiSvg('i-sparkle') + '<span>万圣·捣蛋签</span></div>' +
     '<div class="qian-love-s">只出「宜动」的签——给生活放个小疯，动一动运气好</div>' +
     '<button class="mc-go" type="button" data-qian="hw">' +
-    '捣蛋一下抽一支</button></div>';
+    _uiSvg('i-sparkle') + '<span>捣蛋一下抽一支</span></button></div>';
 }
 /* R3417：福签区——除夕到元宵窗口内现身，独立于今日签。 */
 function _qianCnyHtml() {
@@ -31011,13 +31041,13 @@ function _qianCnyHtml() {
   var cn = _qianCnyIdxOf(todayIso());
   if (cn) return _qianSlipHtml(cn, { cny: 1 });
   return '<div class="qian-love" id="qianCny">' +
-    '<div class="qian-love-t">🧧 新春福签</div>' +
+    '<div class="qian-love-t">' + _uiSvg('i-gift') + '<span>新春福签</span></div>' +
     (_qianCaishenDay()
       ? '<div class="qian-love-s">正月初五迎财神——今天这支讨个财彩</div>'
       : '<div class="qian-love-s">只出上签——讨个开年彩头，一支管一年</div>') +
     '<button class="mc-go" type="button" data-qian="cny">' +
-    (_qianCaishenDay() ? '迎财神抽一支' : '抽一支新春福签') +
-    '</button></div>';
+    _uiSvg('i-gift') + '<span>' + (_qianCaishenDay() ? '迎财神抽一支' : '抽一支新春福签') +
+    '</span></button></div>';
 }
 function _qianWinTease() {
   /* R3861：签页窗前预告——三窗各自独立判 1-5 天倒计时（与
@@ -31031,12 +31061,12 @@ function _qianWinTease() {
       / 86400000);
     if (_hd >= 1 && _hd <= 5 &&
         !(typeof _qianHwFest === 'function' && _qianHwFest()))
-      _qt.push('🎃 捣蛋签 ' + _cdWhen(_hd) + '开张——那几天来抽一支宜动签');
+      _qt.push('捣蛋签 ' + _cdWhen(_hd) + '开张——那几天来抽一支宜动签');
     var _td = Math.round((new Date(_n4.getFullYear(), 10, 6) - _d4)
       / 86400000);
     if (_td >= 1 && _td <= 5 &&
         !(typeof _qianLoveFest === 'function' && _qianLoveFest()))
-      _qt.push('🌸 桃花签 ' + _cdWhen(_td) + '开张——想心里那个人就来抽一支');
+      _qt.push('桃花签 ' + _cdWhen(_td) + '开张——想心里那个人就来抽一支');
     if (typeof _QIAN_CNY_WIN !== 'undefined' &&
         !(typeof _qianCnyFest === 'function' && _qianCnyFest())) {
       var _cO = null;
@@ -31049,7 +31079,7 @@ function _qianWinTease() {
       }
       var _cd2 = _cO ? Math.round((_cO - _d4) / 86400000) : 99;
       if (_cd2 >= 1 && _cd2 <= 5)
-        _qt.push('🧧 新春福签 ' + _cdWhen(_cd2) + '开张——过年讨彩头，抽支吉签');
+        _qt.push('新春福签 ' + _cdWhen(_cd2) + '开张——过年讨彩头，抽支吉签');
     }
   } catch (eQT) {}
   return _qt.length
@@ -31058,8 +31088,20 @@ function _qianWinTease() {
       '</span></div>'
     : '';
 }
+/* R38：qian_data.js 是 82KB 懒 chunk；深链/首访在 SW 尚未装完时
+ * 以前只剩标题和一整片空白。骨架不是装饰，是加载状态本身。 */
+function _qianLoadingHtml() {
+  return '<div class="qian-loading" role="status" aria-live="polite">' +
+    '<img class="qian-loading-img" src="/static/cream/cream-icon-qian.jpg" alt="" width="72" height="72">' +
+    '<div class="qian-loading-t">签筒正在理签…</div>' +
+    '<div class="qian-sk qian-sk-wide"></div>' +
+    '<div class="qian-sk"></div>' +
+    '<div class="qian-sk qian-sk-short"></div>' +
+  '</div>';
+}
 function _renderQian(review) {
   var qnBoxEl = document.getElementById('qianBox'); if (!qnBoxEl) return;
+  if (!_qianCorpusReady()) qnBoxEl.innerHTML = _qianLoadingHtml();
   _qianData(function () {
     var dk = todayIso(), idx = _qianIdxOf(dk);
     if (review && review.n) {
@@ -31090,12 +31132,12 @@ function _renderQian(review) {
     }).join('');
     qnBoxEl.innerHTML = _qianWinTease() +
       '<div class="qian-tube" id="qianTube">' +
-        '<div class="qian-tube-img" aria-hidden="true">🎋</div>' +
+        '<img class="qian-tube-img" src="/static/cream/cream-icon-qian.jpg" alt="" width="88" height="88" draggable="false">' +
         '<div class="qian-tube-t">心里默念一件想问的事</div>' +
         '<div class="qian-tube-s">观音灵签一百签 · 真签文真典故</div>' +
         '<div class="qian-topics">' + _chips + '</div>' +
         '<button class="mc-go qian-draw" type="button" data-qian="draw">' +
-        '摇一支今日签</button>' +
+        _uiSvg('i-scroll') + '<span>摇一支今日签</span></button>' +
         '<div class="qian-note">一天一支——今天的签抽了就不会变</div>' +
       '</div>' + _qianLoveHtml() + _qianHwHtml() + _qianCnyHtml() + _qianHistHtml();
   });
@@ -31144,7 +31186,7 @@ function _renderQian(review) {
         lv: b.dataset.lv === '1' ? 1 : 0,
         cn: b.dataset.cn === '1' ? 1 : 0,
         hw: b.dataset.hw === '1' ? 1 : 0 });
-    } else if (act === 'back') {
+    } else if (act === 'back' || act === 'retry') {
       _renderQian();
     } else if (act === 'share') {
       var n3 = parseInt(b.dataset.n || '0', 10);
@@ -35407,7 +35449,7 @@ function _ansbHist() {
 }
 function _ansbBookHtml() {
   return '<div class="ansb-book">' +
-    '<div class="ansb-book-emoji" aria-hidden="true">📖</div>' +
+    '<img class="ansb-book-img ansb-book-emoji" src="/static/cream/cream-icon-ansb.jpg" alt="" width="88" height="88" draggable="false">' +
     '<div class="ansb-book-t">心里默念一个问题——</div>' +
     '<div class="ansb-book-s">工作/感情/那件拿不定的事，都行</div>' +
     '<input class="ansb-q" id="ansbQ" type="text" maxlength="40" ' +
@@ -35419,13 +35461,17 @@ function _ansbBookHtml() {
       'placeholder="也可以写下来，翻完来跟我聊书上那句" ' +
       'aria-label="你心里默念的问题">' +
     '<button class="mc-go ansb-flip" type="button" data-ansb="flip">' +
-      '🙏 默念三秒，翻一页</button>' +
+      _uiSvg('i-book') + '<span>默念三秒，翻一页</span></button>' +
     '<div class="ansb-note">答案不负责对错，只负责帮你听见自己</div>' +
   '</div>' + _ansbHistHtml();
 }
 function _ansbHistHtml() {
   var h = _ansbHist(); if (!h.length) return '';
-  return '<div class="ansb-hist"><div class="ansb-htitle">最近翻过的页</div>' +
+  /* R38：翻过的页是低频回顾，默认收成带数目的折叠；行仍在 DOM，
+   * 展示/备份/清空链路不变。 */
+  return '<details class="ansb-hist"><summary>' + _uiSvg('i-book') +
+    '<span>最近翻过的页</span><span class="ansb-hcount">' + h.length +
+    ' 条</span><span class="ansb-hchev" aria-hidden="true">›</span></summary><div class="ansb-hist-list">' +
     h.map(function (x) {
       return '<div class="ansb-hrow">' +
         /* R3411-P2-9（终审）：翻书历史日期 10-04 裸格式——
@@ -35434,7 +35480,7 @@ function _ansbHistHtml() {
         esc(String(x.d || '').replace('-', '月') + '日') + '</span>' +
         (x.q ? '<span class="ansb-hq">「' + esc(x.q) + '」</span>' : '') +
         '<span class="ansb-ha">' + esc(x.a || '') + '</span></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></details>';
 }
 function _ansbCardHtml(i, q) {
   var r = _ANSB[i]; if (!r) return '';
@@ -35449,9 +35495,9 @@ function _ansbCardHtml(i, q) {
         '<span>' + esc(r[2]) + '</span></div>' +
     '</div>' +
     '<div class="ansb-acts">' +
-      '<button class="ghost" type="button" data-ansb="again">📖 换个问法再翻</button>' +
+      '<button class="ghost" type="button" data-ansb="again">' + _uiSvg('i-book') + '<span>换个问法再翻</span></button>' +
       '<button class="ghost" type="button" data-ansb="share" data-i="' + i + '">' +
-        '📸 晒这一页</button>' +
+        _uiSvg('i-download') + '<span>晒这一页</span></button>' +
     '</div></div>' + _ansbHistHtml();
 }
 /* R3400-P1：高成本决定不给「去吧」——离婚/辞职/借钱/手术这类
@@ -35532,7 +35578,7 @@ function _renderAnsb() {
               esc(feSafetyReply(q)) +
               '</p>' +
               '<button class="ghost" type="button" data-ansb="again">' +
-              '📖 换个问法再翻</button></div>'
+              _uiSvg('i-book') + '<span>换个问法再翻</span></button></div>'
             : _ansbCardHtml(i, q);
         }
         _ansbPending = 0;
@@ -35701,13 +35747,13 @@ function _renderMuyu() {
         '<img src="/static/cream/cream-icon-muyu.jpg" alt="" ' +
           'width="200" height="200" draggable="false">' +
       '</button>' +
-      '<div class="muyu-hint">点木鱼敲一下 · 烦心事轻一点</div>' +
+      '<div class="muyu-hint">连续点也可以，小满替你数着</div>' +
     '</div>' +
     '<div class="muyu-stats" id="muyuStats"></div>' +
     '<div class="muyu-global" id="muyuGlobal" hidden></div>' +
     '<div class="muyu-acts">' +
       '<button class="ghost" type="button" data-muyu="share">' +
-        '📸 晒一下攒的心安</button>' +
+        _uiSvg('i-download') + '<span>晒一下攒的心安</span></button>' +
     '</div>';
   _muyuStats(bx);
   _muyuGlobalFetch();
