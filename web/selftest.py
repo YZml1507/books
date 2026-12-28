@@ -5679,6 +5679,25 @@ def _run_inner() -> list[str]:
         '.daily-me-face{width:52px; height:52px;' in _csssrc2, \
         "R60首页首屏密度：网格/按钮错位/封套/档案头像压缩缺一"
     ok.append("frontend.round60_firstscreen_density")
+    # R61：复合页页内功能导航。oracle/xingzuo 的隐藏完整功能必须在首屏
+    # 有文字目录；点击 details 目标时先展开再滚动，不用 tabs 把内容藏起来。
+    assert 'class="page-toc" aria-label="本页玩法"' in _idxsrc and \
+        '这页有两种玩法' in _idxsrc and '灵魂原型小测</span>' in _idxsrc and \
+        'class="page-toc page-toc-in-card" aria-label="本页玩法"' in _idxsrc and \
+        '这页有三种玩法' in _idxsrc and '<span>今日运势</span>' in _idxsrc and \
+        '<span>本命盘</span>' in _idxsrc and '<span>速配</span>' in _idxsrc and \
+        'data-toc-target="birthDrawer" data-toc-open="birthDrawer"' in _idxsrc and \
+        'data-toc-target="xzMatchDrawer" data-toc-open="xzMatchDrawer"' in _idxsrc and \
+        '复合页页内目录' in _csssrc2 and '.page-toc-chip{' in _csssrc2 and \
+        'min-height:44px; margin:0;' in _csssrc2 and \
+        '.page-toc-label{flex:0 0 100%;}' in _csssrc2 and \
+        'R61：复合页页内目录' in _appsrc2 and \
+        "querySelectorAll('.page-toc-chip[data-toc-target]')" in _appsrc2 and \
+        "if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;" in _appsrc2 and \
+        "target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});" in _appsrc2 and \
+        "focusTarget = target.querySelector('summary');" in _appsrc2, \
+        "R61页内功能导航：目录/触达/展开直达/焦点移动缺一"
+    ok.append("frontend.round61_inpage_feature_nav")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

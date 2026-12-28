@@ -1269,6 +1269,17 @@ try {
   <!-- R3336：替你决定——掷筊。两片筊杯出圣筊（一凸一凹）/笑筊（两凸）/
        阴筊（两凹）三态，种子=问题+当天，同事同日同筊。 -->
   <div class="view" id="view-oracle">
+    <!-- R61：复合页页内目录。灵魂原型小测原本是掷筊结果之后的一整张
+         隐藏卡，首屏完全看不到；目录只负责明示与直达，不把内容收进 tabs。 -->
+    <nav class="page-toc" aria-label="本页玩法">
+      <span class="page-toc-label">这页有两种玩法</span>
+      <button type="button" class="page-toc-chip" data-toc-target="orText">
+        <svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg><span>掷筊问事</span>
+      </button>
+      <button type="button" class="page-toc-chip" data-toc-target="sqCard">
+        <svg class="ui-icon" aria-hidden="true"><use href="#i-compass"/></svg><span>灵魂原型小测</span>
+      </button>
+    </nav>
     <div class="card">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg> 替你决定 <span class="card-sub">掷筊 · 一件事一天只问一次</span></h2>
       <div class="or-panel">
@@ -1294,7 +1305,7 @@ try {
     </div>
     <!-- R3492：灵魂原型小测——8 题轻问答出原型，不用生辰，
          受邀者点开即玩（裂变漏斗顶端的低门槛件）。 -->
-    <div class="card" id="sqCard">
+    <div class="card" id="sqCard" tabindex="-1">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-compass"/></svg> 灵魂原型小测 <span class="card-sub">8 题 · 不用生辰 · 喊 TA 也能玩</span></h2>
       <div id="sqPanel"></div>
       <div id="sqResult" style="margin-top:14px;"></div>
@@ -1508,6 +1519,20 @@ try {
   <div class="view" id="view-xingzuo">
     <div class="card">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-star"/></svg> 星座 <span class="card-sub">十二宫 · 今日运势</span></h2>
+      <!-- R61：日运结果常常占满第一屏，本命盘/速配抽屉被推到屏外。
+           目录先把三个同级玩法说清楚；点击时再展开对应抽屉。 -->
+      <nav class="page-toc page-toc-in-card" aria-label="本页玩法">
+        <span class="page-toc-label">这页有三种玩法</span>
+        <button type="button" class="page-toc-chip" data-toc-target="xzResult">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-star"/></svg><span>今日运势</span>
+        </button>
+        <button type="button" class="page-toc-chip" data-toc-target="birthDrawer" data-toc-open="birthDrawer">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>本命盘</span>
+        </button>
+        <button type="button" class="page-toc-chip" data-toc-target="xzMatchDrawer" data-toc-open="xzMatchDrawer">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>速配</span>
+        </button>
+      </nav>
       <!-- R220b（P1-1）：原生 type="date" 在 390px 移动端要唤起系统日历、
            点选层级深。改成「前一天／后一天 + 年月日三 select」；R36 起
            三 select 收进日期按钮，翻一天/今天/明天仍不必打开任何弹层。 -->

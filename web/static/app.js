@@ -18113,6 +18113,37 @@ function initViews() {
       try { showView(sc); } catch (e) {}
     });
   });
+  /* R61：复合页页内目录。in-page link 的职责是“说清楚目的地并直达”；
+   * 若目的地是 details，先展开再滚动，避免用户点了却只见折叠标题。 */
+  document.querySelectorAll('.page-toc-chip[data-toc-target]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var openId = btn.getAttribute('data-toc-open') || '';
+      if (openId) {
+        var drawer = el(openId);
+        if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;
+      }
+      var target = el(btn.getAttribute('data-toc-target') || '');
+      if (!target) return;
+      target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});
+      var wait = (window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 30 : 360;
+      window.setTimeout(function () {
+        var focusTarget = null;
+        if (target.tagName === 'DETAILS') {
+          focusTarget = target.querySelector('summary');
+        } else if (target.matches('input,textarea,select,button,[tabindex]')) {
+          focusTarget = target;
+        } else {
+          if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+          focusTarget = target;
+        }
+        if (focusTarget && focusTarget.focus) {
+          try { focusTarget.focus({preventScroll: true}); }
+          catch (e) { focusTarget.focus(); }
+        }
+      }, wait);
+    });
+  });
   /* 心情周记卡生成钮——view-moodweek 内静态按钮，guardedCall 忙态
    * 覆盖海报懒加载全程。 */
   on('moodWeekShare', function () { return _shareMoodWeek(); });
