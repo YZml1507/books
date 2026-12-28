@@ -17648,6 +17648,9 @@ async function doRenge() {
 var DRAFT_FIELD_IDS = {
   chatInput: 1, hlAskInput: 1, tr_question: 1, hh_question: 1,
   dm_text: 1, orText: 1, ly_question: 1, qm_avoid: 1,
+  /* R48：未来信也是未发送心事——误点遮罩/返回/刷新后仍回本机，
+   * 不进云备份；成功寄出才清。 */
+  flText: 1,
   /* R9（第九轮表单）：八字问句也是未发送心事——与塔罗/合婚同口径
    * 只留本机，不进云备份。 */
   question: 1
@@ -23746,7 +23749,7 @@ function _flWriteOpen() {
   bd.innerHTML = '<div class="poster-modal fl-modal" role="dialog" ' +
     'aria-modal="true" aria-label="写给未来的自己">' +
     '<div class="poster-modal-head"><span class="poster-modal-title">' +
-    '✉️ 写给未来的自己</span>' +
+    _uiSvg('i-mail') + '<span>写给未来的自己</span></span>' +
     '<button type="button" class="poster-modal-close" id="flClose" ' +
     'aria-label="关闭">×</button></div>' +
     /* R22：正文必须有独立滚动/内边距层；此前直接贴弹层边缘。 */
@@ -23772,6 +23775,8 @@ function _flWriteOpen() {
     '<button type="button" class="btn primary fl-send" id="flSend">' +
     '封好，寄出去</button>' +
     '<p class="fl-note">信只给你一个人看，小满也偷看不了；' +
+    /* R48：误关不再毁稿——本机草稿口径要在寄前说清。 */
+    '写一半关掉，会先留在这台设备。' +
     /* R3431-P3-5（审）：寄出后不可改期——寄前明示。 */
     '寄出去日子就定啦——挑个想收到的那天再封。</p></div></div>';
   document.body.appendChild(bd);
@@ -23943,14 +23948,28 @@ function _flWriteOpen() {
       : ((_sel && _sel.options && _sel.options[_sel.selectedIndex])
         ? _sel.options[_sel.selectedIndex].textContent.split('（')[0]
         : lt.deliver);
+    /* R48：寄出成功不是离开手账——重绘计数时把写信入口所在抽屉留在
+     * 打开态，否则 close 的焦点归还会落到不可见按钮上。 */
+    var _journalWasOpen = !!(document.querySelector('.ck-journal') &&
+      document.querySelector('.ck-journal').open);
     close();
+    _draftClear('flText');
     showToast('信寄出啦，' + _lbl + ' 那天会送回来', 'ok');
     renderCheckin(todayIso());
+    if (_journalWasOpen) {
+      var _cj = document.querySelector('.ck-journal');
+      if (_cj) _cj.open = true;
+    }
   });
   var t = el('flText');
   if (t) t.focus();
 }
 
+function _flCnDate(iso) {
+  var p = String(iso || '').split('-');
+  if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return String(iso || '');
+  return (+p[0]) + '年' + (+p[1]) + '月' + (+p[2]) + '日';
+}
 function _isoShift(dateKey, n) {
   var d = new Date(dateKey + 'T00:00:00');
   d.setDate(d.getDate() + n);
@@ -26509,7 +26528,9 @@ function renderCheckin(dateKey) {
    * styles.css .ck-fl）。骨架仍以 </span></div> 收尾，下面两处 replace
    * 往里灌 pend 徽标/救援链的写法不用动。 */
   var _flEntryHtml = '<div class="ck-fl">' +
-    '<button type="button" class="ck-fl-sum" id="flWrite">✉️ 写给未来的自己</button>' +
+    '<button type="button" class="ck-fl-sum" id="flWrite">' +
+    _uiSvg('i-mail') + '<span class="ck-fl-label">写给未来的自己</span>' +
+    '<span class="ck-fl-cta">写一封</span></button>' +
     '<span class="fl-pend" id="flPend"></span></div>';
   try {
     /* R3431-P1-2（审）：坏 JSON 直接跳外层 catch——链上空无
@@ -26563,7 +26584,8 @@ function renderCheckin(dateKey) {
         ? '写于 ' + Math.floor(_days / 30) + ' 个月前'
         : _days >= 1 ? '写于 ' + _days + ' 天前' : '今天写下';
       _flDueHtml += '<div class="weekly-letter fl-letter" data-flid="' +
-        esc(lt.id) + '"><div class="wl-head">✉️ 过去的你写来的信' +
+        esc(lt.id) + '"><div class="wl-head">' + _uiSvg('i-mail') +
+        '<span>过去的你写来的信</span>' +
         '<button type="button" class="wl-x fl-open" data-flid="' +
         esc(lt.id) + '" aria-label="收下了">×</button></div>' +
         '<div class="wl-body">' + esc(lt.text) +
@@ -26579,15 +26601,15 @@ function renderCheckin(dateKey) {
       var _flRaw0 = localStorage.getItem('futureLetters:corrupt');
       if (_flRaw0) {
         _flPendBits.push('<button type="button" class="fl-recover" id="flRecover">' +
-          '💌 有封没存上的信，点这找回</button>');
+          _uiSvg('i-mail') + '<span>有封没存上的信，点这找回</span></button>');
       }
     } catch (eFR) {}
     /* R3329：pend 徽标填进 try 外的保底入口骨架。 */
     if (_flPend.length) {
       _flPendBits.push('<span class="fl-pend-count">' +
-        _flPend.length + ' 封在路上的信 · 最近 ' +
-        esc(_flPend.map(function (l) { return l.deliver; })
-          .sort()[0] || '') + ' 到</span>');
+        _flPend.length + ' 封在途中 · ' +
+        esc(_flCnDate(_flPend.map(function (l) { return l.deliver; })
+          .sort()[0] || '')) + '到</span>');
     }
     if (_flPendBits.length) {
       _flEntryHtml = _flEntryHtml.replace('</span></div>',
@@ -26597,8 +26619,8 @@ function renderCheckin(dateKey) {
     /* R3327-P1-7b：已收的信不再即焚——收下后收进「已收的信」折叠，
      * 可重读。 */
     if (_flDone.length) {
-      _flDoneHtml += '<details class="fl-done"><summary>📬 已收的信（' +
-        _flDone.length + '）</summary>';
+      _flDoneHtml += '<details class="fl-done"><summary>' + _uiSvg('i-mail') +
+        '<span>已收的信（' + _flDone.length + '）</span></summary>';
       _flDone.slice().reverse().forEach(function (lt) {
         /* R3431-P3-5（审）：已收的信给 × 删除——此前收下的信只能
          * 等 50 封顶挤掉，无撤回口。 */
@@ -27078,7 +27100,8 @@ function renderCheckin(dateKey) {
       var _sm = box.querySelector('.fl-done summary');
       if (_sm) {
         var _left = box.querySelectorAll('.fl-done-item').length;
-        _sm.textContent = '📬 已收的信（' + _left + '）';
+        _sm.innerHTML = _uiSvg('i-mail') + '<span>已收的信（' +
+          _left + '）</span>';
       }
       showToast('这封信请出信箱啦', 'info');
     });

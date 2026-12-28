@@ -5575,13 +5575,14 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
  * 他」）：上面那次只把空盒收成 quiet 行，行本身仍是 12.5px 主色文字钮、
  * 无 chevron、无行高，跟签册/许愿瓶/烦恼粉碎机三个 .ck-album 行不同族
  * ——读起来像粘在打卡区末尾的一行小字，不像第四个收集入口。改成同族
- * quiet 行：同字号（12px）同色（--secondary）同 chevron（▸）同触控高
+ * quiet 行：同字号（12px）同色（--secondary）同触控高
  * （min-height 40px）；差别只在它是 button（点开写信弹层）不是 details。
  * 类名刻意不叫 ck-album——app.js 的 querySelector('.ck-album') 取文档序
  * 第一个当签册委托宿主，别让 div 混进去抢。 */
 .ck-fl{display:flex; align-items:center; gap:4px 10px; flex-wrap:wrap;
   margin-top:10px;}
-.ck-fl-sum{border:none; background:none; padding:0; margin:0;
+/* R48：左缘与上下 summary 图标对齐；右 padding 只给 CTA 呼吸。 */
+.ck-fl-sum{border:none; background:none; padding:0 6px 0 0; margin:0;
   font-family:inherit; font-size:12px; color:var(--secondary);
   cursor:pointer; min-height:var(--tap); display:flex; align-items:center;
   gap:6px; -webkit-tap-highlight-color:transparent;
@@ -5592,26 +5593,33 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
    * border-radius:999px、transition），跟签册/许愿瓶/烦恼粉碎机三个
    * details 行不同族，用户一眼看出「多了一圈框」。同族按钮一并收干净：
    * 投影/圆角/字重/字距/过渡全部退回普通文本行口径。 */
-  box-shadow:none; border-radius:0; font-weight:400;
+  box-shadow:none; border-radius:10px; font-weight:400;
   letter-spacing:normal; transition:none;}
 .ck-fl-sum::before{content:'▸ ';}
-/* R22：quiet 行 hover 只变色——全局 button:hover 的上跳/放大/粉影
+/* R22/R48：quiet 行 hover 只给同组柔光底色——全局 button:hover 的上跳/放大/粉影
  * 在这里是误伤，也是用户点名的“鼠标放上去不一样”。 */
-.ck-fl-sum:hover{color:var(--accent-ink); transform:none; box-shadow:none;}
+.ck-fl-sum:hover{background:var(--accent-soft); color:var(--accent-ink);
+  transform:none; box-shadow:none;}
 .ck-fl-sum:active{transform:none; box-shadow:none;}
+.ck-fl-sum .ui-icon{width:15px;height:15px;flex:none;color:var(--secondary);}
+.ck-fl-label{min-width:0;flex:none;}
+.ck-fl-cta{margin-left:auto;flex:none;font-size:11.5px;font-weight:600;
+  color:var(--primary-ink);border:1px dashed var(--border);border-radius:999px;
+  padding:3px 8px;line-height:1.5;background:transparent;}
+.ck-fl-sum:hover .ck-fl-cta{border-color:var(--primary-ink);}
 .ck-fl .fl-pend{margin-left:auto; font-size:11px; color:var(--muted);
   display:inline-flex; align-items:center; gap:4px 8px; flex-wrap:wrap;}
 .fl-pend-count{display:inline-flex; align-items:center; min-height:32px;}
 .fl-pend-sep{color:var(--border); flex:none;}
 @media (max-width:560px){
-  .ck-fl .fl-pend{margin-left:0; flex-basis:100%; padding-left:16px;}
+  .ck-fl .fl-pend{margin-left:0; flex-basis:100%; padding-left:22px;}
 }
 /* .fl-recover（坏 JSON 救援链）住在 .fl-pend 里，跟着它右对齐 */
 /* R81（用户直报 2026-11-19 第 3 条）：与 .ck-fl-sum 同一条行上的按钮，
  * 同一份全局 button{} 漏项（box-shadow/border-radius/font-weight/
  * letter-spacing/transition）——同族收干净，免得行尾再冒一圈玫粉光环。 */
 .fl-recover{border:none; background:none; padding:0; margin:0;
-  min-height:36px; display:inline-flex; align-items:center;
+  min-height:36px; display:inline-flex; align-items:center; gap:4px;
   font-size:11px; color:var(--muted); cursor:pointer; text-align:left;
   box-shadow:none; border-radius:0; font-weight:400;
   letter-spacing:normal; transition:none;}
@@ -5622,6 +5630,13 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
  * 只负责圆角裁切，不让 textarea/按钮贴边。 */
 .fl-modal-body{flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
   padding:14px 16px 16px; background:var(--card);}
+.fl-modal .poster-modal-title{display:flex;align-items:center;gap:7px;min-width:0;}
+.fl-modal .poster-modal-title .ui-icon{width:17px;height:17px;flex:none;
+  color:var(--primary-ink);}
+.wl-head .ui-icon{width:15px;height:15px;flex:none;color:var(--primary-ink);}
+.fl-letter .wl-head{justify-content:flex-start;gap:6px;}
+.fl-letter .wl-head .fl-open{margin-left:auto;}
+.fl-done>summary .ui-icon,.fl-recover .ui-icon{width:14px;height:14px;flex:none;}
 .fl-modal textarea{width:100%; border:1px solid var(--line); display:block;
   /* R3432-P2-7（审）：textarea 不在全局 16px 名单——13.5px 聚焦
    * 必触发 iOS 整页缩放，写信主战场不可留。 */
@@ -5649,7 +5664,7 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
  * .ck-album>summary 的 --secondary，不再单独覆写。 */
 .fl-done{margin:6px 0 0; font-size:12px; color:var(--muted);}
 .fl-done summary{cursor:pointer; font-size:12px; min-height:var(--tap);
-  display:flex; align-items:center;}
+  display:flex; align-items:center; gap:5px;}
 .fl-done-item{padding:8px 0; border-top:1px dashed var(--line);
   margin-top:6px;}
 .fl-done-meta{font-size:11px; color:var(--muted); margin-bottom:2px;
@@ -7298,10 +7313,10 @@ html[data-theme="dark"] .result-detail-zone{background:#2E282C;border-color:#453
 
 .fl-done>summary{list-style:none;}
 .fl-done>summary::-webkit-details-marker{display:none;}
-.ck-fl{position:relative;padding-right:24px;}
-.ck-fl::after{content:"";position:absolute;right:6px;top:50%;width:7px;height:7px;
-  border:solid currentColor;border-width:0 1.5px 1.5px 0;color:var(--muted);
-  transform:translateY(-50%) rotate(-45deg);}
+/* R48：右侧 › 原先画在 .ck-fl 的 padding 里，看得见却不在按钮命中盒内；
+ * 未来信是“写信动作”不是可展开 summary。视觉 CTA 收进真实按钮，
+ * 父级不再伪造 dead chevron。 */
+.ck-fl{position:relative;}
 .ck-fl-sum{flex:1 1 auto;min-width:0;text-align:left;}
 .ck-fl-sum::before{content:none;}
 /* 季节功课归入「我的手账件」；长句功课保持不换行容器外溢，按钮不被挤飞。 */

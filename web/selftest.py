@@ -5381,7 +5381,7 @@ def _run_inner() -> list[str]:
     ok.append("frontend.mantra_book_slots")
     # R80（用户实测本轮「写给未来的自己那个排版感觉还是有问题，你好像
     # 压根没改过他」）：入口从 12.5px 主色文字钮改成与签册/许愿瓶/烦恼
-    # 粉碎机同族的 quiet 行（.ck-fl + .ck-fl-sum + ▸ chevron）。旧
+    # 粉碎机同族的 quiet 行（.ck-fl + .ck-fl-sum）。旧
     # .fl-entry/.fl-write 两套死类若还在，说明改了一半。
     assert 'class="ck-fl"' in _appsrc2 and "ck-fl-sum" in _appsrc2 and \
         "ck-fl-sum" in _csssrc2 and "ck-fl" in _csssrc2 and \
@@ -5399,6 +5399,18 @@ def _run_inner() -> list[str]:
         "_openDetails" in _appsrc2, \
         "未来信排版/动效：hover收口/弹层正文/已收信分层/焦点归还缺一"
     ok.append("frontend.round22_future_letter")
+    # R48（用户点名未来信排版/悬停后续审）：入口的视觉 CTA 必须在真实按钮里，
+    # 父级不再画 dead chevron；未寄出的信进 draft:flText 本机草稿，成功寄出才清；
+    # 入口/弹层/到日/已收/救援结构图标统一本地 i-mail。
+    assert "flText: 1," in _appsrc2 and "_draftClear('flText')" in _appsrc2 and \
+        "ck-fl-cta" in _appsrc2 and ".ck-fl-cta{" in _csssrc2 and \
+        ".ck-fl::after" not in _csssrc2 and \
+        'id="i-mail"' in _idxsrc and "_uiSvg('i-mail')" in _appsrc2 and \
+        "写一半关掉，会先留在这台设备" in _appsrc2 and \
+        "封在途中 · " in _appsrc2 and "_flCnDate" in _appsrc2 and \
+        "_journalWasOpen" in _appsrc2, \
+        "R48未来信：CTA命中/草稿 continuity/本地信封图标/中文日期缺一"
+    ok.append("frontend.round48_future_letter")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
