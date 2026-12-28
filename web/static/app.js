@@ -13120,17 +13120,25 @@ async function doHehun() {
       var ref = (_inv ? _sB : _sA).concat(_inv ? _sA : _sB,
         [_inv ? _bnE : _anE, _inv ? _anE : _bnE],
         _inv ? _tB.concat(_tA) : _tA.concat(_tB)).join('|');
+      var _favTitle = (_inv ? (_bn || '我') : (_an || '我')) + ' × ' +
+                      (_inv ? (_an || 'TA') : (_bn || 'TA'));
       try {
         await postJSON('/api/favorites', {
           type: 'hehun', ref_id: ref.slice(0, 64),
-          title: (_inv ? (_bn || '我') : (_an || '我')) + ' × ' +
-                 (_inv ? (_an || 'TA') : (_bn || 'TA'))
-        });
+          title: _favTitle
+        }, { silent: true });
         _favListInvalidate();
         showToast('已存下这对～下次点上面的标签就能直接填', 'info');
         _hhFavsRender();
       } catch (e) {
-        showToast('没存上：' + _humanizeErr(e.message), 'error');
+        if (_favDemoWriteBlocked(e) &&
+            _favLocalAdd('hehun', ref.slice(0, 64), _favTitle)) {
+          _favListInvalidate();
+          showToast('这对先存在这台设备上啦～下次点上面的标签就能直接填', 'info');
+          _hhFavsRender();
+        } else {
+          showToast('没存上：' + _humanizeErr(e.message), 'error');
+        }
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -19169,6 +19177,44 @@ function _favMirrorDrop(id) {
 function _favMirrorClear() {
   try { localStorage.removeItem(_FAV_MIRROR_KEY); } catch (e) {}
 }
+/* R41：公网演示站写闸禁止把昵称/生日碎片写进共享库，但「心水名单/
+ * 测过的 CP」本是个人私域动作。识别这个确定写闸后落本机镜像；
+ * 普通校验、401/403 与网络错误不走这条兜底。 */
+function _favDemoWriteBlocked(e) {
+  var msg = (e && e.message) || '';
+  return !!(e && e.status === 400 &&
+    (msg.indexOf('公开演示站') >= 0 ||
+     msg.indexOf('写入功能被关掉') >= 0 ||
+     msg.indexOf('只能看不能改') >= 0));
+}
+function _favLocalAdd(type, refId, title) {
+  var typ = String(type || '').slice(0, 24);
+  var ref = String(refId || '').slice(0, 128);
+  var ttl = String(title || '').slice(0, 64);
+  if (!typ || !ref) return null;
+  var list = _favMirrorLoad();
+  var found = null;
+  list.forEach(function (f) {
+    if (f && f.type === typ && String(f.ref_id || '') === ref) found = f;
+  });
+  if (!found) {
+    found = {
+      id: 'local:' + typ + ':' + ref,
+      type: typ,
+      ref_id: ref,
+      title: ttl,
+      created_at: new Date().toISOString()
+    };
+    list.unshift(found);
+  } else if (ttl && found.title !== ttl) {
+    found.title = ttl;
+  }
+  _favMirrorSave(list);
+  return found;
+}
+function _favIsLocalId(id) {
+  return String(id || '').indexOf('local:') === 0;
+}
 /* R3338（审-低）：在途合并在 resolve 后即刻失效——同一屏冷启的
  * hehun/qiming/history 三处渲染串行续在 await 后，仍然各发一条 GET。
  * 加 3s TTL 短缓存共享（收藏会增删，不能长 memoize；写路径手动失效）。 */
@@ -19199,9 +19245,12 @@ async function _favList() {
         if (_orphans.length) {
           _orphans.forEach(function (f) {
             try {
+              /* R41：演示写闸下回流必定 400；这不是用户操作失败，
+               * 静默放弃即可，本机镜像仍是当前可读真相。 */
               postJSON('/api/favorites', { type: String(f.type).slice(0, 24),
                                            ref_id: String(f.ref_id).slice(0, 128),
-                                           title: String(f.title || '').slice(0, 64) });
+                                           title: String(f.title || '').slice(0, 64) },
+                       { silent: true }).catch(function () {});
             } catch (eP) {}
           });
           try {
@@ -19209,9 +19258,24 @@ async function _favList() {
             _sv = (_j2 && _j2.favorites) || _sv;
           } catch (eR) {}
         }
-        _favMirrorSave(_sv);
-        _favListCache = _sv; _favListAt = Date.now();
-        return _sv;
+        /* R41：read-your-writes——服务端有可回流行时也不能把刚存进
+         * 本机的 local: 条目从 UI 里洗掉。按 type+ref 去重合并；
+         * 回流成功后服务端行优先，local 壳自然消失。 */
+        var _merged = (_sv || []).slice();
+        var _mhave = {};
+        _merged.forEach(function (f) {
+          _mhave[String(f.type) + '|' + String(f.ref_id)] = 1;
+        });
+        (_loc || []).forEach(function (f) {
+          var k = f && (String(f.type) + '|' + String(f.ref_id));
+          if (f && f.type && f.ref_id && !_mhave[k]) {
+            _merged.push(f);
+            _mhave[k] = 1;
+          }
+        });
+        _favMirrorSave(_merged);
+        _favListCache = _merged; _favListAt = Date.now();
+        return _merged;
       }
       /* 云端空 + 本机有 = 睡醒清盘——用本机留档续，不吞镜像。 */
       _favListCache = _loc; _favListAt = Date.now();
@@ -19492,12 +19556,28 @@ document.addEventListener('click', function (ev) {
     /* R233f（R43-P3-15）：disabled=true 会瞬间把焦点甩回 BODY——
      * 改用 dataset.inflight 防重，焦点位不丢。 */
     qf.dataset.inflight = '1';
-    postJSON('/api/favorites', { type: 'qiming', ref_id: nm.slice(0, 64), title: nm })
+    postJSON('/api/favorites', { type: 'qiming', ref_id: nm.slice(0, 64), title: nm },
+        { silent: true })
       .then(function () {
         qf.innerHTML = _uiSvg('i-heart');
         qf.classList.add('on');
         _favListInvalidate();
         showToast(_dayPick(['收进心水名单啦','放进心水夹了～','这个名字归你了'], 'fav'), 'info');
+        _qmFavsRender();
+      })
+      .catch(function (e) {
+        if (!_favDemoWriteBlocked(e)) {
+          showToast('没收进心水名单，稍后再试', 'warn');
+          return;
+        }
+        if (!_favLocalAdd('qiming', nm.slice(0, 64), nm)) {
+          showToast('没收进心水名单，稍后再试', 'warn');
+          return;
+        }
+        qf.innerHTML = _uiSvg('i-heart');
+        qf.classList.add('on');
+        _favListInvalidate();
+        showToast('这个名字先存在这台设备上啦', 'info');
         _qmFavsRender();
       })
       /* R2353（R110-P2-7）：.finally 未 gate——Chromium<63/iOS<13.4
@@ -19512,12 +19592,22 @@ document.addEventListener('click', function (ev) {
     /* R233k（R45-§8）：裸 fetch 无超时/无 inflight，双击双发。 */
     if (qd.dataset.inflight === '1') return;
     qd.dataset.inflight = '1';
+    /* R41：本机收藏 id 不是服务端整数 id；直接摘镜像，不打 422。 */
+    if (_favIsLocalId(qd.dataset.qmFavDel)) {
+      _favListInvalidate();
+      _favMirrorDrop(qd.dataset.qmFavDel);
+      _qmFavsRender();
+      qd.dataset.inflight = '0';
+      return;
+    }
     api('/api/favorites/' + encodeURIComponent(qd.dataset.qmFavDel),
         { method: 'DELETE', silent: true })
       .then(function () { _favListInvalidate(); _favMirrorDrop(qd.dataset.qmFavDel); _qmFavsRender(); })
       .catch(function (e) {
-        /* R2363：404 = 云端已清——视同摘成功，镜像摘掉再渲。 */
-        if (/(404|不存在)/.test(e && e.message || '')) {
+        /* R2363：404 = 云端已清——视同摘成功，镜像摘掉再渲。
+         * R41：演示写闸下服务端本来就不可写，本机镜像同口径摘除。 */
+        if (/(404|不存在)/.test(e && e.message || '') || _favDemoWriteBlocked(e)) {
+          _favListInvalidate();
           _favMirrorDrop(qd.dataset.qmFavDel); _qmFavsRender();
         } else { showToast('摘失败，稍后再试', 'warn'); }
       })
@@ -19539,11 +19629,19 @@ document.addEventListener('click', function (ev) {
   if (hd) {
     if (hd.dataset.inflight === '1') return;
     hd.dataset.inflight = '1';
+    /* R41：本机 CP id 不是服务端整数 id；直接摘镜像，不打 422。 */
+    if (_favIsLocalId(hd.dataset.hhFavDel)) {
+      _favListInvalidate();
+      _favMirrorDrop(hd.dataset.hhFavDel);
+      _hhFavsRender();
+      hd.dataset.inflight = '0';
+      return;
+    }
     api('/api/favorites/' + encodeURIComponent(hd.dataset.hhFavDel),
         { method: 'DELETE', silent: true })
       .then(function () { _favListInvalidate(); _favMirrorDrop(hd.dataset.hhFavDel); _hhFavsRender(); })
       .catch(function (e) {
-        if (/(404|不存在)/.test(e && e.message || '')) {
+        if (/(404|不存在)/.test(e && e.message || '') || _favDemoWriteBlocked(e)) {
           _favListInvalidate(); _favMirrorDrop(hd.dataset.hhFavDel); _hhFavsRender();
         } else { showToast('摘失败，稍后再试', 'warn'); }
       })

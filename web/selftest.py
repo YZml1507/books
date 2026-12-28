@@ -5827,6 +5827,26 @@ def _run_inner() -> list[str]:
         '#shareQiming.ui-icon,#nameReviewBtn.ui-icon{width:15px;height:15px;' in _cssflat40, \
         "R40起名：chip 清零/评分折叠/技术表限高/本地图标样式缺一"
     ok.append("frontend.round40_qiming_hierarchy")
+
+    # R41：公开演示写闸不把昵称/生日碎片写进共享库，但个人收藏不能
+    # 因此假死；写闸兜底进 favorites mirror，本地 id 删除不打整数 API。
+    assert 'function _favDemoWriteBlocked(e)' in _appsrc2 and \
+        'function _favLocalAdd(type, refId, title)' in _appsrc2 and \
+        "id: 'local:' + typ + ':' + ref" in _appsrc2 and \
+        'function _favIsLocalId(id)' in _appsrc2, \
+        "R41收藏：演示写闸识别/本地新增/local id 缺一"
+    assert "'这个名字先存在这台设备上啦'" in _appsrc2 and \
+        "'这对先存在这台设备上啦～下次点上面的标签就能直接填'" in _appsrc2 and \
+        '_favLocalAdd(\'qiming\', nm.slice(0, 64), nm)' in _appsrc2 and \
+        '_favLocalAdd(\'hehun\', ref.slice(0, 64), _favTitle)' in _appsrc2, \
+        "R41收藏：起名/合婚写闸本地保存与明确提示缺一"
+    assert '_favIsLocalId(qd.dataset.qmFavDel)' in _appsrc2 and \
+        '_favIsLocalId(hd.dataset.hhFavDel)' in _appsrc2 and \
+        '_favDemoWriteBlocked(e)' in _appsrc2 and \
+        'read-your-writes' in _appsrc2 and \
+        "{ silent: true }).catch(function () {});" in _appsrc2, \
+        "R41收藏：local id/写闸删除/read-your-writes 闭环缺一"
+    ok.append("frontend.round41_favorites_local")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
