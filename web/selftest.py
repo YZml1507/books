@@ -5539,6 +5539,30 @@ def _run_inner() -> list[str]:
         'cream-icon-tarot.jpg' not in _appsrc2, \
         "R54结果装饰：结果页装饰砖仍引用混源位图或未改本地符号"
     ok.append("frontend.round54_icon_unification")
+    # R55：用户直评「心情历与周复盘」看不出是功能。静态钉住：
+    # 首页手账 disclosure rows 必须有本地图标、明确 scent、边框/底色/chevron；
+    # 心情历零记录也不再把整行藏掉，预览与完整 moodweek 页入口分清。
+    assert 'id="i-feat-mood"' in _idxsrc and \
+        '<use href="#i-book"/></svg><span>今日手账小卡' in _idxsrc and \
+        '<use href="#i-bell"/></svg><span class="dj-section-title" id="djPersonalTitle">' in _idxsrc and \
+        '<use href="#i-gem"/></svg><span class="dj-section-title" id="djLuckyTitle">' in _idxsrc, \
+        "R55可发现性：手账/提醒/开运/心情历图标缺一"
+    assert "_uiSvg('i-scroll', 'disclosure-icon')" in _appsrc2 and \
+        "_uiSvg('i-feat-mood', 'disclosure-icon')" in _appsrc2 and \
+        'id="moodHistorySub"' in _appsrc2 and \
+        '_mh.hidden = false' in _appsrc2 and \
+        '先点上面一个心情 · 记 2 天后有周复盘' in _appsrc2 and \
+        '<span>打开心情周记</span>' in _appsrc2 and \
+        '看看这周的你' not in _appsrc2, \
+        "R55心情入口：零记录教学/动态scent/完整页命名缺一"
+    assert 'R55（第五十五轮' in _csssrc2 and \
+        '.ck-journal>summary,.daily-journal>summary,.dj-fold>summary,.mood-history>summary{' in _csssrc2 and \
+        '.mood-history-sub{' in _csssrc2 and \
+        '.mood-week-link{gap:4px;' in _csssrc2 and \
+        '.mood-empty-note{' in _csssrc2 and \
+        '.mood-backfill{gap:4px;' in _csssrc2, \
+        "R55可发现性：功能行底色/边框/副标题/胶囊入口/空态样式缺一"
+    ok.append("frontend.round55_discoverability")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

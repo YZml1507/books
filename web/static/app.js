@@ -4756,7 +4756,7 @@ function _chatFacts(facts, msg) {
       }
       if (_mb.length)
         _f.push('她近几天自己记的心情：' + _mb.join('、') +
-                '。打卡区「看看这周的你」有 7 天心情汇总小卡');
+                '。打卡区「打开心情周记」有 7 天心情汇总小卡');
       /* R3508：心情话题带上「小规律」观察——她在聊心情时，
        * 小满手里有同一条本机交叉观察，不现编。 */
       try {
@@ -25397,7 +25397,11 @@ function _renderMoodRow(lv) {
   /* R3321-P2：回执 span 挂 aria-live——「记下了」读得出。 */
   html += '<span class="mood-ans" id="moodAns" aria-live="polite"' +
     (picked === '' ? ' hidden' : '') + '></span>';
-  html += '<details class="mood-history" id="moodHistory"><summary><span>心情历与周复盘</span></summary><span class="mood-cal" id="moodCal"></span></details>';
+  html += '<details class="mood-history" id="moodHistory"><summary>' +
+    _uiSvg('i-feat-mood', 'disclosure-icon') +
+    '<span class="mood-history-copy"><span>心情历与周复盘</span>' +
+    '<span class="mood-history-sub" id="moodHistorySub">先点一个心情，开始攒这周</span></span>' +
+    '</summary><span class="mood-cal" id="moodCal"></span></details>';
   row.innerHTML = html;
   /* R25：窄屏默认收起心情历；宽屏空间够，沿用原样展开免得为
    * 「整齐」反而多出一条摘要行。 */
@@ -25407,7 +25411,7 @@ function _renderMoodRow(lv) {
   }
   /* 心情历：近 14 天由远到近色点 */
   var cal = '', has = false;
-  var _wk = [0, 0, 0, 0], _wkN = 0, _wkTiredLowLv = 0;
+  var _wk = [0, 0, 0, 0], _wkN = 0, _wkTiredLowLv = 0, _hit14 = 0;
   for (var i2 = 13; i2 >= 0; i2--) {
     var dd = new Date(); dd.setDate(dd.getDate() - i2);
     var _dk = dd.getFullYear() + '-' +
@@ -25422,7 +25426,7 @@ function _renderMoodRow(lv) {
      * 渲染出来却永久死掉。词表外值按空点渲染（不写回、不崩）。 */
     var _mv = (v !== null && v !== '') ? _MOOD_META[+v] : null;
     if (_mv) {
-      has = true;
+      has = true; _hit14++;
       if (i2 < 7) {
         _wkN++; _wk[+v]++;
         /* R3260：心情×签面交叉——累的日子签面是不是也偏缓，
@@ -25444,10 +25448,22 @@ function _renderMoodRow(lv) {
   }
   var mc = el('moodCal');
   var _mh = el('moodHistory');
-  if (_mh) _mh.hidden = !has && _wkN < 2;
+  if (_mh) {
+    /* R55：零记录也保入口——用户看不见就学不会这个功能；
+     * 用空态 scent 教学，而不是把入口整行藏掉。 */
+    _mh.hidden = false;
+    _mh.classList.toggle('is-empty', !has);
+    var _mhs = el('moodHistorySub');
+    if (_mhs) {
+      _mhs.textContent = has
+        ? '近 14 天记下 ' + _hit14 + ' 天 · 点开展开预览'
+        : '先点上面一个心情 · 记 2 天后有周复盘';
+    }
+  }
   if (mc) {
     var _calHtml = has
-      ? '<span class="mood-cal-tag">心情历</span>' + cal : '';
+      ? '<span class="mood-cal-tag">心情历</span>' + cal
+      : '<span class="mood-empty-note">还没有色点。先点上面一个心情，记 2 天后小满帮你看这周。</span>';
     /* R3260（N3 尾巴）：心情历周复盘——近 7 天打卡 ≥2 天就给一句
      * 「小满回头看」：统计心情分布，累日子撞上缓签就点破
      * 「不怪你」。全本地数据，隐私口径不破。 */
@@ -25500,7 +25516,7 @@ function _renderMoodRow(lv) {
      * 心情历之后，阅读顺序不变。首链挂 mood-links-lead 供 CSS 推右。 */
     var _linkHtml = '<span class="mood-week-link-wrap mood-links-lead">' +
       '<button type="button" class="mood-week-link">' +
-      _uiSvg('i-book') + '<span>看看这周的你 →</span></button></span>';
+      _uiSvg('i-book') + '<span>打开心情周记</span></button></span>';
     /* R3607：补记昨天（Lunary backfill 同构）——昨天没记过
      * 心情才出现；点开就地换昨天档小选盘，不制造追记压力。 */
     try {
@@ -26944,7 +26960,8 @@ function renderCheckin(dateKey) {
      * 垂成五千像素的信息瀑布。 */
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
     (saved ? pickCheckinFeedback(saved, dateKey) : '') + '</div>' +
-    '<details class="ck-journal"><summary><span>目标、签册与分享' +
+    '<details class="ck-journal"><summary>' + _uiSvg('i-scroll', 'disclosure-icon') +
+    '<span>目标、签册与分享' +
     '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
     '</span></summary><div class="ck-journal-body">' +
     '<div class="ck-group-label ck-group-rhythm">本周节奏</div>' +

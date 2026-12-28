@@ -7810,3 +7810,84 @@ html[data-theme="dark"] .chat-jump{background:#352E33;color:#EDE1CF;border-color
   .return-banner{box-sizing:border-box; width:min(680px,calc(100% - 32px));
     margin:8px auto 0; border:1px solid var(--border); border-radius:999px;}
 }
+
+/* ── R55（第五十五轮·用户直评“看不出是功能”）：渐进披露入口显性化 ──
+ * NN/g discoverability 口径：次级内容仍可收起，但入口要有视觉显著性、
+ * information scent 和 tappability signifier。统一成安静的功能行，不重新摊开内容。 */
+.ck-journal>summary,.daily-journal>summary,.dj-fold>summary,.mood-history>summary{
+  position:relative; justify-content:flex-start; gap:8px;
+  min-height:var(--tap); box-sizing:border-box;
+  padding:7px 34px 7px 9px;
+  border:1px solid var(--border); border-radius:14px;
+  background:var(--card);
+  background:color-mix(in srgb,var(--accent-soft) 48%,var(--card));
+  box-shadow:0 1px 6px rgba(74,58,64,.06);
+}
+.ck-journal>summary:hover,.daily-journal>summary:hover,.dj-fold>summary:hover,
+.mood-history>summary:hover{
+  background:color-mix(in srgb,var(--accent-soft) 66%,var(--card));
+  border-color:color-mix(in srgb,var(--accent) 30%,var(--border));
+}
+.ck-journal>summary:focus-visible,.daily-journal>summary:focus-visible,
+.dj-fold>summary:focus-visible,.mood-history>summary:focus-visible{
+  outline:3px solid var(--primary-ink); outline-offset:2px; border-radius:14px;
+}
+.ck-journal>summary>.ui-icon.disclosure-icon,.daily-journal>summary>.ui-icon.disclosure-icon,
+.dj-fold>summary>.ui-icon.disclosure-icon,.mood-history>summary>.ui-icon.disclosure-icon{
+  width:28px; height:28px; box-sizing:border-box; padding:3px; flex:none;
+  border-radius:9px; color:var(--primary-ink);
+  background:rgba(255,255,255,.58); border:1px solid rgba(107,79,174,.12);
+}
+.ck-journal>summary>span,.daily-journal>summary>span,.mood-history-copy{
+  flex:1 1 auto; min-width:0;
+}
+.mood-history-copy{display:flex; flex-direction:column; gap:1px;}
+.mood-history-sub{display:block; color:var(--muted); font-size:11px;
+  font-weight:400; line-height:1.35;}
+.ck-journal>summary::after,.daily-journal>summary::after,.dj-fold>summary::after,
+.mood-history>summary::after{
+  content:""; position:absolute; right:12px; top:50%;
+  width:7px; height:7px; border-right:1.6px solid var(--muted);
+  border-bottom:1.6px solid var(--muted);
+  transform:translateY(-70%) rotate(45deg);
+}
+.ck-journal[open]>summary::after,.daily-journal[open]>summary::after,
+.dj-fold[open]>summary::after,.mood-history[open]>summary::after{
+  content:""; transform:translateY(-30%) rotate(225deg);
+}
+.ck-journal[open]>summary,.daily-journal[open]>summary,.dj-fold[open]>summary,
+.mood-history[open]>summary{margin-bottom:6px;}
+html[data-theme="dark"] .ck-journal>summary,html[data-theme="dark"] .daily-journal>summary,
+html[data-theme="dark"] .dj-fold>summary,html[data-theme="dark"] .mood-history>summary{
+  background:rgba(255,255,255,.045); border-color:#453C42; box-shadow:none;
+}
+html[data-theme="dark"] .ck-journal>summary:hover,html[data-theme="dark"] .daily-journal>summary:hover,
+html[data-theme="dark"] .dj-fold>summary:hover,html[data-theme="dark"] .mood-history>summary:hover{
+  background:rgba(255,255,255,.075); border-color:#5A4650;
+}
+html[data-theme="dark"] .ck-journal>summary>.ui-icon.disclosure-icon,
+html[data-theme="dark"] .daily-journal>summary>.ui-icon.disclosure-icon,
+html[data-theme="dark"] .dj-fold>summary>.ui-icon.disclosure-icon,
+html[data-theme="dark"] .mood-history>summary>.ui-icon.disclosure-icon{
+  background:rgba(255,255,255,.07); border-color:#453C42; color:var(--text);
+}
+/* 心情周记完整页入口不再是裸文本链；它是明确的小胶囊动作。 */
+.mood-week-link{gap:4px; padding:5px 10px; border:1px solid var(--border);
+  border-radius:999px; background:var(--card); color:var(--primary-ink);
+  font-weight:650; box-shadow:0 1px 5px rgba(74,58,64,.05);}
+.mood-week-link .ui-icon{width:14px; height:14px; flex:none;}
+.mood-week-link:hover{color:var(--primary-ink); background:var(--accent-soft);
+  border-color:color-mix(in srgb,var(--accent) 30%,var(--border));}
+.mood-empty-note{flex-basis:100%; color:var(--secondary); font-size:12px;
+  line-height:1.6; padding:2px 0 4px;}
+html[data-theme="dark"] .mood-week-link{background:#352E33;color:#EDE1CF;border-color:#4E4348;}
+html[data-theme="dark"] .mood-week-link:hover{background:#3E343A;color:#EDE1CF;}
+/* 同区的补记昨天也是动作，不再用裸文本链混在说明里。 */
+.mood-backfill{gap:4px; padding:5px 10px; border:1px solid var(--border);
+  border-radius:999px; background:var(--card); color:var(--primary-ink);
+  font-weight:650; box-shadow:0 1px 5px rgba(74,58,64,.05);}
+.mood-backfill .ui-icon{width:14px; height:14px; flex:none;}
+.mood-backfill:hover{color:var(--primary-ink); background:var(--accent-soft);
+  border-color:color-mix(in srgb,var(--accent) 30%,var(--border));}
+html[data-theme="dark"] .mood-backfill{background:#352E33;color:#EDE1CF;border-color:#4E4348;}
+html[data-theme="dark"] .mood-backfill:hover{background:#3E343A;color:#EDE1CF;}
