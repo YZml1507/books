@@ -3575,9 +3575,28 @@ html[data-theme="dark"] .tr-xfest-strip{
 
 /* R39：合婚主任务/结果层级——性别占位不再被 76px 挤没；
  * 小熊 hero 收成结果引子，干支坐标与大运细节留在技术区。 */
+/* R62：两个人先分成两组。legend 交代“我/TA”，字段 label 只需写
+ * 出生年/月/日/性别；320px 也不退回 2×2 长表，短数字仍走一行。 */
+.hh-person{
+  min-width:0; margin:8px 0 0; padding:5px 8px 8px;
+  border:1px solid var(--surface-line); border-radius:14px;
+  background:color-mix(in srgb, var(--card) 88%, var(--accent-soft));
+}
+.hh-person legend{
+  padding:0 5px; font-size:12px; font-weight:700;
+  color:var(--accent-ink); letter-spacing:.08em;
+}
+.hh-person .compact-birth-4{gap:7px;}
 #view-hehun .compact-birth-4{grid-template-columns:1.05fr .65fr .65fr 1.2fr;}
 @media (max-width:340px){
-  #view-hehun .compact-birth-4{grid-template-columns:repeat(2,minmax(0,1fr));}
+  #view-hehun h2{margin-bottom:4px;}
+  #view-hehun .compact-birth-4{
+    grid-template-columns:1.15fr .62fr .62fr 1fr; gap:5px;
+  }
+  .hh-person{padding:4px 6px 7px;}
+  .hh-person .field > label{font-size:11.5px; margin-top:2px; margin-bottom:2px;}
+  .hh-person input,.hh-person select{padding-left:5px; padding-right:5px;}
+  .hh-question>label{margin-top:6px;}
 }
 #hhSubmit{margin-top:10px; min-height:44px;}
 #view-hehun h2 .ui-icon,#hhResult h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}

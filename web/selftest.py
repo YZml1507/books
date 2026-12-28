@@ -5698,6 +5698,31 @@ def _run_inner() -> list[str]:
         "focusTarget = target.querySelector('summary');" in _appsrc2, \
         "R61页内功能导航：目录/触达/展开直达/焦点移动缺一"
     ok.append("frontend.round61_inpage_feature_nav")
+    # R62：合婚必填生辰按人分组。fieldset+legend 让“我/TA”成为语义分组；
+    # 窄屏不再退回 2×2 长表，性别占位与二级存档文案都使用短词。
+    assert '<fieldset class="hh-person">' in _idxsrc and \
+        '<legend>我</legend>' in _idxsrc and '<legend>TA</legend>' in _idxsrc and \
+        '<label for="hh_a_year">出生年</label>' in _idxsrc and \
+        '<label for="hh_a_gender">性别</label>' in _idxsrc and \
+        '<label for="hh_b_year">出生年</label>' in _idxsrc and \
+        '<label for="hh_b_gender">性别</label>' in _idxsrc and \
+        '<option value="" disabled selected>性别</option>' in _idxsrc and \
+        'class="field hh-question"' in _idxsrc and \
+        '先存 TA 生日（不测）' in _idxsrc and \
+        '填全更准（时辰/昵称/农历）' in _idxsrc and \
+        'R62：两个人先分成两组' in _csssrc2 and \
+        '.hh-person{' in _csssrc2 and \
+        '.hh-person legend{' in _csssrc2 and \
+        'grid-template-columns:1.15fr .62fr .62fr 1fr; gap:5px;' in _csssrc2 and \
+        '.hh-question>label{margin-top:6px;}' in _csssrc2, \
+        "R62合婚表单：fieldset分组/短label/窄屏四列/精简文案缺一"
+    _ix_hh2_submit = _idxsrc.index('id="hhSubmit"')
+    _ix_hh2_celeb = _idxsrc.index('id="celebDrawer"')
+    _ix_hh2_fav = _idxsrc.index('id="hhFavRow"')
+    _ix_hh2_daily = _idxsrc.index('id="hhDailyBox"')
+    assert _ix_hh2_submit < _ix_hh2_celeb < _ix_hh2_fav < _ix_hh2_daily, \
+        "R62合婚：明星合盘必须先于测过CP/今日合拍"
+    ok.append("frontend.round62_hehun_form_groups")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
