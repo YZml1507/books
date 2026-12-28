@@ -5459,7 +5459,7 @@ function renderCiteTree(items, opts) {
 
   CITE_SEQ += 1;
   const topId = 'cite-all-' + CITE_SEQ;
-  const title = o.title || '📜 古籍原文依据';
+  const title = o.title || '古籍原文依据';
   let html = '<div class="cite-wrap"><div class="cite-top">';
   html += citeToggle(topId, title + ' · ' + list.length + ' 段 / ' +
     order.length + ' 部书');
@@ -5507,7 +5507,8 @@ function renderCiteTree(items, opts) {
   /* R2349x（R92-P1-4）：引文树尾部补「去书库翻」入口——占卜域此前
    * 只呈现零跳转，深链复活（R2349v）后顺藤摸瓜的最小闭环。 */
   html += '<div class="cite-readmore"><button type="button" ' +
-    'class="thread-view cite-toread">📚 这些书都在书库里，去翻翻 →</button></div>';
+    'class="thread-view cite-toread">' + _uiSvg('i-book') +
+    '<span>这些书都在书库里，去翻翻 →</span></button></div>';
   html += '</div></div></div>';
   return html;
 }
@@ -5752,7 +5753,7 @@ function _warmLead(warm) {
 }
 function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
                     skipLead, foldSecs) {
-  if (!warm) return renderInterpretation(interp, '📖 小满的解读');
+  if (!warm) return renderInterpretation(interp, '小满的解读');
   var html = '<div class="warm-wrap">';
   html += skipLead ? '' : _warmLead(warm);
   // L1.5 reply：对提问的回应，紧跟 L0
@@ -5851,8 +5852,9 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
     return t !== '排盘坐标' && t.indexOf('运算摘要') !== 0;
   });
   if (_dets.length && !skipDetailsFold) {   /* R3212：单版化恒走 */
-    html += '<details class="warm-basis warm-pro-fold"><summary>📜 想看专业依据？（' +
-      _dets.length + ' 项，展开慢慢看）</summary>';
+    html += '<details class="warm-basis warm-pro-fold"><summary>' +
+      _uiSvg('i-scroll') + '<span>想看专业依据？（' +
+      _dets.length + ' 项，展开慢慢看）</span></summary>';
     _dets.forEach(function (d) {
       html += '<div class="interp-sec"><h4>' + esc(d.title || '') + '</h4><ul>';
       (d.lines || []).forEach(function (ln) {
@@ -5893,8 +5895,9 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
      * 展开时，单卡 6 屏——foldSecs 的调用方整组收进一个折叠，事实
      * 零删减（折叠可核验口径不变）。 */
     html += (foldSecs && _dets.length)
-      ? '<details class="warm-secs-fold"><summary>📖 细看小满的逐条推演（' +
-        _dets.length + ' 节，展开慢慢看）</summary>' + _secs + '</details>'
+      ? '<details class="warm-secs-fold"><summary>' + _uiSvg('i-book') +
+        '<span>细看小满的逐条推演（' + _dets.length +
+        ' 节，展开慢慢看）</span></summary>' + _secs + '</details>'
       : _secs;
   }
   // L3 citations：古籍原文进三级折叠树，**warm 模式下这是唯一的古籍渲染点**
@@ -6790,7 +6793,8 @@ function _proFold(j) {
   }
   if (!inner) return '';
   return '<details class="warm-basis warm-pro-fold">' +
-    '<summary>📐 排盘坐标与字段原表（展开看）</summary>' + inner + '</details>';
+    '<summary>' + _uiSvg('i-sliders') +
+    '<span>排盘坐标与字段原表（展开看）</span></summary>' + inner + '</details>';
 }
 
 function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs) {
@@ -6810,8 +6814,9 @@ function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs) {
      * 散铺出来，这里再折一份「推导链」=同文第二遍。仅当 details 缺失
      * （解读层没东西可铺）时回落渲染，信息不丢。 */
     if (j.interpretation && !(j.warm.details || []).length) {
-      html += '<details class="warm-basis warm-pro-fold"><summary>📐 专业视角：' +
-        '完整推导链（展开看）</summary>' +
+      html += '<details class="warm-basis warm-pro-fold"><summary>' +
+        _uiSvg('i-sliders') + '<span>专业视角：' +
+        '完整推导链（展开看）</span></summary>' +
         renderInterpretation(j.interpretation, null) + '</details>';
     }
   } else {
@@ -9213,11 +9218,13 @@ function buildBaziResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
   const paipan = j.paipan || {};
-  let html = '<div class="card bazi-result-card"><h2>🔮 排盘结果</h2>' + safetyBannerHtml(j.safety || null);
+  let html = '<div class="card bazi-result-card"><h2>' + _uiSvg('i-oracle') +
+    '<span>排盘结果</span></h2>' + safetyBannerHtml(j.safety || null);
   /* R233c（R40-A9）：时辰未知的盘，后端回 hour_known:false——卡面
    * 给个小标（温柔行里也写了，但徽标可扫读）。 */
   if (j.hour_known === false) {
-    html += '<div class="hour-note">⏰ 时辰按午时估算，大方向不变</div>';
+    html += '<div class="hour-note">' + _uiSvg('i-clock') +
+      '<span>时辰按午时估算，大方向不变</span></div>';
   }
   html += _warmLead(j.warm);
   /* R218a-巡2（N-08）：装饰图——结果卡顶部加一行 SVG/CSS 装饰 banner。
@@ -9227,7 +9234,8 @@ function buildBaziResult(j) {
    * 解读之后，先回答「这盘说什么」，再补「今天怎么呼应」。 */
   var crossRefHtml = '';
   if (j.cross_ref && j.cross_ref.message) {
-    crossRefHtml = '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
+    crossRefHtml = '<div class="cross-ref"><span class="cross-ref-icon">' +
+      _uiSvg('i-star') + '</span>' + esc(j.cross_ref.message) + '</div>';
   }
   /* R208b：❤️ 收藏钮随「我的收藏」区块一并移除（用户裁决）。 */
   // 004 M3 T3.1：分享海报按钮（原生 Canvas，零依赖，D-151a）
@@ -9235,66 +9243,73 @@ function buildBaziResult(j) {
   // 60px 根本不够（「年度运势图」~110px 宽）——实测互叠点不到。
   // 套 .share-row 横排容器，内部按钮改 static 不再算 right 偏移。
   let surpriseBtn = '';
-  let shareHtml = '<div class="result-actions result-share-actions">';
+  let miniShareHtml = '';
   /* R3165：年度运势图——年底/生日季晒图格式（年度干支+顺劲/使劲月
-   * 榜），calc.yearly 在才出钮（兜底防空卡）。 */
+   * 榜），calc.yearly 在才出钮（兜底防空卡）。R49 降为安静小行，
+   * 不与主聊天/分享行动抢权重。 */
   if (j.calc && j.calc.yearly && j.calc.yearly.ganzhi) {
-    shareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziYear" ' +
-      'title="生成今年运势图">📅 年度运势图</button>';
+    miniShareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziYear" ' +
+      'title="生成今年运势图">' + _uiSvg('i-calendar') +
+      '<span>年度运势图</span></button>';
   }
   /* R3393：人生K线分享钮——流年走势图可晒件。 */
   if (j.calc && j.calc.kline && j.calc.kline.candles) {
-    shareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziKline" ' +
-      'title="生成人生K线图">📈 人生K线</button>';
+    miniShareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziKline" ' +
+      'title="生成人生K线图">' + _uiSvg('i-chart') +
+      '<span>人生K线</span></button>';
   }
   /* R3456：旺你的方位——喜用→方位可晒件（中式版 astrocartography，
    * 全网调研验证的同公式品类）。五行分布在才出钮。 */
   if (j.calc && j.calc.five_elements && j.calc.five_elements.counts) {
-    /* R3462s：喜用四件收成「盘里小惊喜」折叠区（R3464 又进
-     * 算命 prompt 成五件）——钮数破 7 时 share-row 小屏吃 4 行
-     * 200px 顶穿判据 2 余量（c8_noq 186<200 实测）。一枚展开
-     * 钮+五枚 compact chip（id 不变，on() 接线零改）。 */
-    /* R3485-P2-1：id 改 saZoneToggle——share 前缀会撞上
-     * button.fav-btn[id^="share"] 的 CTA 渐变（展开钮长了一张
-     * 「生成海报」脸，与真分享钮同排语义混淆）。 */
+    /* R3462s/R3485：派生件收成折叠区，id 与 on() 接线零改。
+     * R49：保留三级入口，但不再让它压过真正的读后行动。 */
     surpriseBtn = '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
       'aria-expanded="false" aria-controls="saZone" ' +
-      'title="盘里还藏着几件小惊喜">✨ 盘里小惊喜</button>';
+      'title="盘里还藏着几件小惊喜">' + _uiSvg('i-sparkle') +
+      '<span>盘里小惊喜</span></button>';
   }
-  /* R24：行动层级先读后晒——展开命盘内容的「小惊喜」排第一，
-   * 分享海报件退到后面；id 与生成逻辑零变化。 */
-  var shareTailHtml = shareHtml.slice(
-    '<div class="result-actions result-share-actions">'.length);
-  shareHtml = '<div class="result-actions result-share-actions">' + surpriseBtn +
-    '<button class="ghost fav-btn" type="button" id="shareBazi" ' +
-    'title="生成分享图">📸 分享图</button>' +
-    shareTailHtml + '</div>' +
+  var extraShareHtml = '';
+  if (surpriseBtn || miniShareHtml) {
+    extraShareHtml = '<div class="bz-extra-actions">' + surpriseBtn +
+      (miniShareHtml ? '<div class="bz-share-mini">' + miniShareHtml +
+        '</div>' : '') + '</div>';
+  }
+  /* R49：结果卡显式放入唯一的聊天入口——attachChatEntry 因而不再把
+   * 第二颗「聊聊这件事」追加到全部细看折叠之后；品牌水印在卡尾手动补回。 */
+  let shareHtml = '<div class="bz-action-panel">' +
+    '<div class="result-actions result-share-actions bz-result-actions">' +
+    '<button class="chat-entry" type="button" data-chat-entry ' +
+      'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+      '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareBazi" ' +
+      'title="生成分享图">' + _uiSvg('i-download') +
+      '<span>分享图</span></button></div>' + extraShareHtml + '</div>' +
     '<div class="sa-zone" id="saZone" hidden>' +
     '<button class="ghost fav-btn" type="button" id="shareFortuneDir" ' +
-      'title="看看哪个方向旺你">🧭 旺你的方位</button>' +
+      'title="看看哪个方向旺你">旺你的方位</button>' +
     '<button class="ghost fav-btn" type="button" id="shareGuardian" ' +
-      'title="看看哪只灵兽守你">🐉 守护图腾</button>' +
+      'title="看看哪只灵兽守你">守护图腾</button>' +
     '<button class="ghost fav-btn" type="button" id="shareCrystal" ' +
-      'title="看看哪颗晶石旺你">🔮 守护水晶</button>' +
+      'title="看看哪颗晶石旺你">守护水晶</button>' +
     '<button class="ghost fav-btn" type="button" id="shareSoulart" ' +
-      'title="看看你盘里的五行色谱">🎨 灵魂色谱</button>' +
+      'title="看看你盘里的五行色谱">灵魂色谱</button>' +
     /* R3464（调研）：#deepseek算命 5600万浏览——用户爱把盘
      * 贴给各家 AI 求解读。那干脆把盘写好送他一键复制：
      * prompt 尾巴带站链，贴到哪都算我们的曝光与回流钩。 */
     '<button class="ghost fav-btn" type="button" id="sharePrompt" ' +
-      'title="把你的盘写成一段 prompt，贴给任何 AI 都能算">📋 算命 prompt</button>' +
+      'title="把你的盘写成一段 prompt，贴给任何 AI 都能算">算命 prompt</button>' +
     /* R3490：灵魂角色——日主本命对应的神话角色（Astairo
      * soul-icon 同构件，与图腾取法不同：看本命不看喜用）。 */
     '<button class="ghost fav-btn" type="button" id="shareSoulicon" '
- + '      title="看看你盘里住着哪位神话角色">🎭 灵魂角色</button>' +
+ + '      title="看看你盘里住着哪位神话角色">灵魂角色</button>' +
     /* R3491：灵魂纹样——日主定族+五行当种子的一人一纹生成式
      * 图案（soul-tattoo 同构件，可当头像/锁屏）。 */
     '<button class="ghost fav-btn" type="button" id="shareEmblem" '
- + '      title="看看你盘里长出来的守护纹样">🧿 灵魂纹样</button>' +
+ + '      title="看看你盘里长出来的守护纹样">灵魂纹样</button>' +
     /* R3494：灵魂名片——六件派生件汇总一卡（Mirror 360°
      * blueprint 同构：一图说尽「盘里的我」）。 */
     '<button class="ghost fav-btn" type="button" id="shareNamecard" '
- + '      title="一张名片收齐你盘里的六件小惊喜">📇 灵魂名片</button>' +
+ + '      title="一张名片收齐你盘里的六件小惊喜">灵魂名片</button>' +
     '</div>' +
     '<div id="fdCard"></div>' +
     '<div id="gdCard"></div>' +
@@ -9316,8 +9331,9 @@ function buildBaziResult(j) {
     html += baziPersonaCard(j);
     if (LAST_BAZI_LUNAR) {
       /* R216b 续5（U-021）：农历输入时告知已换算，用户可核对。 */
-      html += '<p class="nayin">🗓 你输入的是农历生日，四柱按公历换算得出' +
-        '，遇到闰月也可以对照上面的日子核对。</p>';
+      html += '<p class="nayin bazi-lunar-note">' + _uiSvg('i-calendar') +
+        '<span>你输入的是农历生日，四柱按公历换算得出' +
+        '，遇到闰月也可以对照上面的日子核对。</span></p>';
     }
     /* R24：四柱速览常显为一行 pills；完整生辰/纳音细节与四柱图一起
      * 后移到「细看这张盘」，不再把人话正文挤出手机首屏。 */
@@ -9343,7 +9359,8 @@ function buildBaziResult(j) {
      * 的「能不能做成图」落在结果页可视区，不进折叠。
      * R3309（probe_first_screen 判据「结果区 ≤4 屏」）：展开态单卡
      * 6 屏，改默认收进折叠——点开即见图，零删减。 */
-    detailFolds += '<details class="plate-fold"><summary>🀄 看看你的四柱盘（图）</summary>' +
+    detailFolds += '<details class="plate-fold"><summary>' + _uiSvg('i-oracle') +
+      '<span>看看你的四柱盘（图）</span></summary>' +
       _baziPlate(j) + '</details>';
   }
   if (paipan.warn && paipan.warn.length) {
@@ -9364,7 +9381,7 @@ function buildBaziResult(j) {
    * 沉到人话层之后。 */
   /* R3309：skipLead——共情/L0 已在卡顶渲染过一次；foldSecs——逐条
    * 推演小节整组收折叠（结果区 ≤4 屏判据）。 */
-  html += renderVoice(j, '📖 小满的解读', ['evidence'], true, true);
+  html += renderVoice(j, '小满的解读', ['evidence'], true, true);
   /* R24：读完核心人话后才出现串台提示与分享动作；动作仍是原 id、
    * 原海报逻辑，只是不再压在正文前。 */
   html += crossRefHtml;
@@ -9383,6 +9400,10 @@ function buildBaziResult(j) {
   html += _chengguFold(j.calc);
   html += '</div>';
   html += tailHook('bazi');
+  /* R49：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回，卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div>';
   return html;
 }
@@ -9404,7 +9425,8 @@ function _klineFold(calc) {
     if (_easy) _notes.push('顺段：' + _easy);
     if (_hard) _notes.push('缓段：' + _hard);
     return '<details class="kline-fold">' +
-      '<summary>📈 看看你的人生走势（流年K线）</summary>' +
+      '<summary>' + _uiSvg('i-chart') +
+      '<span>看看你的人生走势（流年K线）</span></summary>' +
       '<div class="kline-wrap">' +
       '<canvas class="kline-canvas" width="680" height="250"></canvas>' +
       '<div class="kline-legend">' +
@@ -9449,7 +9471,8 @@ function _chengguFold(calc) {
         '</div>';
     }
     return '<details class="kline-fold chenggu-fold">' +
-      '<summary>⚖️ 称称你的骨重（称骨歌）</summary>' + inner + '</details>';
+      '<summary>' + _uiSvg('i-scale') +
+      '<span>称称你的骨重（称骨歌）</span></summary>' + inner + '</details>';
   } catch (e) { return ''; }
 }
 function _drawKlineEl(cv, k) {
@@ -9639,9 +9662,9 @@ function _yearlyStrip(calc) {
         '</span>';
     }).join('');
     return '<div class="yearly-strip-wrap"><div class="yearly-strip-head">' +
-      '📅 ' + esc(String(y.year)) + '年逐月 · ' + esc(y.ganzhi || '') +
+      _uiSvg('i-calendar') + '<span>' + esc(String(y.year)) + '年逐月 · ' + esc(y.ganzhi || '') +
       '年' + (y.note ? '（' + esc(y.note) + '）' : '') + '·' +
-      esc(y.gan_rel || '') + '基调</div>' +
+      esc(y.gan_rel || '') + '基调</span></div>' +
       '<div class="yearly-strip">' + cells + '</div></div>';
   } catch (e) { return ''; }
 }
@@ -31860,7 +31883,9 @@ function baziPersonaCard(j) {
     }
     return '<div class="bazi-persona" style="border-left:4px solid ' +
       persona.tone + ';">' +
-      '<div class="bazi-persona-emoji"><span aria-hidden="true">' + persona.emoji + '</span>' +
+      '<div class="bazi-persona-emoji"><span aria-hidden="true">' +
+      _uiSvg(({wood:'i-leaf', fire:'i-flame', earth:'i-mountain',
+               metal:'i-gem', water:'i-drop'})[persona.art] || 'i-gem') + '</span>' +
       '<img class="bazi-persona-img" src="/static/cream/persona-' + persona.art + '.jpg" ' +
       'alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>' +
       '<div class="bazi-persona-body">' +

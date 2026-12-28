@@ -7165,6 +7165,74 @@ html[data-theme="dark"] .pile-topic.active{
 .bazi-pillar-strip .pill-row{display:flex;flex-wrap:wrap;gap:6px;margin:0;}
 .bazi-pillar-strip .pill{white-space:nowrap;}
 .result-share-actions{justify-content:flex-start;margin:14px 0 8px;}
+/* ── R49（第四十九轮）：八字结果行动层级与能量卡瘦身 ─────────────
+ * 读后主行动=聊聊这件事；分享图是次级；派生玩法/年度/K线降一档，
+ * 但仍保留原 id 与原生成链路。 */
+.bz-action-panel{display:block;margin:12px 0 8px;}
+.bz-result-actions{align-items:center;margin:0;justify-content:flex-start;}
+.bz-result-actions .chat-entry{width:auto;flex:0 1 190px;margin:0;
+  padding-top:8px;padding-bottom:8px;padding-left:12px;padding-right:12px;
+  background:var(--cta-grad);color:#fff;border:none;font-weight:600;
+  box-shadow:0 4px 14px rgba(194,90,78,.24);}
+.bz-result-actions .chat-entry:hover{background:var(--cta-grad);color:#fff;
+  box-shadow:0 5px 18px rgba(194,90,78,.28);}
+.bz-result-actions .chat-entry .ui-icon,
+.bz-result-actions .fav-btn .ui-icon{width:15px;height:15px;flex:none;}
+.bz-result-actions .fav-btn{display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;}
+.bz-extra-actions{display:flex;align-items:center;justify-content:flex-end;
+  gap:8px;flex-wrap:wrap;margin:8px 0 0;}
+#saZoneToggle{position:static;margin:0;display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;border-style:dashed;background:transparent;
+  color:var(--primary-ink);}
+#saZoneToggle .ui-icon,.bz-share-mini .fav-btn .ui-icon{width:14px;height:14px;flex:none;}
+.bz-share-mini{display:flex;gap:6px;flex-wrap:wrap;}
+.bz-share-mini .fav-btn{position:static;margin:0;display:inline-flex;
+  align-items:center;justify-content:center;gap:5px;font-size:12px;
+  padding:8px 10px;background:transparent;border-color:var(--border);
+  color:var(--secondary);}
+.bz-share-mini .fav-btn:hover{color:var(--primary-ink);border-color:var(--hover-line);}
+@media (max-width:760px){
+  .bz-action-panel{display:block;}
+  .bz-result-actions{margin:0 0 8px;}
+  .bz-extra-actions{justify-content:flex-start;}
+  #saZoneToggle{flex:1 1 100%;}
+  .bz-share-mini{width:100%;}
+  .bz-share-mini .fav-btn{flex:1 1 110px;}
+}
+@media (max-width:360px){
+  .bz-result-actions .chat-entry{flex:1 1 135px;min-width:0;}
+  .bz-result-actions .fav-btn.share-secondary{flex:0 0 auto;padding-left:9px;padding-right:9px;}
+}
+/* 能量卡：五项小事实在手机上不该各占一整行；双列扫读，奇数末项
+ * 跨满整行避免右侧空半格。事实与依据折叠本身不删。 */
+.bazi-result-card .energy-card{padding:12px 14px;margin:12px 0;}
+.bazi-result-card .energy-grid{gap:8px;}
+.bazi-result-card .energy-item{padding:7px 10px;}
+@media (max-width:520px){
+  .bazi-result-card .energy-card{padding:12px 10px;}
+  .bazi-result-card .energy-grid{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;}
+  .bazi-result-card .energy-item{padding:7px 7px;}
+  .bazi-result-card .energy-item:last-child:nth-child(odd){grid-column:1/-1;}
+}
+/* 结构图标本地化后的对齐：标题/提示/折叠/引用入口都不再押系统 emoji。 */
+#view-bazi h2,.bazi-result-card>h2{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+#view-bazi h2 .ui-icon,.bazi-result-card>h2 .ui-icon{width:18px;height:18px;flex:none;color:var(--primary-ink);}
+#view-bazi .pro-drawer>summary{gap:7px;}
+#view-bazi .pro-drawer>summary .ui-icon{width:16px;height:16px;flex:none;}
+.hour-note{display:inline-flex;align-items:center;gap:5px;}
+.hour-note .ui-icon{width:13px;height:13px;flex:none;}
+.bazi-lunar-note{display:flex;align-items:flex-start;gap:5px;}
+.bazi-lunar-note .ui-icon{width:14px;height:14px;flex:none;margin-top:3px;}
+.bazi-lunar-note>span{flex:1;min-width:0;}
+.yearly-strip-head{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.yearly-strip-head .ui-icon{width:14px;height:14px;flex:none;}
+.warm-pro-fold>summary,.warm-secs-fold>summary,.plate-fold>summary,
+.kline-fold>summary{display:flex;align-items:center;gap:6px;}
+.warm-pro-fold>summary .ui-icon,.warm-secs-fold>summary .ui-icon,
+.plate-fold>summary .ui-icon,.kline-fold>summary .ui-icon{width:15px;height:15px;flex:none;color:var(--primary-ink);}
+.cite-toread{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.cite-toread .ui-icon{width:15px;height:15px;flex:none;}
 .result-detail-zone{
   margin:16px 0 4px;padding:10px 10px 6px;
   border:1px solid var(--surface-line);border-radius:16px;

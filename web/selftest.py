@@ -5411,6 +5411,21 @@ def _run_inner() -> list[str]:
         "_journalWasOpen" in _appsrc2, \
         "R48未来信：CTA命中/草稿 continuity/本地信封图标/中文日期缺一"
     ok.append("frontend.round48_future_letter")
+    # R49：八字结果行动层级——显式唯一聊天入口在细看折叠前，分享降为次级；
+    # 年度/K线安静小行，能量卡移动双列瘦身，结构图标统一本地 SVG。
+    assert "bz-action-panel" in _appsrc2 and ".bz-action-panel{" in _csssrc2 and \
+        '.bz-result-actions .chat-entry' in _csssrc2 and \
+        '<button class="chat-entry" type="button" data-chat-entry ' in _appsrc2 and \
+        "bz-share-mini" in _appsrc2 and ".bz-share-mini{" in _csssrc2 and \
+        "card-brand\">' + _uiSvg('i-bear')" in _appsrc2 and \
+        '.energy-item:last-child:nth-child(odd)' in _csssrc2 and \
+        'id="i-clock"' in _idxsrc and 'id="i-chart"' in _idxsrc and \
+        'id="i-sliders"' in _idxsrc and 'id="i-scale"' in _idxsrc and \
+        "_uiSvg('i-scale')" in _appsrc2 and "_uiSvg('i-chart')" in _appsrc2 and \
+        "const title = o.title || '古籍原文依据'" in _appsrc2 and \
+        '<span>排盘结果</span>' in _appsrc2, \
+        "R49八字结果：行动层级/能量卡/本地结构图标缺一"
+    ok.append("frontend.round49_bazi_actions")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
