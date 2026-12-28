@@ -5847,6 +5847,46 @@ def _run_inner() -> list[str]:
         "{ silent: true }).catch(function () {});" in _appsrc2, \
         "R41收藏：local id/写闸删除/read-your-writes 闭环缺一"
     ok.append("frontend.round41_favorites_local")
+
+    # R42：桃花结果不再把判词/入口/解释混成连续长文；前二段语义卡片化、
+    # 中段事实折叠、画像动作先于分享，结构图标全走本地 SVG。
+    assert '<use href="#i-heart"/></svg> 桃花运' in _idxsrc and \
+        '<div class="card th-result-card"><h2>' in _appsrc2 and \
+        '<span> 桃花运</span></h2>' in _appsrc2, \
+        "R42桃花：表单/结果标题本地 SVG 缺一"
+    assert 'function _thStripLead(s)' in _appsrc2 and \
+        'var _thVerdict = _thr[0] || \'\';' in _appsrc2 and \
+        'var _thEntry = _thr[1] || \'\';' in _appsrc2 and \
+        'var _thClose = _thr.length > 2 ? _thr[_thr.length - 1] : \'\';' in _appsrc2 and \
+        '<section class="th-key-card th-key-verdict">' in _appsrc2 and \
+        '<section class="th-key-card th-key-entry">' in _appsrc2, \
+        "R42桃花：判词/入口语义卡缺一"
+    assert '<details class="warm-basis th-why-fold"><summary>' in _appsrc2 and \
+        '<span>为什么这样说（' in _appsrc2 and \
+        '<div class="th-close-note">' in _appsrc2 and \
+        '_uiSvg(\'i-thought\')' in _appsrc2 and \
+        '_uiSvg(\'i-search\')' in _appsrc2 and \
+        '_uiSvg(\'i-calendar\')' in _appsrc2 and \
+        '_uiSvg(\'i-pencil\')' in _appsrc2, \
+        "R42桃花：解释折叠/交权收口/结构 SVG 缺一"
+    _sm_pos = _appsrc2.find('id="shareSoulmate"')
+    _sh_pos = _appsrc2.find('id="shareTaohua"')
+    assert 0 < _sm_pos < _sh_pos and \
+        'class="ghost fav-btn sm-open-btn"' in _appsrc2 and \
+        'class="ghost fav-btn share-secondary"' in _appsrc2 and \
+        '<div class="sm-tip">' in _appsrc2 and \
+        '<div class="sm-timing">' in _appsrc2 and \
+        '<span>晒出 TA 的画像</span></button>' in _appsrc2, \
+        "R42桃花：画像主动作/分享次动作/画像卡图标缺一"
+    _cssflat42 = "".join(_csssrc2.split())
+    assert '.th-key-grid{display:grid;' in _cssflat42 and \
+        '.th-do-line{margin-top:8px;' in _cssflat42 and \
+        '.th-close-note{display:flex;' in _cssflat42 and \
+        '.th-result-actions.result-actions .fav-btn:first-child{flex-basis:auto;}' in _csssrc2 and \
+        '.th-result-actions button.fav-btn.sm-open-btn{' in _csssrc2 and \
+        '.sm-tip,.sm-timing{' in _cssflat42, \
+        "R42桃花：答案卡/动作同行/画像卡样式缺一"
+    ok.append("frontend.round42_taohua_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

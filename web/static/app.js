@@ -974,19 +974,21 @@ function buildHehunResult(j) {
 function buildTaohuaResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
-  let html = '<div class="card"><h2>🌺 桃花运</h2>' + safetyBannerHtml(j.safety || null);
+  let html = '<div class="card th-result-card"><h2>' + _uiSvg('i-heart') +
+    '<span> 桃花运</span></h2>' + safetyBannerHtml(j.safety || null);
   html += _birthEcho('taohua');
   /* R218a-巡2（N-08）：装饰图——桃花卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('taohua');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  /* R4944：动作区先攒着，等人话结论出现后再放。 */
-  var thActionHtml = '<div class="result-actions">' +
-    '<button class="ghost fav-btn" type="button" id="shareTaohua" ' +
-    'title="生成分享图">📸 分享图</button>';
-  /* R3373 正缘画像：日主五行定气质型→氛围底图+特征标签+相遇
-   * 信号（全网调研验证的爆款机制——可晒的社交货币）。 */
-  thActionHtml += '<button class="ghost fav-btn" type="button" id="shareSoulmate" ' +
-    'title="按你的盘推出 TA 的气质画像">💘 看看 TA 的气质画像</button></div>' +
+  /* R4944：动作区先攒着，等人话结论出现后再放。
+   * R42：画像是真正的读后下一步，放第一位；分享降为次级。 */
+  var thActionHtml = '<div class="result-actions th-result-actions">' +
+    '<button class="ghost fav-btn sm-open-btn" type="button" id="shareSoulmate" ' +
+    'title="按你的盘推出 TA 的气质画像">' + _uiSvg('i-heart') +
+    '<span>看看 TA 的气质画像</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareTaohua" ' +
+    'title="生成分享图">' + _uiSvg('i-download') +
+    '<span>分享图</span></button></div>' +
     '<div id="smCard"></div>';
   /* R2349s（R84-P2-20）：口吻开关——pro 直出原枚举值。 */
   html += _festivalBand();
@@ -995,18 +997,65 @@ function buildTaohuaResult(j) {
   const bz = j.bazi || {};
   // R187b：人话视图置顶（specs/005 US4——先说人话，再看坐标）
   if (j.warm) {
-    html += '<div class="warm-wrap"><div class="warm-l0">' +
+    /* R42：桃花 reply 的行序在 voice.py 里稳定——0=判词、1=入口、末行=交权收口。
+     * 展示层把它从连续长文拆成可扫读结构；中段事实不删，收进
+     * 「为什么这样说」。行数变化时按前二/中段/末行通用降级，不匹配死文案。 */
+    function _thStripLead(s) {
+      return String(s || '')
+        .replace(/^判词直说：/, '')
+        .replace(/^入口预判（传统口径）：/, '')
+        .replace(/^入口预判：/, '');
+    }
+    var _thr = (j.warm.reply || []).filter(function (ln) { return ln; });
+    var _thVerdict = _thr[0] || '';
+    var _thEntry = _thr[1] || '';
+    var _thClose = _thr.length > 2 ? _thr[_thr.length - 1] : '';
+    var _thWhy = _thr.length > 2 ? _thr.slice(2, -1) : [];
+    html += '<div class="warm-wrap th-warm-wrap"><div class="warm-l0">' +
       /* R3319-P2：「牌·正：」内部编码出屏——与海报同款转顺读。 */
       esc(String(j.warm.one_liner || '').replace(/·\s*([正逆])\s*：/, '（$1位）：')) +
-        '</div><div class="warm-reply">';
-    (j.warm.reply || []).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
-    });
-    html += '</div>';
+        '</div>';
+    if (_thVerdict || _thEntry) {
+      html += '<div class="th-key-grid">';
+      if (_thVerdict) {
+        html += '<section class="th-key-card th-key-verdict">' +
+          '<div class="th-key-label">' + _uiSvg('i-scroll') + '<span>判词</span></div>' +
+          '<p>' + esc(_thStripLead(_thVerdict)) + '</p></section>';
+      }
+      if (_thEntry) {
+        var _thEntryTxt = _thStripLead(_thEntry);
+        var _thDoAt = _thEntryTxt.indexOf('可做的事：');
+        html += '<section class="th-key-card th-key-entry">' +
+          '<div class="th-key-label">' + _uiSvg('i-compass') + '<span>缘分入口</span></div>';
+        if (_thDoAt >= 0) {
+          html += '<p>' + esc(_thEntryTxt.slice(0, _thDoAt)) + '</p>' +
+            '<div class="th-do-line">' + esc(_thEntryTxt.slice(_thDoAt)) + '</div>';
+        } else {
+          html += '<p>' + esc(_thEntryTxt) + '</p>';
+        }
+        html += '</section>';
+      }
+      html += '</div>';
+    }
+    html += thActionHtml;
+    if (_thWhy.length) {
+      html += '<details class="warm-basis th-why-fold"><summary>' + _uiSvg('i-thought') +
+        '<span>为什么这样说（' + _thWhy.length + ' 条，展开看）</span></summary>' +
+        '<div class="th-why-body">';
+      _thWhy.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div></details>';
+    }
+    if (_thClose) {
+      html += '<div class="th-close-note">' + _uiSvg('i-heart') +
+        '<span>' + esc(_thClose) + '</span></div>';
+    }
     if (j.warm.badge) html += '<div class="warm-badge">' + esc(j.warm.badge) + '</div>';
     html += '</div>';
+  } else {
+    html += thActionHtml;
   }
-  html += thActionHtml;
   /* R216b（UX 队列 U-003）：温柔模式下四柱标签 + 8 个裸键值块
    * （年支/咸池/红鸾/天喜/强弱…）是纯工具感排版，且 badge 声称
    * badge 曾声称「详细依据见专业模式」却把原始坐标铺在当前页、自相矛盾
@@ -1027,7 +1076,8 @@ function buildTaohuaResult(j) {
     return (list || []).map(function (p) { return PILLAR_CN[p] || p; }).join('、') || '无';
   }
   if (j.warm) {
-    html += '<details class="warm-basis warm-pro-fold"><summary>🔍 想看桃花坐标？（展开看专业数据）</summary>';
+    html += '<details class="warm-basis warm-pro-fold"><summary>' + _uiSvg('i-search') +
+      '<span>想看桃花坐标？（展开看专业数据）</span></summary>';
   }
   html += '<div class="pill-row">';
   ['year', 'month', 'day', 'hour'].forEach(function (k, i) {
@@ -1078,15 +1128,17 @@ function buildTaohuaResult(j) {
     /* R2509（审-P1-2）：合婚大运表早就折进 warm-basis——桃花这张
      * 是默认路径上唯一裸奔的干支柱表，同纪律折叠。
      * R3212：单版化后恒走折叠。 */
-    html += '<details class="warm-basis"><summary>📅 桃花节奏表（' +
-      j.dayun_hits.length + ' 行，展开看）</summary>' + _thTbl + '</details>';
+    html += '<details class="warm-basis th-rhythm-fold"><summary>' + _uiSvg('i-calendar') +
+      '<span>桃花节奏表（' + j.dayun_hits.length + ' 行，展开看）</span></summary>' +
+      _thTbl + '</details>';
   }
   if (j.notes && j.notes.length) {
-    html += '<div class="interp-disclaimer">📝 ' + esc(j.notes.join('　')) + '</div>';
+    html += '<div class="interp-disclaimer th-notes">' + _uiSvg('i-pencil') +
+      '<span>' + esc(j.notes.join('　')) + '</span></div>';
   }
   /* R220b：交叉引用铺到桃花——星座桃花信号 × 八字强度叠加 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">🌸</span>' +
+    html += '<div class="cross-ref"><span class="cross-ref-icon">' + _uiSvg('i-heart') + '</span>' +
       esc(j.cross_ref.message) + '</div>';
   }
   html += renderAiPolish(j);
@@ -22089,12 +22141,13 @@ function _smCard(j) {
     _a.traits.map(function (t) {
       return '<span class="sm-trait">' + esc(t) + '</span>';
     }).join('') + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_a.tip) + '</div>' +
-    '<div class="sm-timing">⏳ ' + esc(_smTiming(j)) + '</div>' +
+    '<div class="sm-tip">' + _uiSvg('i-sparkle') + '<span>' + esc(_a.tip) + '</span></div>' +
+    '<div class="sm-timing">' + _uiSvg('i-calendar') + '<span>' + esc(_smTiming(j)) + '</span></div>' +
     '<div class="sm-note">样子是想象，信号是真的——画像按你的盘' +
       '推出气质型，不是真的脸</div>' +
     '<button class="ghost fav-btn" type="button" id="smShare" ' +
-      'title="生成正缘画像分享图">📸 晒出 TA 的画像</button>' +
+      'title="生成正缘画像分享图">' + _uiSvg('i-download') +
+      '<span>晒出 TA 的画像</span></button>' +
     '</div>';
   return { html: _h, arch: _a };
 }
