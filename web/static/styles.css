@@ -4871,7 +4871,13 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
   .result-actions .fav-btn:first-child{flex-basis:100%;}
 }
 /* P1：结果卡 fav-btn 骑 h2 盖副标尾字——右上角让位。 */
-.view .card h2{padding-right:92px;}
+/* R64：旧规则一刀切给所有功能页 h2 让出 92px，但近十轮分享/收藏
+ * 已陆续收进 result-actions/static 行，320px 只剩空白把副题挤行。
+ * 默认归零；真出现直接子级角标控件时再动态恢复让位。 */
+.view .card h2{padding-right:0;}
+.view .card:has(> .fav-btn) h2,
+.view .card:has(> .hh-btns) h2,
+.view .card:has(> .share-row) h2{padding-right:92px;}
 /* R34：黄历分享图已回落到结果尾部，标题不再为 absolute 钮预留 92px；
  * 否则 390px 下「好日子，一目了然」被挤成孤儿两行。 */
 #view-huangli .card h2{padding-right:0;}

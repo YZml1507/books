@@ -5744,6 +5744,16 @@ def _run_inner() -> list[str]:
     assert _ix_hh3_more < _ix_hh3_q < _ix_hh3_hour < _ix_hh3_submit, \
         "R63合婚：问句必须在选填抽屉内且先于时辰"
     ok.append("frontend.round63_hehun_narrow_form")
+    # R64：功能页标题区不再为无对象角标统一让出 92px。真正的直接子级
+    # 角标按钮回来时，:has 例外仍恢复让位，避免回到 P1 压题。
+    assert 'R64：旧规则一刀切给所有功能页 h2 让出 92px' in _csssrc2 and \
+        '.view .card h2{padding-right:0;}' in _csssrc2 and \
+        '.view .card:has(> .fav-btn) h2,' in _csssrc2 and \
+        '.view .card:has(> .share-row) h2{padding-right:92px;}' in _csssrc2 and \
+        '#view-huangli .card h2{padding-right:0;}' in _csssrc2 and \
+        '#view-hehun .card h2{padding-right:0;}' in _csssrc2, \
+        "R64标题区密度：默认清零/动态角标例外/已有例外缺一"
+    ok.append("frontend.round64_heading_density")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
