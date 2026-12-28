@@ -11998,7 +11998,8 @@ function buildTarotResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
   const draws = j.draws || [];
-  let html = '<div class="card tarot-result-card"><h2>✨ 塔罗占卜</h2>' + _festivalBand() + safetyBannerHtml(j.safety || null);
+  let html = '<div class="card tarot-result-card"><h2>' + _uiSvg('i-sparkle') +
+    '<span> 塔罗占卜</span></h2>' + _festivalBand() + safetyBannerHtml(j.safety || null);
   /* R216b 续（U-006）：工程口吻复验说明人话化；seed 编号收进 title 悬停
    * 可见（专业用户仍可复验），不再平铺在正文。 */
   /* R2350b（R98-P2-12）：确定性承诺按输入对齐——填了问题才是
@@ -12030,9 +12031,9 @@ function buildTarotResult(j) {
       }
     });
     if (_echo.length) {
-      html += '<div class="tr-echo">🃏 ' +
-        esc(_echo.join(' · ')) + '——牌有它自己的记性' +
-        (_echo.length >= 2 ? '（两张都是老熟人）' : '') + '</div>';
+      html += '<div class="tr-echo">' + _uiSvg('i-oracle') +
+        '<span>' + esc(_echo.join(' · ')) + '——牌有它自己的记性' +
+        (_echo.length >= 2 ? '（两张都是老熟人）' : '') + '</span></div>';
     }
     var _tIso = todayIso();
     /* 同日同名同集复渲染不重复落日志（deterministic 抽牌
@@ -12100,20 +12101,129 @@ function buildTarotResult(j) {
    * 文案把正文挤出 SE 首屏。 */
   var tarotCrossHtml = '';
   if (j.cross_ref && j.cross_ref.message) {
-    tarotCrossHtml = '<div class="cross-ref"><span class="cross-ref-icon">🔮</span>' +
+    tarotCrossHtml = '<div class="cross-ref tr-cross-ref"><span class="cross-ref-icon">' +
+        _uiSvg('i-oracle') + '</span>' +
       esc(j.cross_ref.message) +
       crossDirBadge(j.cross_ref, 'card_direction', '牌面') + '</div>';
   }
-  html += renderVoice(j, '📖 牌面解读');
+  html += renderTarotWarmR44(j);
   html += tarotCrossHtml;
   /* renderVoice 已统一收 AI 解读块；此处不再追加第二份（同步缓存命中时
    * 否则会出现两条一模一样的 AI 段）。 */
   html += tailHook('tarot');
-  /* R2512：分享按钮挪进 build——同 liuyao，post-paint 手工挂的节点
-   * 在口吻切换重画后消失。 */
-  html += '<button class="ghost fav-btn" type="button" id="shareTarot" ' +
-    'title="生成分享图" style="margin:10px 0 0">📸 分享图</button>';
   html += '</div>';
+  return html;
+}
+
+
+/* R44：塔罗 warm 层结构化渲染。后端 reply 稳定为「引导 + 逐牌指引
+ * （最多 5 行）+ 收尾答案」；这里只重排展示，不改一字文案。敏感/异常
+ * 短回复不满足结构时回退连续渲染。 */
+function _trIsCardReplyLineR44(ln) {
+  ln = String(ln || '');
+  return ln.indexOf('说「') >= 0 || ln.indexOf('牌给的处方') >= 0 ||
+    /[（(][正逆]位[）)]/.test(ln);
+}
+function _trReplySplitR44(lines) {
+  if (!lines || lines.length < 3) return null;
+  var cardLines = [];
+  for (var i = 1; i < lines.length && cardLines.length < 5; i++) {
+    if (!_trIsCardReplyLineR44(lines[i])) break;
+    cardLines.push(lines[i]);
+  }
+  var answers = lines.slice(1 + cardLines.length);
+  if (!cardLines.length || !answers.length) return null;
+  return { intro: lines[0], cardLines: cardLines, answers: answers };
+}
+function _trActionsHtmlR44() {
+  return '<div class="result-actions tr-result-actions">' +
+    '<button class="chat-entry tr-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareTarot" ' +
+    'title="生成分享图">' + _uiSvg('i-download') +
+    '<span>分享图</span></button></div>';
+}
+function _trGuideRowR44(ln, idx) {
+  var text = String(ln || '');
+  var cut = text.indexOf('：');
+  var label = '第' + (idx + 1) + '张';
+  var sub = '';
+  if (cut > 0) {
+    var rawLabel = text.slice(0, cut);
+    var subMatch = rawLabel.match(/（([^）]*)）/);
+    sub = subMatch ? subMatch[1] : '';
+    label = rawLabel.replace(/（[^）]*）/g, '') || label;
+    text = text.slice(cut + 1);
+  }
+  return '<div class="tr-guide-row"><div class="tr-guide-pos">' +
+    esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') +
+    '</div><p>' + esc(text) + '</p></div>';
+}
+function renderTarotWarmR44(j) {
+  var warm = j && j.warm;
+  if (!warm) return renderVoice(j, '牌面解读') + _trActionsHtmlR44();
+  var html = '<div class="warm-wrap tr-warm-r44">';
+  html += _warmLead(warm);
+  var lines = warm.reply || [];
+  var split = _trReplySplitR44(lines);
+  if (split) {
+    html += '<section class="tr-answer-card" aria-label="这组牌的答案">' +
+      '<div class="tr-answer-label">' + _uiSvg('i-star') +
+      '<span>这组牌的答案</span></div>';
+    split.answers.forEach(function (ln) {
+      html += '<p>' + esc(ln) + '</p>';
+    });
+    html += '</section>';
+    html += _trActionsHtmlR44();
+    if (split.intro) {
+      html += '<div class="tr-guide-lead">' + esc(split.intro) + '</div>';
+    }
+    html += '<div class="tr-guide-list">';
+    split.cardLines.forEach(function (ln, ix) {
+      html += _trGuideRowR44(ln, ix);
+    });
+    html += '</div>';
+  } else {
+    if (lines.length) {
+      html += '<div class="warm-reply">';
+      lines.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div>';
+    }
+    html += _trActionsHtmlR44();
+  }
+  if (warm.badge) {
+    html += '<div class="warm-badge">' + esc(warm.badge) + '</div>';
+  }
+  var dets = warm.details || [];
+  if (dets.length) {
+    html += '<details class="warm-basis warm-pro-fold tr-details-fold">' +
+      '<summary>' + _uiSvg('i-search') +
+      '<span>细看逐牌依据（' + dets.length + ' 节，展开慢慢看）</span></summary>';
+    dets.forEach(function (d) {
+      html += '<div class="interp-sec"><h4>' + esc(d.title || '') +
+        '</h4><ul>';
+      (d.lines || []).forEach(function (ln) {
+        html += '<li>' + esc(annotatePowers(ln)) + '</li>';
+      });
+      html += '</ul>';
+      if (d.basis && d.basis.length) {
+        html += '<details class="warm-basis"><summary>推导依据（' +
+          esc(d.basis.length) + ' 条）</summary><ul>';
+        d.basis.forEach(function (b) {
+          html += '<li>' + esc(_basisCn(b)) + '</li>';
+        });
+        html += '</ul></details>';
+      }
+      html += '</div>';
+    });
+    html += '</details>';
+  }
+  var cites = warm.citations || [];
+  if (cites.length) html += renderCiteTree(cites);
+  html += '</div>' + renderAiPolish(j);
   return html;
 }
 
@@ -12432,12 +12542,13 @@ function tarotDeepRead(draws, question) {
   var q = (question || '').trim();
   /* 深读与后端 warm 判词同源但角度不同：默认收起，给用户一个
    * 「串起来讲」的补充层；否则同一张牌常被两套模板连续讲两遍。 */
-  var html = '<details class="tarot-deep"><summary>🔮 把这几张牌串起来讲</summary>';
+  var html = '<details class="tarot-deep"><summary>' + _uiSvg('i-oracle') +
+    '<span>把这几张牌串起来讲</span></summary>';
   // 第一段：把牌串成一个故事开头
   var names = draws.map(function (d) {
     return d.name + '（' + (d.upright ? '正位' : '逆位') + '）';
   });
-  html += '<h4>🔮 这几句话想对你说</h4>';
+  html += '<h4>' + _uiSvg('i-oracle') + '<span>这几句话想对你说</span></h4>';
   if (q) {
     html += '<p>你问「' + esc(q) + '」。' +
       esc(names.join('、')) + ' ： 把它们连起来，其实是这样一个过程：</p>';

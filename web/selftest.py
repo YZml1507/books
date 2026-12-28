@@ -5939,6 +5939,57 @@ def _run_inner() -> list[str]:
         "R43六爻：双卡/信号/动作/移动爻行样式缺一"
     ok.append("frontend.round43_liuyao_hierarchy")
 
+    # R44：塔罗 warm.reply 稳定结构重排为「答案 → 读后动作 → 逐牌指引」，
+    # 逐牌象征/统计/问题复述收进默认折叠；敏感/异常短回复保留连续渲染回退。
+    assert '<use href="#i-sparkle"/></svg> 塔罗占卜' in _idxsrc and \
+        '<div class="card tarot-result-card"><h2>' in _appsrc2 and \
+        '<span> 塔罗占卜</span></h2>' in _appsrc2, \
+        "R44塔罗：表单/结果标题本地 SVG 缺一"
+    assert 'function renderTarotWarmR44(j)' in _appsrc2 and \
+        'function _trReplySplitR44(lines)' in _appsrc2 and \
+        'function _trIsCardReplyLineR44(ln)' in _appsrc2 and \
+        'html += renderTarotWarmR44(j);' in _appsrc2 and \
+        'renderVoice(j, \'牌面解读\') + _trActionsHtmlR44()' in _appsrc2, \
+        "R44塔罗：结构化 warm 渲染/稳定拆行/无 warm 兜底缺一"
+    assert '<section class="tr-answer-card" aria-label="这组牌的答案">' in _appsrc2 and \
+        '<span>这组牌的答案</span></div>' in _appsrc2 and \
+        '<div class="tr-guide-lead">' in _appsrc2 and \
+        '<div class="tr-guide-list">' in _appsrc2 and \
+        'function _trGuideRowR44(ln, idx)' in _appsrc2 and \
+        'subMatch[1]' in _appsrc2, \
+        "R44塔罗：答案卡/引导语/逐牌指引行缺一"
+    _tr_ans = _appsrc2.find('<section class="tr-answer-card"')
+    _tr_act = _appsrc2.find('html += _trActionsHtmlR44();')
+    _tr_guide = _appsrc2.find('html += \'<div class="tr-guide-list">\';')
+    assert 0 < _tr_ans < _tr_act < _tr_guide and \
+        'class="chat-entry tr-chat-primary"' in _appsrc2 and \
+        'data-chat-entry ' in _appsrc2 and \
+        'class="ghost fav-btn share-secondary"' in _appsrc2 and \
+        'id="shareTarot" ' in _appsrc2 and \
+        '<span>聊聊这件事</span></button>' in _appsrc2 and \
+        '<span>分享图</span></button></div>' in _appsrc2 and \
+        _appsrc2.count('id="shareTarot"') == 1, \
+        "R44塔罗：答案后动作/唯一聊天入口/分享静态流缺一"
+    assert '<details class="warm-basis warm-pro-fold tr-details-fold">' in _appsrc2 and \
+        '<span>细看逐牌依据（' in _appsrc2 and \
+        'annotatePowers(ln)' in _appsrc2 and \
+        'renderCiteTree(cites)' in _appsrc2 and \
+        '<div class="warm-reply">' in _appsrc2, \
+        "R44塔罗：依据折叠/引文保留/短回复回退缺一"
+    assert 'tr-echo">' in _appsrc2 and \
+        "tarot-deep\"><summary>' + _uiSvg('i-oracle')" in _appsrc2 and \
+        'cross-ref tr-cross-ref' in _appsrc2, \
+        "R44塔罗：echo/串牌/cross-ref 本地 SVG 缺一"
+    _cssflat44 = "".join(_csssrc2.split())
+    assert '.tr-answer-card{' in _cssflat44 and \
+        '.tr-guide-row{display:grid;' in _cssflat44 and \
+        '.tr-result-actions .chat-entry{' in _csssrc2 and \
+        '.tr-details-fold>summary{' in _cssflat44 and \
+        '.tr-guide-row{grid-template-columns:1fr' in _csssrc2 and \
+        '#view-tarot h2 .ui-icon' in _csssrc2, \
+        "R44塔罗：答案/动作/指引/折叠样式缺一"
+    ok.append("frontend.round44_tarot_hierarchy")
+
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
