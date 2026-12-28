@@ -5685,7 +5685,7 @@ def _run_inner() -> list[str]:
         '这页有两种玩法' in _idxsrc and '灵魂原型小测</span>' in _idxsrc and \
         'class="page-toc page-toc-in-card" aria-label="本页玩法"' in _idxsrc and \
         '这页有三种玩法' in _idxsrc and '<span>今日运势</span>' in _idxsrc and \
-        '<span>本命盘</span>' in _idxsrc and '<span>速配</span>' in _idxsrc and \
+        '<span>本命盘</span>' in _idxsrc and '<span>星座速配</span>' in _idxsrc and \
         'data-toc-target="birthDrawer" data-toc-open="birthDrawer"' in _idxsrc and \
         'data-toc-target="xzMatchDrawer" data-toc-open="xzMatchDrawer"' in _idxsrc and \
         '复合页页内目录' in _csssrc2 and '.page-toc-chip{' in _csssrc2 and \

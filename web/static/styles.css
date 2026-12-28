@@ -3425,7 +3425,7 @@ html[data-theme="dark"] .tr-xfest-strip{
 }
 @media (max-width:360px){
   .page-toc{gap:4px; padding:7px;}
-  .page-toc-chip{font-size:12px; padding:4px 6px; gap:4px;}
+  .page-toc-chip{font-size:12px; padding:4px 4px; gap:4px;}
   .page-toc-chip .ui-icon{width:13.5px; height:13.5px;}
 }
 /* R3249i（UX-AUDIT D）：五行人格小卡——大字型名+暖行，轻测试结果页 */

@@ -136,7 +136,7 @@ def main() -> int:
                 if d["label"] != "这页有三种玩法":
                     failures.append(f"{label} xingzuo 目录标签缺失：{d['label']}")
                 texts = [c["text"] for c in d["chips"] if c["vis"]]
-                if texts != ["今日运势", "本命盘", "速配"]:
+                if texts != ["今日运势", "本命盘", "星座速配"]:
                     failures.append(f"{label} xingzuo 目录项回归：{texts}")
                 if len(d["chips"]) != 3 or any((not c["vis"]) or c["h"] < 44 or c["icons"] < 1 for c in d["chips"]):
                     failures.append(f"{label} xingzuo 目录触达/可见性回归：{d['chips']}")
