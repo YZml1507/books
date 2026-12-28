@@ -1186,7 +1186,7 @@ try {
   <!-- 解梦（R3178）：写死象征词库——老话/回声/微行动，不判吉凶 -->
   <div class="view" id="view-dream">
     <div class="card">
-      <h2><span aria-hidden="true">🌙</span> 解梦 <span class="card-sub">说说昨晚的梦 · 帮你翻翻</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg> 解梦 <span class="card-sub">说说昨晚的梦</span></h2>
       <!-- R3243（用户实测）：输入区重做「梦境面板」——裸 textarea
            观感简陋；底图沿用解梦海报水彩云（本地模板资产），
            月亮猫头像作陪伴角标。 -->
@@ -1196,23 +1196,27 @@ try {
              onerror="this.remove()">
         <label class="dm-panel-head" for="dm_text">
           <b>把还记得的画面写给我</b>
-          <small>越细越好翻——梦里的人、地方、感觉都算</small>
+          <small>梦里的人、地方、感觉都算</small>
         </label>
-        <textarea id="dm_text" class="dm-text" rows="4" maxlength="400"
-          placeholder="比如：梦见牙齿掉了 / 被人追着跑 / 回到考场卷子不会写…"></textarea>
-        <!-- R3214：字数条——400 上限此前静默截尾；高频梦 chip 点选即填 -->
+        <textarea id="dm_text" class="dm-text" rows="2" maxlength="400"
+          placeholder="比如：梦见牙齿掉了 / 被人追着跑…"></textarea>
+        <!-- R3214：字数条——400 上限此前静默截尾；高频梦 chip 点选即填。
+             R46：示例梦是次级辅助，收进默认关闭折叠，不再把提交钮挤出首屏。 -->
         <div class="dm-meta"><span id="dmCount" class="dm-count">0/400</span></div>
-        <div class="dm-chips" role="group" aria-label="常做的梦">
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见被人追着跑，跑不动">被追</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见牙齿掉了">掉牙</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见回到考场，卷子不会写">考试</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见前任来找我复合">前任</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见他出轨了">出轨</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见蛇缠着我">蛇</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见发大水">大水</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见鬼压床，动不了喊不出">鬼压床</button>
-        </div>
-        <button id="dmSubmit" type="button">帮我解一解 🌙</button>
+        <details class="dm-chip-fold">
+          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>没头绪？看看常做的梦</span></summary>
+          <div class="dm-chips" role="group" aria-label="常做的梦">
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见被人追着跑，跑不动">被追</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见牙齿掉了">掉牙</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见回到考场，卷子不会写">考试</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见前任来找我复合">前任</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见他出轨了">出轨</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见蛇缠着我">蛇</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见发大水">大水</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见鬼压床，动不了喊不出">鬼压床</button>
+          </div>
+        </details>
+        <button id="dmSubmit" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg><span>帮我解一解</span></button>
       </div>
       <div id="dmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>梦是情绪的回声，不是预言书：说说看？</div></div>
     </div>

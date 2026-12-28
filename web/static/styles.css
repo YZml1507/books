@@ -5092,10 +5092,45 @@ html[data-theme="dark"] .celeb-card[data-tier="100"]{border:3px solid #E05555;}
   background:linear-gradient(135deg,rgba(214,245,228,.7),rgba(232,244,214,.5));
   border:1px solid rgba(140,190,150,.35);
   font-size:14px;line-height:1.7;color:var(--primary-ink);}
-.dm-act-tag{display:inline-block;font-size:12px;font-weight:700;
-  color:#3d7a52;margin-right:8px;}
 .dm-tail{margin-top:10px;}
 .dm-tail p{font-size:12px;color:var(--muted);}
+/* R46：解梦结果行动层级——安抚后先能聊/能带走/知道小动作，
+ * 再读逐象征；每张象征卡只保留先放心+现代回声，册子注/反问/
+ * 细节分叉进默认关闭折叠（事实完整留在 DOM）。 */
+#view-dream h2 .ui-icon,#dmResult h2 .ui-icon{width:18px;height:18px;
+  vertical-align:-3px;color:var(--c-tarot);}
+.dm-result-actions{align-items:center;margin:8px 0 10px;justify-content:flex-start;}
+.dm-result-actions .chat-entry{width:auto;flex:0 1 220px;margin:0;
+  background:var(--cta-grad);border-color:transparent;
+  color:#fff;font-weight:600;}
+.dm-result-actions .chat-entry:hover{background:var(--cta-grad);color:#fff;
+  border-color:transparent;filter:saturate(1.06);}
+.dm-result-actions .chat-entry .ui-icon,.dm-result-actions .fav-btn .ui-icon{
+  width:15px;height:15px;flex:none;}
+.dm-result-actions .fav-btn{display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;}
+.dm-act-tag{display:inline-flex;align-items:center;gap:4px;font-size:12px;
+  font-weight:700;color:#3d7a52;margin-right:8px;}
+.dm-act-tag .ui-icon{width:14px;height:14px;flex:none;}
+.dm-sym-fold{margin-top:9px;border-top:1px dashed var(--border);}
+.dm-sym-fold>summary{min-height:44px;display:flex;align-items:center;gap:6px;
+  cursor:pointer;list-style:none;color:var(--secondary);font-size:12.5px;
+  font-weight:600;user-select:none;}
+.dm-sym-fold>summary::-webkit-details-marker{display:none;}
+.dm-sym-fold>summary::after{content:'▾';margin-left:auto;color:var(--muted);}
+.dm-sym-fold[open]>summary::after{content:'▴';}
+.dm-sym-fold>summary .ui-icon{width:14px;height:14px;flex:none;}
+.dm-sym-fold-body{padding:0 0 4px;}
+.dm-mini-label{display:inline-block;font-size:10.5px;font-weight:700;
+  color:var(--primary-ink);background:rgba(157,132,192,.12);
+  border-radius:999px;padding:1px 6px;margin-right:5px;vertical-align:1px;}
+.dm-bandaid-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.dm-bandaid-btn .ui-icon{width:15px;height:15px;flex:none;}
+@media (max-width:560px){
+  .dm-result-actions .chat-entry{flex:1 1 145px;min-width:0;}
+  .dm-result-actions .fav-btn.share-secondary{flex:0 0 auto;
+    padding-left:10px;padding-right:10px;}
+}
 /* R3214：输入区——字数条右对齐 + 高频梦 chips 横排可换行。 */
 .dm-meta{display:flex;justify-content:flex-end;margin-top:2px;}
 .dm-count{font-size:11px;color:var(--muted);}
@@ -5146,12 +5181,12 @@ html[data-theme="dark"] .nr-wx{background:rgba(212,168,110,.14);
   object-fit:cover; border-radius:50%;
   border:3px solid rgba(255,255,255,.78);
   box-shadow:0 6px 18px rgba(90,70,110,.30); pointer-events:none;}
-.dm-panel-head{display:block; margin-bottom:12px; padding-right:82px;
+.dm-panel-head{display:block; margin:0 0 8px; padding-right:82px;
   color:#4A3F5E; cursor:text;}
 .dm-panel-head b{display:block; font-size:15.5px; letter-spacing:.02em;}
 .dm-panel-head small{display:block; margin-top:3px; font-size:12px;
   color:#6B5E7E; font-weight:400; line-height:1.5;}
-textarea.dm-text{width:100%; box-sizing:border-box; min-height:108px;
+textarea.dm-text{width:100%; box-sizing:border-box; min-height:80px;
   padding:11px 13px; font-size:15px; line-height:1.7; resize:vertical;
   color:#3F3552; background:rgba(255,253,250,.88);
   border:1px solid rgba(139,124,168,.38); border-radius:13px;
@@ -5161,15 +5196,28 @@ textarea.dm-text:focus{outline:none; border-color:#9D84C0;
     inset 0 2px 6px rgba(120,100,140,.10);}
 .dm-panel .dm-meta{margin-top:4px;}
 .dm-panel .dm-count{color:#7A6C8E;}
-.dm-panel .dm-chips{margin-top:10px;}
+/* R46：高频梦是「没头绪时的辅助」，默认收成一行 mini-IA；
+ * 展开仍保留全部 8 个 chip，不再把提交主行动挤出首屏。 */
+.dm-chip-fold{margin-top:7px;}
+.dm-chip-fold>summary{min-height:44px;display:flex;align-items:center;gap:6px;
+  cursor:pointer;list-style:none;color:#5D4E75;font-size:12.5px;
+  font-weight:600;user-select:none;}
+.dm-chip-fold>summary::-webkit-details-marker{display:none;}
+.dm-chip-fold>summary::after{content:'▾';margin-left:auto;color:#7A6C8E;}
+.dm-chip-fold[open]>summary::after{content:'▴';}
+.dm-chip-fold>summary .ui-icon{width:14px;height:14px;flex:none;}
+.dm-panel .dm-chips{margin-top:4px;}
 .dm-panel .dm-chip{background:rgba(255,255,255,.55);
   border:1px solid rgba(139,124,168,.35); color:#54496B;}
 .dm-panel .dm-chip:hover{background:rgba(255,255,255,.82);}
-.dm-panel #dmSubmit{margin-top:14px; width:100%;}
+.dm-panel #dmSubmit{margin-top:10px; width:100%;display:flex;
+  align-items:center;justify-content:center;gap:7px;}
+.dm-panel #dmSubmit .ui-icon{width:15px;height:15px;flex:none;}
 @media (max-width:480px){
-  .dm-panel{padding:14px 12px 12px;}
-  .dm-cat{width:58px; height:58px;}
-  .dm-panel-head{padding-right:66px;}
+  .dm-panel{padding:12px 10px 10px;}
+  .dm-cat{width:44px; height:44px; top:8px; right:8px; border-width:2px;}
+  .dm-panel-head{padding-right:50px; margin-bottom:8px;}
+  .dm-panel-head small{line-height:1.4;}
   textarea.dm-text{font-size:16px;}   /* iOS 聚焦不缩放 */
 }
 html[data-theme="dark"] .dm-panel{
@@ -5185,6 +5233,8 @@ html[data-theme="dark"] .dm-panel .dm-chip{background:rgba(46,38,58,.55);
   border-color:#574A66; color:#D9CDEA;}
 html[data-theme="dark"] .dm-panel .dm-chip:hover{background:rgba(60,50,75,.7);}
 html[data-theme="dark"] .dm-panel .dm-count{color:#A99DBD;}
+html[data-theme="dark"] .dm-chip-fold>summary{color:#D9CDEA;}
+html[data-theme="dark"] .dm-chip-fold>summary::after{color:#A99DBD;}
 
 /* R3207：时辰对照表——出生时辰输入框下的可展开快查 */
 .hour-cheat{margin-top:6px;font-size:12px;flex-basis:100%;width:100%;box-sizing:border-box;grid-column:1/-1;}

@@ -6002,6 +6002,47 @@ def _run_inner() -> list[str]:
         "R45首页：功能卡逐格动画/永久填充未拆除"
     ok.append("frontend.round45_theme_home_reveal")
 
+    # R46：解梦首填/结果层级——高频梦默认折叠，textarea 紧凑起步并随输入
+    # 增高；安抚后先给聊聊/梦卡图/小动作，册子注与细节默认折叠但事实完整。
+    assert '<use href="#i-moon"/></svg> 解梦' in _idxsrc and \
+        '<details class="dm-chip-fold">' in _idxsrc and \
+        '<span>没头绪？看看常做的梦</span>' in _idxsrc and \
+        'id="dm_text" class="dm-text" rows="2"' in _idxsrc and \
+        '<div class="dm-chips" role="group" aria-label="常做的梦">' in _idxsrc and \
+        _idxsrc.count('class="chat-chip dm-chip"') == 8, \
+        "R46解梦：标题 SVG/高频梦折叠/紧凑输入缺一"
+    assert 'function _dmActionsHtmlR46()' in _appsrc2 and \
+        'html += _dmActionsHtmlR46();' in _appsrc2 and \
+        'Math.max(80, Math.min(180, _dmTa.scrollHeight))' in _appsrc2 and \
+        '_dmTa._fitR46 = _dmFit;' in _appsrc2 and \
+        "if (viewId === 'dream') {" in _appsrc2 and \
+        '_dmt._fitR46();' in _appsrc2 and \
+        'if (_dmFold) _dmFold.open = false;' in _appsrc2 and \
+        '<span>聊聊这个梦</span></button>' in _appsrc2 and \
+        '<span>梦卡图</span></button></div>' in _appsrc2 and \
+        _appsrc2.count('id="shareDream"') == 1, \
+        "R46解梦：读后动作/唯一分享/输入自动增高缺一"
+    _dm_act = _appsrc2.find('html += _dmActionsHtmlR46();')
+    _dm_sym = _appsrc2.find('if (syms.length) {')
+    assert 0 < _dm_act < _dm_sym and \
+        '<details class="dm-sym-fold"><summary>' in _appsrc2 and \
+        '<span>册子注与细节</span></summary>' in _appsrc2 and \
+        '<span class="dm-mini-label">册子注</span>' in _appsrc2 and \
+        '<span class="dm-mini-label">想想最近</span>' in _appsrc2 and \
+        '<span class="dm-mini-label">细节</span>' in _appsrc2 and \
+        '_uiSvg(\'i-leaf\')' in _appsrc2 and \
+        'renderAiPolish(j);' in _appsrc2, \
+        "R46解梦：动作先于象征/细节折叠/小动作 SVG/AI 锚点缺一"
+    _cssflat46 = "".join(_csssrc2.split())
+    assert 'textarea.dm-text{width:100%;box-sizing:border-box;min-height:80px;' in _cssflat46 and \
+        '.dm-chip-fold>summary{' in _cssflat46 and \
+        '.dm-sym-fold>summary{' in _cssflat46 and \
+        '.dm-result-actions .chat-entry{' in _csssrc2 and \
+        '#view-dream h2 .ui-icon' in _csssrc2 and \
+        '.dm-mini-label{' in _cssflat46, \
+        "R46解梦：紧凑输入/折叠/动作/mini-label 样式缺一"
+    ok.append("frontend.round46_dream_hierarchy")
+
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

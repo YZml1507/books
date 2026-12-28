@@ -5094,6 +5094,14 @@ function showView(viewId) {
   });
   const target = el('view-' + viewId);
   if (target) target.classList.add('active');
+  /* R46：解梦草稿可能在隐藏页初始化——那时 scrollHeight 量不到；
+   * 真正切入梦境页后按可见宽度补一次自适应。 */
+  if (viewId === 'dream') {
+    requestAnimationFrame(function () {
+      var _dmt = el('dm_text');
+      if (_dmt && _dmt._fitR46) _dmt._fitR46();
+    });
+  }
   /* R2400（R122-P1-1 下）：进古籍域即预热研究台 chunk——比首次点按钮
    * 才拉省一拍；不进这个视图的用户永远不付这 24KB。失败静默。 */
   if (viewId === 'read') {
@@ -10740,10 +10748,20 @@ function _dreamArt(name) {
   return '<img class="dm-sym-art" src="/static/cream/' + f +
     '.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
 }
+function _dmActionsHtmlR46() {
+  return '<div class="result-actions dm-result-actions">' +
+    '<button class="chat-entry dm-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这个梦">' + _uiSvg('i-chat') +
+    '<span>聊聊这个梦</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareDream" ' +
+    'title="生成梦卡图">' + _uiSvg('i-download') +
+    '<span>梦卡图</span></button></div>';
+}
 function buildDreamResult(j) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
-  var html = '<div class="card dream-card"><h2>🌙 梦翻翻</h2>' + safetyBannerHtml(j.safety || null);
+  var html = '<div class="card dream-card"><h2>' + _uiSvg('i-moon') +
+    '<span> 梦翻翻</span></h2>' + safetyBannerHtml(j.safety || null);
   var syms = j.symbols || [];
   /* 回显她的梦（截 80 字）——长描述提交后能看见「我说的是这句」。 */
   var _qt = (j.echo || '').trim();
@@ -10784,6 +10802,13 @@ function buildDreamResult(j) {
       _intro.map(function (ln) { return '<p>' + esc(ln) + '</p>'; }).join('') +
       '</div>';
   }
+  /* R46：安抚之后立刻给出口和下一步——聊聊/梦卡图/小动作不再沉到
+   * 所有象征细节之后；细节仍可展开，但不再挡住行动。 */
+  html += _dmActionsHtmlR46();
+  if (j.action) {
+    html += '<div class="dm-act"><span class="dm-act-tag">' +
+      _uiSvg('i-leaf') + '<span>小动作</span></span>' + esc(j.action) + '</div>';
+  }
   if (syms.length) {
     html += '<div class="dm-syms">';
     syms.forEach(function (s, _si) {
@@ -10792,23 +10817,23 @@ function buildDreamResult(j) {
         '<div class="dm-sym-head">' + _dreamArt(s.name) +
         '<span class="dm-sym-dot" style="background:' +
         _c + '"></span><span class="dm-sym-name">「' + esc(s.name) +
-        '」</span></div><div class="dm-sym-trad">📖 ' +
-        esc(s.trad) + '</div>' +
+        '」</span></div>' +
         (s.worry ? '<div class="dm-sym-worry"><span class="dm-sym-tag">先放心</span>' +
           esc(s.worry) + '</div>' : '') +
         '<div class="dm-sym-echo">' + esc(s.echo) + '</div>' +
-        (s.ask ? '<div class="dm-sym-ask">💭 ' + esc(s.ask) + '</div>' : '') +
+        '<details class="dm-sym-fold"><summary>' + _uiSvg('i-book') +
+        '<span>册子注与细节</span></summary><div class="dm-sym-fold-body">' +
+        '<div class="dm-sym-trad"><span class="dm-mini-label">册子注</span>' +
+        esc(s.trad) + '</div>' +
+        (s.ask ? '<div class="dm-sym-ask"><span class="dm-mini-label">想想最近</span>' +
+          esc(s.ask) + '</div>' : '') +
         (s.varlines || []).map(function (vl) {
-          return '<div class="dm-sym-var">✎ ' + esc(vl) + '</div>';
+          return '<div class="dm-sym-var"><span class="dm-mini-label">细节</span>' +
+            esc(vl) + '</div>';
         }).join('') +
-        '</div>';
+        '</div></details></div>';
     });
     html += '</div>';
-  }
-  /* R3214：微行动独立锚块——唯一的可执行建议此前埋在 reply 平文里。 */
-  if (j.action) {
-    html += '<div class="dm-act"><span class="dm-act-tag">🌱 小动作</span>' +
-      esc(j.action) + '</div>';
   }
   if (_tail.length) {
     html += '<div class="warm-reply dm-tail">' +
@@ -10839,20 +10864,14 @@ function buildDreamResult(j) {
       _dmBtns +
       '<span class="mood-ans" id="dmMoodAns" aria-live="polite" hidden></span></div>';
   }
-  /* 分享图——梦境海报（主动分享才出图，文本本就她写的）
-   * R3214：fav-btn 类补上——台账复看的隐藏规则只认这个类。 */
-  /* R3222：fav-btn 默认 absolute 贴右上——压在渐变头上又挤又丑，
-   * 解梦卡让它回文流落卡尾。台账复看的隐藏规则靠 fav-btn 类识别，
-   * 类名不能丢。 */
-  html += '<button type="button" class="ghost fav-btn" id="shareDream" ' +
-    'style="position:static;margin-top:10px;">📷 生成梦卡图</button>';
+  /* R46：分享图已作为次级动作提前到安抚行后；这里不再重复落地。 */
   /* R3260（R9 延伸）：深夜解梦（多是噩梦/放不下的梦）卡尾多一颗
    * 创可贴钮——与聊天空态同源 bandaid 分享类型。 */
   var _hhDm = new Date().getHours();
   if (_hhDm >= 23 || _hhDm < 5) {
-    html += '<button type="button" class="ghost fav-btn" ' +
+    html += '<button type="button" class="ghost fav-btn dm-bandaid-btn" ' +
       'id="dmBandaid" style="position:static;margin-top:6px;">' +
-      '🌙 带张创可贴走</button>';
+      _uiSvg('i-moon') + '<span>带张创可贴走</span></button>';
   }
   html += tailHook('dream');
   html += '</div>';
@@ -18500,14 +18519,24 @@ function initDivination() {
    * 此前静默截尾，用户不知道被砍）。 */
   var _dmTa = el('dm_text');
   if (_dmTa) {
+    /* R46：首填先 compact，输入变长再长高（封顶后内部滚动）——
+     * 不再默认用四行空白把示例梦和提交钮一起压出首屏。 */
+    var _dmFit = function () {
+      _dmTa.style.height = 'auto';
+      var _h = Math.max(80, Math.min(180, _dmTa.scrollHeight));
+      _dmTa.style.height = _h + 'px';
+    };
+    _dmTa._fitR46 = _dmFit;
     _dmTa.addEventListener('input', function () {
       var c = el('dmCount');
       if (c) c.textContent = _dmTa.value.length + '/400';
+      _dmFit();
     });
     /* R9：草稿在监听器注册前就可能已恢复——初始化先同步一次，
      * 不让写了 100 字的梦境显示 0/400。 */
     var _dmC0 = el('dmCount');
     if (_dmC0) _dmC0.textContent = _dmTa.value.length + '/400';
+    _dmFit();
     var _dmView = document.getElementById('view-dream');
     if (_dmView) _dmView.addEventListener('click', function (ev) {
       var b = ev.target && ev.target.closest
@@ -18515,6 +18544,8 @@ function initDivination() {
       if (!b) return;
       _dmTa.value = b.getAttribute('data-dm') || '';
       _draftSaveField(_dmTa);
+      var _dmFold = document.querySelector('.dm-chip-fold');
+      if (_dmFold) _dmFold.open = false;
       _dmTa.dispatchEvent(new Event('input', { bubbles: true }));
       try { _dmTa.focus(); } catch (e) {}
     });
