@@ -5492,6 +5492,15 @@ def _run_inner() -> list[str]:
         '#djLuckyBody>.daily-meta-item,#djPersonalBody>.daily-meta-item{display:block;' in ''.join(_csssrc2.split()), \
         "R52首页手账：紧凑横幅/二级summary/心情脸/宜忌换行/自然文本流缺一"
     ok.append("frontend.round52_home_journal")
+    # R53：桌面首页圆形聊天入口恢复。用户直报它“不见了”——Round20
+    # 的首页隐藏规则与真实使用记忆冲突。静态钉住：首页隐藏规则不再
+    # 回来，≤839px 移动退役规则仍保留，页内聊天卡仍作非 FAB 入口。
+    assert 'R53（用户直报）' in _csssrc2 and \
+        'body[data-view="home"].recent-toggle{display:none;}' not in ''.join(_csssrc2.split()) and \
+        '.recent-toggle{display:none!important;}' in ''.join(_csssrc2.split()) and \
+        'func-card func-entry func-chat' in _idxsrc, \
+        "R53聊天入口：桌面首页FAB恢复/移动退役/页内备用入口缺一"
+    ok.append("frontend.round53_desktop_chat_fab")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

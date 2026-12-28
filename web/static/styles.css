@@ -7126,8 +7126,10 @@ html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}
   #form > #submit{width:100%; justify-self:stretch; margin-top:8px; min-height:46px;}
 }
 
-/* 首页已有「心里有事」与聊天功能卡，FAB 在首页只制造遮挡；叶页仍全局可达。 */
-body[data-view="home"] .recent-toggle{display:none;}
+/* R53（用户直报）：桌面首页的左下圆形聊天入口是用户已形成的
+ * 产品内位置记忆；Round20 的首页隐藏规则让老用户以为入口丢失。
+ * 桌面恢复常驻 FAB，页内功能卡/结果入口仍并存；≤839px 移动
+ * 端继续由底部导航“小满”承担，不由本条放开。 */
 /* 桌面常驻提示泡改为悬停/聚焦才展开，避免压住正文角落。 */
 @media (min-width:601px){
   .recent-toggle-tip{

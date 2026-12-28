@@ -5,7 +5,7 @@
   2. 未建档首页礼物封面与生日表单是一组连续任务，封面先导向填生日。
   3. 塔罗落地页明示「今日参考牌 · 还没抽」，重复抽牌入口合并。
   4. 移动端八字主 CTA 全宽；三牌牌义全宽展开且不压总论。
-  5. 首页聊天 FAB 不遮功能卡，叶页仍可达；登录墙深色模式可读。
+  5. 移动端首页不由 FAB 遮功能卡；桌面首页/叶页 FAB 可达；登录墙深色模式可读。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
 """
@@ -238,13 +238,13 @@ def main() -> int:
                 if meaning["shareBg"] != "none" or meaning["shareBorder"] != "1px":
                     failures.append(f"分享图仍未降级为次级按钮：{meaning}")
 
-            # 回首页后 FAB 必须重新隐藏，不能只靠首次 data-view。
+            # 移动端回首页后 FAB 必须继续退役，不能只靠首次 data-view。
             page.click("#viewBack")
             page.wait_for_timeout(180)
             home_fab = page.evaluate(
                 "() => getComputedStyle(document.getElementById('recentToggle')).display")
             if home_fab != "none":
-                failures.append(f"叶页返回首页后聊天 FAB 未重新隐藏：{home_fab}")
+                failures.append(f"移动叶页返回首页后聊天 FAB 未继续退役：{home_fab}")
 
             # 3) 移动端八字主 CTA 全宽且保持触控高。
             page.evaluate("() => showView('bazi')")

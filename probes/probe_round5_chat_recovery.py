@@ -86,7 +86,7 @@ def wait_true(page, js: str, timeout_ms: int = 15000) -> bool:
 
 
 def open_chat(page) -> None:
-    """第二十轮后首页 FAB 隐藏；按当前视图点真实可见入口。"""
+    """按当前视口点真实可见入口；移动端首页由底部导航承担。"""
     if page.locator("#recentToggle").is_visible():
         page.click("#recentToggle")
     else:

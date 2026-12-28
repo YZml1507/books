@@ -2248,8 +2248,8 @@ def main() -> int:
             if errors:
                 results[-1]["detail"] += " | " + "; ".join(errors[:3])
 
-            # 聊天抽屉真开合：第二十轮起首页 FAB 隐藏，先到叶页再测
-            # recentToggle 打开 → recentClose 收起。
+            # 聊天抽屉真开合：到叶页测 recentToggle 打开 → recentClose 收起，
+            # 桌面首页恢复 FAB 后这里仍验证叶页路径不回归。
             try:
                 page.evaluate("() => showView('tarot')")
                 page.wait_for_timeout(250)
