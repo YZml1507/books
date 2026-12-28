@@ -84,7 +84,7 @@ def main() -> int:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
 
-            # 1) 四视口表单主线：问句/合一下先于留存模块，性别有宽度，无横溢。
+            # 1) 四视口表单主线：选填抽屉/合一下先于留存模块，性别有宽度，无横溢。
             for label, vp in VPS:
                 ctx = browser.new_context(viewport=vp)
                 ctx.add_init_script(seed_with_cp())
@@ -104,8 +104,11 @@ def main() -> int:
                     ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
                     h2use:q('#view-hehun h2 use')?.getAttribute('href')||'',
                     celebUse:q('#celebDrawer summary use')?.getAttribute('href')||'',
-                    q:R(q('#hh_question')), submit:R(q('#hhSubmit')), save:R(q('#hhSavePartner')),
+                    more:R(q('.hh-more')), qInside:!!q('.hh-more #hh_question'),
+                    qVisible:q('#hh_question')?.checkVisibility()||false,
+                    submit:R(q('#hhSubmit')), save:R(q('#hhSavePartner')),
                     fav:R(q('#hhFavRow')), daily:R(q('#hhDailyBox')), celeb:R(q('#celebDrawer')),
+                    drawerText:q('.hh-more summary')?.innerText.trim()||'',
                     aw:q('#hh_a_gender')?.getBoundingClientRect().width||0,
                     bw:q('#hh_b_gender')?.getBoundingClientRect().width||0,
                     dailyUse:q('.hh-daily-title use')?.getAttribute('href')||'',
@@ -120,13 +123,25 @@ def main() -> int:
                 if form["ox"] > 0 or form["h2use"] != "#i-heart" or \
                         form["celebUse"] != "#i-sparkle":
                     failures.append(f"{label} 合婚标题/明星抽屉/横溢回归：{form}")
-                if not form["q"] or not form["submit"] or not form["fav"] or not form["daily"] or \
-                        not (form["q"]["y"] < form["submit"]["y"] < form["fav"]["y"] < form["daily"]["y"]):
+                if not form["more"] or not form["submit"] or not form["fav"] or not form["daily"] or \
+                        not form["qInside"] or form["qVisible"] or \
+                        not (form["more"]["y"] < form["submit"]["y"] and form["submit"]["y"] < form["fav"]["y"] < form["daily"]["y"]):
                     failures.append(f"{label} 合婚主任务顺序回归：{form}")
+                if form["drawerText"] != "选填：问题/时辰/昵称":
+                    failures.append(f"{label} 合婚选填抽屉文案回归：{form}")
+                page.evaluate("document.querySelector('.hh-more').open=true")
+                open_form = page.evaluate(r"""() => {
+                  const q=s=>document.querySelector(s), R=n=>n?n.getBoundingClientRect():null;
+                  return {q:R(q('#hh_question')), hour:R(q('#hh_a_hour')),
+                    qVisible:q('#hh_question')?.checkVisibility()||false};
+                }""")
+                if not open_form["qVisible"] or not open_form["q"] or not open_form["hour"] or \
+                        not (open_form["q"]["y"] < open_form["hour"]["y"]) or open_form["q"]["height"] < 43.0:
+                    failures.append(f"{label} 合婚选填问句展开顺序/触控回归：{open_form}")
                 if label == "mobile844" and form["submit"]["y"] + form["submit"]["h"] > form["vh"]:
                     failures.append(f"{label} 合婚主 CTA 仍掉出首屏：{form}")
-                if form["q"]["h"] < 43.0 or form["submit"]["h"] < 43.0 or form["submit"]["mt"] != "10px":
-                    failures.append(f"{label} 合婚问句/主 CTA 触控回归：{form}")
+                if form["submit"]["h"] < 43.0 or form["submit"]["mt"] not in ("8px", "10px"):
+                    failures.append(f"{label} 合婚主 CTA 触控回归：{form}")
                 if label != "narrow568" and (form["aw"] < 90 or form["bw"] < 90):
                     failures.append(f"{label} 合婚性别控件宽度回归：{form}")
                 if form["dailyUse"] != "#i-heart" or form["shareUse"] != "#i-download" or \

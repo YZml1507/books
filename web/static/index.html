@@ -1468,9 +1468,14 @@ try {
             <select id="hh_b_gender"><option value="" disabled selected>性别</option><option>男</option><option>女</option></select></div>
         </div>
       </fieldset>
-      <details class="pro-drawer" style="margin-top:8px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">填全更准（时辰/昵称/农历）</summary>
-      <div class="row" style="margin-top:10px;">
+      <!-- R63：问句/时辰/昵称/农历同为选填。320px 首屏先保证必填生辰
+           可读和「合一下」可达；打开抽屉后问句仍排在最前。 -->
+      <details class="pro-drawer hh-more" style="margin-top:8px;">
+        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">选填：问题/时辰/昵称</summary>
+      <!-- R3152：可空问句——「能结婚吗/为什么老吵架」让判词对着问的说 -->
+      <div class="field hh-question" style="margin-top:4px;"><label for="hh_question">最想问的事（可空）</label>
+        <input id="hh_question" type="text" maxlength="200" placeholder="比如：我们能结婚吗 / 为什么老吵架"></div>
+      <div class="row" style="margin-top:4px;">
         <div class="field"><label for="hh_a_hour">我的时辰（可留空）</label>
           <input id="hh_a_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <!-- R230z（R36-P1-2）：昵称可空——填了结果/海报/存档都叫名字 -->
@@ -1494,9 +1499,6 @@ try {
           <input id="hh_b_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
       </div>
       </details>
-      <!-- R3152：可空问句——「能结婚吗/为什么老吵架」让判词对着问的说 -->
-      <div class="field hh-question" style="margin-top:10px;"><label for="hh_question">最想问的事（可空）</label>
-        <input id="hh_question" type="text" maxlength="200" placeholder="比如：我们能结婚吗 / 为什么老吵架"></div>
       <button id="hhSubmit" type="button">合一下</button>
       <!-- R3160：TA 档案免测入口——想聊感情不用先跑合婚，纯本地写
            me:partner，小满聊天就能对上 TA 的盘。 -->

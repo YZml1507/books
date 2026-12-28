@@ -5709,13 +5709,12 @@ def _run_inner() -> list[str]:
         '<option value="" disabled selected>性别</option>' in _idxsrc and \
         'class="field hh-question"' in _idxsrc and \
         '先存 TA 生日（不测）' in _idxsrc and \
-        '填全更准（时辰/昵称/农历）' in _idxsrc and \
         'R62：两个人先分成两组' in _csssrc2 and \
         '.hh-person{' in _csssrc2 and \
         '.hh-person legend{' in _csssrc2 and \
-        'grid-template-columns:1.15fr .62fr .62fr 1fr; gap:5px;' in _csssrc2 and \
-        '.hh-question>label{margin-top:6px;}' in _csssrc2, \
-        "R62合婚表单：fieldset分组/短label/窄屏四列/精简文案缺一"
+        'grid-template-columns:1.1fr .68fr .68fr 1fr; gap:5px;' in _csssrc2 and \
+        '.hh-person .compact-birth input,.hh-person .compact-birth select{' in _csssrc2, \
+        "R62合婚表单：fieldset分组/短label/窄屏四列/输入可读性缺一"
     _ix_hh2_submit = _idxsrc.index('id="hhSubmit"')
     _ix_hh2_celeb = _idxsrc.index('id="celebDrawer"')
     _ix_hh2_fav = _idxsrc.index('id="hhFavRow"')
@@ -5723,6 +5722,28 @@ def _run_inner() -> list[str]:
     assert _ix_hh2_submit < _ix_hh2_celeb < _ix_hh2_fav < _ix_hh2_daily, \
         "R62合婚：明星合盘必须先于测过CP/今日合拍"
     ok.append("frontend.round62_hehun_form_groups")
+    # R63：合婚极窄屏可读性。问句是选填而非首屏必填视觉负担；
+    # 抽屉关闭态压缩、标题不再空留 92px，320px 主 CTA 才能完整进首屏。
+    assert 'R63：问句/时辰/昵称/农历同为选填' in _idxsrc and \
+        '<details class="pro-drawer hh-more"' in _idxsrc and \
+        '选填：问题/时辰/昵称</summary>' in _idxsrc and \
+        'id="hh_question"' in _idxsrc and \
+        'R63：合婚标题没有右上角绝对按钮' in _csssrc2 and \
+        '#view-hehun .card h2{padding-right:0;}' in _csssrc2 and \
+        '.hh-more{padding:6px 10px;}' in _csssrc2 and \
+        '.hh-more summary::after{' in _csssrc2 and \
+        '.hh-more[open] summary::after{' in _csssrc2 and \
+        '#view-hehun .card{margin-top:10px; padding:16px 12px 14px;}' in _csssrc2 and \
+        '.hh-more{padding:4px 8px;}' in _csssrc2 and \
+        '#hhSubmit{margin-top:8px;}' in _csssrc2, \
+        "R63合婚极窄屏：选填抽屉/标题空位/紧凑卡片/CTA密度缺一"
+    _ix_hh3_more = _idxsrc.index('class="pro-drawer hh-more"')
+    _ix_hh3_q = _idxsrc.index('id="hh_question"')
+    _ix_hh3_hour = _idxsrc.index('id="hh_a_hour"')
+    _ix_hh3_submit = _idxsrc.index('id="hhSubmit"')
+    assert _ix_hh3_more < _ix_hh3_q < _ix_hh3_hour < _ix_hh3_submit, \
+        "R63合婚：问句必须在选填抽屉内且先于时辰"
+    ok.append("frontend.round63_hehun_narrow_form")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

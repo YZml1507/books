@@ -5,7 +5,7 @@
 判据：
 1. 两个必填生辰组必须是 fieldset+legend「我 / TA」，label 不再重复长前缀。
 2. 320px 仍保持年月日性别同一行，主 CTA 较 Round62 前显著前移；390px 主 CTA 不被底部导航压住。
-3. 「最想问的事」仍在主表单且先于提交；问句/提交/二级按钮保持 44px 级触达。
+3. 「最想问的事」仍在选填抽屉内并先于时辰；提交/二级按钮保持 44px 级触达。
 4. 明星合盘先于测过 CP/今日合拍；填写性别后真实提交仍出合拍结果。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -92,7 +92,8 @@ def main() -> int:
               ys:[...fs.querySelectorAll('.field')].map(e=>Math.round(e.getBoundingClientRect().y)),
               placeholder:fs.querySelector('select option')?.textContent.trim()
             })),
-            q:R(q('.hh-question')),submit:R(q('#hhSubmit')),save:R(q('#hhSavePartner')),
+            more:R(q('.hh-more')),qInside:!!q('.hh-more #hh_question'),qVisible:q('#hh_question')?.checkVisibility()||false,
+            submit:R(q('#hhSubmit')),save:R(q('#hhSavePartner')),
             celeb:R(q('#celebDrawer')),fav:R(q('#hhFavRow')),daily:R(q('#hhDailyBox')),nav:R(q('.bottom-nav')),
             aw:q('#hh_a_gender')?.getBoundingClientRect().width||0,
             bw:q('#hh_b_gender')?.getBoundingClientRect().width||0,
@@ -132,10 +133,11 @@ def main() -> int:
                         failures.append(f"{label} 第{pi+1}组性别占位回归：{person['placeholder']}")
                     if len(set(person["ys"])) != 1 or person["rowH"] > 74:
                         failures.append(f"{label} 第{pi+1}组未保持一行：{person}")
-                if not d["q"] or not d["submit"] or not (d["q"]["y"] < d["submit"]["y"]):
-                    failures.append(f"{label} 问句/提交顺序回归：{d}")
-                if d["q"]["h"] < 43 or d["submit"]["h"] < 43 or d["save"]["h"] < 43:
-                    failures.append(f"{label} 触达高度回归：q={d['q']} submit={d['submit']} save={d['save']}")
+                if not d["more"] or not d["submit"] or not d["qInside"] or d["qVisible"] or \
+                        not (d["more"]["y"] < d["submit"]["y"]):
+                    failures.append(f"{label} 选填抽屉/提交顺序回归：{d}")
+                if d["submit"]["h"] < 43 or d["save"]["h"] < 43:
+                    failures.append(f"{label} 触达高度回归：submit={d['submit']} save={d['save']}")
                 if label == "narrow320":
                     if d["submit"]["y"] >= 650:
                         failures.append(f"{label} 主 CTA 前移不足：{d['submit']}")
@@ -148,7 +150,7 @@ def main() -> int:
                     failures.append(f"{label} 主 CTA 被底部导航压住：submit={d['submit']} nav={d['nav']}")
                 if not (d["celeb"]["y"] < d["fav"]["y"] < d["daily"]["y"]):
                     failures.append(f"{label} 明星合盘未先于留存模块：{d}")
-                if d["saveText"] != "先存 TA 生日（不测）" or "时辰/昵称/农历" not in d["drawerText"]:
+                if d["saveText"] != "先存 TA 生日（不测）" or d["drawerText"] != "选填：问题/时辰/昵称":
                     failures.append(f"{label} 精简文案回归：{d['saveText']} / {d['drawerText']}")
                 if label == "mobile390":
                     page.select_option("#hh_a_gender", "女")
