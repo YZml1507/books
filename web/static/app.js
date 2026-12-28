@@ -486,7 +486,7 @@ function failWithRetry(id, text, retryFn) {
     _e2.className = 'fail-line';
     _e2.innerHTML = '<span>' + esc(_humanizeErr(text)) + '</span>' +
       (typeof retryFn === 'function'
-        ? ' <button type="button" class="ghost" data-retry>🔄 重新测算</button>' : '');
+        ? ' <button type="button" class="ghost" data-retry>重新测算</button>' : '');
     node.prepend(_e2);
     var _b2 = _e2.querySelector('[data-retry]');
     if (_b2) _b2.addEventListener('click', retryFn);
@@ -500,7 +500,7 @@ function failWithRetry(id, text, retryFn) {
     '<div class="no-evidence">' + esc(_humanizeErr(text)) +
     (typeof retryFn === 'function'
       ? ' <button type="button" class="ghost" data-retry ' +
-        'style="margin-left:8px;">🔄 重新测算</button>' : '') +
+        'style="margin-left:8px;">重新测算</button>' : '') +
     '</div>';
   /* R230t（R33-P3-7）：id=retryBtn 两个面板同时失败时重复 id——
    * el() 只绑第一个，另一个重试钮是死的。改用容器内查询+类名。 */
@@ -1755,7 +1755,7 @@ function _chatBootNote(st, ty) {
       d.textContent = '（小满刚重启过脑子，细节可能记不全。' +
         '你屏幕上的记录还在，下一句会照着捡回大概）';
       _CHAT_NEED_RECAP = true;
-      d.appendChild(_chatResetBtn('🌱 记不全？开个新话题'));
+      d.appendChild(_chatResetBtn('记不全？开个新话题'));
       ty.parentNode.insertBefore(d, ty);
     }
     s.setItem('chatBootId', st.boot);
@@ -1781,7 +1781,7 @@ function _chatFreshNote(st, ty) {
   d.textContent = '（隔得有点久，细节小满可能记不全。' +
     '你屏幕上的记录还在，下一句会照着捡回大概）';
   _CHAT_NEED_RECAP = true;
-  d.appendChild(_chatResetBtn('🌱 记不全？开个新话题'));
+  d.appendChild(_chatResetBtn('记不全？开个新话题'));
   ty.parentNode.insertBefore(d, ty);
 }
 
@@ -1809,7 +1809,7 @@ function _chatTrimNote(st, ty) {
     : '（聊得有点长了，更早的几句小满这回没带上。' +
       '想接着聊哪件事，直接重说一遍就好）';
   _CHAT_NEED_RECAP = true;
-  d.appendChild(_chatResetBtn('🌱 记不全？开个新话题'));
+  d.appendChild(_chatResetBtn('记不全？开个新话题'));
   ty.parentNode.insertBefore(d, ty);
 }
 
@@ -3029,7 +3029,7 @@ function _chatResetBtn(label) {
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'chat-chip';
   b.setAttribute('aria-label', '保留屏幕记录，开个新话题');
-  b.textContent = label || '🌱 聊够啦？开个新话题';
+  b.textContent = label || '聊够啦？开个新话题';
   var _orig = b.textContent;
   b.addEventListener('click', function () {
     /* R230t（R33-P2-4）：清 transcript+换 sid 此前一点即执行——
@@ -6296,7 +6296,7 @@ function showPosterModal(canvas, view, j, opts) {
     '<div class="poster-modal" role="dialog" aria-modal="true" ' +
       'aria-label="' + esc(viewTitle) + ' 分享图预览">' +
       '<div class="poster-modal-head">' +
-        '<span class="poster-modal-title">📸 ' + esc(viewTitle) + '</span>' +
+        '<span class="poster-modal-title">' + esc(viewTitle) + '</span>' +
         '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
       '</div>' +
       '<div class="poster-modal-body">' +
@@ -6305,7 +6305,7 @@ function showPosterModal(canvas, view, j, opts) {
         '<img class="poster-modal-img" src="' + img + '" alt="' +
           esc(viewTitle) + ' 分享图">' +
       '</div>' +
-      '<div class="poster-modal-tip">💡 ' +
+      '<div class="poster-modal-tip">' +
         ((typeof navigator === 'undefined' || !_touchOnly())
           ? '已自动下载到下载文件夹 · 也可右键另存 · 保存后可设为锁屏/壁纸，小满每天陪你睁眼 · 发给闺蜜一起测～'
           /* R2353（R110-P2-3）：小红书 webview 长按菜单由 app 侧实现，
@@ -6319,16 +6319,16 @@ function showPosterModal(canvas, view, j, opts) {
       ((opts && typeof opts.onRatio === 'function')
         ? '<div class="poster-modal-ratio" id="posterRatio">' +
           '<span class="poster-modal-ratio-lb">保存比例</span>' +
-          '<button type="button" class="poster-ratio is-on" data-r="0">🖼 壁纸 9:16</button>' +
-          '<button type="button" class="poster-ratio" data-r="1">🧸 头像 1:1</button>' +
+          '<button type="button" class="poster-ratio is-on" data-r="0">壁纸 9:16</button>' +
+          '<button type="button" class="poster-ratio" data-r="1">头像 1:1</button>' +
         '</div>'
         : '') +
       /* R231d（R37-F2）：分享动作行——复制链接（任何环境可用）+ 系统
        * 分享面板（支持 Web Share 的移动浏览器才出现）。 */
       '<div class="poster-modal-actions">' +
-        '<button type="button" class="poster-act" id="posterCopyLink">🔗 复制文案+链接</button>' +
+        '<button type="button" class="poster-act" id="posterCopyLink">复制文案+链接</button>' +
         ((typeof navigator !== 'undefined' && navigator.share)
-          ? '<button type="button" class="poster-act" id="posterSysShare">📤 分享给朋友</button>' : '') +
+          ? '<button type="button" class="poster-act" id="posterSysShare">分享给朋友</button>' : '') +
       '</div>' +
     '</div>';
   document.body.appendChild(backdrop);
@@ -6631,16 +6631,16 @@ function _showTextExportModal(title, text, tipText) {
     '<div class="poster-modal" role="dialog" aria-modal="true" aria-label="' +
       esc(title) + '">' +
       '<div class="poster-modal-head">' +
-        '<span class="poster-modal-title">📦 ' + esc(title) + '</span>' +
+        '<span class="poster-modal-title">' + esc(title) + '</span>' +
         '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
       '</div>' +
       '<div class="poster-modal-body">' +
         '<textarea readonly class="export-modal-ta" aria-label="备份内容">' +
           esc(text) + '</textarea>' +
       '</div>' +
-      '<div class="poster-modal-tip">💡 ' + esc(tipText || '') + '</div>' +
+      '<div class="poster-modal-tip">' + esc(tipText || '') + '</div>' +
       '<div class="poster-modal-actions">' +
-        '<button type="button" class="poster-act" id="exportCopyAll">📋 复制全部</button>' +
+        '<button type="button" class="poster-act" id="exportCopyAll">复制全部</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(backdrop);
@@ -8214,7 +8214,7 @@ async function loadDaily() {
     if (j.week_sky && j.week_sky.length) {
       _dailyMetaItem('dailyWeekSky',
         '下周早知道：' + j.week_sky.map(function (e) {
-          return esc(e.d + ' ' + e.t);
+          return esc(e.d + ' ' + String(e.t || '').replace(/^(?:🎉|🧨|🎃|🌸|🎄|🍂|🌕|🌑)\s*/, ''));
         }).join(' · '));
     } else { _dailyMetaItem('dailyWeekSky', ''); }
     /* R4016：岁末倒数——12/26–31 挂「今年还剩 N 天」，31 号
@@ -8307,11 +8307,11 @@ async function loadDaily() {
        * 相位分受邀文案。 */
       if (j.moon.action === 'wish_review' ||
           j.moon.action === 'wish') {
-        _mBtn += ' <button type="button" class="daily-moon-go moon-share">喊 TA 一起许愿 🤝</button>';
+        _mBtn += ' <button type="button" class="daily-moon-go moon-share">喊 TA 一起许愿</button>';
       }
       /* R3592：晒今晚的月亮——日更海报件，每天都是另一张
        * （Lunary 主屏件同构的可晒版）。 */
-      _mBtn += ' <button type="button" class="daily-moon-go moon-poster">晒今晚 🌙</button>';
+      _mBtn += ' <button type="button" class="daily-moon-go moon-poster">晒今晚</button>';
       /* R3611：本月月历——整月逐日格历（Lunary 月历页同构）。 */
       _mBtn += ' <button type="button" class="daily-moon-go moon-cal">本月月历 →</button>';
       /* R3451：八相日行——glyph 随相（后端下发），无 glyph 时按
@@ -8438,14 +8438,14 @@ async function loadDaily() {
         if (_nyM === 12) {
           var _nyLeft = 31 - _nyDay;
           _nyRow = _nyLeft > 0
-            ? '🎆 还有 <strong>' + _nyLeft +
+            ? '还有 <strong>' + _nyLeft +
               '</strong> 天就跨进 ' + (_nyD.getFullYear() + 1) +
               ' 了——今年的收尾，值得写几句话留给明年的自己'
-            : '🎆 今晚就跨进 ' + (_nyD.getFullYear() + 1) +
+            : '今晚就跨进 ' + (_nyD.getFullYear() + 1) +
               '——今年最后一晚，写几句话留给明年的自己';
           _nyBtn = '写封跨年信 →';
         } else {
-          _nyRow = '🎊 ' + _nyD.getFullYear() +
+          _nyRow = _nyD.getFullYear() +
             ' 年的头两天——给今年定个调，写封信寄给未来的你';
           _nyBtn = '给今年定个调 →';
         }
@@ -8696,7 +8696,7 @@ async function loadDaily() {
       var _hlA = _hl0 && (_hl0.a || _hl0.d);
       if (_hl0 && _hl0.q && _hlA && _hlA < _today) {
         _recEl.innerHTML = '<button type="button" class="daily-recall-btn" ' +
-          'data-hlask-q="' + esc(_hl0.q) + '" data-hlask-today="1">💬 ' +
+          'data-hlask-q="' + esc(_hl0.q) + '" data-hlask-today="1">' +
           _hlAgoWord(_hlA) + '你问了「' +
           esc(_gSlice(_hl0.q, 14)) + '」，今天再看看？</button>';
         _recEl.hidden = false;
@@ -8795,7 +8795,7 @@ function _renderBirthdayBanner() {
         (_bme.n ? esc(_bme.n) + '，' : '') +
         '今天你生日：全场最大，宜收下所有夸奖 ' +
         '<button type="button" class="daily-birthday-go">' +
-        '去开生日盘 ✨</button>';
+        '去开生日盘</button>';
       var _bgo = _bbar.querySelector('.daily-birthday-go');
       if (_bgo && !_bgo.dataset.bound) {
         _bgo.dataset.bound = '1';
@@ -16349,7 +16349,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
             _lsUnionWrite('chat:events', _ea,
               function (x) { return x && x.k; }, 10);
           }
-          _fb.textContent = '✅ 记下啦，到时候小满问你';
+          _fb.textContent = '记下啦，到时候小满问你';
           _fb.disabled = true;
         } catch (eFB) {}
         return;
@@ -18005,11 +18005,11 @@ function initViews() {
         '.func-card[data-view="qian"] .func-desc');
       var _qf0 =
         (typeof _qianHwFest === 'function' && _qianHwFest())
-          ? '🎃 捣蛋签开着' :
+          ? '捣蛋签开着' :
         (typeof _qianLoveFest === 'function' && _qianLoveFest())
-          ? '🌸 桃花签开着' :
+          ? '桃花签开着' :
         (typeof _qianCnyFest === 'function' && _qianCnyFest())
-          ? '🧧 新春福签开着' : null;
+          ? '新春福签开着' : null;
       /* R3871：窗前倒计时徽——开窗前 1-5 天副标也报「N 天后开」
        * （与 _qianWinTease 同口径，窗内徽优先）。 */
       if (!_qf0) {
@@ -18022,9 +18022,9 @@ function initViews() {
           var _td3 = Math.round(
             (new Date(_n6.getFullYear(), 10, 6) - _d6) / 86400000);
           if (_hd3 >= 1 && _hd3 <= 5) {
-            _qf0 = '🎃 捣蛋签 ' + _cdWhen(_hd3) + '开';
+            _qf0 = '捣蛋签 ' + _cdWhen(_hd3) + '开';
           } else if (_td3 >= 1 && _td3 <= 5) {
-            _qf0 = '🌸 桃花签 ' + _cdWhen(_td3) + '开';
+            _qf0 = '桃花签 ' + _cdWhen(_td3) + '开';
           } else if (typeof _QIAN_CNY_WIN !== 'undefined') {
             var _cO3 = null;
             for (var _ck3 in _QIAN_CNY_WIN) {
@@ -18036,7 +18036,7 @@ function initViews() {
             }
             var _cd4 = _cO3 ? Math.round((_cO3 - _d6) / 86400000) : 99;
             if (_cd4 >= 1 && _cd4 <= 5)
-              _qf0 = '🧧 新春福签 ' + _cdWhen(_cd4) + '开';
+              _qf0 = '新春福签 ' + _cdWhen(_cd4) + '开';
           }
         } catch (eQ3) {}
       }
@@ -18955,11 +18955,11 @@ function initDivination() {
           '</span></div>' +
           (got.r ? '<p class="pile-read">' + esc(got.r) + '</p>' : '') +
           '<button type="button" class="ghost pile-share" id="pileShare">' +
-          '📤 分享我这堆</button>' +
+          '分享我这堆</button>' +
           /* R3337（审-中）：pick-a-pile 最大晒点是牌面本身——
            * 补一张带牌面的海报入口（复用塔罗海报管线）。 */
           '<button type="button" class="ghost pile-share" id="pilePoster">' +
-          '🖼 存图带走</button>';
+          '存图带走</button>';
         var ps = el('pileShare');
         if (ps && !ps.dataset.bound) {
           ps.dataset.bound = '1';
@@ -19339,7 +19339,7 @@ function initDivination() {
         renderAiPolish(mj) +
         /* R2350d（R100-P1-4）：速配卡补分享钮——最低成本的晒点。 */
         '<button class="ghost fav-btn" type="button" id="shareXzm" ' +
-        'title="生成分享图" style="margin-top:10px;">📸 分享图</button>';
+        'title="生成分享图" style="margin-top:10px;">分享图</button>';
       pollAiPolish('xzmResult', mj.ai_task_id);   /* R3155：AI 段落后到 */
       var _sxm = box.querySelector('#shareXzm');
       if (_sxm) _sxm.addEventListener('click', function () {
@@ -20146,7 +20146,7 @@ function _rvOpen(type) {
     var label = _PH_TYPE_LABEL[type] || '记录';
     var html = '<div class="replay-meta">回看 ' + esc(label) + ' · ' +
       esc(_rvWhen(rec.ts)) + ' · 原页动作钮已收起，聊天与分享仍可用</div>' +
-      '<button type="button" class="ghost replay-share">📸 分享这张图</button>' +
+      '<button type="button" class="ghost replay-share">分享这张图</button>' +
       builder(rec.result || {});
     paint(cid, html);
     host.classList.add('is-replay');
@@ -22120,7 +22120,7 @@ if (document.readyState === 'loading') {
         checkin: '朋友在攒连签，打卡一下，今天的签就归你 ✍️',
         'checkin-week': '朋友在晒她的一周签运：你的也攒一个 🗓️',
         'checkin-month': '朋友在晒她的一月签运：你的也攒一个 🗓️',
-        /* R3332-中：原句指路的「📊 生成本周小报」钮只活在聊天空态且
+        /* R3332-中：原句指路的「生成本周小报」钮只活在聊天空态且
          * 要 _weekVisits>0——新受邀者永远到不了，指路指死路。改成欢迎条
          * 直挂真按钮（_shareWeekly 0 天也出稀疏周报卡，不报错）。 */
         weekly: '朋友在晒她的一周小满周报——你的也出一份 📊',
@@ -22220,7 +22220,7 @@ if (document.readyState === 'loading') {
         var _wcta = document.createElement('button');
         _wcta.type = 'button';
         _wcta.className = 'welcome-cta';
-        _wcta.textContent = '📊 生成我的本周小报';
+        _wcta.textContent = '生成我的本周小报';
         _wcta.addEventListener('click', function () {
           try { _shareWeekly(); } catch (eSW) {}
         });
@@ -22233,7 +22233,7 @@ if (document.readyState === 'loading') {
         var _wcta2 = document.createElement('button');
         _wcta2.type = 'button';
         _wcta2.className = 'welcome-cta';
-        _wcta2.textContent = '🩹 领这张创可贴';
+        _wcta2.textContent = '领这张创可贴';
         _wcta2.addEventListener('click', function () {
           try {
             var _nh = new Date().getHours();
@@ -22266,7 +22266,7 @@ if (document.readyState === 'loading') {
           var _wcta4 = document.createElement('button');
           _wcta4.type = 'button';
           _wcta4.className = 'welcome-cta';
-          _wcta4.textContent = '📝 去打卡攒小记';
+          _wcta4.textContent = '去打卡攒小记';
           _wcta4.addEventListener('click', function () {
             var _ck2 = el('dailyCard');
             if (_ck2 && _ck2.scrollIntoView) {
@@ -22656,7 +22656,7 @@ function _fdCard(j, tp) {
     '<div class="sm-note">方位按你盘里的十神推，图个顺劲儿——' +
       '真搬家还得看工作在哪儿</div>' +
     '<button class="ghost fav-btn" type="button" id="fdShare" ' +
-      'title="生成旺方分享图">📸 晒出我的旺方</button>' +
+      'title="生成旺方分享图">晒出我的旺方</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -22757,10 +22757,10 @@ function _gdCard(j) {
     '<div class="sm-note">图腾按你盘里的喜用推，图个念想——' +
       '真养宠物还得看缘分跟房东</div>' +
     '<button class="ghost fav-btn" type="button" id="gdShare" ' +
-      'title="生成守护图腾分享图">📸 晒出我的守护图腾</button>' +
+      'title="生成守护图腾分享图">晒出我的守护图腾</button>' +
     /* R3486：守护图腾锁屏——烘焙灵兽底图一人一张的拥有感。 */
     '<button class="ghost fav-btn" type="button" id="gdWap" ' +
-      'title="下载守护图腾锁屏壁纸">📱 做我的锁屏</button>' +
+      'title="下载守护图腾锁屏壁纸">做我的锁屏</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -22924,7 +22924,7 @@ function _crCard(j) {
     '<div class="sm-note">晶石按你盘里的喜用推，图个念想——' +
       '真想买先量好预算，别冲动消费</div>' +
     '<button class="ghost fav-btn" type="button" id="crShare" ' +
-      'title="生成守护水晶分享图">📸 晒出我的守护晶</button>' +
+      'title="生成守护水晶分享图">晒出我的守护晶</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -23017,10 +23017,10 @@ function _saCard(j) {
       : '') +
     '<div class="sm-note">色谱按你盘里五行权重画，一人一幅</div>' +
     '<button class="ghost fav-btn" type="button" id="saShare" ' +
-      'title="生成灵魂色谱分享图">📸 晒出我的色谱</button>' +
+      'title="生成灵魂色谱分享图">晒出我的色谱</button>' +
     /* R3479：星云壁纸——一人一幅的锁屏，比晒图更贴的拥有感。 */
     '<button class="ghost fav-btn" type="button" id="saWap" ' +
-      'title="下载灵魂色谱锁屏壁纸">📱 做我的锁屏</button>' +
+      'title="下载灵魂色谱锁屏壁纸">做我的锁屏</button>' +
     '</div>';
   return { html: _h, data: _d };
 }
@@ -23160,11 +23160,11 @@ function _icCard(j) {
     '<div class="sm-note">角色按你日主推，图个像不像——' +
       '真人生剧本还得自己写</div>' +
     '<button class="ghost fav-btn" type="button" id="icShare" ' +
-      'title="生成灵魂角色分享图">📸 晒出我的角色</button>' +
+      'title="生成灵魂角色分享图">晒出我的角色</button>' +
     /* R78（用户实测：守护图腾/灵魂纹样/灵魂色谱都有锁屏钮，
        唯独灵魂角色没有）——补上，与 _gdCard 的 #gdWap 同款。 */
     '<button class="ghost fav-btn" type="button" id="icWap" ' +
-      'title="下载灵魂角色锁屏壁纸">📱 做我的锁屏</button>' +
+      'title="下载灵魂角色锁屏壁纸">做我的锁屏</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -23387,9 +23387,9 @@ function _emCard(j) {
     '<div class="sm-note">纹样按你日主和五行分布生成，一人一纹——' +
       '图个念想，真纹身还得三思</div>' +
     '<button class="ghost fav-btn" type="button" id="emShare" ' +
-      'title="生成灵魂纹样分享图">📸 晒出我的纹样</button>' +
+      'title="生成灵魂纹样分享图">晒出我的纹样</button>' +
     '<button class="ghost fav-btn" type="button" id="emWap" ' +
-      'title="下载纹样大图（可当头像/锁屏）">💠 纹样原图</button>' +
+      'title="下载纹样大图（可当头像/锁屏）">纹样原图</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -23485,7 +23485,7 @@ function _ncCard(j) {
     }
   } catch (eNC) {}
   /* R3603：夸夸版行集——同一份 picks 换「夸」句式，供
-   * 「🎤 夸夸我」海报用（Roast/Hype 玩乐态，句句有据）。 */
+   * 「夸夸我」海报用（Roast/Hype 玩乐态，句句有据）。 */
   var _hype = [
     { k: '开场', v: '盘一摊开，五行没有一行是来凑数的' },
     { k: '旺方', v: _fd.d.dir + '旺你——往那边去，路都给你让道' },
@@ -23514,10 +23514,10 @@ function _ncCard(j) {
   _h += '<div class="sm-note">六件各按你盘里的五行推——' +
       '点开各卡看细账，名片图个念想</div>' +
     '<button class="ghost fav-btn" type="button" id="ncShare" ' +
-      'title="生成灵魂名片分享图">📸 晒出我的名片</button>' +
+      'title="生成灵魂名片分享图">晒出我的名片</button>' +
     /* R3603：夸夸我——玩乐态夸奖海报（与名片同一份 picks）。 */
     '<button class="ghost fav-btn" type="button" id="ncHype" ' +
-      'title="让命盘狠狠夸夸你">🎤 夸夸我</button>' +
+      'title="让命盘狠狠夸夸你">夸夸我</button>' +
     '</div>';
   return { html: _h, rows: rows, hype: _hype, wx: _ncWx };
 }
@@ -24090,7 +24090,7 @@ function _qianWinHook() {
           _now2.getFullYear(), _now2.getMonth(), _now2.getDate()))
           / 86400000);
         if (_ddays >= 1 && _ddays <= 5) {
-          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🎃 捣蛋签 ' +
+          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">捣蛋签 ' +
             _cdWhen(_ddays) + '开张——那几天来抽一支宜动签</span>');
         } else if (typeof _qianHwFest === 'function' &&
                    _qianHwFest()) {
@@ -24109,7 +24109,7 @@ function _qianWinHook() {
             /* R4041：末日前一天「明天截止」第二压点。 */
             var _hwSoon = _now2.getMonth() === 9 &&
                           _now2.getDate() === 31;
-            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🎃 捣蛋签' +
+            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">捣蛋签' +
               (_hwLast ? '今晚截止——最后一支宜动签别错过' :
                _hwFirst ? '今天开张——抽支宜动签讨个彩头' :
                _hwSoon ? '明天截止——宜动签还剩两天' :
@@ -24127,7 +24127,7 @@ function _qianWinHook() {
                 });
             } catch (eHN) {}
             if (_hwN >= 2) {
-              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🎃 捣蛋签连抽 ' +
+              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">捣蛋签连抽 ' +
                 _hwN + ' 天了——窗开到 11/1</span>');
             }
           }
@@ -24153,7 +24153,7 @@ function _qianWinHook() {
                 var _hwNm = (typeof QIAN !== 'undefined' &&
                              QIAN[_hwLast - 1])
                   ? QIAN[_hwLast - 1].name : '';
-                showToast('🎃 捣蛋签收官了——你抽到 ' + _hwC +
+                showToast('捣蛋签收官了——你抽到 ' + _hwC +
                   ' 支宜动签' + (_hwNm ? '，最新是「' + _hwNm + '」' : '') +
                   '，去签页再看看', 'info');
               }
@@ -24171,7 +24171,7 @@ function _qianWinHook() {
           _tqNow.getFullYear(), _tqNow.getMonth(),
           _tqNow.getDate())) / 86400000);
         if (_tqDays >= 1 && _tqDays <= 5) {
-          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🌸 桃花签 ' +
+          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">桃花签 ' +
             _cdWhen(_tqDays) + '开张——想心里那个人就来抽一支</span>');
         } else if (typeof _qianLoveFest === 'function' &&
                    _qianLoveFest()) {
@@ -24186,7 +24186,7 @@ function _qianWinHook() {
                            _tqNow.getDate() === 6;
             var _tqSoon = _tqNow.getMonth() === 10 &&
                           _tqNow.getDate() === 10;
-            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🌸 桃花签' +
+            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">桃花签' +
               (_tqLast ? '今晚截止——最后一支桃花签别错过' :
                _tqFirst ? '今天开张——想心里那个人就来抽一支' :
                _tqSoon ? '明天截止——桃花签还剩两天' :
@@ -24202,7 +24202,7 @@ function _qianWinHook() {
                 });
             } catch (eTN) {}
             if (_tqN >= 2) {
-              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🌸 桃花签连抽 ' +
+              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">桃花签连抽 ' +
                 _tqN + ' 天了——窗开到 11/11</span>');
             }
           }
@@ -24227,7 +24227,7 @@ function _qianWinHook() {
                 var _tqNm = (typeof QIAN !== 'undefined' &&
                              QIAN[_tqLast - 1])
                   ? QIAN[_tqLast - 1].name : '';
-                showToast('🌸 桃花签收官了——你抽到 ' + _tqC +
+                showToast('桃花签收官了——你抽到 ' + _tqC +
                   ' 支' + (_tqNm ? '，最新是「' + _tqNm + '」' : '') +
                   '，明年再开', 'info');
               }
@@ -24305,7 +24305,7 @@ function _qianWinHook() {
         var _cyDays = _cyOpen
           ? Math.round((_cyOpen - _cyT0) / 86400000) : 99;
         if (_cyDays >= 1 && _cyDays <= 5) {
-          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🧧 新春福签 ' +
+          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">新春福签 ' +
             _cdWhen(_cyDays) + '开张——过年讨彩头，抽支吉签</span>');
         } else if (typeof _qianCnyFest === 'function' &&
                    _qianCnyFest()) {
@@ -24329,7 +24329,7 @@ function _qianWinHook() {
           if (!_cyDk) {
             /* R3684/R3691：窗内单日点名——元宵末日「今晚截止」
              * ＞初五迎财神＞通用未抽行。 */
-            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🧧 ' +
+            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">' +
               ((typeof _qianCnyLastDay === 'function' &&
                 _qianCnyLastDay())
                 ? '元宵佳节——福签今晚截止，讨最后一支彩头'
@@ -24360,7 +24360,7 @@ function _qianWinHook() {
                 });
             } catch (eCN) {}
             if (_cyN >= 2) {
-              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🧧 新春福签连抽 ' +
+              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">新春福签连抽 ' +
                 _cyN + ' 天了——窗开到元宵</span>');
             }
           }
@@ -24401,7 +24401,7 @@ function _qianWinHook() {
                 var _cyNm2 = (typeof QIAN !== 'undefined' &&
                               QIAN[_cyLast2 - 1])
                   ? QIAN[_cyLast2 - 1].name : '';
-                showToast('🧧 新春福签收官了——你抽到 ' + _cyN2 +
+                showToast('新春福签收官了——你抽到 ' + _cyN2 +
                   ' 支' + (_cyNm2 ? '，最新是「' + _cyNm2 + '」' : '') +
                   '，明年再讨彩头', 'info');
               }
@@ -26014,7 +26014,7 @@ function _ckPatternFind(todayKey) {
 function _ckPattern(todayKey) {
   var _f = _ckPatternFind(todayKey);
   if (!_f) return '';
-  return '<div class="ck-quest ck-pattern">📊 你的小规律：' +
+  return '<div class="ck-quest ck-pattern">你的小规律：' +
     esc(_f.txt) + '<span class="ck-quest-n">记了 ' +
     _f.n + ' 天心情</span></div>';
 }
@@ -26344,12 +26344,12 @@ function renderCheckin(dateKey) {
     } catch (eWR) {}
     _wqHtml = '<div class="ck-quest">' +
       (_wqDone
-        ? '✅ 本周小功课已盖戳：' + esc(_wqQ) +
+        ? '本周小功课已盖戳：' + esc(_wqQ) +
           (_wqN > 1 ? '<span class="ck-quest-n">攒了 ' + _wqN +
                      ' 枚功课章 · 缘力 ' + (_wqN * 10) +
                      (_wqRun >= 2 ? ' · 连满 ' + _wqRun + ' 周' : '') +
                      '</span>' : '')
-        : '📜 本周小功课：' + esc(_wqQ) +
+        : '本周小功课：' + esc(_wqQ) +
           '<button type="button" class="ck-quest-btn" id="wqDone" ' +
           'title="做完了点这里盖戳">做到了</button>' +
           (_wqN > 0 ? '<span class="ck-quest-n">缘力 ' +
@@ -26390,7 +26390,7 @@ function renderCheckin(dateKey) {
         /* 只记近 20 条签名防无限长。 */
         localStorage.setItem('hugseen', _hSigs.slice(-20).join(','));
       }
-      _hugHtml = '<div class="ck-quest ck-hug">🍀 ' +
+      _hugHtml = '<div class="ck-quest ck-hug">' +
         /* R3599：递好运行同认名（对擂 R3583 同口径，esc 防注入）。 */
         esc((typeof _shareByName === 'function' &&
           _shareByName()) || '有朋友') +
@@ -26400,7 +26400,7 @@ function renderCheckin(dateKey) {
         /* R3569：回递环——受邀者能顺手回递一个好运（跟 duel
          * 的续链同构：回传这一牙让链走成环）。 */
         ' <button type="button" class="ck-hug-back" id="ckHugBack">' +
-        '回递一个 🤗</button></div>';
+        '回递一个</button></div>';
     }
   } catch (eH) {}
   try {
@@ -26421,17 +26421,17 @@ function renderCheckin(dateKey) {
       if (_streak <= 0) {
         /* R3559：断签老用户别当新客——攒过的档点名接住，
          * 「打第一张卡」只留给真零记录的人。 */
-        _dTxt = '⚔️ ' + _duWho + '连签 ' + _duN + ' 天了——' +
+        _dTxt = _duWho + '连签 ' + _duN + ' 天了——' +
           (Object.keys(_ckAll).length
             ? '你的签断了，今天补一张重新开追'
             : '你今天打第一张卡，就开始追她');
       } else if (_streak < _duN) {
-        _dTxt = '⚔️ ' + _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
+        _dTxt = _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
           ' 天——差 ' + (_duN - _streak) + ' 天追上她';
       } else if (_streak === _duN) {
-        _dTxt = '⚔️ 你们都是 ' + _duN + ' 天——打平，明天见分晓';
+        _dTxt = '你们都是 ' + _duN + ' 天——打平，明天见分晓';
       } else {
-        _dTxt = '⚔️ ' + _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
+        _dTxt = _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
           ' 天——你赢她 ' + (_streak - _duN) + ' 天';
       }
       _duelHtml = '<div class="ck-quest ck-duel">' + _dTxt + '</div>';
@@ -26468,7 +26468,7 @@ function renderCheckin(dateKey) {
       var _rk = _streak > 0
         ? _board.findIndex(function (e) { return e.w === '你'; }) + 1
         : 0;
-      _duelHtml = '<div class="ck-quest ck-duel">⚔️ 群擂榜：' +
+      _duelHtml = '<div class="ck-quest ck-duel">群擂榜：' +
         esc(_rows.join(' · ')) +
         (_streak <= 0 ? (Object.keys(_ckAll).length
             ? '——你的签断了，补一张重新上榜' +
@@ -26541,7 +26541,7 @@ function renderCheckin(dateKey) {
         _ylShown = _ylYear;
         _ylHtml = '<div class="weekly-letter ml-letter" ' +
           'id="yearlyLetter" data-yl="' + _ylYear + '">' +
-          '<div class="wl-head">🏮 ' + _ylYear +
+          '<div class="wl-head">' + _ylYear +
           ' 年的小满信' +
           '<button type="button" class="wl-x" id="ylDismiss" ' +
           'aria-label="收下了，不再显示">×</button></div>' +
@@ -26551,7 +26551,7 @@ function renderCheckin(dateKey) {
           '这一年辛苦啦，明年小满还在这儿等你。' +
           esc(_yql) +
           '<div class="wl-foot"><button type="button" class="wl-share" ' +
-          'id="ylShare">晒这年 🏮</button></div>' +
+          'id="ylShare">晒这年</button></div>' +
           '</div></div>';
         /* R3766：年复盘海报数据——与信内同组数字（monthrec 同构
          * Wrapped-lite 年档）。 */
@@ -26584,10 +26584,10 @@ function renderCheckin(dateKey) {
       var _lwl = _wlTextFor(_isoShift(_mon, -7), 'wl|' + _mon);
       if (_lwl) {
         _wlHtml = '<div class="weekly-letter" id="weeklyLetter">' +
-          '<div class="wl-head">💌 小满的上周小记' +
+          '<div class="wl-head">小满的上周小记' +
           /* R3379：周记信可晒——真实记录拼的小记上分享海报。 */
           '<button type="button" class="wl-share" id="wlShare" ' +
-          'title="把这封小记晒成图">📸</button>' +
+          'aria-label="晒这封小记" title="把这封小记晒成图">' + _uiSvg('i-camera') + '</button>' +
           '<button type="button" class="wl-x" id="wlDismiss" ' +
           'aria-label="收下了，不再显示">×</button></div>' +
           '<div class="wl-body">' +
@@ -26605,7 +26605,7 @@ function renderCheckin(dateKey) {
            * _ylShown 由年信块先算（本块在其后渲染）。 */
           (_ylShown
             ? ' <a class="wl-yl" href="#yearlyLetter">' +
-              '🏮 这一年小满也想对你说几句 →</a>' : '') +
+              '这一年小满也想对你说几句 →</a>' : '') +
           '</div></div>';
       }
     }
@@ -26676,7 +26676,7 @@ function renderCheckin(dateKey) {
           }
         } catch (eMQ) {}
         _mlHtml = '<div class="weekly-letter ml-letter" id="monthlyLetter">' +
-          '<div class="wl-head">📮 ' + (_pm.getMonth() + 1) +
+          '<div class="wl-head">' + (_pm.getMonth() + 1) +
           ' 月的小满信' +
           '<button type="button" class="wl-x" id="mlDismiss" ' +
           'aria-label="收下了，不再显示">×</button></div>' +
@@ -26690,8 +26690,8 @@ function renderCheckin(dateKey) {
           /* R3762：年信窗「这一年」链——与周信同一件内链。 */
           (_ylShown
             ? ' <a class="wl-yl" href="#yearlyLetter">' +
-              '🏮 这一年小满也想对你说几句 →</a>' : '') +
-          '<div class="wl-foot"><button type="button" class="wl-share" id="mlShare">晒这月 📮</button></div>' +
+              '这一年小满也想对你说几句 →</a>' : '') +
+          '<div class="wl-foot"><button type="button" class="wl-share" id="mlShare">晒这月</button></div>' +
           '</div></div>';
         /* R3596：月度复盘海报数据——与信内口径同组数字摆上行
          * （Wrapped-lite 可晒收线）。 */
@@ -26858,10 +26858,10 @@ function renderCheckin(dateKey) {
         (Date.parse(_dd + 'T00:00:00') -
          Date.parse(dateKey + 'T00:00:00')) / 86400000);
       _ddLine = _ddN > 0
-        ? '🎯 离「' + esc(_dn) + '」还有 <strong>' + _ddN + '</strong> 天'
+        ? '离「' + esc(_dn) + '」还有 <strong>' + _ddN + '</strong> 天'
         : _ddN === 0
-        ? '🎉 今天是「' + esc(_dn) + '」的日子——稳稳的，你准备过的'
-        : '🌾 「' + esc(_dn) + '」过去 ' + (-_ddN) +
+        ? '今天是「' + esc(_dn) + '」的日子——稳稳的，你准备过的'
+        : '「' + esc(_dn) + '」过去 ' + (-_ddN) +
           ' 天了——那段路你走过来了';
     }
     var _xmasHtml = '';
@@ -26870,8 +26870,8 @@ function renderCheckin(dateKey) {
       _xmasHtml = (_xm === '12-24' || _xm === '12-25')
         ? '<div class="ck-quest ck-xmas">' +
           (_xm === '12-24'
-            ? '🍎 平安夜——丢个愿望进瓶子，圣诞前夜最灵'
-            : '🎄 圣诞快乐——愿望瓶还开着，再许一个') +
+            ? '平安夜——丢个愿望进瓶子，圣诞前夜最灵'
+            : '圣诞快乐——愿望瓶还开着，再许一个') +
           '<button type="button" class="ck-quest-btn ck-xwish">去许愿 →</button></div>'
         : '';
       /* R3867：跨年封愿窗宣——封口窗 12/25–31：开窗前 1-5 天挂
@@ -26881,7 +26881,7 @@ function renderCheckin(dateKey) {
         new Date(dateKey + 'T00:00:00')) / 86400000);
       if (_nyD >= 1 && _nyD <= 5) {
         _xmasHtml += '<div class="ck-quest ck-nytease">' +
-          '🧨 跨年许愿 ' + _cdWhen(_nyD) + '开——写给明年的话，' +
+          '跨年许愿 ' + _cdWhen(_nyD) + '开——写给明年的话，' +
           '封口存到元旦才启封' +
           '<button type="button" class="ck-quest-btn ck-xwish">' +
           '去许愿 →</button></div>';
@@ -26900,13 +26900,13 @@ function renderCheckin(dateKey) {
           return oNy3.m === 12 && oNy3.d === 30;
         });
         _xmasHtml += '<div class="ck-quest ck-nytease">' +
-          (_nyLast ? '🧨 跨年许愿今晚截止——写给明年的话，' +
+          (_nyLast ? '跨年许愿今晚截止——写给明年的话，' +
            '封口存到元旦才启封' :
-           _nyFirst ? '🧨 跨年许愿今天开——写给明年的话，' +
+           _nyFirst ? '跨年许愿今天开——写给明年的话，' +
            '封口存到元旦才启封' :
-           _nySoon ? '🧨 跨年许愿明天截止——写给明年的话，' +
+           _nySoon ? '跨年许愿明天截止——写给明年的话，' +
            '封口存到元旦才启封' :
-           '🧨 跨年许愿开着呢——写给明年的话，' +
+           '跨年许愿开着呢——写给明年的话，' +
            '封口存到元旦才启封') +
           '<button type="button" class="ck-quest-btn ck-xwish">' +
           '去封一个 →</button></div>';
@@ -26920,14 +26920,14 @@ function renderCheckin(dateKey) {
             _nyN2.getMonth() === 0 &&
             _nyN2.getDate() <= 5) {
           _xmasHtml += '<div class="ck-quest ck-nytease">' +
-            '🧨 你的跨年愿拆封啦——去许愿瓶看看' +
+            '你的跨年愿拆封啦——去许愿瓶看看' +
             '<button type="button" class="ck-quest-btn ck-xwish">' +
             '去看看 →</button></div>';
         }
       }
     } catch (eXM) {}
     _ddayHtml = '<div class="ck-quest ck-dday">' +
-      (_ddLine || '🎯 <span class="dday-hint">' +
+      (_ddLine || '<span class="dday-hint">' +
         '心里有个要紧的日子吗</span>') +
       '<button type="button" class="dday-set">' +
       (_ddLine ? '改' : '定一个 →') + '</button>' +
@@ -26979,20 +26979,20 @@ function renderCheckin(dateKey) {
     /* R233n（R47-Top5-2）：打卡签首日即可晒——原来要等连签 ≥3 天，
      * 第 1-2 天（拉新最猛的窗口）没有分享出口。 */
     ((_streak >= 3 || saved) ? '<button type="button" class="checkin-share" id="checkinShare" ' +
-      'title="生成分享图">' + (saved ? '📸 晒这张签' : '📸 晒连签') +
+      'title="生成分享图">' + (saved ? '晒这张签' : '晒连签') +
       '</button>' : '') +
     /* R3542：连签对擂——链上带自己的天数，喊 TA 来比（群排名
      * 玩法的轻量版：无服务端，受邀方读自己的本机天数对决）。 */
     (_streak >= 1 ? '<button type="button" class="checkin-share" id="ckDuel" ' +
-      'title="复制链接喊 TA 来比连签">⚔️ 喊 TA 比连签</button>' : '') +
+      'title="复制链接喊 TA 来比连签">喊 TA 比连签</button>' : '') +
     /* R3567：递好运链——跟对擂的「比」互补的温柔社交件
      * （不比赛，纯送一句顺遂；受邀方落地收一句好运）。 */
     '<button type="button" class="checkin-share" id="ckHug" ' +
-      'title="复制链接给 TA 递个好运">🤗 递个好运给 TA</button>' +
+      'title="复制链接给 TA 递个好运">递个好运给 TA</button>' +
     /* R3547：新称号达成当天挂庆祝晒图钮——海报题头换「达成」
      * 口径（j.msTitle 传给 app_poster 的 checkin 分支）。 */
     (_msNew ? '<button type="button" class="checkin-share" id="ckMsShare" ' +
-      'title="生成称号达成海报">🏆 「' + esc(_msNew[1]) +
+      'title="生成称号达成海报">「' + esc(_msNew[1]) +
       '」达成，晒一下</button>' : '') +
     /* R233q（R47-P2 续）：周报海报——近 7 天打卡 ≥2 天才显示 */
     (function () {
@@ -27002,7 +27002,7 @@ function renderCheckin(dateKey) {
       }
       return (_w >= 2 ?
         '<button type="button" class="checkin-share" id="checkinWeek" ' +
-        'title="生成本周签运图">📅 本周签运</button>' : '');
+        'title="生成本周签运图">本周签运</button>' : '');
     })() +
     /* R2352（R107-月报）：本月打卡 ≥5 天给「本月签运」海报——
      * 周报的下一档收集钩，月底晒感最强。 */
@@ -27018,10 +27018,10 @@ function renderCheckin(dateKey) {
        * 未满 5 天给「还差 N 天」占位提示（按钮禁用态）。 */
       return (_m >= 5 ?
         '<button type="button" class="checkin-share" id="checkinMonth" ' +
-        'title="生成本月签运图">🗓️ 本月签运</button>' :
+        'title="生成本月签运图">本月签运</button>' :
         '<button type="button" class="checkin-share" disabled ' +
         'title="本月再打卡 ' + (5 - _m) + ' 天就能出月报">' +
-        '🗓️ 月报还差 ' + (5 - _m) + ' 天</button>');
+        '月报还差 ' + (5 - _m) + ' 天</button>');
     })() +
     /* R3342：年度小满报告——Wrapped 式回顾。全年打卡 ≥8 天出报；
      * 12/15–1/31 跨年档降到 ≥3 天（晒感最强窗）。未满给占位提示。 */
@@ -27034,22 +27034,22 @@ function renderCheckin(dateKey) {
       var _min = (_md >= 1215 || _md <= 131) ? 3 : 8;
       return (_yn >= _min ?
         '<button type="button" class="checkin-share" id="checkinYear" ' +
-        'title="生成年度小满报告">📖 小满年报</button>' :
+        'title="生成年度小满报告">小满年报</button>' :
         '<button type="button" class="checkin-share" disabled ' +
         'title="今年再打卡 ' + (_min - _yn) + ' 天就能出年报">' +
-        '📖 年报还差 ' + (_min - _yn) + ' 天</button>');
+        '年报还差 ' + (_min - _yn) + ' 天</button>');
     })() +
     /* R2350f（R102-P2-8/P2-13）→R3420：「每天开张喊我」纯 in-app
      * toast（零 Notification 依赖，布防不再过权限）；「安利铺子」
      * 产出 文案+链 一键复制给闺蜜。 */
     '<button type="button" class="checkin-share" id="checkinRemind" ' +
-      'title="每天你打开铺子时提醒你抽新签">🔔 ' +
+      'title="每天你打开铺子时提醒你抽新签">' +
       ((function () {
         try { return localStorage.getItem('remind:1') === '1'; }
         catch (e) { return false; }
       })() ? '每天来都喊你' : '每天开张喊我') + '</button>' +
     '<button type="button" class="checkin-share" id="shopShare" ' +
-      'title="把这铺子发给闺蜜">📮 安利铺子</button></div>' +
+      'title="把这铺子发给闺蜜">安利铺子</button></div>' +
     /* R233p（R47-P2）：签册——存量 checkin:* 渲成可回看的迷你签墙
      * （details 懒渲染，点开才算 DOM；集齐感是小红书留存钩子）。
      * R2350f（R102-P2-9）：零打卡用户也渲染——集齐线首日就得亮相，
@@ -27553,12 +27553,12 @@ function renderCheckin(dateKey) {
     try { _on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
     if (_on) {
       try { localStorage.removeItem('remind:1'); } catch (e2) {}
-      _ckr.innerHTML = '🔔 每天开张喊我';
+      _ckr.innerHTML = '每天开张喊我';
       showToast('好，不喊你了', 'info');
       return;
     }
     try { localStorage.setItem('remind:1', '1'); } catch (e3) {}
-    _ckr.innerHTML = '🔔 每天来都喊你';
+    _ckr.innerHTML = '每天来都喊你';
     showToast('好嘞，每天你打开铺子小满都喊一声', 'ok');
   });
   /* R2350f（R102-P2-13）：「安利铺子」——应用级分享出口，不挂结果件。
@@ -27820,11 +27820,11 @@ function _checkinCelebrate(streak, opt) {
       _MILES[streak] || [''], 'mile|' + streak)) +
     '，记得明天也来</div>' +
     '<div class="celeb-row">' +
-    '<button type="button" class="celeb-share">📸 晒一下</button>' +
+    '<button type="button" class="celeb-share">晒一下</button>' +
     /* R3319（规划C）：7 天起送连签限定壁纸——里程碑奖励落实物，
      * 同日出图、纪念标落款，可直接晒。 */
     (streak >= 7
-      ? '<button type="button" class="celeb-wap">🎁 领限定壁纸</button>'
+      ? '<button type="button" class="celeb-wap">领限定壁纸</button>'
       : '') +
     '<button type="button" class="celeb-x">收下好运</button>' +
     '</div></div>';
@@ -28606,7 +28606,7 @@ function _chatChipsPersonalize() {
       /* R3314（R3309-P2）：usage:d:* 按天去重计数，「次」虚——
        * 改成与数据口径一致的「天」。 */
       _wvEl.innerHTML = '🌾 这周小满陪了你 ' + _wv + ' 天 ' +
-        '<button type="button" id="shareWeekly" class="chat-empty-chip">📊 生成本周小报</button>';
+        '<button type="button" id="shareWeekly" class="chat-empty-chip">生成本周小报</button>';
       var _sw = el('shareWeekly');
       if (_sw) _sw.addEventListener('click', function () {
         _shareWeekly();
@@ -28686,7 +28686,7 @@ function _chatChipsPersonalize() {
       { fk: 'topics', label: '最近提过', value: _topicTxt },
       { fk: 'mood', label: '最近心情', value: esc(_moodTxt) },
       { fk: 'usage', label: '你常问', value: esc(_topV) }];
-    var _fbHtml = '<summary>🧸 小满知道这些</summary>' +
+    var _fbHtml = '<summary>小满知道这些</summary>' +
       '<div class="chat-facts-body">';
     _rows.forEach(function (r) {
       _fbHtml += '<div class="chat-fact-row"><span>' + esc(r.label) +
@@ -28757,12 +28757,12 @@ function _chatChipsPersonalize() {
         }).join('') + '</div>'
       : '';
     if (_jval) {
-      _jb.innerHTML = '<summary>📝 今天一件小事</summary>' +
+      _jb.innerHTML = '<summary>今天一件小事</summary>' +
         '<div class="chat-journal-body">' +
         '<p class="chat-journal-done">今天的：' + esc(_jval) + '</p>' +
         _jPastHtml + '</div>';
     } else {
-      _jb.innerHTML = '<summary>📝 今天一件小事</summary>' +
+      _jb.innerHTML = '<summary>今天一件小事</summary>' +
         '<div class="chat-journal-body">' +
         '<input id="journalInput" type="text" maxlength="40" ' +
         /* R3321-P3：仅 placeholder 作名——补 aria-label。 */
@@ -28785,7 +28785,7 @@ function _chatChipsPersonalize() {
             localStorage.setItem(_jy,
               String((+localStorage.getItem(_jy) || 0) + 1));
           } catch (eS) {}
-          _jb.innerHTML = '<summary>📝 今天一件小事</summary>' +
+          _jb.innerHTML = '<summary>今天一件小事</summary>' +
             '<div class="chat-journal-body">' +
             '<p class="chat-journal-done">今天的：' + esc(String(v)) + '</p></div>';
           _microCelebrate(_jsBtn);
@@ -29015,7 +29015,7 @@ function _chatChipsPersonalize() {
    * 占用时换成梦的入口。 */
   if (chips[0] && (_hh2 >= 22 || _hh2 < 9) &&
       chips[0].textContent === '今天运势') {
-    chips[0].textContent = '做了个梦，讲给你听 🌙';
+    chips[0].textContent = '做了个梦，讲给你听';
     chips[0].setAttribute('data-ask', '我刚做了个梦，想讲给你听');
   }
   /* R3259（UX-STRATEGY-NEXT N4）：小满记忆——上次聊过的事由桶
@@ -29238,7 +29238,7 @@ function _renderInstallTip() {
       '<button type="button" class="install-tip-go">知道了</button>' +
       '<button type="button" class="install-tip-x" aria-label="先不了">✕</button>';
   } else {
-    bar.innerHTML = '<span>🏠 把小满放进桌面，明天直接来</span>' +
+    bar.innerHTML = '<span>把小满放进桌面，明天直接来</span>' +
       '<button type="button" class="install-tip-go">装好</button>' +
       '<button type="button" class="install-tip-x" aria-label="先不了">✕</button>';
   }
@@ -29449,13 +29449,13 @@ function _wishNyBlock() {
   /* 启封态：跨年愿望到了它写的年份还没拆——一直挂着直到用户选去向 */
   if (ny && +ny.year <= y && !ny.opened) {
     return '<div class="ck-wish-card ck-wish-ny">' +
-      '<div class="ck-wish-meta">🧨 跨年愿望启封 · 写给 ' +
+      '<div class="ck-wish-meta">跨年愿望启封 · 写给 ' +
         esc(String(ny.year)) + ' 年</div>' +
       '<div class="ck-wish-text">「' + esc(ny.t) + '」</div>' +
       '<div class="ck-wish-meta">去年最后一天写下的——这一年慢慢让它长</div>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-wish="nyBottle">收进许愿瓶 🫙</button>' +
-        '<button type="button" class="checkin-opt" data-wish="nyShare">📸 晒启封</button>' +
+        '<button type="button" class="checkin-opt" data-wish="nyBottle">收进许愿瓶</button>' +
+        '<button type="button" class="checkin-opt" data-wish="nyShare">晒启封</button>' +
         '<button type="button" class="checkin-opt" data-wish="nyKeep">先放这</button>' +
       '</div></div>';
   }
@@ -29464,20 +29464,20 @@ function _wishNyBlock() {
     if (ny && +ny.year <= y) _wishNySet(null);
     else if (ny) {
       return '<div class="ck-wish-card ck-wish-ny">' +
-        '<div class="ck-wish-meta">🧨 跨年愿望已封口 · 写给 ' +
+        '<div class="ck-wish-meta">跨年愿望已封口 · 写给 ' +
           esc(String(ny.year)) + ' 年</div>' +
         '<div class="ck-wish-text">「__________」<span class="ck-ny-seal">已封</span></div>' +
         '<div class="ck-wish-meta">封好了——元旦零点之后回来启封</div>' +
       '</div>';
     }
     return '<div class="ck-wish-card ck-wish-ny">' +
-      '<div class="ck-wish-meta">🧨 跨年许愿 · 只在这几天开</div>' +
+      '<div class="ck-wish-meta">跨年许愿 · 只在这几天开</div>' +
       '<div class="ck-wish-text">写一句给明年的话——封口存到元旦，跨完年才启封</div>' +
       '<textarea id="nyWishText" class="ck-wish-input" maxlength="40" rows="2" ' +
         'aria-label="写一个跨年愿望" ' +
         'placeholder="比如：明年想把这本证考下来…"></textarea>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-wish="nySeal">封进明年 🧨</button>' +
+        '<button type="button" class="checkin-opt" data-wish="nySeal">封进明年</button>' +
       '</div></div>';
   }
   return '';
@@ -29520,7 +29520,7 @@ function _wishEchoStrip() {
       '」<b>成了</b>' +
       '<button type="button" class="ck-echo-share" ' +
       'data-wish="echoShareItem" data-arg="' + i + '" ' +
-      'aria-label="晒这条还愿">📸</button></div>';
+      'aria-label="晒这条还愿">' + _uiSvg('i-camera') + '</button></div>';
   }
   return html + '</div>';
 }
@@ -29535,7 +29535,7 @@ function _wishSummary() {
   try {
     var _ny = _wishNyGet();
     if (_ny && +_ny.year <= new Date().getFullYear() && !_ny.opened) {
-      _nyB = '🧨 跨年愿望等你启封';
+      _nyB = '跨年愿望等你启封';
     }
   } catch (eN) {}
   if (!w) {
@@ -29566,7 +29566,7 @@ function _renderWishBottle(edit) {
           '躺着躺着，说不定哪天就成真了', '瓶子帮你记着，你只管往前走'],
           'wish|' + (w.ts || 0))) + '</div>' +
         '<div class="ck-wish-actions">' +
-          '<button type="button" class="checkin-opt" data-wish="done">成真啦 🎉</button>' +
+          '<button type="button" class="checkin-opt" data-wish="done">成真啦</button>' +
           '<button type="button" class="checkin-opt" data-wish="edit">换个愿望</button>' +
           '<button type="button" class="checkin-opt" data-wish="keep">继续躺着</button>' +
         '</div></div>' +
@@ -29593,7 +29593,7 @@ function _renderWishBottle(edit) {
           esc(c) + '">' + esc(c) + '</button>';
       }).join('') + '</div>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-wish="save">丢进瓶子 🫙</button>' +
+        '<button type="button" class="checkin-opt" data-wish="save">丢进瓶子</button>' +
       '</div>' +
       '<div class="ck-wish-meta">只给你一个人看——写给自己看的</div>' +
     '</div>' +
@@ -29613,8 +29613,8 @@ function _renderWishEcho(w) {
       '<div class="ck-wish-actions">' +
         /* R3417：还愿是最该晒的一拍——「成了」卡挂晒图钮，
          * 走 wishecho 海报支（小红书还愿笔记是原生爆款文体）。 */
-        '<button type="button" class="checkin-opt" data-wish="echoShare">📸 晒这份还愿</button>' +
-        '<button type="button" class="checkin-opt" data-wish="new">再许一个 🫙</button>' +
+        '<button type="button" class="checkin-opt" data-wish="echoShare">晒这份还愿</button>' +
+        '<button type="button" class="checkin-opt" data-wish="new">再许一个</button>' +
       '</div></div>' +
     _wishEchoStrip();
 }
@@ -29672,7 +29672,7 @@ function _wishAction(act, arg, dateKey) {
           _wbb.type = 'button';
           _wbb.className = 'checkin-opt';
           _wbb.id = 'ckWishBack';
-          _wbb.textContent = '回递一个愿 🌙';
+          _wbb.textContent = '回递一个愿';
           _wbb.addEventListener('click', function () {
             var _wu = location.origin + location.pathname +
               '?view=home&from=share&wish=r';
@@ -31908,7 +31908,7 @@ function _renderShredder(stage) {
                   '原文没存任何地方——碎了就真没了') + '</div>' +
         '<div class="ck-wish-actions">' +
           '<button type="button" class="checkin-opt" data-shred="again">再碎一件</button>' +
-          '<button type="button" class="checkin-opt" data-shred="wish">顺手丢个愿望 🫙</button>' +
+          '<button type="button" class="checkin-opt" data-shred="wish">顺手丢个愿望</button>' +
           /* R3531（自审）：mood 键存 '' 也算没记——空串不该隐身。 */
           ((_mDone === null || _mDone === '') ?
             '<button type="button" class="checkin-opt" data-shred="mood">记一下现在的感觉</button>'
@@ -31922,7 +31922,7 @@ function _renderShredder(stage) {
         'aria-label="写下压着的事" ' +
         'placeholder="压着你的事写下来——写完就碎，小满不留档"></textarea>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-shred="go">碎掉它 🗑️</button>' +
+        '<button type="button" class="checkin-opt" data-shred="go">碎掉它</button>' +
       '</div>' +
       (n ? '<div class="ck-wish-meta">今天已经碎了 ' + n + ' 件</div>' :
            '<div class="ck-wish-meta">写完的内容不会存任何地方</div>') +
@@ -33127,7 +33127,7 @@ function baziPersonaCard(j) {
               ? '<div class="ph-meta">' + _meta.join(' · ') + '</div>' : '') +
             (_hasRes
               ? '<button class="ghost fav-btn ph-share" type="button" ' +
-                'id="phShareBtn" title="生成分享图">📸 分享这张图</button>'
+                'id="phShareBtn" title="生成分享图">分享这张图</button>'
               : ''));
           var _psb = detailEl.querySelector('#phShareBtn');
           if (_psb) _psb.addEventListener('click', function () {
@@ -35654,16 +35654,16 @@ function baziPersonaCard(j) {
     bd.innerHTML =
       '<div class="poster-modal" role="dialog" aria-modal="true" aria-label="导入备份">' +
         '<div class="poster-modal-head">' +
-          '<span class="poster-modal-title">📦 导入备份</span>' +
+          '<span class="poster-modal-title">导入备份</span>' +
           '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
         '</div>' +
         '<div class="poster-modal-body">' +
           '<textarea class="export-modal-ta" aria-label="粘贴备份内容" ' +
             'placeholder="把之前在备忘录/文件传输助手里存的备份文本整段贴进来"></textarea>' +
         '</div>' +
-        '<div class="poster-modal-tip">💡 贴的是「我的数据备份」那段备份文本：含生辰昵称，别贴进公开群</div>' +
+        '<div class="poster-modal-tip">贴的是「我的数据备份」那段备份文本：含生辰昵称，别贴进公开群</div>' +
         '<div class="poster-modal-actions">' +
-          '<button type="button" class="poster-act" id="importPasteGo">✨ 导入这份备份</button>' +
+          '<button type="button" class="poster-act" id="importPasteGo">导入这份备份</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(bd);
@@ -35845,7 +35845,7 @@ function baziPersonaCard(j) {
        * 此前没挂 render/poll，受众高频钩子卡少了口语段。 */
       html += renderAiPolish(j);
       html += '<button class="ghost fav-btn" type="button" id="shareBirth" ' +
-        'title="生成分享图">📸 分享图</button>';
+        'title="生成分享图">分享图</button>';
       html += '<div class="birth-note">以上由排盘引擎按你输入的生日实时计算，同生日同时辰的人解读也会不同。仅供娱乐，不构成决策依据 ✨</div></div>';
       /* R2350d（R100-P0-1）：busy() 挂的 is-working 此前永不摘除
        * （唯一绕过 paint() 的 busy 流）——整卡恒半透且子元素

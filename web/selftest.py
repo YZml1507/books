@@ -5587,6 +5587,33 @@ def _run_inner() -> list[str]:
         '.dp-notice-line .qw-nav,.qw-nav{' in _csssrc2, \
         "R56二层可发现性：本地图标/零态教学/虚线功能行/胶囊入口缺一"
     ok.append("frontend.round56_secondlayer_discoverability")
+    # R57：展开区动作图标一致性。文字已清楚的按钮不再让系统 emoji
+    # 假装图标；相机类 icon-only 小钮改本地 SVG；后端下周早知道也不把
+    # 平台 emoji 当结构图标。任一关键串回填，旧设备/无彩色 emoji 字体
+    # 环境会重新出现方框或混源图标。
+    _svcsrc57 = open("web/services.py", encoding="utf-8").read()
+    assert '🤗 递个好运给 TA' not in _appsrc2 and \
+        '📮 安利铺子' not in _appsrc2 and \
+        '🔔 每天开张喊我' not in _appsrc2 and \
+        '📸 晒这张签' not in _appsrc2 and \
+        '📸 晒连签' not in _appsrc2 and \
+        '收进许愿瓶 🫙' not in _appsrc2 and \
+        '封进明年 🧨' not in _appsrc2 and \
+        '碎掉它 🗑️' not in _appsrc2 and \
+        '<summary>🧸 小满知道这些</summary>' not in _appsrc2 and \
+        '<summary>📝 今天一件小事</summary>' not in _appsrc2 and \
+        '<div class="ck-quest ck-hug">🍀 ' not in _appsrc2 and \
+        '<div class="ck-quest ck-duel">⚔️ 群擂榜：' not in _appsrc2 and \
+        '^(?:🎉|🧨|🎃|🌸|🎄|🍂|🌕|🌑)\\s*' in _appsrc2 and \
+        'aria-label="晒这封小记" title="把这封小记晒成图">\' + _uiSvg(\'i-camera\') + \'</button>' in _appsrc2 and \
+        '📲 装到桌面（点开当 app 用）' not in _idxsrc and \
+        '🔔 让小满轻轻叫我' not in _idxsrc and \
+        '💼 事业</button>' not in _idxsrc and \
+        'm["glyph"] + m["label"]' not in _svcsrc57 and \
+        '🧨 跨年封愿关窗' not in _svcsrc57 and \
+        '(12, 31): "跨年封愿关窗"' in _svcsrc57, \
+        "R57动作图标一致性：系统 emoji 按钮/周信相机/下周事件清理缺一"
+    ok.append("frontend.round57_action_icon_consistency")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
