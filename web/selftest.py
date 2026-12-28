@@ -5663,6 +5663,22 @@ def _run_inner() -> list[str]:
         _home_seg.index('data-view="chat"') < _home_seg.index('id="funcMoreBtn"') < _home_seg.index('data-view="taohua"'), \
         "R59首页入口显性化：场景直出/更多玩法门/本地图标/展开顺序缺一"
     ok.append("frontend.round59_home_entry_discoverability")
+    # R60：首页首屏密度。压缩的是网格/卡片/封套/档案行的非内容空白；
+    # 「更多玩法」必须吃掉全局 button 外边距并和普通功能卡同向排版，
+    # 否则它会恰好跌到底部导航后形成 false floor。
+    assert '收到 12px，保留卡片分离度但消灭 false floor' in _csssrc2 and \
+        'gap:12px; margin-bottom:32px;' in _csssrc2 and \
+        'padding:16px 16px; text-align:center; cursor:pointer;' in _csssrc2 and \
+        '20px 外边距会让它和同排功能卡错位' in _csssrc2 and \
+        'justify-content:flex-start' in _csssrc2 and \
+        'margin-top:0;\n  padding:20px 24px 14px 14px;' in _csssrc2 and \
+        '图片收到约 124px 宽后仍清楚' in _csssrc2 and \
+        '.daily-cover:not(.open):not(.mini){min-height:128px; padding:12px;}' in _csssrc2 and \
+        'width:clamp(72px,20vw,128px);' in _csssrc2 and \
+        '52px 与品牌头像同级' in _csssrc2 and \
+        '.daily-me-face{width:52px; height:52px;' in _csssrc2, \
+        "R60首页首屏密度：网格/按钮错位/封套/档案头像压缩缺一"
+    ok.append("frontend.round60_firstscreen_density")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

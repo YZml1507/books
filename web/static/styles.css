@@ -372,6 +372,11 @@ button, input, select, textarea{ font-family:var(--font-sans); }
   grid-area:2 / 2; font-size:14px; padding:8px 12px; text-wrap:balance;
 }
 .daily-cover:not(.open):not(.mini) .daily-cover-sub{grid-area:3 / 2; margin:0;}
+@media (min-width:900px){
+  /* R60：桌面封套熊图原约 148×180，把整卡撑到 209px；宽屏留白已经
+   * 很大，图片收到约 124px 宽后仍清楚，但不再吃掉第一屏功能入口。 */
+  .daily-cover:not(.open):not(.mini) img{width:124px;}
+}
 .daily-cover-txt{font-size:15px; color:#fff; font-weight:700;
   letter-spacing:.04em; padding:10px 18px; text-align:center;
   border-radius:999px; background:var(--cta-grad);
@@ -1300,12 +1305,15 @@ html[data-theme="dark"] .daily-mantra b{
 /* ── 功能卡片网格 ── */
 .func-grid{
   display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
-  gap:16px; margin-bottom:32px;
+  /* R60：16px 横纵间距在移动端会把「更多玩法」恰好推到底部导航后；
+   * 收到 12px，保留卡片分离度但消灭 false floor。 */
+  gap:12px; margin-bottom:32px;
 }
 @media (max-width:560px){ .func-grid{grid-template-columns:repeat(2,1fr);} }
 .func-card{
   background:var(--card); border:1px solid var(--surface-line); border-radius:var(--radius);
-  padding:24px 16px; text-align:center; cursor:pointer;
+  /* R60：卡片仍是整块大触达面；压缩的是上下空白，不是文字/图标可读区。 */
+  padding:16px 16px; text-align:center; cursor:pointer;
   box-shadow:var(--shadow); transition:all .25s ease;
   position:relative; overflow:hidden;
 }
@@ -1345,12 +1353,15 @@ html[data-theme="dark"] .daily-mantra b{
 .func-grid.more-open .func-more{display:block;}
 .func-more-btn{
   /* R59：这是“进入 12 个功能”的门，不是说明文字。保持功能卡同族，
-   * 但用本地网格图标 + 明确数量提示 + 状态箭头表达可展开。 */
+   * 但用本地网格图标 + 明确数量提示 + 状态箭头表达可展开。
+   * R60：必须吃掉全局 button 的 margin-top——它排在 grid 单元里，
+   * 20px 外边距会让它和同排功能卡错位，并恰好跌到底部导航后面。 */
   --card-accent:var(--primary);
   position:relative; overflow:hidden;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px;
   background:var(--card); border:1px solid var(--surface-line); border-radius:var(--radius);
-  padding:14px 24px 14px 14px; text-align:center; cursor:pointer; font:inherit;
+  margin-top:0;
+  padding:20px 24px 14px 14px; text-align:center; cursor:pointer; font:inherit;
   color:var(--secondary); box-shadow:var(--shadow); transition:border-color .25s ease, background .25s ease;
 }
 .func-more-btn::after{
@@ -1399,8 +1410,9 @@ html[data-theme="dark"] .daily-mantra b{
 }
 @media (max-width:560px){
   .ia-label{font-size:14px; margin-bottom:8px;}
-  #homeMain .ia-group[data-group="ask"]{margin-top:14px;}
-  .daily-cover:not(.open):not(.mini){min-height:140px;}
+  #homeMain .ia-group[data-group="ask"]{margin-top:10px;}
+  .daily-cover:not(.open):not(.mini){min-height:128px; padding:12px;}
+  .daily-cover:not(.open):not(.mini) img{width:clamp(72px,20vw,128px);}
   .daily-ask{padding:12px 14px;}
 }
 /* R228l：.section-title 死样式删除（零引用）。 */
@@ -3373,7 +3385,7 @@ html[data-theme="dark"] .tr-xfest-strip{
 @media (max-width:560px){
   /* R59：五个一级场景不横向藏。小屏隐藏二级小字、保留 aria-label，
    * 让全部入口换行直出；比“截半个 chip 提示右滑”更有信息 scent。 */
-  .scene-bar{flex-wrap:wrap; overflow-x:visible; padding-bottom:0; margin-bottom:12px;}
+  .scene-bar{flex-wrap:wrap; overflow-x:visible; padding-bottom:0; margin-bottom:8px;}
   .scene-chip{padding:6px 9px; min-height:36px;}
   .scene-chip b{font-size:12.5px;}
   .scene-chip i{display:none;}
@@ -4479,6 +4491,12 @@ html{-webkit-text-size-adjust:100%;}
   cursor:pointer; min-height:28px;
 }
 .daily-me-edit:hover{border-color:var(--primary-ink); color:var(--primary-ink);}
+@media (max-width:600px){
+  /* R60：小屏档案头像仍要一眼认出，但不必按桌面 66px 占掉一整行；
+   * 52px 与品牌头像同级，身份识别保留，首屏功能入口前移。 */
+  .daily-me-face{width:52px; height:52px; margin-right:8px; border-width:2px;}
+  .daily-me{margin-bottom:10px;}
+}
 .install-tip{
   /* R2349m（R76-P1-5）：压 home 条 → env()；
    * R76-P3：z-index 280>poster-modal 200 会叠在模态上 → 降到 180
