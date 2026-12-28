@@ -4756,7 +4756,7 @@ function _chatFacts(facts, msg) {
       }
       if (_mb.length)
         _f.push('她近几天自己记的心情：' + _mb.join('、') +
-                '。打卡区「📒 看看这周的你」有 7 天心情汇总小卡');
+                '。打卡区「看看这周的你」有 7 天心情汇总小卡');
       /* R3508：心情话题带上「小规律」观察——她在聊心情时，
        * 小满手里有同一条本机交叉观察，不现编。 */
       try {
@@ -10896,7 +10896,7 @@ function buildDreamResult(j) {
         (_dmPk === String(i) ? ' on' : '') + '" data-m="' + i +
         '" aria-pressed="' + (_dmPk === String(i)) +
         '" aria-label="' + mm.t + '" title="' + mm.t + '">' +
-        mm.e + '</button>';
+        _moodBtnFace(i) + '</button>';
     }).join('');
     html += '<div class="dm-mood" id="dmMoodRow">' +
       '<span class="mood-q">看完这个梦，心里松点了吗？</span>' +
@@ -21838,6 +21838,16 @@ var _MOOD_META = [
   { e: '😐', t: '一般般', c: '#B9AE9C' },
   { e: '🙂', t: '还不错', c: '#D9B36A' },
   { e: '🥳', t: '状态满分', c: '#8FA86F' }];
+/* R51：心情脸本地化——这些图形承担选项含义，不能押用户系统 emoji
+ * 字体。保留 _MOOD_META.e 只作旧文案/海报兜底，交互界面统一走 SVG。 */
+function _moodIcon(i, cls) {
+  var ids = ['i-mood-tired', 'i-mood-meh', 'i-mood-good', 'i-mood-great'];
+  return _uiSvg(ids[+i] || 'i-mood-meh', cls || 'mood-face');
+}
+function _moodBtnFace(i) {
+  return '<span class="mood-face-wrap" aria-hidden="true">' +
+    _moodIcon(i) + '</span>';
+}
 /* R3262（R17）：心情罐子——每攒满 7 个色点解锁一张小满场景图，
  * 不惩罚断签，只讲「收下了多少」。场景表长即封顶（现 6 张），
  * 缺图时静默不展示。 */
@@ -24815,10 +24825,11 @@ function _wlRow(dateKey) {
   var _m = _isoShift(dateKey,
     -((new Date(dateKey + 'T00:00:00').getDay() + 6) % 7));
   var _c = _dayPick(_WL_C, 'wlc|' + _m);
-  return '<div class="ck-quest ck-wl">🍀 本周旺运：' +
+  return '<div class="ck-quest ck-wl">' + _uiSvg('i-sparkle') +
+    '<span>本周旺运：' +
     '<i class="wl-dot" style="background:' + _c.h + '"></i>' +
     esc(_c.n) + ' · ' + esc(_dayPick(_WL_I, 'wli|' + _m)) +
-    ' · ' + esc(_dayPick(_WL_F, 'wlf|' + _m)) + '</div>';
+    ' · ' + esc(_dayPick(_WL_F, 'wlf|' + _m)) + '</span></div>';
 }
 function _renderMoodWeek() {
   /* 只在周记视图在屏时渲——storage 跨 tab 同步也走这里，早退零成本。 */
@@ -24826,6 +24837,11 @@ function _renderMoodWeek() {
   if (!vw || !vw.classList.contains('active')) return;
   var body = el('moodWeekBody');
   if (!body) return;
+  var _monthWasOpen = false;
+  try {
+    var _oldFold = body.querySelector('.mw-month-fold');
+    _monthWasOpen = !!(_oldFold && _oldFold.open);
+  } catch (eMO) {}
   var w = _moodWeekData();
   var html = '<div class="mw-dots" role="list" aria-label="最近七天心情点阵">';
   w.days.forEach(function (d, i) {
@@ -24837,15 +24853,18 @@ function _renderMoodWeek() {
       (d.m !== null
         ? '<span class="mw-dot" style="background:' + _MOOD_META[d.m].c +
           '" title="' + esc(_MOOD_META[d.m].t) + '"></span>' +
-          '<span class="mw-e">' + _MOOD_META[d.m].e + '</span>'
+          '<span class="mw-e">' + _moodIcon(d.m, 'mw-face') + '</span>'
         : '<span class="mw-dot empty" title="未记"></span>' +
-          '<span class="mw-e">·</span>') +
+          '<span class="mw-e mw-e-empty" aria-hidden="true">·</span>') +
       '<span class="mw-dt">' + esc(md) + '</span></div>';
   });
   html += '</div>';
-  /* R3524：这个月的心情日历——本地 mood: 键排进当月格子，
-   * 记过的天按心情色染格、今天描边；一格没记时整块缺席，
-   * 不当催记告示。R3530：←→ 翻上/下月回看。 */
+
+  /* R3524/R3530：这个月的心情日历——本地 mood: 键排进当月格子，
+   * 记过的天按心情色染格、今天描边，←→ 翻上/下月回看。
+   * R51：月历先产成回顾层变量，不再抢在本周判词前。没有任何心情键时
+   * 整块缺席；有记录时收进 details，摘要保留信息 scent（已记几天）。 */
+  var monthHtml = '';
   try {
     var _off = (typeof _mwMonthOff === 'number' ? _mwMonthOff : 0);
     var _td0 = todayIso();
@@ -24855,6 +24874,16 @@ function _renderMoodWeek() {
     var _firstDow = (new Date(_yy, _mm - 1, 1).getDay() + 6) % 7;
     var _hasAny = false;
     var _mCount = 0, _mFreq = [0, 0, 0, 0];
+    var _anyMoodKey = false;
+    for (var _ak = 0; _ak < localStorage.length; _ak++) {
+      var _akk = localStorage.key(_ak);
+      if (_akk && /^mood:\d{4}-\d{2}-\d{2}$/.test(_akk) &&
+          localStorage.getItem(_akk) !== null &&
+          localStorage.getItem(_akk) !== '') {
+        _anyMoodKey = true;
+        break;
+      }
+    }
     var _calRows = '';
     ['一', '二', '三', '四', '五', '六', '日'].forEach(function (_w) {
       _calRows += '<span class="mw-cal-h">' + _w + '</span>';
@@ -24879,51 +24908,77 @@ function _renderMoodWeek() {
           (_isTd ? ' today' : '') + '"><i></i>' + _dayN + '</span>';
       }
     }
-    /* R3530：标题挂翻页——当月只给 ← 回看（未来月不去）；
-     * 回看月两头都给。任何月没记录也渲染壳子供翻回去。 */
-    var _mtTitle = (_off === 0 ? '这个月的心情'
-                  : _yy + ' 年 ' + _mm + ' 月的心情');
-    var _nav = '<button type="button" class="mw-nav" data-mw="-1" ' +
-      'aria-label="上个月">←</button>' +
-      (_off < 0
-        ? '<button type="button" class="mw-nav" data-mw="1" ' +
-          'aria-label="下个月">→</button>' : '');
-    html += '<div class="mw-month"><p class="mw-month-t">' +
-      _mtTitle + ' <span class="mw-navs">' + _nav + '</span></p>' +
-      (_hasAny
-        ? '<div class="mw-cal" role="list">' + _calRows + '</div>'
-        : '<p class="mw-month-s">这个月还没记过</p>');
-    if (_hasAny) {
-      var _mTop = -1, _mTopN = 0;
-      _mFreq.forEach(function (n, i) {
-        if (n > _mTopN) { _mTopN = n; _mTop = i; }
-      });
-      html +=
-        /* R3525：月度小结行——几天有记+主色调；≥8 天才敢说「多是」，
-         * 少了只报数（与小规律同口径的诚实阈）。 */
-        '<p class="mw-month-s">记下 ' + _mCount + ' 天' +
-        (_mCount >= 8 && _mTop >= 0
-          ? '，多是「' + esc(_MOOD_META[_mTop].t) + '」' : '') +
-        '</p>';
+    if (_anyMoodKey || _hasAny || _off !== 0) {
+      var _mtTitle = (_off === 0 ? '这个月的心情'
+                    : _yy + ' 年 ' + _mm + ' 月的心情');
+      var _nav = '<button type="button" class="mw-nav" data-mw="-1" ' +
+        'aria-label="上个月">←</button>' +
+        (_off < 0
+          ? '<button type="button" class="mw-nav" data-mw="1" ' +
+            'aria-label="下个月">→</button>' : '');
+      var _inner = '<div class="mw-month"><p class="mw-month-t">' +
+        _mtTitle + ' <span class="mw-navs">' + _nav + '</span></p>' +
+        (_hasAny
+          ? '<div class="mw-cal" role="list">' + _calRows + '</div>'
+          : '<p class="mw-month-s">这个月还没记过</p>');
+      if (_hasAny) {
+        var _mTop = -1, _mTopN = 0;
+        _mFreq.forEach(function (n, i) {
+          if (n > _mTopN) { _mTopN = n; _mTop = i; }
+        });
+        _inner += '<p class="mw-month-s">记下 ' + _mCount + ' 天' +
+          (_mCount >= 8 && _mTop >= 0
+            ? '，多是「' + esc(_MOOD_META[_mTop].t) + '」' : '') +
+          '</p>';
+      }
+      _inner += '</div>';
+      monthHtml = '<details class="mw-month-fold"' +
+        ((_monthWasOpen || _off !== 0) ? ' open' : '') + '><summary><span>' +
+        _uiSvg('i-calendar') + '<span>' + esc(_mtTitle) +
+        (_hasAny ? '（记下 ' + _mCount + ' 天）' : '（还没记过）') +
+        '</span></span></summary>' + _inner + '</details>';
     }
-    html += '</div>';
   } catch (eCal) {}
+
+  /* R51：空态不只解释——完全没记录时把第一行动作放到判词前；
+   * 已有周数据时先读本周判词再补记/改记。写回同一个 mood:<today>
+   * 键，首页心情行/罐子/周记仍共用一条数据真源。 */
+  var _tm = _moodDayGet(todayIso());
+  var todayHtml = '<div class="mw-today"><div class="mw-today-q">今天这会儿呢？</div>' +
+    '<div class="mw-mood-picker" role="group" aria-label="记录今天的心情">';
+  _MOOD_META.forEach(function (mm, i) {
+    todayHtml += '<button type="button" class="mw-mood-b' +
+      (_tm === i ? ' on' : '') + '" data-m="' + i +
+      '" aria-pressed="' + (_tm === i) + '" aria-label="' + esc(mm.t) + '">' +
+      '<span class="mw-mood-ico" aria-hidden="true">' + _moodIcon(i) + '</span>' +
+      '<span class="mw-mood-t">' + esc(mm.t) + '</span></button>';
+  });
+  todayHtml += '</div></div>';
+
+  if (w.recorded === 0) html += todayHtml;
+
   if (w.recorded > 0 && w.main >= 0) {
     html += '<div class="mw-main"><span class="mw-main-e">' +
-      _MOOD_META[w.main].e + '</span><div class="mw-main-t">' +
+      _moodIcon(w.main, 'mw-main-icon') + '</span><div class="mw-main-t">' +
       '<p class="mw-main-line">这周多是「' + esc(_MOOD_META[w.main].t) +
       '」</p><p class="mw-verdict">' + esc(w.verdict) + '</p></div></div>';
   } else {
-    html += '<div class="mw-main"><span class="mw-main-e">🫙</span>' +
+    html += '<div class="mw-main"><span class="mw-main-e mw-main-empty">' +
+      _uiSvg('i-jar', 'mw-main-icon') + '</span>' +
       '<div class="mw-main-t"><p class="mw-main-line">这周还没攒下心情点</p>' +
       '<p class="mw-verdict">' + esc(w.verdict) + '</p></div></div>';
   }
+  if (w.recorded !== 0) html += todayHtml;
+
   html += '<div class="mw-stats">';
-  html += '<span class="mw-stat">📅 这周记下 ' + w.recorded + '/7 天</span>';
+  html += '<span class="mw-stat">' + _uiSvg('i-calendar') +
+    '<span>这周记下 ' + w.recorded + '/7 天</span></span>';
   if (w.streak > 0)
-    html += '<span class="mw-stat">🔥 连续记录 ' + w.streak + ' 天</span>';
+    html += '<span class="mw-stat">' + _uiSvg('i-flame') +
+      '<span>连续记录 ' + w.streak + ' 天</span></span>';
   if (w.jarTotal > 0)
-    html += '<span class="mw-stat">🏺 心情罐已攒 ' + w.jarTotal + ' 个色点</span>';
+    html += '<span class="mw-stat">' + _uiSvg('i-jar') +
+      '<span>心情罐已攒 ' + w.jarTotal + ' 个色点</span></span>';
   /* R3519：小规律预热钩——8 条才够出声（_ckPatternFind 阈值），
    * 未达标先给个小目标；达标了规律本行就在上方/月信里。 */
   try {
@@ -24934,20 +24989,23 @@ function _renderMoodWeek() {
           localStorage.getItem(_pkk) !== null) _pTotal++;
     }
     if (w.pattern && w.pattern.txt) {
-      html += '<span class="mw-stat">📊 你的小规律：' +
-        esc(w.pattern.txt) + '</span>';
+      html += '<span class="mw-stat">' + _uiSvg('i-chart') +
+        '<span>你的小规律：' + esc(w.pattern.txt) + '</span></span>';
     } else if (_pTotal > 0 && _pTotal < 8) {
-      html += '<span class="mw-stat">📊 再记 ' + (8 - _pTotal) +
-        ' 天心情，小满就能告诉你一条小规律</span>';
+      html += '<span class="mw-stat">' + _uiSvg('i-chart') +
+        '<span>再记 ' + (8 - _pTotal) +
+        ' 天心情，小满就能告诉你一条小规律</span></span>';
     }
   } catch (ePH) {}
   if (w.prevText)
-    html += '<span class="mw-stat mw-prev">📊 ' + esc(w.prevText) + '</span>';
+    html += '<span class="mw-stat mw-prev">' + _uiSvg('i-chart') +
+      '<span>' + esc(w.prevText) + '</span></span>';
   html += '</div>';
   /* R3535：周记同款旺运行——聊天文案承诺「周记里也能翻到」。 */
   try {
     html += _wlRow(todayIso());
   } catch (eWL2) {}
+  if (monthHtml) html += monthHtml;
   /* R3610：回看闪回行（Lunary flashback 同构）——上月同一天
    * 写过小记/记过心情就翻出一段；没有就不吭声，不催。 */
   try {
@@ -24959,7 +25017,7 @@ function _renderMoodWeek() {
     var _fbM = localStorage.getItem('mood:' + _fbIso);
     if ((_fbJ && String(_fbJ).trim()) ||
         (_fbM !== null && _MOOD_META[+_fbM])) {
-      var _fbT = '🔙 上个月的今天（' + (+_fbIso.slice(5, 7)) + '/' +
+      var _fbT = '上个月的今天（' + (+_fbIso.slice(5, 7)) + '/' +
         (+_fbIso.slice(8, 10)) + '）：';
       if (_fbJ && String(_fbJ).trim()) {
         var _fs = String(_fbJ).trim();
@@ -24968,7 +25026,8 @@ function _renderMoodWeek() {
       } else {
         _fbT += '你记的是「' + _MOOD_META[+_fbM].t + '」';
       }
-      html += '<p class="mw-flash">' + esc(_fbT) + '</p>';
+      html += '<p class="mw-flash">' + _uiSvg('i-back') +
+        '<span>' + esc(_fbT) + '</span></p>';
     }
   } catch (eFB) {}
   /* R3616：往期小记（Lunary diary of weeks 同构）——最近 8 个
@@ -24992,10 +25051,11 @@ function _renderMoodWeek() {
           _wq = ' 那周小满想对你说：「' + _wqq.t + '」';
         }
       } catch (eWQ) {}
-      _arch += '<div class="mw-arch"><p class="mw-arch-t">💌 ' +
+      _arch += '<div class="mw-arch"><p class="mw-arch-t">' +
+        _uiSvg('i-mail') + '<span>' +
         (+_wk.slice(5, 7)) + '/' + (+_wk.slice(8, 10)) + '–' +
         (+_wEnd.slice(5, 7)) + '/' + (+_wEnd.slice(8, 10)) +
-        ' 那周</p><p class="mw-arch-b">' + esc(
+        ' 那周</span></p><p class="mw-arch-b">' + esc(
           (_wl.n === 0
             ? '那周你来记下 ' + _wl.m + ' 天心情'
             : '那周你打卡 ' + _wl.n + ' 天') +
@@ -25010,6 +25070,29 @@ function _renderMoodWeek() {
   if (!body._mdBound) {
     body._mdBound = true;
     body.addEventListener('click', function (e) {
+      /* R51：就地记录今天——与首页心情行写同一个键和同一份年度汇总。 */
+      var _mb = e.target && e.target.closest
+        ? e.target.closest('.mw-mood-b') : null;
+      if (_mb) {
+        var _mi = String(_mb.getAttribute('data-m') || '');
+        if (_MOOD_META[+_mi]) {
+          try {
+            localStorage.setItem('mood:' + todayIso(), _mi);
+            _mdYBump(todayIso(), _mi);
+          } catch (eMW) {}
+          try {
+            var _lvNow = localStorage.getItem('mood:lv') || 'l';
+            _renderMoodRow(_lvNow);
+          } catch (eMR) {}
+          showToast('今天的心情记下啦', 'ok');
+          _renderMoodWeek();
+          try {
+            var _nf = body.querySelector('.mw-mood-b[data-m="' + _mi + '"]');
+            if (_nf) _nf.focus();
+          } catch (eMF) {}
+        }
+        return;
+      }
       /* R3530：←→ 翻页回看。 */
       var _nv = e.target && e.target.closest
         ? e.target.closest('.mw-nav') : null;
@@ -25307,7 +25390,7 @@ function _renderMoodRow(lv) {
     html += '<button type="button" class="mood-b' +
       (picked === String(i) ? ' on' : '') + '" data-m="' + i +
       '" aria-pressed="' + (picked === String(i)) +
-      '" aria-label="' + mm.t + '" title="' + mm.t + '">' + mm.e + '</button>';
+      '" aria-label="' + mm.t + '" title="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
   });
   /* R3321-P2：回执 span 挂 aria-live——「记下了」读得出。 */
   html += '<span class="mood-ans" id="moodAns" aria-live="polite"' +
@@ -25382,7 +25465,8 @@ function _renderMoodRow(lv) {
         _wtxt = '这周心情有起有落——很正常，' +
           '哪天觉得沉就回来找小满。';
       }
-      _calHtml += '<span class="mood-week">📒 ' + esc(_wtxt) + '</span>';
+      _calHtml += '<span class="mood-week">' + _uiSvg('i-book') +
+        '<span>' + esc(_wtxt) + '</span></span>';
     }
     /* R3260（UX-PLAN-R6 R8）：心情旅程累计——Finch Journeys 口径：
      * 断掉的天数也计入累计，不讲「连续」讲「收下了多少」，
@@ -25405,8 +25489,8 @@ function _renderMoodRow(lv) {
       var _mtxt = _MILE[_mt]
         ? '第 ' + _mt + ' 个心情点进罐——你把自己照顾得比想象的好'
         : '心情罐子里攒了 ' + _mt + ' 个色点';
-      _calHtml += '<span class="mood-journey">🏺 ' +
-        esc(_mtxt) + '</span>';
+      _calHtml += '<span class="mood-journey">' + _uiSvg('i-jar') +
+        '<span>' + esc(_mtxt) + '</span></span>';
     }
     /* 心情周记入口——R15-L1（用户实测「这一块很影响用户体验」）：
      * 两颗链串出心情历，桌面端与问题/表情钮收成一条工具栏（右侧成组，
@@ -25414,7 +25498,7 @@ function _renderMoodRow(lv) {
      * 心情历之后，阅读顺序不变。首链挂 mood-links-lead 供 CSS 推右。 */
     var _linkHtml = '<span class="mood-week-link-wrap mood-links-lead">' +
       '<button type="button" class="mood-week-link">' +
-      '📒 看看这周的你 →</button></span>';
+      _uiSvg('i-book') + '<span>看看这周的你 →</span></button></span>';
     /* R3607：补记昨天（Lunary backfill 同构）——昨天没记过
      * 心情才出现；点开就地换昨天档小选盘，不制造追记压力。 */
     try {
@@ -25450,7 +25534,7 @@ function _renderMoodRow(lv) {
           _MOOD_META.forEach(function (mm, i) {
             _bh += '<button type="button" class="mood-b mood-bf-b" ' +
               'data-m="' + i + '" data-d="' + _bf.dataset.d +
-              '" aria-label="' + mm.t + '">' + mm.e + '</button>';
+              '" aria-label="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
           });
           _bw.innerHTML = _bh;
         }
@@ -25644,13 +25728,14 @@ function _moodJarHtml() {
     if (unlocked <= 0) {
       var _tot = _liveTot;
       if (_tot <= 0) return '';
-      return '<div class="mood-jar-teaser">🏺 心情罐子：再攒 ' +
+      return '<div class="mood-jar-teaser">' + _uiSvg('i-jar') +
+        '<span>心情罐子：再攒 ' +
         (7 - _tot % 7) + ' 个色点，换第一张场景图（已有 ' + _tot +
-        '）</div>';
+        '）</span></div>';
     }
     var html = '<details class="mood-jar-fold"><summary>' +
-      '🏺 心情罐子 · 已解锁 <strong>' + unlocked + '</strong>/' +
-      _MOOD_JAR_SCENES.length + ' 张' +
+      _uiSvg('i-jar') + '<span>心情罐子 · 已解锁 <strong>' + unlocked + '</strong>/' +
+      _MOOD_JAR_SCENES.length + ' 张</span>' +
       '</summary><div class="mood-jar-grid">';
     for (var i = 0; i < unlocked && i < _MOOD_JAR_SCENES.length; i++) {
       var sc = _MOOD_JAR_SCENES[i];

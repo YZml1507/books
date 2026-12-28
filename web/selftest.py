@@ -5444,6 +5444,21 @@ def _run_inner() -> list[str]:
         "按类目收成" in _researchsrc, \
         "R50古籍读书：tabs语义/高级筛选/长证据展开/书目分组缺一"
     ok.append("frontend.round50_reading_workspace")
+    # R51：心情周记空态行动化——就地四档心情、月历 details、全链本地 SVG
+    # 与同一个 mood:<today> 写键缺一不可；只改文案不算修掉死路空态。
+    assert 'id="i-jar"' in _idxsrc and 'id="i-mood-tired"' in _idxsrc and \
+        '<use href="#i-book"/></svg> 这周的你' in _idxsrc and \
+        '<use href="#i-download"/></svg> 生成周记卡' in _idxsrc and \
+        "_moodIcon" in _appsrc2 and "mw-mood-picker" in _appsrc2 and \
+        "mw-month-fold" in _appsrc2 and "todayHtml" in _appsrc2 and \
+        "localStorage.setItem('mood:' + todayIso(), _mi)" in _appsrc2 and \
+        "_renderMoodRow(_lvNow)" in _appsrc2 and \
+        "_moodBtnFace(i)" in _appsrc2 and \
+        ".mw-mood-picker{" in _csssrc2 and ".mw-mood-b{" in _csssrc2 and \
+        ".mw-month-fold>summary" in _csssrc2 and \
+        ".mw-e-empty{display:none;}" in _csssrc2, \
+        "R51心情周记：就地记录/月历折叠/本地心情脸/写键同步缺一"
+    ok.append("frontend.round51_moodweek_action")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

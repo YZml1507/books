@@ -655,6 +655,7 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 .mw-dot.empty{background:transparent;
   box-shadow:inset 0 0 0 1.5px var(--muted);}
 .mw-e{font-size:14px; line-height:1; min-height:14px; color:var(--muted);}
+.mw-e-empty{display:none;}
 .mw-dt{font-size:10.5px; color:var(--muted); line-height:1;}
 .mw-main{display:flex; align-items:center; gap:12px;}
 .mw-main-e{font-size:40px; line-height:1; flex:none;}
@@ -694,6 +695,55 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 .mw-note{font-size:11px; color:var(--muted); line-height:1.6;
   margin-top:2px; text-align:center;}
 .mw-actions{display:flex; justify-content:center; margin-top:14px;}
+/* R51：心情周记行动化——判词下就地记录今天；图形与结构图标全本地。 */
+.mood-face-wrap{display:inline-flex; width:24px; height:24px;
+  align-items:center; justify-content:center;}
+.mood-face{width:24px; height:24px; vertical-align:0;}
+.mw-face{width:14px; height:14px; vertical-align:0;}
+.mw-main-icon{width:44px; height:44px; vertical-align:0;}
+.mw-main-e{display:inline-flex; width:52px; height:52px; flex:none;
+  align-items:center; justify-content:center; border-radius:16px;
+  background:var(--bg); color:var(--accent-ink);
+  border:1px solid var(--border);}
+.mw-today{padding:10px; border:1px dashed var(--border); border-radius:14px;
+  background:color-mix(in srgb, var(--bg) 72%, transparent);}
+.mw-today-q{font-size:12px; color:var(--secondary); margin-bottom:7px;}
+.mw-mood-picker{display:grid; grid-template-columns:repeat(4, minmax(0,1fr));
+  gap:6px;}
+.mw-mood-b{margin:0; min-width:0; min-height:56px; height:56px; padding:4px 2px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px; border:1.5px solid var(--border); border-radius:12px;
+  background:var(--card); color:var(--secondary); box-shadow:none;
+  font-size:10.5px; font-weight:500; letter-spacing:0; line-height:1.1;}
+.mw-mood-b:hover{border-color:var(--accent); background:var(--accent-soft);
+  color:var(--accent-ink); transform:none; box-shadow:none;}
+.mw-mood-b.on{border-color:var(--accent); color:var(--accent-ink);
+  background:var(--accent-soft); box-shadow:0 0 0 2px rgba(201,145,74,.12);}
+.mw-mood-ico{display:inline-flex; width:25px; height:25px;}
+.mw-mood-ico .mood-face{width:25px; height:25px;}
+.mw-mood-t{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.mw-stat,.mood-week,.mood-journey,.mw-flash,.mw-arch-t,.ck-wl{
+  align-items:center;}
+.mw-stat .ui-icon,.mood-week .ui-icon,.mood-journey .ui-icon,
+.mw-flash .ui-icon,.mw-arch-t .ui-icon,.ck-wl .ui-icon{width:14px; height:14px;
+  margin-right:4px; vertical-align:-2px;}
+.mw-month-fold{border-top:1px dashed var(--border); padding-top:8px;}
+.mw-month-fold>summary{display:flex; align-items:center; gap:6px;
+  min-height:var(--tap); cursor:pointer; list-style:none;
+  color:var(--secondary); font-size:12.5px; user-select:none;}
+.mw-month-fold>summary::-webkit-details-marker{display:none;}
+.mw-month-fold>summary>span{display:inline-flex; align-items:center; gap:6px;}
+.mw-month-fold>summary::after{content:""; width:6px; height:6px; flex:none;
+  margin-left:auto; border-right:1.6px solid var(--muted);
+  border-bottom:1.6px solid var(--muted);
+  transform:translateY(-1px) rotate(45deg);}
+.mw-month-fold[open]>summary::after{transform:translateY(2px) rotate(225deg);}
+.mw-month-fold .mw-month{margin-top:6px;}
+.mw-flash,.mw-arch-t{display:flex; gap:4px;}
+
+@media (max-width:380px){
+  .mw-sub-kind{display:none;}
+}
 /* R3260：解梦卡内的心情行——与首页 mood-row 同款件，浅上缘分隔 */
 .dm-mood{display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   margin-top:14px; padding-top:12px;
@@ -5761,6 +5811,9 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 .chat-journal-item i{font-style:normal;color:var(--muted);
   font-size:10px;margin-right:6px;}
 .mood-jar-teaser{font-size:11px;color:var(--muted);}
+.mood-jar-teaser{display:flex;align-items:center;gap:4px;}
+.mood-jar-teaser .ui-icon,.mood-jar-fold summary .ui-icon{width:14px;height:14px;margin-right:4px;vertical-align:-2px;}
+.mood-jar-teaser .ui-icon{margin-right:0;}
 
 /* R3247 明星合盘：选择器格 + 已选条 + 结果卡导语/公开资料标注 */
 .celeb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));
