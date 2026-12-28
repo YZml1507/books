@@ -360,6 +360,8 @@ try {
   <symbol id="i-bear" viewBox="0 0 24 24"><circle cx="7.2" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16.8" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12.8" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.3" cy="11.4" r=".9" fill="currentColor"/><circle cx="14.7" cy="11.4" r=".9" fill="currentColor"/><path d="M10.4 14.5c.9.8 2.3.8 3.2 0M12 13.2v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v12M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 8c-1.8 0-4-.8-4-2.5C8 3.9 9.9 3.5 11 4.7c.6.7 1 2 1 3.3Zm0 0c1.8 0 4-.8 4-2.5 0-1.6-1.9-2-3-.8-.6.7-1 2-1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13" y="5" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="5" y="13" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13" y="13" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.7 19 10.5l-5.3 1.8L12 17.5l-1.7-5.2L5 10.5l5.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 16.5v4M16.5 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.2 4.8 5.2.6-3.9 3.6 1.1 5.1L12 15.4l-4.6 2.7 1.1-5.1-3.9-3.6 5.2-.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-money" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 8 3.5 4 3.5-4M12 12v5M9.5 14.5h5M9.5 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -658,15 +660,15 @@ try {
          九宫格保留在下（学科分类仍有用），这层是给「带着心事来」
          的人的一键直达。 -->
     <div class="scene-bar" role="group" aria-label="按你现在想的直达">
-      <button type="button" class="scene-chip" data-scene="chat" data-chat-entry data-chat-bare>
+      <button type="button" class="scene-chip" data-scene="chat" aria-label="心里有事，和小满说说" data-chat-entry data-chat-bare>
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg>心里有事</b><i>和小满说说</i></button>
-      <button type="button" class="scene-chip" data-scene="money">
+      <button type="button" class="scene-chip" data-scene="money" aria-label="搞钱顺不顺，看事业财运">
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-money"/></svg>搞钱顺不顺</b><i>事业财运</i></button>
-      <button type="button" class="scene-chip" data-scene="dream">
+      <button type="button" class="scene-chip" data-scene="dream" aria-label="昨晚做梦，帮你翻翻">
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg>昨晚做梦</b><i>帮你翻翻</i></button>
-      <button type="button" class="scene-chip" data-scene="hehun">
+      <button type="button" class="scene-chip" data-scene="hehun" aria-label="我俩行不行，看缘分">
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>我俩行不行</b><i>看缘分</i></button>
-      <button type="button" class="scene-chip" data-scene="huangli">
+      <button type="button" class="scene-chip" data-scene="huangli" aria-label="挑个日子，宜忌速查">
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>挑个日子</b><i>宜忌速查</i></button>
     </div>
     <nav class="func-grid" id="funcGrid" tabindex="-1" aria-label="功能入口">
@@ -682,14 +684,31 @@ try {
     <div class="func-card func-entry" data-view="bazi" role="button" tabindex="0" aria-label="今日命盘">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-bazi"/></svg></span><div class="func-name">今日命盘</div><div class="func-desc">生日一填 · 大白话解读</div>
     </div>
+    <div class="func-card func-entry" data-view="huangli" role="button" tabindex="0" aria-label="今天适合">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-huangli"/></svg></span><div class="func-name">今天适合</div><div class="func-desc">宜忌一览 · 轻决策</div>
+    </div>
+    <!-- R2362（用户直报）：「和小满聊聊」无直达入口——悬浮钮太隐形。
+         data-view="chat" 是伪视图：initViews 对它改走 chatOpen() 开侧栏，
+         不切视图。 -->
+    <div class="func-card func-entry func-chat" data-view="chat" data-chat-entry data-chat-bare role="button" tabindex="0" aria-label="和小满聊聊">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-chat"/></svg></span><div class="func-name">和小满聊聊</div><div class="func-desc">有心事随时来说</div>
+    </div>
+
+    <!-- R59（用户反馈「功能藏在里面」）：渐进披露保留，但进入二级
+         功能的门必须一眼能看懂；DOM/键盘/读屏顺序统一为常用 5 入口
+         → 更多玩法开关 → 次级 12 入口。展开后开关留在内容前面，
+         不再被 12 张卡挤到页尾。 -->
+    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid" aria-label="更多玩法，还有 12 个，点开看看">
+      <span class="func-icon-badge fmb-icon" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-grid"/></svg></span>
+      <span class="func-name">更多玩法</span>
+      <span class="func-desc">还有12个玩法</span>
+      <span class="fmb-chev" aria-hidden="true"><svg><use href="#i-chevron-right"/></svg></span>
+    </button>
     <div class="func-card func-entry func-more" data-view="taohua" role="button" tabindex="0" aria-label="桃花运">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-blossom"/></svg></span><div class="func-name">桃花运</div><div class="func-desc">最近的桃花信号</div>
     </div>
     <div class="func-card func-entry func-more" data-view="hehun" role="button" tabindex="0" aria-label="八字合婚">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-rings"/></svg></span><div class="func-name">八字合婚</div><div class="func-desc">和 TA 配不配 · 看缘分</div>
-    </div>
-    <div class="func-card func-entry" data-view="huangli" role="button" tabindex="0" aria-label="今天适合">
-      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-huangli"/></svg></span><div class="func-name">今天适合</div><div class="func-desc">宜忌一览 · 轻决策</div>
     </div>
     <div class="func-card func-entry func-more" data-view="xingzuo" role="button" tabindex="0" aria-label="星座">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-zodiac"/></svg></span><div class="func-name">星座</div><div class="func-desc">十二宫 · 今日运势</div>
@@ -736,19 +755,6 @@ try {
     <div class="func-card func-entry func-more" data-view="muyu" role="button" tabindex="0" aria-label="敲敲木鱼">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-muyu"/></svg></span><div class="func-name">敲敲木鱼</div><div class="func-desc">敲一下 · 烦心事轻一点</div>
     </div>
-    <!-- R2362（用户直报）：「和小满聊聊」无直达入口——悬浮钮太隐形。
-         data-view="chat" 是伪视图：initViews 对它改走 chatOpen() 开侧栏，
-         不切视图。 -->
-    <div class="func-card func-entry func-chat" data-view="chat" data-chat-entry data-chat-bare role="button" tabindex="0" aria-label="和小满聊聊">
-      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-chat"/></svg></span><div class="func-name">和小满聊聊</div><div class="func-desc">有心事随时来说</div>
-    </div>
-    <!-- R4939（外部评测+用户拍板）：首屏减负——12 个次级玩法收进
-         「更多玩法」一次点开，主格只留 5 个常用入口。func-card 类
-         不给（避开 initViews 的视图委托），自有 class+id 绑事件。 -->
-    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid">
-      <span class="func-name">更多玩法</span>
-      <span class="func-desc">还有 12 个 · 点开看看</span>
-    </button>
     </nav>
   </div>
 

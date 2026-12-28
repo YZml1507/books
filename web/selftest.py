@@ -2817,18 +2817,16 @@ def _run_inner() -> list[str]:
     assert len(_cards) == 17, ("home.ia.count", len(_cards), _cards)
     # R208b：read 卡移除（用户裁决不提供读书渠道）
     # R3249i：五行人格（renge）钉首位——最低门槛的 1-tap 轻测试前门。
-    assert _cards[:6] == ["renge", "tarot", "bazi", "taohua", "hehun",
-                          "huangli"], \
+    # R59：DOM/键盘/读屏顺序统一为常用 5 入口 → 更多玩法开关 →
+    # 次级 12 入口；展开后开关留在内容前面，不再被挤到页尾。
+    assert _cards[:5] == ["renge", "tarot", "bazi", "huangli", "chat"], \
         ("home.ia.order", _cards)
-    # R2362（用户直报）：「和小满聊聊」伪视图卡钉在 history 后、抽屉前；
-    # R3210：起名上提主格（受众高频），抽屉只留六爻（术语门槛的问事向）。
-    # R76：history 卡已删（见 home.ia.count），顺序同步去掉。
-    assert _cards[6:] == ["xingzuo", "dream", "qiming", "liuyao",
-                          "account", "oracle", "mochi", "qian",
-                          "ansb", "muyu", "chat"], \
+    assert _cards[5:] == ["taohua", "hehun", "xingzuo", "dream",
+                          "qiming", "liuyao", "account", "oracle",
+                          "mochi", "qian", "ansb", "muyu"], \
         ("home.ia.drawer", _cards)
     # R4939（外部评测+用户拍板）：首屏减负——5 主入口可见，12 张副卡
-    # 带 func-more 收进「更多玩法」开关（一次点开展全，DOM 序不变）。
+    # 带 func-more 收进「更多玩法」开关（一次点开展全）。
     _more = _re.findall(
         r'class="func-card[^"]*func-more[^"]*" data-view="([a-z]+)"',
         _home_seg)
@@ -5511,7 +5509,8 @@ def _run_inner() -> list[str]:
         'i-feat-rings', 'i-feat-huangli', 'i-feat-zodiac', 'i-feat-dream',
         'i-feat-nametag', 'i-feat-yao', 'i-feat-jiao', 'i-feat-mochi',
         'i-feat-qian', 'i-feat-answer-book', 'i-feat-muyu')
-    assert _home_grid.count('func-icon-badge') == 17 and \
+    assert _home_grid.count('func-icon-badge') == 18 and \
+        _home_grid.count('</span><div class="func-name">') == 17 and \
         '<img class="func-icon-img"' not in _home_grid and \
         '<use href="#i-user"/></svg>' in _home_grid and \
         '<use href="#i-chat"/></svg>' in _home_grid and \
@@ -5643,6 +5642,27 @@ def _run_inner() -> list[str]:
         '⚙️ 账号' not in _idxsrc, \
         "R58深层结构图标：toast/标题/聊天记忆/八字解释行清理缺一"
     ok.append("frontend.round58_deep_icon_cleanup")
+    # R59：首页入口显性化。五个场景 chip 不再横向藏；「更多玩法」
+    # 是带本地网格图标、数量提示、实体边界和状态箭头的展开卡；DOM/
+    # 键盘/读屏顺序保持常用 5 入口 → 开关 → 次级 12 入口。
+    assert 'id="i-grid"' in _idxsrc and \
+        'id="i-chevron-right"' in _idxsrc and \
+        'aria-label="心里有事，和小满说说"' in _idxsrc and \
+        'aria-label="挑个日子，宜忌速查"' in _idxsrc and \
+        '五个一级场景不横向藏' in _csssrc2 and \
+        '.scene-bar{flex-wrap:wrap; overflow-x:visible' in _csssrc2 and \
+        '.scene-chip i{display:none;}' in _csssrc2 and \
+        '这是“进入 12 个功能”的门' in _csssrc2 and \
+        '.fmb-icon{' in _csssrc2 and \
+        '.func-grid.more-open .fmb-chev svg{transform:rotate(90deg);}' in _csssrc2 and \
+        '还有12个玩法' in _idxsrc and \
+        'class="func-icon-badge fmb-icon"' in _idxsrc and \
+        "_fmb.setAttribute('aria-label'" in _appsrc2 and \
+        '收起玩法' in _appsrc2 and \
+        '收起 ↑' not in _appsrc2 and \
+        _home_seg.index('data-view="chat"') < _home_seg.index('id="funcMoreBtn"') < _home_seg.index('data-view="taohua"'), \
+        "R59首页入口显性化：场景直出/更多玩法门/本地图标/展开顺序缺一"
+    ok.append("frontend.round59_home_entry_discoverability")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

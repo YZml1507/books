@@ -17951,8 +17951,9 @@ function initViews() {
     _fmb.setAttribute('aria-expanded', open ? 'true' : 'false');
     var _nm = _fmb.querySelector('.func-name');
     var _ds = _fmb.querySelector('.func-desc');
-    if (_nm) _nm.textContent = open ? '收起 ↑' : '更多玩法';
-    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有 12 个 · 点开看看';
+    if (_nm) _nm.textContent = open ? '收起玩法' : '更多玩法';
+    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有12个玩法';
+    _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 12 个，点开看看');
   });
   /* R200b（US3）：顶层返回条 → 回首页（簇页/叶页通用） */
   var back = el('viewBack');
