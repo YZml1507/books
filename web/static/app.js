@@ -9209,24 +9209,24 @@ function solarReceiptHtml(st) {
  *   taohua → 粉橘花瓣 + 心形骨架（甜系少女感）
  *   其余    → 暖米金 + 极简锚（不抢主区） */
 function renderDecoration(view) {
-  /* v3（P2）：装饰条统一走 cream 图标（与首页同一套资产语言），
-   * 清除乱码 emoji；全视图覆盖，缺失视图安全返回空。 */
+  /* v3（P2）：装饰条统一走首页同一套本地线性 SVG 图标，
+   * 清除乱码 emoji 与混源位图；全视图覆盖，缺失视图安全返回空。 */
   /* R2349j（R70-P0-5）：渐变收进 CSS 类（.deco-banner.deco-<view>）——
    * 内联 style 优先级永远压过 [data-theme=dark] 补丁，深色下文案洗白。 */
   var presets = {
-    bazi:    { icon: '/static/cream/cream-icon-bazi.jpg',    txt: '你的命盘已就位' },
-    qiming:  { icon: '/static/cream/cream-icon-qiming.jpg',  txt: '好名字，自己也能换' },
-    taohua:  { icon: '/static/cream/cream-icon-taohua.jpg',  txt: '今天的桃花信号帮你看看' },
-    tarot:   { icon: '/static/cream/cream-icon-tarot.jpg',   txt: '静心抽牌，听听牌怎么说' },
-    hehun:   { icon: '/static/cream/cream-icon-hehun.jpg',   txt: '缘分配对，一拍即合' },
-    huangli: { icon: '/static/cream/cream-icon-huangli.jpg', txt: '择个好日子，事事顺心' },
-    xingzuo: { icon: '/static/cream/cream-icon-xingzuo.jpg', txt: '星空为你指路' },
-    liuyao:  { icon: '/static/cream/cream-icon-liuyao.jpg',  txt: '摇出来的卦，读给你听' }
+    bazi:    { icon: 'i-feat-bazi',    txt: '你的命盘已就位' },
+    qiming:  { icon: 'i-feat-nametag',  txt: '好名字，自己也能换' },
+    taohua:  { icon: 'i-feat-blossom',  txt: '今天的桃花信号帮你看看' },
+    tarot:   { icon: 'i-feat-tarot',   txt: '静心抽牌，听听牌怎么说' },
+    hehun:   { icon: 'i-feat-rings',   txt: '缘分配对，一拍即合' },
+    huangli: { icon: 'i-feat-huangli', txt: '择个好日子，事事顺心' },
+    xingzuo: { icon: 'i-feat-zodiac', txt: '星空为你指路' },
+    liuyao:  { icon: 'i-feat-yao',  txt: '摇出来的卦，读给你听' }
   };
   var p = presets[view];
   if (!p) return '';
   return '<div class="deco-banner deco-' + view + '">' +
-    '<img class="deco-icon-img" src="' + p.icon + '" alt="" onerror="this.classList.add(\'is-missing\')">' +
+    '<span class="deco-icon-badge" aria-hidden="true">' + _uiSvg(p.icon) + '</span>' +
     '<div class="deco-text">' + esc(p.txt) + '</div>' +
     '<div class="deco-corner"></div>' +
   '</div>';
@@ -17938,7 +17938,7 @@ function initViews() {
     _fmb.setAttribute('aria-expanded', open ? 'true' : 'false');
     var _nm = _fmb.querySelector('.func-name');
     var _ds = _fmb.querySelector('.func-desc');
-    if (_nm) _nm.textContent = open ? '收起 ↑' : '更多玩法 🎐';
+    if (_nm) _nm.textContent = open ? '收起 ↑' : '更多玩法';
     if (_ds) _ds.textContent = open ? '回到常用入口' : '还有 12 个 · 点开看看';
   });
   /* R200b（US3）：顶层返回条 → 回首页（簇页/叶页通用） */

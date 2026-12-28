@@ -5501,6 +5501,44 @@ def _run_inner() -> list[str]:
         'func-card func-entry func-chat' in _idxsrc, \
         "R53聊天入口：桌面首页FAB恢复/移动退役/页内备用入口缺一"
     ok.append("frontend.round53_desktop_chat_fab")
+    # R54：用户直评首页图标割裂。静态钉住：17 个首页入口统一走
+    # func-icon-badge + 本地 SVG use，不再在入口卡拼混源位图；15 个
+    # 功能符号、三枚误读结构符号（咒语册/穿搭/占卜）和分色徽章底缺一
+    # 都说明只改了局部图片而没有收编视觉语言。
+    _home_grid = _idxsrc.split('<nav class="func-grid" id="funcGrid"', 1)[1].split('</nav>', 1)[0]
+    _r54_symbols = (
+        'i-feat-elements', 'i-feat-tarot', 'i-feat-bazi', 'i-feat-blossom',
+        'i-feat-rings', 'i-feat-huangli', 'i-feat-zodiac', 'i-feat-dream',
+        'i-feat-nametag', 'i-feat-yao', 'i-feat-jiao', 'i-feat-mochi',
+        'i-feat-qian', 'i-feat-answer-book', 'i-feat-muyu')
+    assert _home_grid.count('func-icon-badge') == 17 and \
+        '<img class="func-icon-img"' not in _home_grid and \
+        '<use href="#i-user"/></svg>' in _home_grid and \
+        '<use href="#i-chat"/></svg>' in _home_grid and \
+        'src="/static/cream/avatar-xiaoman-cream.jpg" alt="知命"' in _idxsrc and \
+        all('id="' + _s + '"' in _idxsrc for _s in _r54_symbols) and \
+        all('href="#' + _s + '"' in _home_grid for _s in _r54_symbols), \
+        "R54图标统一：17入口徽章/本地符号/账号聊天入口/小熊品牌标缺一"
+    assert 'M9 4.5v15' in _idxsrc and \
+        'M8.3 5.5 4.8 8.1' in _idxsrc and \
+        'M7 4.8h10M7 7.7h3.6' in _idxsrc and \
+        'M7.2 17.4h9.6' in _idxsrc, \
+        "R54结构图标：咒语册书脊/穿搭T恤/六爻爻线/占卜水晶球缺一"
+    assert 'R54（用户直评' in _csssrc2 and \
+        '.func-icon-badge{' in _csssrc2 and \
+        '.deco-icon-badge{' in _csssrc2 and \
+        'background:color-mix(in srgb,var(--card-accent,var(--primary)) 22%,var(--card));' in _csssrc2 and \
+        '.func-icon-svg{width:30px;height:30px;display:block;}' in _csssrc2 and \
+        '.func-card[data-view="muyu"]   {--card-accent:var(--c-muyu);}' in _csssrc2 and \
+        '.func-card:hover .func-icon, .func-card:hover .func-icon-img, .func-card:hover .func-icon-badge' in _csssrc2, \
+        "R54图标统一：徽章底/分色映射/统一尺寸/动效收口缺一"
+    assert "icon: 'i-feat-bazi'" in _appsrc2 and \
+        "icon: 'i-feat-nametag'" in _appsrc2 and \
+        '<span class="deco-icon-badge"' in _appsrc2 and \
+        'cream-icon-bazi.jpg' not in _appsrc2 and \
+        'cream-icon-tarot.jpg' not in _appsrc2, \
+        "R54结果装饰：结果页装饰砖仍引用混源位图或未改本地符号"
+    ok.append("frontend.round54_icon_unification")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

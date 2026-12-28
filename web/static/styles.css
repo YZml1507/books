@@ -85,6 +85,15 @@
   --c-taohua:  #FF8FAB;       /* 蜜桃粉 · 桃花 */
   --c-liuyao:  #FFB7C5;       /* 樱粉 · 六爻 */
   --c-hehun:   #FF6B8A;       /* 草莓 · 合婚 */
+  /* R54：其余首页功能沿用同套低饱和马卡龙分色，只作徽章/顶条装饰。 */
+  --c-renge:   #A8D8B9;       /* 青瓷绿 · 五行人格 */
+  --c-xingzuo: #A9BFEA;       /* 星雾蓝 · 星座 */
+  --c-dream:   #B9A7E8;       /* 夜梦紫 · 解梦 */
+  --c-oracle:  #E7C793;       /* 筊杯米金 · 替你决定 */
+  --c-mochi:   #FFA8B8;       /* 蜜桃玫瑰 · 默契挑战 */
+  --c-qian:    #EBC978;       /* 签纸暖金 · 每日一签 */
+  --c-ansb:    #9ED8C4;       /* 书页青绿 · 答案之书 */
+  --c-muyu:    #D7B899;       /* 檀木浅棕 · 敲敲木鱼 */
   /* R3324：c-* 是装饰色，被借作文字/pill 底时全线 <3:1——配对文字级深档。 */
   --c-bazi-ink:#5A7FA8;
   --c-hehun-ink:#D14A6E;
@@ -1345,6 +1354,7 @@ html[data-theme="dark"] .daily-mantra b{
 .func-more-btn .func-name{display:block; font-size:16px; font-weight:600; color:var(--text); margin-bottom:4px;}
 .func-more-btn .func-desc{display:block; font-size:12px; color:var(--secondary);}
 /* 每模块一色 */
+.func-card[data-view="renge"]  {--card-accent:var(--c-renge);}
 .func-card[data-view="bazi"]   {--card-accent:var(--c-bazi);}
 .func-card[data-view="read"]   {--card-accent:var(--c-book);}
 .func-card[data-view="tarot"]  {--card-accent:var(--c-tarot);}
@@ -1353,6 +1363,13 @@ html[data-theme="dark"] .daily-mantra b{
 .func-card[data-view="taohua"]  {--card-accent:var(--c-taohua);}
 .func-card[data-view="liuyao"]  {--card-accent:var(--c-liuyao);}
 .func-card[data-view="hehun"]   {--card-accent:var(--c-hehun);}
+.func-card[data-view="xingzuo"]{--card-accent:var(--c-xingzuo);}
+.func-card[data-view="dream"]  {--card-accent:var(--c-dream);}
+.func-card[data-view="oracle"] {--card-accent:var(--c-oracle);}
+.func-card[data-view="mochi"]  {--card-accent:var(--c-mochi);}
+.func-card[data-view="qian"]   {--card-accent:var(--c-qian);}
+.func-card[data-view="ansb"]   {--card-accent:var(--c-ansb);}
+.func-card[data-view="muyu"]   {--card-accent:var(--c-muyu);}
 /* R2363（R117-P1）：chat 卡此前无 accent——回落 #D4B5FF 与塔罗撞色。 */
 .func-card[data-view="chat"]   {--card-accent:var(--c-chat);}
 
@@ -3033,7 +3050,7 @@ details.warm-pro-fold > summary{
  * legacy 回滚主题（data-theme）下这些选择器命中与否不影响判据——动画层
  * 是 additive 装饰，回滚=回到 R209b 形态。 */
 /* R230x（P2-5）：图片版图标补同款 hover 动效 */
-.func-card:hover .func-icon, .func-card:hover .func-icon-img{animation:iconWiggle .45s ease-in-out;}
+.func-card:hover .func-icon, .func-card:hover .func-icon-img, .func-card:hover .func-icon-badge{animation:iconWiggle .45s ease-in-out;}
 @keyframes iconWiggle{
   0%,100%{transform:rotate(0);}
   25%{transform:rotate(-8deg) scale(1.12);}
@@ -3055,6 +3072,8 @@ button:active{transform:scale(.96);}
 }
 @media (prefers-reduced-motion: reduce){
   .func-card:hover .func-icon,
+  .func-card:hover .func-icon-img,
+  .func-card:hover .func-icon-badge,
   .result-card,.ev-block,
   .daily-level,.recent-toggle{animation:none !important;}
   button:active{transform:none;}
@@ -3806,6 +3825,20 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .brand-mark-img.is-missing{display:none;}
 .func-icon-img{width:56px;height:56px;border-radius:16px;object-fit:cover;border:1px solid var(--border);box-shadow:0 3px 12px rgba(74,58,64,.12);}
 .func-icon-img.is-missing{display:none;}
+/* R54（用户直评「图标和背景融不到一起」）：首页功能入口从混源
+ * AI 位图收编为同一 SVG 描边族。徽章底沿用该功能的 --card-accent
+ * 低浓度混合，仍保留分色记忆点；图标本体统一 primary-ink、统一
+ * 圆角/描边/尺寸，不再拼贴五色花、写实猫、3D 木鱼等不同画风。 */
+.func-icon-badge{
+  width:56px;height:56px;border-radius:16px;display:inline-flex;
+  align-items:center;justify-content:center;vertical-align:middle;
+  color:var(--primary-ink); background:var(--accent-soft);
+  background:color-mix(in srgb,var(--card-accent,var(--primary)) 22%,var(--card));
+  border:1px solid var(--border);
+  border-color:color-mix(in srgb,var(--card-accent,var(--primary)) 46%,var(--border));
+  box-shadow:0 3px 12px rgba(74,58,64,.12);
+}
+.func-icon-svg{width:30px;height:30px;display:block;}
 /* R231f（R38-P2-2）：320px 下 4 钮 scrollWidth 溢出把「导入备份」推出
  * 可视区——允许换行。 */
 .ph-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px;align-items:flex-start;}
@@ -3878,7 +3911,7 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .ph-detail .card{box-shadow:var(--shadow);}
 /* R228f：两段式删除确认——武装态把按钮翻成红底白字，3 秒后自动复原 */
 .ph-del-armed{background:var(--accent-ink);color:#fff;border-color:var(--accent-ink);}
-@media (max-width:480px){ .func-icon-img{width:52px;height:52px;} .ph-item{padding:10px 12px;} }
+@media (max-width:480px){ .func-icon-img,.func-icon-badge{width:52px;height:52px;} .func-icon-svg{width:28px;height:28px;} .ph-item{padding:10px 12px;} }
 
 /* ── v2 奶油玄学：星座卡片流 + 本命盘卡 ── */
 .xz-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;}
@@ -3922,8 +3955,8 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .deco-huangli{background:linear-gradient(120deg,#FFF8E1,#FFE9C9);}
 .deco-xingzuo{background:linear-gradient(120deg,#E4F0FF,#E4D4FF);}
 .deco-liuyao{background:linear-gradient(120deg,#FFF1F3,#F3EBFF);}
-.deco-icon-img{width:44px;height:44px;border-radius:12px;object-fit:cover;box-shadow:0 2px 10px rgba(255,143,171,.25);flex-shrink:0;}
-.deco-icon-img.is-missing{display:none;}
+.deco-icon-badge{width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--primary-ink);background:rgba(255,255,255,.58);border:1px solid rgba(107,79,174,.14);box-shadow:0 2px 10px rgba(255,143,171,.18);}
+.deco-icon-badge .ui-icon{width:24px;height:24px;}
 .deco-text{flex:1;font-family:var(--font-serif);font-weight:700;font-size:14px;color:var(--primary-ink);}
 .rt-list{margin:4px 0 4px 18px;}
 .rt-list li{margin:2px 0;}
@@ -4954,7 +4987,7 @@ html[data-theme="dark"] .pill.sm{filter:brightness(.85) saturate(.8);}
 /* P2-3 装饰白碟在深渐变上发灰斑 */
 html[data-theme="dark"] .deco-corner{background:rgba(255,255,255,.05);}
 /* P2-4 图标砖：deco-icon 进调光清单，func-icon 再压一档 */
-html[data-theme="dark"] .deco-icon-img{filter:brightness(.85);}
+html[data-theme="dark"] .deco-icon-badge{background:rgba(255,255,255,.07);border-color:#453C42;color:var(--text);}
 html[data-theme="dark"] .func-icon-img{filter:brightness(.82); border-color:#453C42;}
 /* P2-6 抽屉遮罩 .18 太薄——XHS 抽屉口径 .45 */
 html[data-theme="dark"] .recent-backdrop.open{background:rgba(0,0,0,.45);}
@@ -7053,7 +7086,8 @@ html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}
   }
   .bazi-result-card .hour-note{margin:0 0 8px;}
   .bazi-result-card .deco-banner{padding:5px 9px; margin:8px 0;}
-  .bazi-result-card .deco-icon-img{width:28px; height:28px;}
+  .bazi-result-card .deco-icon-badge{width:28px; height:28px;}
+  .bazi-result-card .deco-icon-badge .ui-icon{width:16px; height:16px;}
   .bazi-result-card .cross-ref{margin-top:8px; padding:6px 10px;}
   .bazi-result-card .plate-fold > summary{
     min-height:var(--tap); padding:9px 12px;

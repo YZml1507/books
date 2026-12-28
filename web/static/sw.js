@@ -8,7 +8,7 @@
 /* R229z续14++：CACHE 名直接派生自 app.js 内容哈希（scripts/bump_sw.py
  * 重写下一行）。selftest 闸「sw.shell_hash」比对标记与文件现状——
  * 改了 app.js 忘跑 bump_sw.py 会直接红，杜绝老客粘旧壳。 */
-var CACHE = 'books-shell-3ad6417c3737';   // shell-hash: 3ad6417c3737
+var CACHE = 'books-shell-cf3047dfc5f8';   // shell-hash: cf3047dfc5f8
 /* R2348（R67-P1）：运行时缓存独立桶（随版本号自动换名，activate 阶段
  * 连旧 RT 一起清），上限 60 条在 fetch 回写处维护。 */
 var RT = CACHE + '-rt';
@@ -28,14 +28,6 @@ var SHELL = ['/', '/static/index.html', '/static/app.js', '/static/app_poster.js
              '/static/animotion/web-lite.css', '/static/fonts/lxgw.css',
              '/static/fonts/zcool-kuaile-subset.woff2',
              '/static/cream/favicon-cream-64.png',
-             '/static/cream/cream-icon-bazi.jpg',
-             '/static/cream/cream-icon-liuyao.jpg',
-             '/static/cream/cream-icon-huangli.jpg',
-             '/static/cream/cream-icon-tarot.jpg',
-             '/static/cream/cream-icon-qiming.jpg',
-             '/static/cream/cream-icon-hehun.jpg',
-             '/static/cream/cream-icon-taohua.jpg',
-             '/static/cream/cream-icon-xingzuo.jpg',
              '/static/cream/cream-icon-history.jpg',
              /* R3341（审-中）：renge/oracle/moon-cat 三张功能卡图在首屏
               * 宫格上屏，此前漏收——RT 60 条桶被热图挤占后离线破图。
@@ -45,7 +37,6 @@ var SHELL = ['/', '/static/index.html', '/static/app.js', '/static/app_poster.js
              '/static/cream/cream-icon-oracle.jpg',
              /* R3396-P1-1：mochi/qian/ansb 三张新功能卡图同口径收
               * SHELL——装完即断网不破图，重烘自动换 CACHE 号。 */
-             '/static/cream/cream-icon-mochi.jpg',
              '/static/cream/cream-icon-qian.jpg',
              '/static/cream/cream-icon-ansb.jpg',
              /* R3424：敲敲木鱼卡图+敲击面主图同一张——收 SHELL。 */
