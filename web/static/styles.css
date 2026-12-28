@@ -5700,8 +5700,20 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   padding: 8px 10px; white-space: nowrap; margin: 0; }
 
 /* R3381 默契挑战（view-mochi） */
-.mc-box { display: flex; flex-direction: column; gap: 12px; }
-.mc-head { font-size: 14.5px; line-height: 1.65; color: var(--text); }
+#view-mochi h2 { padding-right: 0; padding-bottom: 7px; margin-bottom: 8px; }
+@media (min-width:760px){
+  #view-mochi h2{max-width:640px;margin-left:auto;margin-right:auto;}
+}
+#view-mochi h2 .ui-icon { width: 18px; height: 18px; vertical-align: -3px; }
+#view-mochi h2 .card-sub { display: inline; padding-left: 8px; margin-top: 0; }
+#view-mochi.view { padding-bottom: 60px; }
+#view-mochi .card { margin-top: 10px; padding-top: 14px; padding-bottom: 14px; }
+.mc-box { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width:760px){
+  /* R37：桌面全宽卡片里 1000px 选项难扫读；答题/编辑主线收成阅读栏。 */
+  #view-mochi .mc-box{width:100%;max-width:640px;margin:0 auto;}
+}
+.mc-head { font-size: 14px; line-height: 1.55; color: var(--text); }
 .mc-nick-lab { display: block; font-size: 12px; color: var(--secondary);
   margin: 2px 0 4px; }
 .mc-nick { width: 100%; box-sizing: border-box; padding: 9px 12px;
@@ -5713,29 +5725,78 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   border-radius: 12px; border: 1px dashed var(--line, #d8c6ad);
   background: var(--accent-soft, #fdf4e7); color: var(--text);
   font-size: 12.5px; word-break: break-all; }
-.mc-q { display: flex; flex-direction: column; gap: 7px; }
-.mc-q-t { font-size: 14px; font-weight: 600; color: var(--text); }
+.mc-q { display: flex; flex-direction: column; gap: 8px; }
+.mc-q[hidden] { display: none; }
+.mc-q-t { font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.45; }
+.mc-q-t:focus-visible { outline: 3px solid var(--primary-ink); outline-offset: 3px; border-radius: 8px; }
+/* R37：默契挑战一题一屏——进度、稳定前后导航与答案回看。 */
+.mc-step-shell { display: flex; flex-direction: column; gap: 8px; }
+.mc-step-top { display: flex; align-items: center; gap: 10px; }
+.mc-step-count { flex: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.mc-step-track { flex: 1; height: 7px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--border) 58%, transparent); }
+.mc-step-track > span { display: block; height: 100%; width: 20%; border-radius: inherit;
+  background: var(--cta-grad); transition: width .18s ease; }
+.mc-stage { min-height: 236px; }
+.mc-step-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mc-nav { margin: 0; min-height: 44px; padding: 9px 12px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--card); color: var(--primary-ink);
+  font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: none; }
+.mc-nav-next { background: var(--primary); border-color: var(--primary); color: #fff; }
+.mc-nav:disabled { opacity: .42; cursor: not-allowed; }
+.mc-review { border: 1px dashed var(--border); border-radius: 12px;
+  background: color-mix(in srgb, var(--card) 76%, transparent); }
+.mc-review>summary { min-height: 44px; display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px; cursor: pointer; list-style: none; border-radius: 12px;
+  color: var(--primary-ink); font-size: 13px; font-weight: 700; }
+.mc-review>summary::-webkit-details-marker { display: none; }
+.mc-review-count { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 500; }
+.mc-review-chev { font-size: 17px; line-height: 1; color: var(--muted); transform: rotate(90deg);
+  transition: transform .15s ease; }
+.mc-review[open] .mc-review-chev { transform: rotate(-90deg); }
+.mc-review-list { display: grid; grid-template-columns: 1fr; gap: 7px; padding: 0 8px 8px; }
+.mc-review-row { width: 100%; margin: 0; min-height: 44px; display: flex; align-items: center;
+  gap: 7px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--text); font-size: 12px; text-align: left;
+  cursor: pointer; box-shadow: none; }
+.mc-review-q { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-review-a { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: var(--muted); }
+.mc-review-row.done .mc-review-a { color: var(--accent-ink); font-weight: 700; }
+.mc-opt:focus-visible, .mc-nav:focus-visible, .mc-review-row:focus-visible,
+.mc-review>summary:focus-visible, .mc-pack:focus-visible, .mc-go:focus-visible {
+  outline: 3px solid var(--primary-ink); outline-offset: 2px; }
 /* R3436：出题单题「换一题」小钮——题行尾轻量入口，44px 触摸。 */
 .mc-reroll { float: right; border: none; background: none;
   font-size: 11px; color: var(--secondary); cursor: pointer;
   padding: 6px 2px 6px 10px; min-height: 32px;
   font-family: var(--font-sans); }
 .mc-reroll:active { transform: scale(.94); color: var(--accent); }
-.mc-opts { display: flex; flex-wrap: wrap; gap: 7px; }
-/* R3401：答题选项是整页核心点按件——抬到 36px 触控线（与
- * .mc-pack/.hl-cal-btn 同口径），窄屏不再难点。 */
-.mc-opt { border: 1px solid var(--line, #e0d4c0); border-radius: 999px;
-  padding: 7px 14px; background: var(--card, #fffdfa);
-  color: var(--text); font-size: 13.5px; cursor: pointer;
-  min-height: 36px;
-  transition: transform .12s ease, background .12s ease; }
+.mc-opts { display: grid; grid-template-columns: 1fr; gap: 8px; }
+/* R37：答题选项是整页核心点按件——44px 全宽，清掉全局 button 的
+ * 20px 继承 margin；不再用 36px 小 pill 把五题拉成长墙。 */
+.mc-opt { width: 100%; margin: 0; border: 1px solid var(--line, #e0d4c0); border-radius: 14px;
+  padding: 9px 14px; background: var(--card, #fffdfa);
+  color: var(--text); font-size: 14px; cursor: pointer;
+  min-height: 44px; text-align: left; line-height: 1.4;
+  transition: background .12s ease, border-color .12s ease, color .12s ease; }
 .mc-opt:active { transform: scale(.95); }
 .mc-opt.on { background: var(--primary, #b0764a); color: #fff;
   border-color: var(--primary, #b0764a); }
-.mc-bar { font-size: 12px; color: var(--secondary); text-align: center; }
+/* R37：进度/回看行已经给出已答数；旧 mc-bar 保留 DOM 给兼容读取，
+ * 视觉收起，避免同一条状态重复占一行。 */
+.mc-bar { display: none; font-size: 12px; color: var(--secondary); text-align: center; }
 .mc-go { border: none; border-radius: 999px; padding: 11px 18px;
   font-size: 15px; font-weight: 600; cursor: pointer;
   background: var(--primary, #b0764a); color: #fff; }
+/* R37：mc-go 也被每日一签/答案之书复用；只有默契挑战内清继承 margin、
+ * 抬 44px 和图标居中，不顺手改其他叶页布局。 */
+#view-mochi .mc-go { margin: 0; min-height: 44px; display: inline-flex;
+  align-items: center; justify-content: center; gap: 6px; }
+.mc-go .ui-icon, .mc-pack .ui-icon, .mc-btitle .ui-icon, .mc-bwipe .ui-icon,
+.mc-review>summary .ui-icon { width: 16px; height: 16px; flex: none; }
+#mochiMake, #mochiDone, #mochiMakeC { width: 100%; }
+.mc-acts .mc-go, .mc-acts .ghost { margin: 0; min-height: 44px; }
 .mc-go:disabled { opacity: .45; cursor: not-allowed; }
 .mc-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .mc-note { font-size: 11.5px; color: var(--muted); margin: 0; }
@@ -5762,10 +5823,10 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   display: flex; align-items: center; gap: 8px; }
 .mc-bcount { margin-left: auto; font-size: 11.5px; font-weight: 500;
   color: var(--muted); }
-/* R3401：清榜钮 2px padding ≈20px 高——触控面积加大防误触。 */
-.mc-bwipe { border: none; background: none; font-size: 11px;
+/* R37：榜操作也是可点控件——44px 且不继承全局 20px margin。 */
+.mc-bwipe { margin: 0; border: none; background: none; font-size: 11px;
   color: var(--muted); cursor: pointer; padding: 6px 10px;
-  min-height: 32px; }
+  min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
 .mc-bwipe:active { transform: scale(.95); }
 .mc-brow { display: flex; align-items: center; gap: 8px;
   font-size: 13.5px; color: var(--text); }
@@ -5778,14 +5839,20 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   text-align: center; }
 .mc-rank b { color: var(--primary-ink, #7a4f2b); }
 /* R3386 题库切换 */
-.mc-packs { display: flex; gap: 7px; flex-wrap: wrap; }
-.mc-pack { border: 1px solid var(--line, #e0d4c0); border-radius: 999px;
-  padding: 7px 14px; font-size: 13px; cursor: pointer;
+.mc-packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.mc-pack { margin: 0; border: 1px solid var(--line, #e0d4c0); border-radius: 999px;
+  padding: 8px 6px; font-size: 13px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   background: var(--card, #fffdfa); color: var(--secondary);
-  min-height: 36px; }
+  min-height: 44px; white-space: nowrap; }
 .mc-pack:active { transform: scale(.95); }
 .mc-pack.on { background: var(--primary, #b0764a); color: #fff;
   border-color: var(--primary, #b0764a); }
+@media (max-width:360px){
+  /* R37：320px 三列约77px，装饰图标让位；题字本身不能截。 */
+  .mc-pack{padding:8px 3px;gap:3px;font-size:12px;}
+  .mc-pack .ui-icon{display:none;}
+}
 /* R3445：照着写链接行——小号灰字+主题色链，留够触击面。 */
 .mc-tpl { font-size: 12.5px; color: var(--muted); margin: 6px 0 2px; }
 .mc-tpl a { display: inline-block; padding: 6px 4px; color: var(--accent);
@@ -5803,10 +5870,22 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   color: var(--primary-ink, #7a4f2b);
   border: 1px solid rgba(176, 118, 74, .25);
   vertical-align: middle; }
-/* R3427 自写题编辑器：题干行 + 选项行（radio 打勾=我的答案）。 */
-.mc-eq { margin: 12px 0; padding: 10px 12px; border: 1px dashed
+/* R3427 自写题编辑器：题干行 + 选项行（radio 打勾=我的答案）。
+ * R37：五题改逐题 disclosure；输入全保留，默认不再叠出 2868px 长墙。 */
+.mc-eq { margin: 0; padding: 0; border: 1px dashed
   var(--line, #e0d4c0); border-radius: 14px;
-  background: rgba(255,255,255,.5); }
+  background: rgba(255,255,255,.5); overflow: hidden; }
+.mc-eq>summary { min-height: 44px; display: flex; align-items: center; gap: 7px;
+  padding: 9px 12px; cursor: pointer; list-style: none; color: var(--primary-ink);
+  font-size: 13px; font-weight: 700; }
+.mc-eq>summary::-webkit-details-marker { display: none; }
+.mc-eq>summary small { min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.mc-edit-chev { margin-left: auto; font-size: 17px; line-height: 1; color: var(--muted);
+  transform: rotate(90deg); transition: transform .15s ease; }
+.mc-eq[open] .mc-edit-chev { transform: rotate(-90deg); }
+.mc-eq>summary:focus-visible { outline: 3px solid var(--primary-ink); outline-offset: 2px; }
+.mc-edit-body { padding: 0 12px 12px; }
 .mc-eq-t { width: 100%; padding: 9px 12px; border: 1px solid
   var(--line, #e0d4c0); border-radius: 10px; font-size: 14px;
   background: #fff; color: var(--text, #3e3428); box-sizing: border-box; }

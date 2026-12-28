@@ -5685,6 +5685,42 @@ def _run_inner() -> list[str]:
         '#view-xingzuo.pro-drawer{margin:10px00;padding:012px;}' in _cssflat36, \
         "R36星座页：紧凑日期条/二级抽屉/十二宫两列样式缺一"
     ok.append("frontend.round36_xingzuo_hierarchy")
+    # R37：默契挑战一题一屏——五题仍留 DOM 供既有答案读取/换题逻辑使用，
+    # 视觉上只开当前题；回看不删答案，自写题逐题 disclosure，结构图标本地化。
+    assert 'id="i-cup"' in _idxsrc and 'id="i-pencil"' in _idxsrc and \
+        'id="i-link"' in _idxsrc and 'id="i-trophy"' in _idxsrc and \
+        '<use href="#i-cup"/></svg> 默契挑战' in _idxsrc, \
+        "R37默契挑战：标题/结构 SVG symbol 缺一"
+    assert 'function _mcStepShell(qs, set)' in _appsrc2 and \
+        'function _mcStepSync(box, focus)' in _appsrc2 and \
+        'function _mcRememberOpt(box, q, o)' in _appsrc2 and \
+        'function _mcRestoreAns(box)' in _appsrc2 and \
+        'data-mc="stepPrev"' in _appsrc2 and 'data-mc="stepNext"' in _appsrc2 and \
+        'data-mc="jump"' in _appsrc2 and \
+        "act === 'stepPrev' || act === 'stepNext' || act === 'jump'" in _appsrc2 and \
+        'box.dataset.hp !== undefined && box.dataset.hp !== _hp' in _appsrc2 and \
+        '首次作答短延迟自动前进；回改答案不自动推走' in _appsrc2, \
+        "R37默契挑战：分步导航/进度/回看/自动前进逻辑缺一"
+    assert '_mcStepShell(qs, _set)' in _appsrc2 and \
+        '<details class="mc-eq" id="mochiE' in _appsrc2 and \
+        '<span>回看答案</span><span class="mc-review-count"' in _appsrc2 and \
+        "_mcSvg('i-cup')" in _appsrc2 and "_mcSvg('i-heart')" in _appsrc2 and \
+        "_mcSvg('i-pencil')" in _appsrc2 and "_mcSvg('i-link')" in _appsrc2 and \
+        "_mcSvg('i-download')" in _appsrc2 and \
+        '<span>领默契证书</span></button>' in _appsrc2 and \
+        "var medals = ['1', '2', '3'];" in _appsrc2, \
+        "R37默契挑战：题壳/自写题收纳/图标替换逻辑缺一"
+    _cssflat37 = "".join(_csssrc2.split())
+    assert '.mc-q[hidden]{display:none;}' in _cssflat37 and \
+        '.mc-opt{width:100%;margin:0;' in _cssflat37 and \
+        '.mc-step-nav{display:grid;grid-template-columns:1fr1fr;' in _cssflat37 and \
+        '.mc-review>summary{min-height:44px;display:flex;' in _cssflat37 and \
+        '.mc-review-row{width:100%;margin:0;min-height:44px;' in _cssflat37 and \
+        '.mc-eq>summary{min-height:44px;display:flex;' in _cssflat37 and \
+        '.mc-pack{margin:0;border:1pxsolid' in _cssflat37 and \
+        '.mc-bar{display:none;' in _cssflat37, \
+        "R37默契挑战：一题一屏/44px/回看/自写题紧凑样式缺一"
+    ok.append("frontend.round37_mochi_stepper")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

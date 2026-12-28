@@ -29405,6 +29405,9 @@ function _renderMantraBook() {
  * 题目不出在内置包里，随链接载荷走（v3 格式），受邀方/成绩链
  * 双方看到同一套自写题。custom 参数=题数组，非法时返 null
  * 让上游走「弄丢」卡而不是悄悄换成内置题。 */
+function _mcSvg(icon) {
+  return '<svg class="ui-icon" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
 function _mcQS(pack, custom) {
   if (pack === 'custom') {
     var _cq = [];
@@ -29684,17 +29687,42 @@ function _mcBoardRecord(hn, gn, pct, ha, pack) {
 function _mcBoardHtml() {
   var a = _mcBoard();
   if (!a.length) return '';
-  var medals = ['🥇', '🥈', '🥉'];
+  /* R37：名次本身是信息，emoji 奖牌在无字体环境会消失；直接用数字。 */
+  var medals = ['1', '2', '3'];
   var rows = a.slice(0, 8).map(function (e, i) {
     return '<div class="mc-brow"><span class="mc-bmedal">' +
       (medals[i] || String(i + 1)) + '</span><b>' + esc(e.n) +
       '</b><span class="mc-bs">' + Math.round(e.s) + ' 分</span></div>';
   }).join('');
-  return '<div class="mc-board"><div class="mc-btitle">🏆 谁最懂你' +
+  return '<div class="mc-board"><div class="mc-btitle">' + _mcSvg('i-trophy') +
+    '<span>谁最懂你</span>' +
     '<span class="mc-bcount">' + a.length + ' 位应战</span>' +
-    '<button type="button" class="mc-bwipe" data-mc="bshare">📸 晒榜</button>' +
+    '<button type="button" class="mc-bwipe" data-mc="bshare">' + _mcSvg('i-download') + '<span>晒榜</span></button>' +
     '<button type="button" class="mc-bwipe" data-mc="wipe">清空</button>' +
     '</div>' + rows + '</div>';
+}
+/* R37：5 题仍在 DOM（现有 _mcAnsRead/换题逻辑零重写），视觉上一次只开
+ * 当前题；进度、上一/下一题与答案回看是同一套壳。 */
+function _mcStepShell(qs, set) {
+  var rows = (set || []).map(function (q, i) {
+    return '<button type="button" class="mc-review-row" data-mc="jump" data-q="' + i + '">' +
+      '<span class="mc-review-q">' + (i + 1) + '. ' + esc(q.q) + '</span>' +
+      '<span class="mc-review-a" data-review-a="' + i + '">还没答</span></button>';
+  }).join('');
+  return '<div class="mc-step-shell" id="mochiStepShell">' +
+    '<div class="mc-step-top"><span class="mc-step-count" id="mochiStepCount">第 1/5 题</span>' +
+    '<span class="mc-step-track" id="mochiStepTrack" role="progressbar" aria-label="答题进度" ' +
+    'aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><span id="mochiStepFill"></span></span></div>' +
+    '<div class="mc-stage" id="mochiStage">' + qs + '</div>' +
+    '<div class="mc-step-nav">' +
+    '<button type="button" class="mc-nav" id="mochiPrev" data-mc="stepPrev" disabled>上一题</button>' +
+    '<button type="button" class="mc-nav mc-nav-next" id="mochiNext" data-mc="stepNext" disabled>下一题</button>' +
+    '</div>' +
+    '<details class="mc-review" id="mochiReview"><summary>' + _mcSvg('i-scroll') +
+    '<span>回看答案</span><span class="mc-review-count" id="mochiReviewCount">已答 0/5</span>' +
+    '<span class="mc-review-chev" aria-hidden="true">›</span></summary>' +
+    '<div class="mc-review-list">' + rows + '</div></details>' +
+    '</div>';
 }
 function _mcQuizHtml(ctx) {
   var _pk = (ctx && ctx.pack) || 'bestie';
@@ -29704,7 +29732,7 @@ function _mcQuizHtml(ctx) {
   var _rr = (!ctx || !ctx.hostAns) && _pk !== 'custom';
   var qs = _set.map(function (q, i) {
     return '<div class="mc-q" id="mochiQ' + i + '">' +
-      '<div class="mc-q-t">' + (i + 1) + '. ' + esc(q.q) +
+      '<div class="mc-q-t" tabindex="-1">' + (i + 1) + '. ' + esc(q.q) +
       (_rr ? '<button type="button" class="mc-reroll" data-mc="reroll" ' +
         'data-q="' + i + '" title="这题换个新的">换一题</button>' : '') +
       '</div>' +
@@ -29715,11 +29743,11 @@ function _mcQuizHtml(ctx) {
   }).join('');
   var _packBtns = '<div class="mc-packs">' +
     '<button type="button" class="mc-pack' + (_pk === 'bestie' ? ' on' : '') +
-    '" data-mc="pack" data-pack="bestie">🧋 出给闺蜜</button>' +
+    '" data-mc="pack" data-pack="bestie">' + _mcSvg('i-cup') + '<span>出给闺蜜</span></button>' +
     '<button type="button" class="mc-pack' + (_pk === 'love' ? ' on' : '') +
-    '" data-mc="pack" data-pack="love">💗 出给对象</button>' +
+    '" data-mc="pack" data-pack="love">' + _mcSvg('i-heart') + '<span>出给对象</span></button>' +
     '<button type="button" class="mc-pack' + (_pk === 'custom' ? ' on' : '') +
-    '" data-mc="pack" data-pack="custom">✏️ 自己出题</button></div>';
+    '" data-mc="pack" data-pack="custom">' + _mcSvg('i-pencil') + '<span>自己出题</span></button></div>';
   if (!ctx || !ctx.hostAns) {
     var nick = '';
     try { nick = localStorage.getItem('mochi:nick') || ''; } catch (eN) {}
@@ -29736,10 +29764,16 @@ function _mcQuizHtml(ctx) {
             '" maxlength="12" placeholder="选项 ' + (_ej + 1) +
             (_ej < 2 ? '（必填）' : '（不写也行）') + '"></label>';
         }
-        _edit += '<div class="mc-eq" id="mochiE' + _ei + '">' +
+        /* R37：自写题是编辑任务不是答题任务——五张 367px 编辑卡全摊开
+         * 会把首屏推到 2868px；逐题 disclosure 保留全部输入，默认只开第一题。 */
+        _edit += '<details class="mc-eq" id="mochiE' + _ei + '"' +
+          (_ei === 0 ? ' open' : '') + '>' +
+          '<summary><span>第 ' + (_ei + 1) + ' 题</span><small>写问题和选项</small>' +
+          '<span class="mc-edit-chev" aria-hidden="true">›</span></summary>' +
+          '<div class="mc-edit-body">' +
           '<input type="text" class="mc-eq-t" maxlength="20" ' +
           'placeholder="第 ' + (_ei + 1) + ' 题：写个问题">' +
-          '<div class="mc-eopts">' + _eos + '</div></div>';
+          '<div class="mc-eopts">' + _eos + '</div></div></details>';
       }
       /* R3433-P1-2（审）：题干写前零私密引导——题目随链发给 TA
        * 这点此前到链出才说，写时一句不提。 */
@@ -29758,16 +29792,17 @@ function _mcQuizHtml(ctx) {
         'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' +
         _edit +
         '<button type="button" id="mochiMakeC" class="mc-go" data-mc="makec">' +
-        '生成默契挑战书 🥤</button>';
+        _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';
     }
     return '<div class="mc-head">挑你会选的答案——答完生成挑战书发给 TA，' +
       '看 TA 有多懂你</div>' + _packBtns +
       '<label class="mc-nick-lab" for="mochiNick">你叫什么（对方会看到）</label>' +
       '<input type="text" id="mochiNick" class="mc-nick" maxlength="12" ' +
-      'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' + qs +
+      'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' +
+      _mcStepShell(qs, _set) +
       '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
       '<button type="button" id="mochiMake" class="mc-go" data-mc="make" ' +
-      'disabled>生成默契挑战书 🥤</button>';
+      'disabled>' + _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';
   }
   /* R3453（自审-P2）：custom 已在题名前带「自写」——packtag 再
    * 缀一个「自写题」变「自写默契题自写题」叠词。love 无题面前
@@ -29776,7 +29811,8 @@ function _mcQuizHtml(ctx) {
   return '<div class="mc-head">「<b>' + esc(ctx.who || 'TA') +
     '</b>」给你出了一套' +
     (_pk === 'love' ? '心动' : (_pk === 'custom' ? '自写' : '')) +
-    '默契题' + _tag + '——凭直觉答，别纠结</div>' + qs +
+    '默契题' + _tag + '——凭直觉答，别纠结</div>' +
+    _mcStepShell(qs, _set) +
     '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
     '<button type="button" id="mochiDone" class="mc-go" data-mc="done" ' +
     'disabled>看我们的默契分</button>';
@@ -29873,6 +29909,71 @@ function _mcAnsRead(box) {
   });
   return ans.join('');
 }
+/* R37：隐藏题仍参与答案读取；dataset.hans 是重渲/换题后的恢复源。 */
+function _mcRememberOpt(box, q, o) {
+  var arr = String(box.dataset.hans || '     ').split('');
+  while (arr.length < 5) arr.push(' ');
+  arr[q] = String(o);
+  box.dataset.hans = arr.slice(0, 5).join('');
+}
+function _mcRestoreAns(box) {
+  var ha = String(box.dataset.hans || '');
+  for (var i = 0; i < 5; i++) {
+    var ch = ha[i];
+    if (!ch || ch === ' ') continue;
+    var opt = box.querySelector('#mochiQ' + i + ' .mc-opt[data-o="' + ch + '"]');
+    if (opt) opt.classList.add('on');
+  }
+}
+function _mcStepSync(box, focus) {
+  var qNodes = Array.prototype.slice.call(box.querySelectorAll('.mc-q'));
+  if (!qNodes.length) return;
+  var step = parseInt(box.dataset.step || '0', 10);
+  if (isNaN(step) || step < 0) step = 0;
+  if (step >= qNodes.length) step = qNodes.length - 1;
+  box.dataset.step = String(step);
+  qNodes.forEach(function (qn, i) {
+    qn.hidden = (i !== step);
+    qn.classList.toggle('mc-live', i === step);
+  });
+  var cur = qNodes[step];
+  var curHas = !!(cur && cur.querySelector('.mc-opt.on'));
+  var count = el('mochiStepCount');
+  if (count) count.textContent = '第 ' + (step + 1) + '/' + qNodes.length + ' 题';
+  var fill = el('mochiStepFill');
+  if (fill) fill.style.width = Math.round(((step + 1) / qNodes.length) * 100) + '%';
+  var track = el('mochiStepTrack');
+  if (track) track.setAttribute('aria-valuenow', String(step + 1));
+  var prev = el('mochiPrev'), next = el('mochiNext');
+  if (prev) prev.disabled = (step === 0);
+  if (next) {
+    next.disabled = !curHas;
+    next.textContent = step === qNodes.length - 1 ? '回看答案' : '下一题';
+  }
+  var done = _mcAnsRead(box).replace(/ /g, '').length;
+  qNodes.forEach(function (qn, i) {
+    var sel = qn.querySelector('.mc-opt.on');
+    var row = box.querySelector('.mc-review-row[data-q="' + i + '"]');
+    var ansNode = box.querySelector('[data-review-a="' + i + '"]');
+    if (ansNode) ansNode.textContent = sel ? sel.textContent : '还没答';
+    if (row) row.classList.toggle('done', !!sel);
+  });
+  var rc = el('mochiReviewCount');
+  if (rc) rc.textContent = '已答 ' + done + '/' + qNodes.length;
+  var bar = el('mochiBar');
+  if (bar) bar.textContent = '已答 ' + done + '/' + qNodes.length;
+  ['mochiMake', 'mochiDone'].forEach(function (id) {
+    var g = el(id);
+    if (g) g.disabled = (done < qNodes.length);
+  });
+  if (focus && cur) {
+    var title = cur.querySelector('.mc-q-t');
+    if (title && title.focus) {
+      try { title.focus({ preventScroll: true }); }
+      catch (eF) { title.focus(); }
+    }
+  }
+}
 function _renderMochi() {
   var box = el('mochiBox');
   if (!box) return;
@@ -29908,7 +30009,7 @@ function _renderMochi() {
       _rkLine +
       '<div class="mc-acts">' +
       '<button type="button" id="mochiShare" class="mc-go" ' +
-      'data-mc="share">📸 领默契证书</button>' +
+      'data-mc="share">' + _mcSvg('i-download') + '<span>领默契证书</span></button>' +
       '<button type="button" id="mochiHost" class="ghost" ' +
       'data-mc="host">我也出一套题</button></div>';
     try {
@@ -29925,6 +30026,25 @@ function _renderMochi() {
   if (_dr) {
     try { window.__mcDraft = _dr; } catch (eD0) {}
   }
+  /* R37：编辑器 disclosure 的开合也随草稿回填；模式或受邀载荷切换时
+   * 旧答案不带过去（同 mode 换另一份挑战书也不能粘连）。 */
+  var _eopen = [];
+  for (var _eoi = 0; _eoi < 5; _eoi++) {
+    var _eoNode = el('mochiE' + _eoi);
+    if (_eoNode) _eopen.push(!!_eoNode.open);
+  }
+  if (_eopen.length === 5) {
+    try { window.__mcEditOpen = _eopen; } catch (eEO) {}
+  }
+  var _mode = (st && st.mode === 'guest') ? 'guest' : 'host';
+  var _hp = (st && st.mode === 'guest') ? String(location.hash || '') : '';
+  if ((box.dataset.mode && box.dataset.mode !== _mode) ||
+      (box.dataset.hp !== undefined && box.dataset.hp !== _hp)) {
+    delete box.dataset.hans;
+    delete box.dataset.step;
+  }
+  box.dataset.mode = _mode;
+  box.dataset.hp = _hp;
   var _hq = null;
   try { _hq = JSON.parse(box.dataset.hqs || 'null'); } catch (eHQ) {}
   box.innerHTML = _mcBoardHtml() +
@@ -29939,7 +30059,17 @@ function _renderMochi() {
   } catch (eQS) {}
   if (el('mochiE0')) {
     try { _mcEditApply(window.__mcDraft); } catch (eD1) {}
+    try {
+      if (Array.isArray(window.__mcEditOpen)) {
+        window.__mcEditOpen.forEach(function (open, i) {
+          var _node = el('mochiE' + i);
+          if (_node) _node.open = !!open;
+        });
+      }
+    } catch (eEA) {}
   }
+  _mcRestoreAns(box);
+  _mcStepSync(box, false);
 }
 /* 委托绑容器——innerHTML 重渲不掉绑定。 */
 (function () {
@@ -29957,6 +30087,8 @@ function _renderMochi() {
         box.dataset.pack = b.dataset.pack || 'bestie';
         /* R3436：切题库=整套重出——hqs 自定义集随之作废。 */
         delete box.dataset.hqs;
+        delete box.dataset.hans;
+        delete box.dataset.step;
       } catch (ePK) {}
       _renderMochi();
       var _nk = el('mochiNick');
@@ -30002,9 +30134,44 @@ function _renderMochi() {
       showToast('照好了——按你的情况改改，记得在你会选的那项前面打勾', 'ok');
       return;
     }
+    if (act === 'stepPrev' || act === 'stepNext' || act === 'jump') {
+      var _st0 = parseInt(box.dataset.step || '0', 10);
+      if (isNaN(_st0) || _st0 < 0) _st0 = 0;
+      if (act === 'stepPrev') {
+        box.dataset.step = String(Math.max(0, _st0 - 1));
+        _mcStepSync(box, true);
+        return;
+      }
+      if (act === 'jump') {
+        box.dataset.step = String(Math.max(0, Math.min(4, +b.dataset.q || 0)));
+        var _rv0 = el('mochiReview');
+        if (_rv0) _rv0.open = false;
+        _mcStepSync(box, true);
+        return;
+      }
+      /* stepNext：未答当前题时按钮本来 disabled；最后一步改成打开回看。 */
+      var _cur0 = box.querySelector('#mochiQ' + _st0 + ' .mc-opt.on');
+      if (!_cur0) return;
+      if (_st0 >= 4) {
+        var _rv1 = el('mochiReview');
+        if (_rv1) {
+          _rv1.open = true;
+          var _rs = _rv1.querySelector('summary');
+          if (_rs && _rs.focus) {
+            try { _rs.focus({ preventScroll: true }); }
+            catch (eRF) { _rs.focus(); }
+          }
+        }
+        return;
+      }
+      box.dataset.step = String(_st0 + 1);
+      _mcStepSync(box, true);
+      return;
+    }
     if (act === 'reroll') {
       /* R3436：单题换一题——从换题池补一道没出过的；该题已选的
        * 答案随换题清掉，昵称与其余题答案原样护住。 */
+      if (box._mcStepTimer) clearTimeout(box._mcStepTimer);
       var _ri = +b.dataset.q;
       try {
         box.dataset.nick = (el('mochiNick') || {}).value || '';
@@ -30045,17 +30212,24 @@ function _renderMochi() {
       return;
     }
     if (act === 'opt') {
-      var q = b.dataset.q;
+      var q = +b.dataset.q;
+      var _had = !!box.querySelector('#mochiQ' + q + ' .mc-opt.on');
       box.querySelectorAll('#mochiQ' + q + ' .mc-opt').forEach(
         function (x) { x.classList.remove('on'); });
       b.classList.add('on');
-      var done = _mcAnsRead(box).replace(/ /g, '').length;
-      var bar = el('mochiBar');
-      if (bar) bar.textContent = '已答 ' + done + '/5';
-      ['mochiMake', 'mochiDone'].forEach(function (id) {
-        var g = el(id);
-        if (g) g.disabled = (done < 5);
-      });
+      _mcRememberOpt(box, q, b.dataset.o);
+      _mcStepSync(box, false);
+      /* R37：首次作答短延迟自动前进；回改答案不自动推走，避免
+       * 自动前进抑制用户重新考虑（Survey Practice 2019 的代价）。 */
+      if (box._mcStepTimer) clearTimeout(box._mcStepTimer);
+      if (!_had && q < 4 && String(box.dataset.step || '0') === String(q)) {
+        box._mcStepTimer = setTimeout(function () {
+          if (String(box.dataset.step || '0') !== String(q)) return;
+          if (!box.querySelector('#mochiQ' + q + ' .mc-opt.on')) return;
+          box.dataset.step = String(q + 1);
+          _mcStepSync(box, true);
+        }, 220);
+      }
       return;
     }
     var st = _mcParse();
@@ -30111,7 +30285,7 @@ function _renderMochi() {
         'value="' + esc(link) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiCopy" class="mc-go" ' +
-        'data-mc="copy">复制挑战书 🔗</button>' +
+        'data-mc="copy">' + _mcSvg('i-link') + '<span>复制挑战书</span></button>' +
         '<button type="button" id="mochiHost" class="ghost" ' +
         'data-mc="host">重新出一套</button></div>' +
         '<p class="mc-note">答案跟着链接走，不上服务器；' +
@@ -30158,7 +30332,7 @@ function _renderMochi() {
         'value="' + esc(clink) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiCopy" class="mc-go" ' +
-        'data-mc="copy">复制挑战书 🔗</button>' +
+        'data-mc="copy">' + _mcSvg('i-link') + '<span>复制挑战书</span></button>' +
         '<button type="button" id="mochiHost" class="ghost" ' +
         'data-mc="host">重新出一套</button></div>' +
         '<p class="mc-note">题目和答案都跟着链接走，不上服务器；' +
@@ -30182,7 +30356,7 @@ function _renderMochi() {
         'placeholder="比如：桃子" value="' + esc(mn) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiShare" class="mc-go" ' +
-        'data-mc="share">📸 领默契证书</button>' +
+        'data-mc="share">' + _mcSvg('i-download') + '<span>领默契证书</span></button>' +
         '<button type="button" id="mochiFlip" class="mc-go" ' +
         'data-mc="flip">发给 TA 看成绩</button>' +
         '<button type="button" id="mochiHost2" class="ghost" ' +
@@ -30266,7 +30440,7 @@ function _renderMochi() {
         'value="' + esc(rlink) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiCopy" class="mc-go" ' +
-        'data-mc="copy">复制成绩条 🔗</button>' +
+        'data-mc="copy">' + _mcSvg('i-link') + '<span>复制成绩条</span></button>' +
         '<button type="button" id="mochiHost2" class="ghost" ' +
         'data-mc="host">我也出一套给 TA</button></div>';
       box.innerHTML = card;
@@ -30323,6 +30497,10 @@ function _renderMochi() {
           delete box.dataset.hn; delete box.dataset.gn;
         } catch (eHH) {}
       }
+      /* R37：重新出题保留题库/换题套卷，但答案与步数重新开始。 */
+      delete box.dataset.hans;
+      delete box.dataset.step;
+      if (box._mcStepTimer) clearTimeout(box._mcStepTimer);
       _renderMochi();
       return;
     }

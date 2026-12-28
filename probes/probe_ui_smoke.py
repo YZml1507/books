@@ -1819,9 +1819,13 @@ def main() -> int:
                     "document.querySelectorAll('#mochiBox .mc-q').length")
                 _b0 = page.evaluate(
                     "(document.getElementById('mochiBar')||{}).textContent||''")
+                # R37：五题仍在 DOM 但一次只显示当前题；冒烟跟随用户路径
+                # 点当前题，等 220ms 自动前进，而不是强点隐藏题。
                 for _qi in range(5):
-                    page.click(f'#mochiQ{_qi} .mc-opt >> nth=0')
-                    page.wait_for_timeout(80)
+                    page.evaluate(
+                        "document.querySelectorAll"
+                        "('.mc-q:not([hidden]) .mc-opt')[0].click()")
+                    page.wait_for_timeout(280)
                 _b5 = page.evaluate(
                     "(document.getElementById('mochiBar')||{}).textContent||''")
                 _mk_on = page.evaluate(
@@ -1838,8 +1842,10 @@ def main() -> int:
                     "(document.querySelector('#mochiBox .mc-head')||{})"
                     ".textContent||''")
                 for _qi in range(5):
-                    page.click(f'#mochiQ{_qi} .mc-opt >> nth=1')
-                    page.wait_for_timeout(80)
+                    page.evaluate(
+                        "document.querySelectorAll"
+                        "('.mc-q:not([hidden]) .mc-opt')[1].click()")
+                    page.wait_for_timeout(280)
                 _dn_on = page.evaluate(
                     "!document.getElementById('mochiDone').disabled")
                 page.click('#mochiDone')
