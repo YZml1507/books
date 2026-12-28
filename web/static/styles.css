@@ -7891,3 +7891,129 @@ html[data-theme="dark"] .mood-week-link:hover{background:#3E343A;color:#EDE1CF;}
   border-color:color-mix(in srgb,var(--accent) 30%,var(--border));}
 html[data-theme="dark"] .mood-backfill{background:#352E33;color:#EDE1CF;border-color:#4E4348;}
 html[data-theme="dark"] .mood-backfill:hover{background:#3E343A;color:#EDE1CF;}
+
+/* ── R56（第五十六轮·二层/条件功能可发现性）：子功能不再裸文字隐身 ──
+ * 第一层用 R55 的 disclosure-row；第二层降一档：虚线细边、24px 图标、
+ * 柔底与 44px 命中。空收藏/空罐子保留教学入口，不再整块消失。 */
+.ck-album>summary,.fl-done>summary,.mood-jar-fold>summary,.dp-more>summary,
+.outfit-kit>summary{
+  position:relative; display:flex; align-items:center; gap:7px;
+  min-height:var(--tap); box-sizing:border-box;
+  padding:6px 28px 6px 8px;
+  border:1px dashed var(--border); border-radius:12px;
+  background:var(--card);
+  background:color-mix(in srgb,var(--accent-soft) 28%,var(--card));
+  color:var(--text); box-shadow:none;
+}
+.ck-album>summary:hover,.fl-done>summary:hover,.mood-jar-fold>summary:hover,
+.dp-more>summary:hover,.outfit-kit>summary:hover{
+  background:color-mix(in srgb,var(--accent-soft) 46%,var(--card));
+  border-color:color-mix(in srgb,var(--accent) 28%,var(--border));
+}
+.ck-album>summary:focus-visible,.fl-done>summary:focus-visible,
+.mood-jar-fold>summary:focus-visible,.dp-more>summary:focus-visible,
+.outfit-kit>summary:focus-visible,.ck-fl-sum:focus-visible,
+.mantra-book-link:focus-visible,.qw-nav:focus-visible{
+  outline:3px solid var(--primary-ink); outline-offset:2px; border-radius:12px;
+}
+.ck-album>summary>.ui-icon.subfeature-icon,.fl-done>summary>.ui-icon.subfeature-icon,
+.mood-jar-fold>summary>.ui-icon.subfeature-icon,.dp-more>summary>.ui-icon.subfeature-icon,
+.outfit-kit>summary>.ui-icon.subfeature-icon,.ck-fl-sum>.ui-icon.subfeature-icon,
+.mood-jar-teaser>.ui-icon.subfeature-icon{
+  width:24px; height:24px; box-sizing:border-box; padding:3px; flex:none;
+  border-radius:8px; color:var(--primary-ink);
+  background:rgba(255,255,255,.58); border:1px solid rgba(107,79,174,.12);
+}
+.ck-album>summary::after,.fl-done>summary::after,.mood-jar-fold>summary::after,
+.dp-more>summary::after,.outfit-kit>summary::after{
+  content:""; position:absolute; right:11px; top:50%;
+  width:7px; height:7px; border-right:1.5px solid var(--muted);
+  border-bottom:1.5px solid var(--muted);
+  transform:translateY(-70%) rotate(45deg);
+}
+.ck-album[open]>summary::after,.fl-done[open]>summary::after,
+.mood-jar-fold[open]>summary::after,.dp-more[open]>summary::after,
+.outfit-kit[open]>summary::after{
+  transform:translateY(-30%) rotate(225deg);
+}
+.ck-album,.ck-fl,.fl-done{border-top:0; margin-top:6px;}
+/* 关闭时 summary 自己就是虚线功能行；展开后边界交给容器，
+ * summary 退成卡内标题，避免里外两圈框。 */
+.ck-album[open],.fl-done[open]{
+  padding:0; border:1px solid var(--border); border-radius:14px;
+  background:color-mix(in srgb,var(--accent-soft) 16%,var(--card));
+  overflow:hidden;
+}
+.ck-album[open]>summary,.fl-done[open]>summary{
+  border:0; border-bottom:1px dashed var(--border); border-radius:0;
+  background:transparent;
+}
+.dp-more{border-top:0;}
+.dp-more>summary>span:first-of-type{flex:1 1 auto; min-width:0;}
+.dp-more-count{flex:none;}
+/* 未来信是动作行而不是 details：整行有功能边界，右侧「写一封」仍是主 CTA。
+ * 不写 width:100% —— 手账件统一缩进 10px，100% 会把它挤得比上下行宽。 */
+.ck-fl-sum{
+  border:1px dashed var(--border); border-radius:12px;
+  background:var(--card);
+  background:color-mix(in srgb,var(--accent-soft) 28%,var(--card));
+  padding:6px 10px 6px 8px; min-height:var(--tap); box-sizing:border-box;
+  color:var(--text); box-shadow:none;
+}
+.ck-fl-sum:hover{
+  background:color-mix(in srgb,var(--accent-soft) 46%,var(--card));
+  border-color:color-mix(in srgb,var(--accent) 28%,var(--border));
+}
+/* 零态心情罐子也是教学卡：不是可展开 details，但仍说明奖励机制。 */
+.mood-jar-teaser{
+  display:flex; align-items:center; gap:7px; box-sizing:border-box;
+  min-height:var(--tap); padding:6px 10px 6px 8px;
+  border:1px dashed var(--border); border-radius:12px;
+  background:color-mix(in srgb,var(--accent-soft) 24%,var(--card));
+  color:var(--secondary); line-height:1.45;
+}
+/* 咒语册入口从零态就出现；它是明确胶囊动作，不再是裸文本链。 */
+.mantra-book-link{
+  min-height:var(--tap); box-sizing:border-box; padding:5px 10px;
+  border:1px dashed var(--border); border-radius:999px;
+  background:var(--card); color:var(--primary-ink); font-weight:600;
+  text-decoration:none; box-shadow:none;
+}
+.mantra-book-link .ui-icon{width:15px;height:15px;flex:none;}
+.mantra-book-link:hover{background:var(--accent-soft); color:var(--primary-ink);
+  text-decoration:none; border-color:color-mix(in srgb,var(--accent) 30%,var(--border));}
+/* 年度信/季节签等跨功能导航：小胶囊表达“这是可去处的入口”。 */
+.dp-notice-line .qw-nav,.qw-nav{
+  min-height:var(--tap); box-sizing:border-box; gap:4px; padding:5px 10px;
+  border:1px dashed var(--border); border-radius:999px;
+  background:var(--card); color:var(--primary-ink); font-weight:600;
+}
+.qw-nav .ui-icon{width:14px;height:14px;flex:none;}
+.qw-nav:hover{background:var(--accent-soft); text-decoration:none;}
+html[data-theme="dark"] .ck-album>summary,html[data-theme="dark"] .fl-done>summary,
+html[data-theme="dark"] .mood-jar-fold>summary,html[data-theme="dark"] .dp-more>summary,
+html[data-theme="dark"] .outfit-kit>summary,html[data-theme="dark"] .ck-fl-sum,
+html[data-theme="dark"] .mood-jar-teaser{
+  background:rgba(255,255,255,.04); border-color:#453C42; color:var(--text);
+}
+html[data-theme="dark"] .ck-album>summary>.ui-icon.subfeature-icon,
+html[data-theme="dark"] .fl-done>summary>.ui-icon.subfeature-icon,
+html[data-theme="dark"] .mood-jar-fold>summary>.ui-icon.subfeature-icon,
+html[data-theme="dark"] .dp-more>summary>.ui-icon.subfeature-icon,
+html[data-theme="dark"] .outfit-kit>summary>.ui-icon.subfeature-icon,
+html[data-theme="dark"] .ck-fl-sum>.ui-icon.subfeature-icon,
+html[data-theme="dark"] .mood-jar-teaser>.ui-icon.subfeature-icon{
+  background:rgba(255,255,255,.07); border-color:#453C42; color:var(--text);
+}
+html[data-theme="dark"] .ck-album[open],html[data-theme="dark"] .fl-done[open]{
+  background:rgba(255,255,255,.035); border-color:#453C42;
+}
+html[data-theme="dark"] .ck-album[open]>summary,html[data-theme="dark"] .fl-done[open]>summary{
+  border-bottom-color:#453C42; background:transparent;
+}
+html[data-theme="dark"] .mantra-book-link,html[data-theme="dark"] .qw-nav{
+  background:#352E33; color:#EDE1CF; border-color:#4E4348;
+}
+html[data-theme="dark"] .mantra-book-link:hover,html[data-theme="dark"] .qw-nav:hover{
+  background:#3E343A; color:#EDE1CF;
+}

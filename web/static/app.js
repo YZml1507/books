@@ -7427,7 +7427,7 @@ async function loadDaily() {
         });
       }
       try { _mantraFavSync(_mt, String(j.date || _today)); } catch (eMF) {}
-      /* R3350：册入口同步——攒了才现身 meta 行。 */
+      /* R56：册入口同步——零收藏也保留教学入口。 */
       try { _mantraBookMeta(); } catch (eMB) {}
       /* R3317-G：今日牌——同日全站同一张大阿卡纳（后端 daily_card
        * 字段，确定性 seed=日期）；小缩略图 + 名 + 位向 + 关键词。 */
@@ -8064,6 +8064,7 @@ async function loadDaily() {
       if (_pcMore.length) {
         _dpHtml += '<details class="dp-more"' +
           (_dpMoreWasOpen ? ' open' : '') + '><summary>' +
+          _uiSvg('i-compass', 'subfeature-icon') +
           '<span>更多今日线索</span>' +
           '<span class="dp-more-count">' + _pcMore.length + ' 条</span>' +
           '</summary><div class="dp-more-body">' +
@@ -8139,9 +8140,9 @@ async function loadDaily() {
           '<span class="outfit-tip">' + esc(t.tip) + '</span></div>';
       }).join('');
       _dailyMetaItem('dailyOutfit',
-        '<details class="outfit-kit"><summary>' + _uiSvg('i-hanger') + '今日穿搭 · ' +
+        '<details class="outfit-kit"><summary>' + _uiSvg('i-hanger', 'subfeature-icon') + '<span>今日穿搭 · ' +
         esc(j.outfit.wx || '') + '日 · 大吉 ' +
-        esc(j.outfit.tiers[0].colors) + '</summary>' +
+        esc(j.outfit.tiers[0].colors) + '</span></summary>' +
         '<div class="outfit-body">' + _ofRows +
         '<button type="button" id="outfitShare" class="outfit-share">' +
         _uiSvg('i-camera') + '<span>存穿搭图</span></button>' +
@@ -24420,7 +24421,8 @@ function _qianWinHook() {
             ? _ylStats(_ylY0) : {ck: 0, md: 0, j: 0};
           if (_ylS0.ck >= 10 || _ylS0.md >= 12 || _ylS0.j >= 3) {
             _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0" ' +
-              'data-dv="#yearlyLetter">🏮 这一年小满给你写了封信——往下翻翻看 →</span>');
+              'data-dv="#yearlyLetter">' + _uiSvg('i-mail') +
+              '<span>这一年小满给你写了封信——往下翻翻看 →</span></span>');
           }
         }
       } catch (eYL) {}
@@ -25603,6 +25605,7 @@ var _META_GROUP_OF = {
   dailyMercury: 'lucky', dailyMercCare: 'lucky', dailyMercKit: 'lucky',
   dailyVenus: 'lucky', dailyMars: 'lucky',
   dailyWeekSky: 'life', dailyDays: 'life', dailyMoodJar: 'life',
+  dailyMantraBook: 'life',
   dailyMoon: 'life', dailyYearEnd: 'life', dailyWeekHint: 'life',
   dailyBdayCtd: 'life'
 };
@@ -25762,14 +25765,14 @@ function _moodJarHtml() {
     }
     if (unlocked <= 0) {
       var _tot = _liveTot;
-      if (_tot <= 0) return '';
-      return '<div class="mood-jar-teaser">' + _uiSvg('i-jar') +
-        '<span>心情罐子：再攒 ' +
-        (7 - _tot % 7) + ' 个色点，换第一张场景图（已有 ' + _tot +
-        '）</span></div>';
+      return '<div class="mood-jar-teaser">' + _uiSvg('i-jar', 'subfeature-icon') +
+        '<span>心情罐子：' + (_tot <= 0
+          ? '点一个心情开始攒，7 个色点换第一张场景图'
+          : '再攒 ' + (7 - _tot % 7) + ' 个色点，换第一张场景图（已有 ' + _tot + '）') +
+        '</span></div>';
     }
     var html = '<details class="mood-jar-fold"><summary>' +
-      _uiSvg('i-jar') + '<span>心情罐子 · 已解锁 <strong>' + unlocked + '</strong>/' +
+      _uiSvg('i-jar', 'subfeature-icon') + '<span>心情罐子 · 已解锁 <strong>' + unlocked + '</strong>/' +
       _MOOD_JAR_SCENES.length + ' 张</span>' +
       '</summary><div class="mood-jar-grid">';
     for (var i = 0; i < unlocked && i < _MOOD_JAR_SCENES.length; i++) {
@@ -26734,7 +26737,7 @@ function renderCheckin(dateKey) {
    * 往里灌 pend 徽标/救援链的写法不用动。 */
   var _flEntryHtml = '<div class="ck-fl">' +
     '<button type="button" class="ck-fl-sum" id="flWrite">' +
-    _uiSvg('i-mail') + '<span class="ck-fl-label">写给未来的自己</span>' +
+    _uiSvg('i-mail', 'subfeature-icon') + '<span class="ck-fl-label">写给未来的自己</span>' +
     '<span class="ck-fl-cta">写一封</span></button>' +
     '<span class="fl-pend" id="flPend"></span></div>';
   try {
@@ -26824,7 +26827,7 @@ function renderCheckin(dateKey) {
     /* R3327-P1-7b：已收的信不再即焚——收下后收进「已收的信」折叠，
      * 可重读。 */
     if (_flDone.length) {
-      _flDoneHtml += '<details class="fl-done"><summary>' + _uiSvg('i-mail') +
+      _flDoneHtml += '<details class="fl-done"><summary>' + _uiSvg('i-mail', 'subfeature-icon') +
         '<span>已收的信（' + _flDone.length + '）</span></summary>';
       _flDone.slice().reverse().forEach(function (lt) {
         /* R3431-P3-5（审）：已收的信给 × 删除——此前收下的信只能
@@ -27052,22 +27055,22 @@ function renderCheckin(dateKey) {
      * R2350f（R102-P2-9）：零打卡用户也渲染——集齐线首日就得亮相，
      * 否则新客不知道有这条收集线在等她。 */
     '<div class="ck-group-label ck-group-journal">我的手账件</div>' +
-    '<details class="ck-album"><summary>📒 ' +
+    '<details class="ck-album"><summary>' + _uiSvg('i-feat-qian', 'subfeature-icon') + '<span>' +
       (Object.keys(_ckAll).length
         ? '小满替你收着的签册（' + Object.keys(_ckAll).length + '）'
         : '小满的签册：打一次卡开第一张') +
-      '</summary>' +
+      '</span></summary>' +
       '<div class="ck-album-body" id="checkinAlbum"></div></details>' +
       /* R2350j（R107-Top5-4）：许愿瓶 lite——写个愿望丢进去，
        * localStorage 封存，几天后回来认领。和签册同构的 details
        * 懒渲染卡，零后端依赖。 */
-      '<details class="ck-album ck-wish"><summary>🫙 许愿瓶' +
-      _wishSummary() + '</summary>' +
+      '<details class="ck-album ck-wish"><summary>' + _uiSvg('i-jar', 'subfeature-icon') + '<span>许愿瓶' +
+      _wishSummary() + '</span></summary>' +
       '<div class="ck-album-body" id="wishBottleBody"></div></details>' +
       /* R3335：烦恼粉碎机——把压着的烦心事写下来当场碎掉。
        * 仪式意义=不留档：原文永不落盘，只记当天件数。 */
-      '<details class="ck-album ck-shred"><summary>🗑️ 烦恼粉碎机' +
-      '<span id="shredSum"></span></summary>' +
+      '<details class="ck-album ck-shred"><summary>' + _uiSvg('i-shred', 'subfeature-icon') +
+      '<span>烦恼粉碎机<span id="shredSum"></span></span></summary>' +
       '<div class="ck-album-body" id="shredBody"></div></details>' +
       _xmasHtml +
       /* R78（用户实测首页排序，判断权按调研结论裁）：写给未来的自己
@@ -27306,7 +27309,7 @@ function renderCheckin(dateKey) {
       var _sm = box.querySelector('.fl-done summary');
       if (_sm) {
         var _left = box.querySelectorAll('.fl-done-item').length;
-        _sm.innerHTML = _uiSvg('i-mail') + '<span>已收的信（' +
+        _sm.innerHTML = _uiSvg('i-mail', 'subfeature-icon') + '<span>已收的信（' +
           _left + '）</span>';
       }
       showToast('这封信请出信箱啦', 'info');
@@ -29617,7 +29620,10 @@ function _renderWishEcho(w) {
 }
 function _wishRefreshSummary() {
   var s = document.querySelector('#dailyCheckin .ck-wish summary');
-  if (s) s.innerHTML = '🫙 许愿瓶' + _wishSummary();
+  if (s) {
+    s.innerHTML = _uiSvg('i-jar', 'subfeature-icon') +
+      '<span>许愿瓶' + _wishSummary() + '</span>';
+  }
 }
 function _wishAction(act, arg, dateKey) {
   if (act === 'cat') {
@@ -29874,7 +29880,7 @@ function _mantraFavSync(t, d) {
   /* R21：空心/实心不再押系统 emoji 字体（Linux/无彩色字体下只剩
    * 空白胶囊）；沿用 Round20 内联 SVG 图标层。 */
   b.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>' +
-    (got ? '<span>已收</span>' : '');
+    (got ? '<span>已在咒语册</span>' : '<span>收进咒语册</span>');
   b.classList.toggle('got', got);
   b.setAttribute('aria-pressed', got ? 'true' : 'false');
   b.title = got ? '这句已经在咒语册里啦' : '把这句收进咒语册';
@@ -29886,17 +29892,18 @@ function _uiSvg(icon, cls) {
   return '<svg class="ui-icon ' + (cls || '') + '" aria-hidden="true"><use href="#' + icon + '"/></svg>';
 }
 function _mantraBookMeta() {
-  /* 册入口——日卡 meta 行小链，攒了才现身（空册不占地）。
+  /* R56：册入口零收藏也现身——空册先教学，不再隐身。
    * R3376：连念天数并进小链（念环的每日钩）。 */
   var n = _mantraFavAll().length;
   var _mst0 = n ? _manifestStreak() : 0;
-  _dailyMetaItem('dailyMantraBook', n
-    ? '<button type="button" class="mantra-book-link" id="mantraBookGo">' +
-      _uiSvg('i-book') + '<span>咒语册 · 已攒 ' + n + ' 句' +
-      (_mst0 ? ' · 连念 ' + _mst0 + ' 天' : '') +
-      /* R3420-P2-2：同连签——150 天 GC 顶披露口径。 */
-      (_mst0 >= 150 ? '（按近 150 天）' : '') + '</span></button>'
-    : '');
+  _dailyMetaItem('dailyMantraBook',
+    '<button type="button" class="mantra-book-link" id="mantraBookGo">' +
+    _uiSvg('i-beads') + '<span>' + (n
+      ? '咒语册 · 已攒 ' + n + ' 句' +
+        (_mst0 ? ' · 连念 ' + _mst0 + ' 天' : '') +
+        /* R3420-P2-2：同连签——150 天 GC 顶披露口径。 */
+        (_mst0 >= 150 ? '（按近 150 天）' : '')
+      : '咒语册 · 收来的好句子放这里') + '</span></button>');
   var g = el('mantraBookGo');
   if (g && !g.dataset.bound) {
     g.dataset.bound = '1';

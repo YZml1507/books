@@ -1664,16 +1664,18 @@ def main() -> int:
                 _n2 = page.evaluate(
                     "JSON.parse(localStorage.getItem('mantraFav')"
                     "||'[]').length")
-                # R21：meta 小链先进外层「今日手账小卡」抽屉；再按
-                # 原有 +N 折叠逻辑展开（真实路径同）。
+                # R21/R56：meta 小链先进外层「今日手账小卡」，再进
+                # 「给你的专属提醒」二层抽屉（真实路径同）。
                 page.evaluate(
                     "var j=document.getElementById('dailyJournal');"
-                    "if(j)j.open=true")
+                    "if(j)j.open=true;"
+                    "var pf=document.getElementById('djPersonalFold');"
+                    "if(pf)pf.open=true")
                 # meta 小链在 +N 折叠里的话先展开再点（真实路径同）
                 _gvisible = page.evaluate(
                     "(() => { const g = document.getElementById("
-                    "'mantraBookGo'); return !!(g && g.offsetParent"
-                    " !== null); })()")
+                    "'mantraBookGo'); return !!(g && g.checkVisibility"
+                    " && g.checkVisibility()); })()")
                 if not _gvisible:
                     try:
                         page.click('#dailyMetaMore', timeout=3000)

@@ -5478,8 +5478,8 @@ def _run_inner() -> list[str]:
         "_host = el('djPersonalBody');" in _appsrc2 and \
         "dailyWeekHint: 'life'" in _appsrc2 and \
         "_uiSvg('i-scroll')" in _appsrc2 and \
-        "_uiSvg('i-hanger')" in _appsrc2 and \
-        "_uiSvg('i-compass')" in _appsrc2 and \
+        "_uiSvg('i-hanger', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-compass', 'subfeature-icon')" in _appsrc2 and \
         "localStorage.setItem('returnBannerDismissed', todayIso())" in _appsrc2, \
         "R52首页手账：toast退役/动态粒归位/结构图标/CTA收起缺一"
     assert '.return-banner .return-chat{' in _csssrc2 and \
@@ -5563,6 +5563,30 @@ def _run_inner() -> list[str]:
         '.mood-backfill{gap:4px;' in _csssrc2, \
         "R55可发现性：功能行底色/边框/副标题/胶囊入口/空态样式缺一"
     ok.append("frontend.round55_discoverability")
+    # R56：二层/条件功能可发现性。签册/许愿瓶/粉碎机/心情罐子/穿搭/
+    # 更多线索统一 subfeature-row；咒语册与心情罐子零数据仍保留教学入口，
+    # 今日咒语收藏钮明说「收进咒语册」。缺一即回到隐藏功能/裸文字入口。
+    assert 'id="i-shred"' in _idxsrc and \
+        "_uiSvg('i-feat-qian', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-jar', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-shred', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-hanger', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-compass', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-mail', 'subfeature-icon')" in _appsrc2 and \
+        '<span>收进咒语册</span>' in _appsrc2 and \
+        '咒语册 · 收来的好句子放这里' in _appsrc2 and \
+        '点一个心情开始攒，7 个色点换第一张场景图' in _appsrc2 and \
+        "dailyMantraBook: 'life'" in _appsrc2 and \
+        "'<details class=\"ck-album\"><summary>📒 '" not in _appsrc2 and \
+        "'<details class=\"ck-album ck-wish\"><summary>🫙 许愿瓶'" not in _appsrc2 and \
+        'R56（第五十六轮·二层/条件功能可发现性）' in _csssrc2 and \
+        '.ck-album>summary,.fl-done>summary,.mood-jar-fold>summary,.dp-more>summary,' in _csssrc2 and \
+        '.ck-fl-sum{' in _csssrc2 and \
+        '.mood-jar-teaser{' in _csssrc2 and \
+        '.mantra-book-link{' in _csssrc2 and \
+        '.dp-notice-line .qw-nav,.qw-nav{' in _csssrc2, \
+        "R56二层可发现性：本地图标/零态教学/虚线功能行/胶囊入口缺一"
+    ok.append("frontend.round56_secondlayer_discoverability")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
