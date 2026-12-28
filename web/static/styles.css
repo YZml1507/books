@@ -2380,6 +2380,61 @@ details.warm-pro-fold > summary{
 .yao-legend{ font-size:11px; color:var(--muted); line-height:1.7;
   margin-top:8px; padding-top:6px; border-top:1px dashed var(--line,rgba(0,0,0,.08)); }
 
+/* R43：六爻结果——先给定性/节奏与可扫读信号，再进入卦面。 */
+#view-liuyao h2 .ui-icon,#lyResult h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;color:var(--c-liuyao);}
+.ly-cast-line{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);margin:-2px 0 6px;}
+.ly-cast-line .ui-icon{width:14px;height:14px;flex:none;}
+.ly-key-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 8px;}
+.ly-key-card,.ly-signal{border:1px solid var(--border);border-left:4px solid var(--c-liuyao);
+  border-radius:var(--radius-sm);padding:11px 13px;background:var(--card);min-width:0;}
+.ly-key-rhythm{border-left-color:var(--primary);}
+.ly-key-label,.ly-signal-label{display:flex;align-items:center;gap:5px;font-size:12.5px;
+  color:var(--primary-ink);font-weight:600;margin-bottom:5px;}
+.ly-key-label .ui-icon,.ly-signal-label .ui-icon{width:14px;height:14px;flex:none;}
+.ly-key-card p,.ly-signal p{font-size:14.5px;line-height:1.72;color:var(--text);margin:0;
+  overflow-wrap:anywhere;}
+.ly-signal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0;}
+.ly-signal{padding:9px 11px;border-left-width:3px;}
+.ly-signal p{font-size:13.5px;line-height:1.65;color:var(--secondary);}
+.ly-result-actions{align-items:center;margin:10px 0 6px;}
+.ly-result-actions .chat-entry{width:auto;flex:0 1 220px;margin:0;
+  background:var(--cta-grad);color:#fff;border:none;font-weight:600;
+  box-shadow:0 4px 14px rgba(194,90,78,.24);}
+.ly-result-actions .chat-entry:hover{background:var(--cta-grad);color:#fff;
+  box-shadow:0 5px 18px rgba(194,90,78,.28);}
+.ly-result-actions .chat-entry .ui-icon,.ly-result-actions .fav-btn .ui-icon{width:15px;height:15px;flex:none;}
+.ly-result-actions .fav-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.ly-why-fold{margin-top:8px;}
+#lyResult .ly-why-fold>summary,#lyResult .ly-pro-fold>summary{gap:5px;}
+#lyResult .ly-why-fold>summary .ui-icon,#lyResult .ly-pro-fold>summary .ui-icon{width:15px;height:15px;flex:none;}
+.ly-why-body{padding:2px 2px 6px;}
+.ly-why-body p{font-size:13.5px;line-height:1.8;color:var(--secondary);margin:6px 0;}
+.ly-close-note{display:flex;align-items:flex-start;gap:6px;margin:10px 0 2px;
+  padding:9px 11px;border-radius:12px;background:var(--accent-soft);
+  color:var(--primary-ink);font-size:13.5px;line-height:1.7;}
+.ly-close-note .ui-icon{width:14px;height:14px;flex:none;margin-top:3px;color:var(--c-liuyao);}
+.ly-close-note span{flex:1;min-width:0;}
+.ly-cross-ref .cross-ref-icon .ui-icon{width:15px;height:15px;vertical-align:-2px;}
+@media (max-width:560px){
+  #lySubmit{width:100%;min-height:46px;}
+  .ly-key-grid,.ly-signal-grid{grid-template-columns:1fr;gap:8px;}
+  .ly-result-actions .chat-entry{flex:1 1 150px;min-width:0;}
+  .ly-result-actions .fav-btn.share-secondary{flex:0 0 auto;padding-left:10px;padding-right:10px;}
+  /* 320px 下六亲·六神白话很长；坐标整行落地，卦画与爻位/世应同行，
+   * 不再把每一爻挤成 200px+ 的窄长卡。 */
+  .yao-row{flex-wrap:wrap;row-gap:5px;padding:7px 10px;}
+  .yao-name{order:1;}
+  .yao-seat{order:2;margin-left:6px;}
+  .yao-sym{order:3;margin-left:auto;font-size:16px;gap:5px;}
+  .yao-coord{order:4;flex:1 1 100%;margin:0;line-height:1.45;overflow-wrap:anywhere;}
+  .yao-bar{width:84px;height:12px;gap:12px;}
+  .yao-mark{font-size:13px;}
+}
+@media (min-width:720px){
+  .ly-key-grid{max-width:760px;}
+  .ly-signal-grid{max-width:820px;}
+}
+
 /* L0 一句话：首屏第一眼，字大、无术语（判据 1/2/3） */
 /* R206b（US4）：共情行样式合并进上方 .chat-entry 区块（一处定义） */
 .warm-l0{

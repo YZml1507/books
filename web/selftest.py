@@ -5887,6 +5887,58 @@ def _run_inner() -> list[str]:
         '.sm-tip,.sm-timing{' in _cssflat42, \
         "R42桃花：答案卡/动作同行/画像卡样式缺一"
     ok.append("frontend.round42_taohua_hierarchy")
+
+    # R43：六爻结果不再以连续长文压住卦面/行动；前二段拆成定性/节奏，
+    # 行动紧跟双卡，世应/倾向/应期/动爻/走向按稳定句首扫读化，低频依据
+    # 与专业经文默认折叠但事实完整。敏感/短回复仍回退连续渲染。
+    assert '<use href="#i-oracle"/></svg> 六爻占卜' in _idxsrc and \
+        '<div class="card ly-result-card"><h2>' in _appsrc2 and \
+        '<span> 六爻卦象</span></h2>' in _appsrc2 and \
+        '<div class="ly-cast-line">' in _appsrc2, \
+        "R43六爻：表单/结果标题与起卦时间本地 SVG 缺一"
+    assert '_lyUsed[0] = true;' in _appsrc2 and \
+        '_lyUsed[1] = true;' in _appsrc2 and \
+        '<section class="ly-key-card ly-key-verdict">' in _appsrc2 and \
+        '<section class="ly-key-card ly-key-rhythm">' in _appsrc2 and \
+        '<span>这卦定性</span>' in _appsrc2 and \
+        '<span>节奏</span>' in _appsrc2, \
+        "R43六爻：定性/节奏双卡缺一"
+    assert "label: '先看哪里'" in _appsrc2 and \
+        "label: '劲往哪走'" in _appsrc2 and \
+        "label: '时间窗口'" in _appsrc2 and \
+        "label: '变与不动'" in _appsrc2 and \
+        "label: '走向'" in _appsrc2 and \
+        "t.indexOf('卦里代表你的') === 0" in _appsrc2 and \
+        "t.indexOf('应期参考') === 0" in _appsrc2, \
+        "R43六爻：信号行分类/稳定句首缺一"
+    _ly_act = _appsrc2.find('html += _lyActionHtml;')
+    _ly_sig = _appsrc2.find('if (_lySignals.length) {')
+    assert 0 < _ly_act < _ly_sig and \
+        'data-chat-entry ' in _appsrc2 and \
+        'class="ghost fav-btn share-secondary"' in _appsrc2 and \
+        'id="shareLiuyao" ' in _appsrc2 and \
+        '<span>聊聊这件事</span></button>' in _appsrc2 and \
+        '<span>分享图</span></button></div>' in _appsrc2 and \
+        _appsrc2.count('id="shareLiuyao"') == 1, \
+        "R43六爻：读后动作/唯一聊天入口/分享静态流缺一"
+    assert '<details class="warm-basis ly-why-fold"><summary>' in _appsrc2 and \
+        '<span>为什么这样说（' in _appsrc2 and \
+        '<div class="ly-close-note">' in _appsrc2 and \
+        '<details class="warm-basis warm-pro-fold ly-pro-fold">' in _appsrc2 and \
+        '<div class="cross-ref ly-cross-ref">' in _appsrc2 and \
+        '<div class="warm-reply">' in _appsrc2, \
+        "R43六爻：依据折叠/经文收口/专业折叠/短回复回退缺一"
+    _cssflat43 = "".join(_csssrc2.split())
+    assert '.ly-key-grid{display:grid;' in _cssflat43 and \
+        '.ly-signal-grid{display:grid;' in _cssflat43 and \
+        '.ly-result-actions .chat-entry{' in _csssrc2 and \
+        '.yao-row{flex-wrap:wrap;' in _cssflat43 and \
+        '.yao-coord{order:4;flex:1 1 100%;' in _csssrc2 and \
+        '.yao-bar{width:84px;' in _cssflat43 and \
+        '#lySubmit{width:100%;min-height:46px;}' in _cssflat43, \
+        "R43六爻：双卡/信号/动作/移动爻行样式缺一"
+    ok.append("frontend.round43_liuyao_hierarchy")
+
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

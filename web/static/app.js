@@ -10157,11 +10157,12 @@ function buildLiuyaoResult(j) {
   if (_sf0) return _sf0;
   const ben = j.ben || {};
   const bian = j.bian || {};
-  let html = '<div class="card"><h2>🔮 六爻卦象</h2>' + safetyBannerHtml(j.safety || null);
+  let html = '<div class="card ly-result-card"><h2>' + _uiSvg('i-oracle') +
+    '<span> 六爻卦象</span></h2>' + safetyBannerHtml(j.safety || null);
   /* R2350b（R98-P0-1 附带）：回显起卦时间——卦是按哪天起的心里有数。 */
   if (j.cast_at) {
-    html += '<div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">' +
-      '🕐 起卦：' + esc(j.cast_at) + '</div>';
+    html += '<div class="ly-cast-line">' + _uiSvg('i-calendar') +
+      '<span>起卦：' + esc(j.cast_at) + '</span></div>';
   }
   /* R216b 续（UX 队列 U-007）：解读先给人话结论（warm.reply 已是结论式，
    * 这里把它提到坐标区之前常显），再画卦象。
@@ -10174,17 +10175,114 @@ function buildLiuyaoResult(j) {
   if (j.question) {
     html += liuyaoQuestionHook(j.question, ben, bian, j.paipan);
   }
+  /* R43：先让用户读懂，再看卦面。reply 的行序/句首在 voice.py 中稳定：
+   * 0=卦象定性，1=节奏，其后是世应/倾向/应期/月令/动爻/变卦/格局，
+   * 末行恒为经文引导。展示层按句首分组，但不匹配具体卦名或死文案；
+   * 敏感/短回复回退成原连续渲染。 */
+  var _lyActionHtml = '<div class="result-actions ly-result-actions">' +
+    '<button class="chat-entry ly-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareLiuyao" ' +
+    'title="生成分享图">' + _uiSvg('i-download') +
+    '<span>分享图</span></button></div>';
   if (warm.reply && warm.reply.length) {   /* R3212：单版化 */
-    html += '<div class="warm-wrap"><div class="warm-l0" style="font-size:17px;">' +
-      esc(warm.one_liner || '') + '</div><div class="warm-reply">';
-    /* R2349q（R81-P1-15）：reply 截断 3→6——后端产出上限即 6 行，
-     * 原 3 行把动爻白话/变卦方向/经文引导整段吃掉。 */
-    warm.reply.slice(0, 6).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
-    });
-    html += '</div>';
+    html += '<div class="warm-wrap ly-warm-wrap"><div class="warm-l0" style="font-size:17px;">' +
+      esc(warm.one_liner || '') + '</div>';
+    var _lyr = warm.reply.filter(function (ln) { return ln; });
+    if (_lyr.length >= 4) {
+      var _lyUsed = {};
+      var _lyTake = function (pred) {
+        for (var _li = 0; _li < _lyr.length; _li++) {
+          if (!_lyUsed[_li] && pred(_lyr[_li])) {
+            _lyUsed[_li] = true;
+            return { text: _lyr[_li], index: _li };
+          }
+        }
+        return null;
+      };
+      _lyUsed[0] = true;
+      var _lyHead = _lyr[0];
+      var _lyTrend = '';
+      if (_lyr[1]) {
+        _lyUsed[1] = true;
+        _lyTrend = _lyr[1];
+      }
+      html += '<div class="ly-key-grid">' +
+        '<section class="ly-key-card ly-key-verdict">' +
+        '<div class="ly-key-label">' + _uiSvg('i-oracle') + '<span>这卦定性</span></div>' +
+        '<p>' + esc(_lyHead) + '</p></section>' +
+        '<section class="ly-key-card ly-key-rhythm">' +
+        '<div class="ly-key-label">' + _uiSvg('i-bolt') + '<span>节奏</span></div>' +
+        '<p>' + esc(_lyTrend) + '</p></section></div>';
+      var _lyKinds = [
+        { key: 'focus', label: '先看哪里', icon: 'i-compass',
+          pred: function (t) { return t.indexOf('卦里代表你的') === 0; },
+          strip: function (t) { return t; } },
+        { key: 'lean', label: '劲往哪走', icon: 'i-bolt',
+          pred: function (t) { return t.indexOf('这一卦照传统口径看：') === 0; },
+          strip: function (t) { return t.replace(/^这一卦照传统口径看：/, ''); } },
+        { key: 'timing', label: '时间窗口', icon: 'i-calendar',
+          pred: function (t) { return t.indexOf('应期参考') === 0; },
+          strip: function (t) { return t.replace(/^应期参考（传统口径）：/, '').replace(/^应期参考：/, ''); } },
+        { key: 'movement', label: '变与不动', icon: 'i-refresh',
+          pred: function (t) { return t.indexOf('动的是') === 0 || t.indexOf('没有动爻') === 0; },
+          strip: function (t) { return t; } },
+        { key: 'direction', label: '走向', icon: 'i-scroll',
+          pred: function (t) { return t.indexOf('卦象格局上') === 0 || t.indexOf('变卦与') === 0 || /^往.+卦的方向变/.test(t); },
+          strip: function (t) { return t.replace(/^卦象格局上，/, ''); } }
+      ];
+      var _lySignals = [];
+      _lyKinds.forEach(function (k) {
+        var got = _lyTake(k.pred);
+        if (got) _lySignals.push({ kind: k, text: k.strip(got.text) });
+      });
+      /* R43：动作跟在双卡答案后——用户读完「这卦是什么/节奏怎样」
+       * 就能追问或分享；信号行是继续往下读的扫读层，不把行动再压到卦面后。 */
+      html += _lyActionHtml;
+      if (_lySignals.length) {
+        html += '<div class="ly-signal-grid">';
+        _lySignals.forEach(function (sg) {
+          html += '<section class="ly-signal ly-signal-' + sg.kind.key + '">' +
+            '<div class="ly-signal-label">' + _uiSvg(sg.kind.icon) +
+            '<span>' + sg.kind.label + '</span></div>' +
+            '<p>' + esc(sg.text) + '</p></section>';
+        });
+        html += '</div>';
+      }
+      var _lyClose = null;
+      for (var _lc = 0; _lc < _lyr.length; _lc++) {
+        if (!_lyUsed[_lc] && _lyr[_lc].indexOf('卦辞爻辞') !== -1) {
+          _lyUsed[_lc] = true;
+          _lyClose = _lyr[_lc];
+          break;
+        }
+      }
+      var _lyWhy = _lyr.filter(function (ln, ix) { return !_lyUsed[ix]; });
+      if (_lyWhy.length) {
+        html += '<details class="warm-basis ly-why-fold"><summary>' + _uiSvg('i-thought') +
+          '<span>为什么这样说（' + _lyWhy.length + ' 条，展开看）</span></summary>' +
+          '<div class="ly-why-body">';
+        _lyWhy.forEach(function (ln) {
+          html += '<p>' + esc(ln) + '</p>';
+        });
+        html += '</div></details>';
+      }
+      if (_lyClose) {
+        html += '<div class="ly-close-note">' + _uiSvg('i-scroll') +
+          '<span>' + esc(_lyClose) + '</span></div>';
+      }
+    } else {
+      html += '<div class="warm-reply">';
+      _lyr.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div>' + _lyActionHtml;
+    }
     if (warm.badge) html += '<div class="warm-badge">' + esc(warm.badge) + '</div>';
     html += '</div>';
+  } else {
+    html += _lyActionHtml;
   }
   html += '<p class="paipan-line" style="color:var(--c-liuyao);">' +
     esc(ben.gua_name || '') + '（第 ' + esc(ben.gua_number) + ' 卦）</p>';
@@ -10300,10 +10398,11 @@ function buildLiuyaoResult(j) {
    * 一个折叠块，数据零删减。 */
   {
     const evAll = [].concat(j.ben_jing || [], j.bian_jing || []);
-    var _lyPro = renderInterpretation(j.interpretation, '📖 卦象解读');
+    var _lyPro = renderInterpretation(j.interpretation, '卦象解读');
     if (evAll.length || _lyPro) {
-      html += '<details class="warm-basis warm-pro-fold">' +
-        '<summary>📐 卦象推导与经文（' + evAll.length + ' 段经文，展开看）</summary>' +
+      html += '<details class="warm-basis warm-pro-fold ly-pro-fold">' +
+        '<summary>' + _uiSvg('i-search') +
+        '<span>卦象推导与经文（' + evAll.length + ' 段经文，展开看）</span></summary>' +
         (_lyPro || '') +
         (evAll.length ? renderHits(evAll, { empty: '' }) : '') +
         '</details>';
@@ -10312,17 +10411,14 @@ function buildLiuyaoResult(j) {
   /* R221b：交叉引用收口 7/7——六爻不收生日，引今天值宫 × 动爻多寡。
    * 放在 if/else 之外：温柔版与专业版都该看到这段。 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">☯️</span>' +
+    html += '<div class="cross-ref ly-cross-ref"><span class="cross-ref-icon">' +
+      _uiSvg('i-oracle') + '</span>' +
       esc(j.cross_ref.message) +
       crossDirBadge(j.cross_ref, 'gua_direction', '卦象') + '</div>';
   }
   /* R3154：六爻接 AI 解读块——卦象坐标+判词行进 facts，bazi 同机制 */
   html += renderAiPolish(j);
   html += tailHook('liuyao');
-  /* R2512：分享按钮挪进 build——此前 submit 后手工 createElement
-   * 挂进 .card，口吻切换重画即消失（build 不含它）。 */
-  html += '<button class="ghost fav-btn" type="button" id="shareLiuyao" ' +
-    'title="生成分享图" style="margin:10px 0 0">📸 分享图</button>';
   html += '</div>';
   return html;
 }
