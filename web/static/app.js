@@ -1102,7 +1102,7 @@ function buildTaohuaResult(j) {
 /* R230z（R36-P1-1）：渲染体抽为顶层 builder——历史台账「复看」
  * 按 rec.type 回放同一渲染；do* 里只剩 paint 一行。 */
 function buildQimingResult(j) {
-  let html = '<div class="card"><h2>🌸 起名推荐</h2>';
+  let html = '<div class="card"><h2>' + _uiSvg('i-leaf') + ' 起名推荐</h2>';
   html += _birthEcho('qiming');
   /* R218a-巡2（N-08）：装饰图——起名卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('qiming');
@@ -1110,7 +1110,7 @@ function buildQimingResult(j) {
   /* R4944：分享动作后移——先给五行/摘要/人话，再邀请分享。 */
   var qmActionHtml = '<div class="result-actions">' +
     '<button class="ghost fav-btn" type="button" id="shareQiming" ' +
-    'title="生成分享图">📸 分享图</button></div>';
+    'title="生成分享图">' + _uiSvg('i-download') + '<span>分享图</span></button></div>';
   /* R218a-04：换一批 + 风格切换 4 档（诗经草木 / 楚辞 / 清新灵动 / 综合） */
   /* R228d：这是单选过滤钮不是页签——role=tablist 滥用会让读屏报「页签
    * 列表」但子项不是 tab；改 group + 各 chip aria-pressed（对照
@@ -1132,38 +1132,46 @@ function buildQimingResult(j) {
     ' · <span class="qm-hint-em">再点一下换新名字</span></div>';
   const bz = j.bazi || {};
   const fe = j.five_elements || {};
-  /* R3212：干支原串+候选池原表（字/五行/出处/释义 60 行）收进一个
-   * 折叠块——pro 开关下线，数据零删减，想看的一展开就有。 */
-  var _qc = _pArr(j.candidates);
-  if (_qc.length) {
-    html += '<details class="warm-basis warm-pro-fold"><summary>📐 候选池原表（' +
-      Math.min(_qc.length, 60) + ' 字，展开看五行与出处）</summary>' +
-      (bz.render ? '<p class="paipan-line">' + esc(_pillarsHonest(bz.render, val('qm_hour') !== '')) + '</p>' : '') +
-      '<div class="table-scroll"><table class="works"><thead><tr><th>字</th><th>五行</th><th>出处</th><th>释义</th></tr></thead><tbody>';
-    _qc.slice(0, 60).forEach(function (c) {
-      html += '<tr><td>' + esc(_pStr(c.char)) + '</td><td>' + esc(_pStr(c.element)) +
-        '</td><td>' + esc(_pStr(c.radical)) + '</td><td>' + esc(_pStr(c.meaning)) + '</td></tr>';
-    });
-    html += '</tbody></table></div></details>';
-  }
-  /* R230a-7（R13-P1-6）：俱全时写「偏弱」不写「缺」 */
-  html += '<p class="nayin">五行分布：' + esc(fmtScalar(fe.counts)) +
-    (fe.missing && fe.missing.length ? '　缺：' + esc(fe.missing.join('、')) :
-     (fe.weak && fe.weak.length ? '　偏弱：' + esc(fe.weak.join('、')) : '')) +
-    '</p>';
-  if (j.summary) html += '<div class="calc-summary">' + esc(j.summary) + '</div>';
+  /* R40：五行/八字/候选池是“为什么这样挑”的依据，不再压在名单前；
+   * 数据零删减，统一收进名单后的单个折叠块。 */
+  var _qmBasisBody = '';
   /* R233j（R46-P1）：接上 copy_bank.qiming_one_liners——后端按
    * 姓氏+日柱确定性出一句暖 hook（同输入同输出）。 */
-  if (j.one_liner) html += '<div class="qm-oneliner" style="font-size:13px;' +
+  if (j.one_liner) _qmBasisBody += '<div class="qm-oneliner" style="font-size:13px;' +
     'color:var(--secondary);margin:2px 0 10px;">' + esc(j.one_liner) + '</div>';
   /* R233w（R53-P3-3）：warm 层——AI 挂了也有多行人话，不是裸名单。 */
   if (j.warm) {
-    html += '<div class="warm-wrap"><div class="warm-reply">';
+    _qmBasisBody += '<div class="warm-wrap"><div class="warm-reply">';
     (j.warm.reply || []).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
+      _qmBasisBody += '<p>' + esc(ln) + '</p>';
     });
-    html += '</div></div>';
+    _qmBasisBody += '</div></div>';
   }
+  /* R230a-7（R13-P1-6）：俱全时写「偏弱」不写「缺」 */
+  _qmBasisBody += '<p class="nayin">五行分布：' + esc(fmtScalar(fe.counts)) +
+    (fe.missing && fe.missing.length ? '　缺：' + esc(fe.missing.join('、')) :
+     (fe.weak && fe.weak.length ? '　偏弱：' + esc(fe.weak.join('、')) : '')) +
+    '</p>';
+  if (j.summary) _qmBasisBody += '<div class="calc-summary">' + esc(j.summary) + '</div>';
+  /* R3212：干支原串+候选池原表（字/五行/出处/释义 60 行）保留在同一
+   * 技术折叠里；R40 不再重复渲染一套单字卡片墙。 */
+  var _qc = _pArr(j.candidates);
+  if (_qc.length) {
+    _qmBasisBody += '<h4 class="qm-basis-sub">候选池原表（' +
+      Math.min(_qc.length, 60) + ' 字，五行与出处）</h4>' +
+      (bz.render ? '<p class="paipan-line">' + esc(_pillarsHonest(bz.render, val('qm_hour') !== '')) + '</p>' : '') +
+      '<div class="table-scroll"><table class="works"><thead><tr><th>字</th><th>五行</th><th>出处</th><th>释义</th></tr></thead><tbody>';
+    _qc.slice(0, 60).forEach(function (c) {
+      _qmBasisBody += '<tr><td>' + esc(_pStr(c.char)) + '</td><td>' + esc(_pStr(c.element)) +
+        '</td><td>' + esc(_pStr(c.radical)) + '</td><td>' + esc(_pStr(c.meaning)) + '</td></tr>';
+    });
+    _qmBasisBody += '</tbody></table></div>';
+  }
+  var _qmBasisHtml = _qmBasisBody
+    ? '<details class="warm-basis qm-basis"><summary>' + _uiSvg('i-scroll') +
+      '<span>为什么这样挑（五行、八字与候选池）</span></summary>' +
+      _qmBasisBody + '</details>'
+    : '';
   // R187b：完整名推荐卡（specs/006 前置：用户痛点「没给出完整名字」）
   // R218a-04+05：按当前 _QM_STYLE 过滤 + 客户端打分排序（缺补+音韵+出处+双字）
   var _allNames = (j.full_names || []).slice();
@@ -1190,9 +1198,9 @@ function buildQimingResult(j) {
       (fe.missing && fe.missing.length) ? fe.missing : (fe.weak || [])) };
   }).sort(function (a, b) { return b.s.total - a.s.total; });
   if (_scored && _scored.length) {
-    html += '<h3 style="margin-top:16px;">💐 古籍典故取名 · ' +
-      esc((_QM_STYLES[_QM_STYLE] || {}).label || '') +
-      '<span style="font-size:12px;color:var(--secondary);font-weight:400;">　怎么挑的：补缺的五行 + 典籍出处 + 寓意 + 念着顺口</span></h3>' +
+    html += '<h3 class="qm-names-h">' + _uiSvg('i-book') +
+      '<span>古籍典故取名 · ' + esc((_QM_STYLES[_QM_STYLE] || {}).label || '') + '</span>' +
+      '<span class="qm-names-sub">怎么挑的：补缺的五行 + 典籍出处 + 寓意 + 念着顺口</span></h3>' +
       '<div class="calc-grid">';
     _scored.forEach(function (entry, i) {
       var n = entry.n;
@@ -1210,26 +1218,27 @@ function buildQimingResult(j) {
          * 换一批后旧名字不丢。 */
         '<button type="button" class="qm-fav" data-fav-name="' +
         esc(n.full_name || '') + '" title="收进心水名单" ' +
-        'aria-label="收藏 ' + esc(n.full_name || '') + '">♡</button></h3>' +
+        'aria-label="收藏 ' + esc(n.full_name || '') + '">' + _uiSvg('i-heart') + '</button></h3>' +
         '<p class="qm-el-line">' +
         (n.elements || []).map(function (e) {
           /* R3254g：五行字→彩色元素 chip（与命盘同套五色）。 */
           return '<span class="wx-chip wx-' + esc(e) + '">' + esc(e) + '</span>';
         }).join('') +
         (n.form === 'single' ? '　单字名' : '　双字名') + '</p>' +
-        '<div class="qm-parts">' + chips + '</div>' +
+        '<details class="qm-score-detail"><summary>' + _uiSvg('i-star') +
+        '<span>评分怎么来</span></summary><div class="qm-parts">' + chips + '</div></details>' +
         /* R2349s（R84-P2-14）：热字/生僻字提醒 chip——后端
          * name_note 只在命中时下发。 */
         (_pStr(n.name_note) ?
-          '<p class="qm-name-note" style="font-size:12px;color:var(--muted);margin-top:4px;">💡 ' +
-          esc(_pStr(n.name_note)) + '</p>' : '');
+          '<p class="qm-name-note" style="font-size:12px;color:var(--muted);margin-top:4px;">' +
+          _uiSvg('i-info') + '<span>' + esc(_pStr(n.name_note)) + '</span></p>' : '');
       if (n.story) {
-        html += '<p style="font-size:13px;margin-top:4px;">📜 ' + esc(n.story) + '</p>';
+        html += '<p class="qm-story">' + _uiSvg('i-scroll') + '<span>' + esc(n.story) + '</span></p>';
       }
       /* R232a（R40-B2）：n.meanings 后端从不返回（死分支，永不可达）；
        * 换成真实字段 n.origin——名字的出处典籍，比释义更实用。 */
       if (n.origin) {
-        html += '<p class="qm-origin">📖 出处：' + esc(n.origin) + '</p>';
+        html += '<p class="qm-origin">' + _uiSvg('i-book') + '<span>出处：' + esc(n.origin) + '</span></p>';
       }
       html += '</div>';
     });
@@ -1239,6 +1248,8 @@ function buildQimingResult(j) {
      * 风格 chip 自带换批语义：点任意风格=该风格新一批，再点当前
      * 风格也出新名单（_qmSwitchStyle 内 _qmSeed++）。 */
   }
+  /* R40：技术依据紧随名单，但默认折叠；分享/AI 等动作再接在后面。 */
+  if (_qmBasisHtml) html += _qmBasisHtml;
   /* R4944：分享图放到真正名字之后——用户先读到候选名，再把结果带走。 */
   html += qmActionHtml;
   /* R207b：AI 点评入口——引经据典推荐语（DISABLE 时按钮隐藏语义） */
@@ -1247,30 +1258,14 @@ function buildQimingResult(j) {
   var _aiOff = !j.ai_task_id;
   html += '<button class="chat-entry" type="button" id="nameReviewBtn"' +
     (_aiOff ? ' disabled title="小满点评这会儿休息，回头再来吧"' : '') + '>' +
-    '✨ 让 AI 用古籍典故点评这些名字</button>' +
+    _uiSvg('i-sparkle') + '<span>让 AI 用古籍典故点评这些名字</span></button>' +
     '<div id="nameReviewOut" hidden></div>';
-  /* candidates[] = {char, element, radical, meaning}。
-   * R221b-fix：这段折叠区从 R217a 起一直是「0 字」空壳（后端写死 []），
-   * 审查轨 vision 目视发现。后端已填真数据，radical 位放的是**典故出处**
-   * （比部首对用户有用），所以标签同步改成「五行与出处」。 */
-  html += '<details class="warm-basis" style="margin-top:14px;"><summary>单字候选池（' +
-    ((j.candidates || []).length) + ' 字，展开看五行与出处）</summary><div class="calc-grid">';
-  (j.candidates || []).forEach(function (n, i) {
-    const c = colorAt(i);
-    html += '<div class="calc-block" style="border-left:3px solid ' + c + ';">' +
-      '<h3 style="color:' + c + ';font-family:var(--font-serif);font-size:22px;">' +
-      esc(n.char || '') + '</h3>' +
-      '<p class="qm-el-line">' +
-      (n.element ? '<span class="wx-chip wx-' + esc(n.element) + '">' +
-        esc(n.element) + '</span> ' : '') +
-      '出处：' + esc(n.radical || '') + '</p>' +
-      '<p style="font-size:13px;">' + esc(n.meaning || '') + '</p></div>';
-  });
-  html += '</div></details>';
+  /* R40：单字候选池不再重复渲染成第二堵卡片墙；同一份数据保留在
+   * 上方「为什么这样挑」的原表里。 */
   /* R220b：交叉引用铺到起名——太阳星座气质给挑名字一个参考角度 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">✨</span>' +
-      esc(j.cross_ref.message) + '</div>';
+    html += '<div class="cross-ref"><span class="cross-ref-icon">' +
+      _uiSvg('i-sparkle') + '</span>' + esc(j.cross_ref.message) + '</div>';
   }
   html += renderAiPolish(j);
   /* R3340（审-P2）：起名 warn 渲染——服务端已透但前端此前丢。 */
@@ -1279,7 +1274,8 @@ function buildQimingResult(j) {
   }
   html += tailHook('qiming');
   /* R229z续23（R11-#4）：起名卡此前全程无免责徽标 */
-  html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">名字综合古籍意象与五行给的参考，仅供娱乐，孩子的名字还是家里人说了算 ✨</div>';
+  html += '<div class="qm-disclaimer">' + _uiSvg('i-sparkle') +
+    '<span>名字综合古籍意象与五行给的参考，仅供娱乐，孩子的名字还是家里人说了算</span></div>';
   html += '</div></div>';
   return html;
 }
@@ -2954,7 +2950,7 @@ function attachChatEntry(container) {
   if (!card.querySelector('.card-brand')) {
     var wm = document.createElement('div');
     wm.className = 'card-brand';
-    wm.textContent = '🐻 小满的解忧铺';
+    wm.innerHTML = _uiSvg('i-bear') + '<span>小满的解忧铺</span>';
     card.appendChild(wm);
   }
 }
@@ -10883,11 +10879,11 @@ function _qmScore(name, missingArr) {
 }
 function _qmBadgeHtml(score, rank) {
   var badge = '';
-  if (rank === 0) badge = '<span class="qm-badge qm-top1">⭐ 首选</span>';
-  else if (rank === 1) badge = '<span class="qm-badge qm-top2">🌟 次选</span>';
-  else if (rank === 2) badge = '<span class="qm-badge qm-top3">✨ 可选</span>';
-  return '<span class="qm-score" title="契合度评分：缺补权重·音韵·出处完整">⭐ 契合度 ' +
-    score + '</span>' + badge;
+  if (rank === 0) badge = '<span class="qm-badge qm-top1">' + _uiSvg('i-trophy') + '<span>首选</span></span>';
+  else if (rank === 1) badge = '<span class="qm-badge qm-top2">' + _uiSvg('i-star') + '<span>次选</span></span>';
+  else if (rank === 2) badge = '<span class="qm-badge qm-top3">' + _uiSvg('i-sparkle') + '<span>可选</span></span>';
+  return '<span class="qm-score" title="契合度评分：缺补权重·音韵·出处完整">' +
+    _uiSvg('i-star') + '<span>契合度 ' + score + '</span></span>' + badge;
 }
 
 /* R3206：农历组打包——选了农历就把 ymd 搬进 keys 指定的 lunar_* 键
@@ -19382,7 +19378,8 @@ async function _qmFavsRender() {
   var favs = (await _favList()).filter(function (f) { return f.type === 'qiming'; });
   row.hidden = !favs.length;
   if (!favs.length) { row.innerHTML = ''; return; }
-  row.innerHTML = '<span class="fav-row-label">♥ 心水名单：</span>' +
+  row.innerHTML = '<span class="fav-row-label qm-fav-label">' +
+    _uiSvg('i-heart') + '<span>心水名单：</span></span>' +
     favs.map(function (f) {
       return '<span class="fav-chip is-static">' + esc(f.title || '') +
         '<button type="button" class="fav-chip-x" data-qm-fav-del="' +
@@ -19397,7 +19394,10 @@ function _qmFavMark(favs) {
   var names = {};
   (favs || []).forEach(function (f) { names[f.title] = 1; });
   document.querySelectorAll('#qmResult .qm-fav').forEach(function (b) {
-    if (names[b.dataset.favName]) { b.textContent = '♥'; b.classList.add('on'); }
+    if (names[b.dataset.favName]) {
+      b.innerHTML = _uiSvg('i-heart');
+      b.classList.add('on');
+    }
   });
 }
 
@@ -19494,7 +19494,8 @@ document.addEventListener('click', function (ev) {
     qf.dataset.inflight = '1';
     postJSON('/api/favorites', { type: 'qiming', ref_id: nm.slice(0, 64), title: nm })
       .then(function () {
-        qf.textContent = '♥'; qf.classList.add('on');
+        qf.innerHTML = _uiSvg('i-heart');
+        qf.classList.add('on');
         _favListInvalidate();
         showToast(_dayPick(['收进心水名单啦','放进心水夹了～','这个名字归你了'], 'fav'), 'info');
         _qmFavsRender();

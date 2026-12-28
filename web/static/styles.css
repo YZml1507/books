@@ -1610,9 +1610,11 @@ html[data-theme="dark"] .daily-mantra b{
 /* R228d 起以下 chip 全部补足 44px tap 下限——padding 内收视觉不变 */
 .qm-style-chip{
   min-height:var(--tap);
-  /* R2345（R62-P2）：原 flex:1 1 auto 在 390px 把「综合」挤到独占一行——
-   * 改 0 0 auto 按内容宽排，不再撑满。 */
-  flex:0 0 auto; min-width:74px; padding:4px 10px;
+  /* R40：chip 是筛选控件不是表单提交钮，清除全局 button 的 20px 上距。 */
+  margin:0;
+  /* R2345 按内容宽排不撑满；R40 再把横向 padding 收紧，
+   * 390px 四档尽量同一行，不再留下「综合」孤儿行。 */
+  flex:0 0 auto; min-width:48px; padding:4px 8px;
   border:1px solid var(--border); border-radius:18px;
   background:#FFF4E8; color:var(--text); font-family:var(--font-sans);
   font-size:13px; cursor:pointer; transition:all .15s;
@@ -1642,6 +1644,44 @@ html[data-theme="dark"] .daily-mantra b{
 .qm-badge.qm-top3{background:linear-gradient(135deg,#8A7358,#6E5942);}
 /* R3244：.qm-hint-em——风格 chip 自带换批的提示强调。 */
 .qm-hint-em{color:var(--primary-ink); font-weight:600;}
+
+/* R40：起名结果层级与本地图标。名字先行，技术依据折叠；无彩色 emoji
+ * 字体时结构含义仍完整。 */
+#view-qiming h2 .ui-icon,#qmResult h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}
+.qm-names-h{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:14px;}
+.qm-names-h .ui-icon{width:16px;height:16px;flex:none;color:var(--primary-ink);}
+.qm-names-sub{font-size:12px;color:var(--secondary);font-weight:400;flex-basis:100%;margin-left:23px;}
+.qm-score,.qm-badge{display:inline-flex;align-items:center;gap:4px;}
+.qm-score .ui-icon,.qm-badge .ui-icon{width:12px;height:12px;flex:none;}
+.qm-fav .ui-icon{width:18px;height:18px;}
+.qm-fav.on .ui-icon path{fill:currentColor;}
+.qm-fav-label{display:inline-flex;align-items:center;gap:4px;}
+.qm-fav-label .ui-icon{width:13px;height:13px;flex:none;}
+.qm-score-detail{margin:6px 0 2px;border-top:1px dashed var(--border);}
+.qm-score-detail>summary{min-height:var(--tap);display:flex;align-items:center;gap:5px;
+  cursor:pointer;color:var(--secondary);font-size:12px;list-style:none;}
+.qm-score-detail>summary::-webkit-details-marker{display:none;}
+.qm-score-detail>summary::after{content:"";width:6px;height:6px;flex:none;margin-left:auto;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:translateY(-1px) rotate(45deg);transition:transform .15s ease;}
+.qm-score-detail[open]>summary::after{transform:translateY(2px) rotate(225deg);}
+.qm-score-detail>summary .ui-icon{width:13px;height:13px;flex:none;}
+.qm-score-detail>summary:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.qm-basis{margin-top:12px;}
+.qm-basis>summary{gap:6px;}
+.qm-basis>summary .ui-icon{width:15px;height:15px;flex:none;}
+.qm-basis-sub{font-size:13px;color:var(--primary-ink);margin:12px 0 6px;font-weight:700;}
+.qm-basis .table-scroll{max-height:320px;overflow:auto;}
+.qm-story,.qm-origin,.qm-name-note,.qm-disclaimer{display:flex;align-items:flex-start;gap:5px;}
+.qm-story{font-size:13px;margin-top:4px;}
+.qm-story .ui-icon,.qm-origin .ui-icon,.qm-name-note .ui-icon,.qm-disclaimer .ui-icon{
+  width:13px;height:13px;flex:none;margin-top:2px;}
+.qm-story>span,.qm-origin>span,.qm-name-note>span,.qm-disclaimer>span{flex:1;min-width:0;}
+.qm-disclaimer{font-size:12px;color:var(--muted);margin-top:10px;}
+#shareQiming .ui-icon,#nameReviewBtn .ui-icon{width:15px;height:15px;flex:none;}
+@media (prefers-reduced-motion:reduce){
+  .qm-score-detail>summary::after{transition:none;}
+}
 
 /* ── R218a-03：八字温柔版首屏人设卡（视觉锚点） ─────────────── */
 .bazi-persona{
@@ -4847,7 +4887,9 @@ html[data-theme="dark"] .celeb-card[data-tier="100"]{border:3px solid #E05555;}
  * ——长串按字符断行。 */
 .work-card p{overflow-wrap:anywhere;}
 /* R2350d（R100-P1-1）：结果卡品牌水印——手动截图转发时落款可读。 */
-.card-brand{margin-top:10px;text-align:center;font-size:11px;color:var(--muted);letter-spacing:.5px;}
+.card-brand{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:4px;
+  text-align:center;font-size:11px;color:var(--muted);letter-spacing:.5px;}
+.card-brand .ui-icon{width:13px;height:13px;flex:none;}
 /* R2350e（R101-P1-4）：参数改过后的旧结果卡标「已过期」——
  * 淡化+顶沿角标，重算落地由 paint() 摘除。 */
 .is-stale{position:relative;}

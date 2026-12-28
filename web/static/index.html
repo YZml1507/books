@@ -357,6 +357,7 @@ try {
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 11.2 12 4.8l7.5 6.4v8.3h-5.2v-5.2H9.7v5.2H4.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 19.5c.7-3.3 2.7-5 5.5-5s4.8 1.7 5.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bear" viewBox="0 0 24 24"><circle cx="7.2" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16.8" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12.8" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.3" cy="11.4" r=".9" fill="currentColor"/><circle cx="14.7" cy="11.4" r=".9" fill="currentColor"/><path d="M10.4 14.5c.9.8 2.3.8 3.2 0M12 13.2v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v12M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 8c-1.8 0-4-.8-4-2.5C8 3.9 9.9 3.5 11 4.7c.6.7 1 2 1 3.3Zm0 0c1.8 0 4-.8 4-2.5 0-1.6-1.9-2-3-.8-.6.7-1 2-1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.7 19 10.5l-5.3 1.8L12 17.5l-1.7-5.2L5 10.5l5.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 16.5v4M16.5 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
@@ -1116,7 +1117,7 @@ try {
   <!-- 起名 -->
   <div class="view" id="view-qiming">
     <div class="card">
-      <h2><span aria-hidden="true">🌸</span> 五行起名 <span class="card-sub">补五行 · 起好名</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg> 五行起名 <span class="card-sub">补五行 · 起好名</span></h2>
       <div class="row compact-birth">
         <div class="field"><label for="qm_surname">姓氏</label>
           <!-- R230t（R33-P3-13）：后端恰好单字，前端 maxlength=8 放行复姓

@@ -5796,6 +5796,37 @@ def _run_inner() -> list[str]:
         '.hh-daily-share{margin-top:10px;min-height:44px;}' in _cssflat39, \
         "R39合婚：表单比例/hero 紧凑/动作与细节图标样式缺一"
     ok.append("frontend.round39_hehun_hierarchy")
+
+    # R40：五行起名结果——名字先于技术依据，评分拆解按卡折叠，
+    # 候选池不重复成第二堵卡片墙；结构含义不押系统 emoji。
+    assert '<use href="#i-leaf"/></svg> 五行起名' in _idxsrc and \
+        '_uiSvg(\'i-leaf\') + \' 起名推荐</h2>\'' in _appsrc2, \
+        "R40起名：表单/结果标题本地 SVG 缺一"
+    assert 'var _qmBasisBody = \'\';' in _appsrc2 and \
+        '<details class="warm-basis qm-basis"><summary>' in _appsrc2 and \
+        '<span>为什么这样挑（五行、八字与候选池）</span></summary>' in _appsrc2 and \
+        'if (_qmBasisHtml) html += _qmBasisHtml;' in _appsrc2, \
+        "R40起名：技术依据未统一收进名单后的 qm-basis"
+    assert '<details class="qm-score-detail"><summary>' in _appsrc2 and \
+        '<span>评分怎么来</span></summary><div class="qm-parts">' in _appsrc2 and \
+        '_uiSvg(\'i-trophy\') + \'<span>首选</span>' in _appsrc2 and \
+        '_uiSvg(\'i-heart\') + \'</button></h3>' in _appsrc2, \
+        "R40起名：名单卡评分折叠/徽章/心水图标逻辑缺一"
+    assert 'summary>单字候选池（' not in _appsrc2 and \
+        'class="qm-story">' in _appsrc2 and \
+        'class="qm-origin">' in _appsrc2 and \
+        'class="qm-disclaimer">' in _appsrc2 and \
+        '<span>让 AI 用古籍典故点评这些名字</span></button>' in _appsrc2, \
+        "R40起名：重复候选池或故事/出处/AI/免责结构回归"
+    _cssflat40 = "".join(_csssrc2.split())
+    assert _re.search(r"\.qm-style-chip\{[^}]*margin:0", _csssrc2, _re.S) and \
+        '.qm-score-detail>summary{min-height:var(--tap);' in _cssflat40 and \
+        '.qm-basis{margin-top:12px;}' in _cssflat40 and \
+        '.qm-basis.table-scroll{max-height:320px;overflow:auto;}' in _cssflat40 and \
+        '.qm-story,.qm-origin,.qm-name-note,.qm-disclaimer{display:flex;' in _cssflat40 and \
+        '#shareQiming.ui-icon,#nameReviewBtn.ui-icon{width:15px;height:15px;' in _cssflat40, \
+        "R40起名：chip 清零/评分折叠/技术表限高/本地图标样式缺一"
+    ok.append("frontend.round40_qiming_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
