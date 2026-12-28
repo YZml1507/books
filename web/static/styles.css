@@ -3140,6 +3140,59 @@ html[data-theme="dark"] .tr-xfest-strip{
   margin-top:2px; letter-spacing:.08em;}
 @media (prefers-reduced-motion:reduce){.hh-g-fl{transition:none;}}
 
+/* R39：合婚主任务/结果层级——性别占位不再被 76px 挤没；
+ * 小熊 hero 收成结果引子，干支坐标与大运细节留在技术区。 */
+#view-hehun .compact-birth-4{grid-template-columns:1.05fr .65fr .65fr 1.2fr;}
+@media (max-width:340px){
+  #view-hehun .compact-birth-4{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+#hhSubmit{margin-top:10px; min-height:44px;}
+#view-hehun h2 .ui-icon,#hhResult h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}
+.hit-cite:has(.ui-icon){display:flex;align-items:flex-start;gap:5px;}
+.hit-cite:has(.ui-icon)>span{flex:1;min-width:0;}
+.hit-cite .ui-icon{width:14px;height:14px;flex:none;margin-top:2px;}
+.hh-hero{width:250px;}
+.hh-bear{width:200px;height:200px;}
+.hh-gauge{width:178px;margin-top:-30px;}
+.hh-gauge svg{width:178px;height:107px;}
+.hh-g-num strong{font-size:40px;}
+@media (max-width:520px){
+  .hh-hero{width:216px;}
+  .hh-bear{width:168px;height:168px;border-radius:22px;}
+  .hh-gauge{width:166px;margin-top:-26px;}
+  .hh-gauge svg{width:166px;height:100px;}
+  .hh-g-num{bottom:20px;}
+  .hh-g-num strong{font-size:36px;}
+}
+.hh-tier{display:flex;align-items:center;justify-content:center;gap:5px;}
+.hh-tier .ui-icon{width:15px;height:15px;flex:none;}
+#shareHehun,#hhSavePair,#hhInvite{display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;}
+#shareHehun .ui-icon,#hhSavePair .ui-icon,#hhInvite .ui-icon{width:15px;height:15px;flex:none;}
+.hh-coord>summary,.hh-dayun-fold>summary{display:flex;align-items:center;gap:6px;}
+.hh-coord>summary .ui-icon,.hh-dayun-fold>summary .ui-icon{width:15px;height:15px;flex:none;}
+.hh-side-block h3{display:flex;align-items:center;gap:5px;}
+.hh-side-block h3 .ui-icon{width:15px;height:15px;flex:none;}
+.hh-side{margin-left:auto;font-size:11px;font-weight:600;color:var(--secondary);
+  border:1px solid var(--line);border-radius:999px;padding:2px 7px;line-height:1.2;}
+.hh-notes{display:flex;align-items:flex-start;gap:5px;}
+.hh-notes .ui-icon{width:14px;height:14px;flex:none;margin-top:3px;}
+.hh-notes>span{flex:1;min-width:0;}
+.cross-ref-icon .ui-icon{width:14px;height:14px;vertical-align:-2px;}
+#celebDrawer>summary{display:flex;align-items:center;gap:5px;min-height:44px;}
+#celebDrawer>summary .ui-icon{width:15px;height:15px;flex:none;}
+.celeb-lead{display:flex;align-items:flex-start;gap:5px;}
+.celeb-lead .ui-icon{width:14px;height:14px;flex:none;margin-top:2px;}
+.celeb-lead>span{flex:1;min-width:0;}
+#hhSendBack{display:flex;align-items:flex-start;gap:5px;}
+#hhSendBack .ui-icon{width:14px;height:14px;flex:none;margin-top:2px;}
+#hhSendBack>span{flex:1;min-width:0;}
+.hh-daily-title{display:inline-flex;align-items:center;gap:5px;}
+.hh-daily-title .ui-icon{width:15px;height:15px;flex:none;}
+.hh-daily-share{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;margin:10px 0 0;}
+.hh-daily-share .ui-icon{width:15px;height:15px;flex:none;}
+
 /* R3251（用户实测「圆框文字多余，用卡通图替代」）：
  * 判词圆盘改心情小熊——.lv-b 盖在 .lv-t 文字上，
  * 图加载失败摘掉自身即回落文字态，离线不断档。 */
@@ -6265,7 +6318,7 @@ html[data-theme="dark"] .mc-eq-t, html[data-theme="dark"] .mc-eo-t {
 .hh-daily-text { flex: 1; min-width: 0; }
 .hh-daily-line { font-size: 13.5px; line-height: 1.55; color: var(--text, #3e3428); }
 .hh-daily-tag { margin-top: 4px; font-size: 12px; color: #c2536b; }
-.hh-daily-share { margin-top: 10px; min-height: 40px; }
+.hh-daily-share { margin-top: 10px; min-height: 44px; }
 @media (max-width: 420px) { .hh-daily-score { font-size: 38px; } }
 /* R3432-P1-3（审）：深色下浅粉渐变压近白字，标题/判词洗白
  * 不可读——改暗底令牌，字色沿用 --text/--muted 自动适配。 */

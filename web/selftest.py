@@ -5762,6 +5762,40 @@ def _run_inner() -> list[str]:
         '.ansb-card{animation:none;}' in _cssflat38, \
         "R38轻仪式页：触控/折叠/紧凑/减少动态样式缺一"
     ok.append("frontend.round38_light_ritual")
+    # R39：八字合婚主任务前置——测过的 CP/今日合拍仍在 DOM 但移到
+    # 问句+主 CTA 后；结果页先看配对/小熊/合拍指数，干支坐标回技术区；
+    # 标题、回显、行动、坐标、日更合拍等结构图标走本地 SVG。
+    assert '<use href="#i-heart"/></svg> 八字合婚' in _idxsrc and \
+        '<use href="#i-sparkle"/></svg><span>和明星合盘' in _idxsrc, \
+        "R39合婚：标题/明星抽屉本地 SVG 缺一"
+    _ix_hh_q = _idxsrc.index('id="hh_question"')
+    _ix_hh_submit = _idxsrc.index('id="hhSubmit"')
+    _ix_hh_save = _idxsrc.index('id="hhSavePartner"')
+    _ix_hh_fav = _idxsrc.index('id="hhFavRow"')
+    _ix_hh_daily = _idxsrc.index('id="hhDailyBox"')
+    assert _ix_hh_q < _ix_hh_submit < _ix_hh_save < _ix_hh_fav < _ix_hh_daily, \
+        "R39合婚：低频 CP/今日合拍仍压在问句或主 CTA 前"
+    assert 'var _hhCoordHtml = \'\';' in _appsrc2 and \
+        'if (_hhCoordHtml) html += _hhCoordHtml;' in _appsrc2 and \
+        '_uiSvg(\'i-compass\') + \'<span>合婚坐标（干支原值）</span></summary>\'' in _appsrc2 and \
+        '_uiSvg(\'i-download\') + \'<span>分享图</span></button>\'' in _appsrc2 and \
+        '_uiSvg(\'i-heart\') + \'<span>存这对</span></button>\'' in _appsrc2 and \
+        '_uiSvg(\'i-link\') + \'<span>喊 TA 来对盘</span></button></div>\'' in _appsrc2 and \
+        '((j.a_name || \'\') ? \'<small class="hh-side">你</small>\' : \'\')' in _appsrc2 and \
+        '((j.b_name || \'\') ? \'<small class="hh-side">TA</small>\' : \'\')' in _appsrc2 and \
+        '\'<span>今日合拍指数 · \'' in _appsrc2 and \
+        '_uiSvg(\'i-download\') + \'<span>晒今天</span></button>\'' in _appsrc2 and \
+        'return t ? \'<p class="hit-cite">\' + _uiSvg(\'i-calendar\')' in _appsrc2, \
+        "R39合婚：结果重排/人物标识/本地动作图标逻辑缺一"
+    _cssflat39 = "".join(_csssrc2.split())
+    assert '#view-hehun.compact-birth-4{grid-template-columns:1.05fr.65fr.65fr1.2fr;}' in _cssflat39 and \
+        '.hh-bear{width:200px;height:200px;}' in _cssflat39 and \
+        '.hh-bear{width:168px;height:168px;' in _cssflat39 and \
+        '#shareHehun,#hhSavePair,#hhInvite{display:inline-flex;' in _cssflat39 and \
+        '.hh-coord>summary,.hh-dayun-fold>summary{display:flex;' in _cssflat39 and \
+        '.hh-daily-share{margin-top:10px;min-height:44px;}' in _cssflat39, \
+        "R39合婚：表单比例/hero 紧凑/动作与细节图标样式缺一"
+    ok.append("frontend.round39_hehun_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

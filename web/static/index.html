@@ -1375,7 +1375,7 @@ try {
   <!-- 合婚 -->
   <div class="view" id="view-hehun">
     <div class="card">
-      <h2><span aria-hidden="true">💕</span> 八字合婚 <span class="card-sub">两人八字 · 缘分深浅</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg> 八字合婚 <span class="card-sub">两人八字 · 缘分深浅</span></h2>
       <!-- R3249h（UX-AUDIT C·合婚 · 用户实测「表单像体检表」）：
            14 字段吓退人——必填只留「我俩的年月日+性别」8 个；时辰/
            昵称/历法收「填全更准」折叠，可空。性别 R11 起显式必填：
@@ -1426,10 +1426,6 @@ try {
           <input id="hh_b_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
       </div>
       </details>
-      <!-- R230z（R36-P1-2）：测过的 CP——存过的配对一键回填 -->
-      <div id="hhFavRow" class="fav-row" hidden></div>
-      <!-- R3425：今日合拍指数——已存 CP 的日更留存钩（纯坐标日变分） -->
-      <div id="hhDailyBox" class="hh-daily" hidden></div>
       <!-- R3152：可空问句——「能结婚吗/为什么老吵架」让判词对着问的说 -->
       <div class="field" style="margin-top:10px;"><label for="hh_question">最想问的事（可空）</label>
         <input id="hh_question" type="text" maxlength="200" placeholder="比如：我们能结婚吗 / 为什么老吵架"></div>
@@ -1438,10 +1434,14 @@ try {
            me:partner，小满聊天就能对上 TA 的盘。 -->
       <button id="hhSavePartner" type="button" class="ghost" style="margin-top:8px;"
         title="只给你一个人看，不提交、不测">先存下 TA 的生日（不测）</button>
+      <!-- R39：测过的 CP/今日合拍是低频留存件——保留在原渲染位但不
+           再压在「最想问的事/合一下」前，主任务先完成。 -->
+      <div id="hhFavRow" class="fav-row" hidden></div>
+      <div id="hhDailyBox" class="hh-daily" hidden></div>
       <!-- R3247：明星合盘——挑个偶像把 TA 侧填成公开生日，走原有「合一下」
            链路出盘。生日全部来自公开资料（公历），时辰按未知处理。 -->
       <details class="pro-drawer" id="celebDrawer" style="margin-top:10px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--primary-ink);">✨ 和明星合盘：挑个偶像，看你们的八字合不合</summary>
+        <summary style="cursor:pointer;font-size:13px;color:var(--primary-ink);"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>和明星合盘：挑个偶像，看你们的八字合不合</span></summary>
         <div style="margin-top:8px;">
           <input id="celebSearch" type="search" inputmode="search" autocomplete="off"
             placeholder="搜名字，比如 杨幂 / 周深" aria-label="搜索明星"

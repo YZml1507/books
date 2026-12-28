@@ -737,14 +737,14 @@ function buildHehunResult(j) {
    * 一行后名字孤零零吊在第二行视觉断节。拆成独立配对行。 */
   /* R3247：明星合盘标题换「和「××」的合盘」——一眼可晒的素材位。 */
   let html = '<div class="card"><h2>' +
-    (j.celeb ? '💕 和「' + esc(j.celeb.n) + '」的合盘' : '💕 八字合婚') +
+    (j.celeb ? _uiSvg('i-heart') + ' 和「' + esc(j.celeb.n) + '」的合盘' : _uiSvg('i-heart') + ' 八字合婚') +
     '</h2>' +
     (_hn ? '<p class="hh-pair">' + esc(_hn) + '</p>' : '') +
     /* R3247：小满式导语压住「真爱配对」暗示——追星图个乐，
      * 生日是公开资料，时辰未知，判词别当真。 */
-    (j.celeb ? '<p class="celeb-lead">✨ 追星合盘图个乐：' +
+    (j.celeb ? '<p class="celeb-lead">' + _uiSvg('i-sparkle') + '<span>追星合盘图个乐：' +
       esc(j.celeb.n) + ' 的生日来自公开资料（时辰未知按正午排），' +
-      '判词就着热闹看，别当真～</p>' : '');
+      '判词就着热闹看，别当真～</span></p>' : '');
   html += safetyBannerHtml(j.safety || null);
   html += _birthEcho('hehun');
   /* R3340（审-P2）：节气边界/夏令时/0点跨日警示——服务端 warn
@@ -760,6 +760,7 @@ function buildHehunResult(j) {
   html += _festivalBand();
   /* R3212：合婚坐标原值（四柱/日支关系/纳音/十神互见）收进折叠——
    * 数据零删减，想看的一眼展开；此前只在 pro 开关下可见。 */
+  var _hhCoordHtml = '';
   {
     var _hhpills =
       /* R3233：时辰留空侧第 4 柱显示「时辰未知」不显示默认午时。 */
@@ -769,22 +770,23 @@ function buildHehunResult(j) {
       (j.nayin_rel ? '<span class="pill">纳音：' + esc(j.nayin_rel) + '</span>' : '') +
       (j.god_a_sees_b ? '<span class="pill">十神互见：' + esc(j.god_a_sees_b) + ' ↔ ' + esc(j.god_b_sees_a || '') + '</span>' : '');
     if (_hhpills) {
-      html += '<details class="warm-basis warm-pro-fold"><summary>📐 合婚坐标（干支原值）</summary>' +
+      _hhCoordHtml = '<details class="warm-basis warm-pro-fold hh-coord"><summary>' +
+        _uiSvg('i-compass') + '<span>合婚坐标（干支原值）</span></summary>' +
         '<div class="pill-row">' + _hhpills + '</div></details>';
     }
   }
   /* R4944：分享/存这对/邀请是读完结果后的动作，不再压在分数和判词前。 */
   var hhActionHtml = '<div class="result-actions">';
   hhActionHtml += '<button class="ghost fav-btn" type="button" id="shareHehun" ' +
-    'title="生成分享图">📸 分享图</button>';
+    'title="生成分享图">' + _uiSvg('i-download') + '<span>分享图</span></button>';
   /* R230z（R36-P1-2/P2-3）：存这对——写入 /api/favorites，下次表单上方
    * 的「测过的 CP」chips 一键回填。 */
   hhActionHtml += '<button class="ghost fav-btn" type="button" id="hhSavePair" ' +
-    'title="把这对的生辰存下来，下次一键回填">💝 存这对</button>';
+    'title="把这对的生辰存下来，下次一键回填">' + _uiSvg('i-heart') + '<span>存这对</span></button>';
   /* R233n（R47-Top5-1）：喊 TA 来对盘——把你的盘编进链接发给 TA，
    * 对方落地自动填好你这边、只需填自己。 */
   hhActionHtml += '<button class="ghost fav-btn" type="button" id="hhInvite" ' +
-    'title="复制邀请链接发给 TA">🔗 喊 TA 来对盘</button></div>';
+    'title="复制邀请链接发给 TA">' + _uiSvg('i-link') + '<span>喊 TA 来对盘</span></button></div>';
   /* R2349l（R73-P1-6）：合拍指数——小红书传播形态是数字，
    * 定性标签没法晒；分数是大字素材。 */
   if (j.match_score != null) {
@@ -814,17 +816,17 @@ function buildHehunResult(j) {
      * 多一个截图动机。 */
     var _msN = Number(j.match_score);
     if (_msN >= 90) {
-      html += '<p class="hh-tier">🏆 百里挑一款合拍，这一分值得晒</p>';
+      html += '<p class="hh-tier">' + _uiSvg('i-trophy') + '<span>百里挑一款合拍，这一分值得晒</span></p>';
     } else if (_msN >= 85) {
-      html += '<p class="hh-tier">💗 高分合拍，这缘分不多见</p>';
+      html += '<p class="hh-tier">' + _uiSvg('i-heart') + '<span>高分合拍，这缘分不多见</span></p>';
     } else if (_msN < 45) {
       /* R3087（specs/010）：低分此前裸数零解读——判词层说偏不合适
        * 时卡面也不能装看不见。与 warm 判词档同口径。 */
       /* R3448（审-P2）：「判定不客气」「把成本摆出来」工具腔/交易
        * 腔——谈婚配低分对齐下一档口吻。 */
-      html += '<p class="hh-tier hh-tier-low">⚖️ 这组不算省心，下面直说磨在哪</p>';
+      html += '<p class="hh-tier hh-tier-low">' + _uiSvg('i-alert') + '<span>这组不算省心，下面直说磨在哪</span></p>';
     } else if (_msN < 60) {
-      html += '<p class="hh-tier hh-tier-mid">🌗 磕绊偏多，要花力气磨合，下面直说磨在哪</p>';
+      html += '<p class="hh-tier hh-tier-mid">' + _uiSvg('i-moon') + '<span>磕绊偏多，要花力气磨合，下面直说磨在哪</span></p>';
     }
   }
   // R187b：人话视图置顶（specs/005 US4）
@@ -844,8 +846,10 @@ function buildHehunResult(j) {
   html += '<div class="calc-grid">';
   /* R2350b（R98-P2-13）：甲乙块此前只露年柱+日柱两截，完整四柱
    * 躺在 a_bazi.render 里没用上；「日主」一词随行翻译成本命五行。 */
-  html += '<div class="calc-block" style="border-left:3px solid var(--c-bazi);">' +
-    '<h3 style="color:var(--c-bazi-ink);">' + esc(j.a_name || '甲') + '</h3>' +
+  html += '<div class="calc-block hh-side-block" style="border-left:3px solid var(--c-bazi);">' +
+    '<h3 style="color:var(--c-bazi-ink);">' + _uiSvg('i-user') +
+    '<span>' + esc(j.a_name || '你') + '</span>' +
+    ((j.a_name || '') ? '<small class="hh-side">你</small>' : '') + '</h3>' +
     /* R3247：受邀链落地时明星在 A 侧——生辰后挂「公开资料」小字。 */
     (j.celeb && j.celeb.side === 'a'
       ? '<span class="celeb-src">' + j.celeb.y + '年' + j.celeb.m + '月' +
@@ -856,8 +860,10 @@ function buildHehunResult(j) {
     '<p style="font-size:13px;color:var(--secondary);" ' +
     'title="日主=出生那天的天干，代表本命五行">本命（日主）：' +
     esc(a.day_master || '') + '（' + esc(j.day_wx_a || '') + '）</p></div>';
-  html += '<div class="calc-block" style="border-left:3px solid var(--c-hehun);">' +
-    '<h3 style="color:var(--c-hehun-ink);">' + esc(j.b_name || '乙') + '</h3>' +
+  html += '<div class="calc-block hh-side-block" style="border-left:3px solid var(--c-hehun);">' +
+    '<h3 style="color:var(--c-hehun-ink);">' + _uiSvg('i-user') +
+    '<span>' + esc(j.b_name || 'TA') + '</span>' +
+    ((j.b_name || '') ? '<small class="hh-side">TA</small>' : '') + '</h3>' +
     /* R3247：明星侧生辰后挂「公开资料」小字注明来源。 */
     (j.celeb && j.celeb.side === 'b'
       ? '<span class="celeb-src">' + j.celeb.y + '年' + j.celeb.m + '月' +
@@ -904,6 +910,8 @@ function buildHehunResult(j) {
       esc(_TEN_GOD_TAG[j.god_b_sees_a] || j.god_b_sees_a) + '」</span>';
   }
   html += '</div>';
+  /* R39：干支坐标是技术核对，不再压在小熊/合拍指数前；仍在技术细节区。 */
+  if (_hhCoordHtml) html += _hhCoordHtml;
   /* R2350b（R98-P1-6）：j.render 是干支摘要串（「甲：1990年 庚午 ·
    * 大运：逆　…」），直贴屏全是黑话——收进折叠。
    * R3212：pro 开关下线后两态同一渲染。 */
@@ -935,15 +943,16 @@ function buildHehunResult(j) {
     });
     _table += '</tbody></table></div>';
     /* R3212：单版化——大运表恒走折叠（事实零删减）。 */
-    html += '<details class="warm-basis"><summary>📅 十年一轮的合拍表（' +
-      j.dayun_hits.length + ' 行，展开看）</summary>' + _table + '</details>';
+    html += '<details class="warm-basis hh-dayun-fold"><summary>' + _uiSvg('i-calendar') +
+      '<span>十年一轮的合拍表（' + j.dayun_hits.length + ' 行，展开看）</span></summary>' + _table + '</details>';
   }
   if (j.notes && j.notes.length) {
-    html += '<div class="interp-disclaimer">📝 ' + esc(j.notes.join('　')) + '</div>';
+    html += '<div class="interp-disclaimer hh-notes">' + _uiSvg('i-pencil') +
+      '<span>' + esc(j.notes.join('　')) + '</span></div>';
   }
   /* C-003：交叉引用——合婚结果页增加星座配对维度 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">💕</span>' + esc(j.cross_ref.message) + '</div>';
+    html += '<div class="cross-ref"><span class="cross-ref-icon">' + _uiSvg('i-heart') + '</span>' + esc(j.cross_ref.message) + '</div>';
   }
   html += renderAiPolish(j);
   html += tailHook('hehun');
@@ -954,8 +963,8 @@ function buildHehunResult(j) {
     /* R3332-低：纯文本「发回给 TA」裂变闭环断在最后一步——改可点
      * 按钮直调分享图（走 _rbHh 里 hhSendBack 的 on() 绑定）。 */
     html += '<button type="button" class="hit-cite hit-cite-btn" ' +
-      'id="hhSendBack">测完啦，点我把这张合拍指数发回给 ' +
-      esc(window.__hhInviteBy) + ' 看看 💌</button>';
+      'id="hhSendBack">' + _uiSvg('i-heart') + '<span>测完啦，点我把这张合拍指数发回给 ' +
+      esc(window.__hhInviteBy) + ' 看看</span></button>';
   }
   return html;
 }
@@ -5616,8 +5625,8 @@ var LAST_BAZI_LUNAR = false;   /* R216b 续5（U-021）：本次提交是否农�
 var _LAST_BIRTH = {};
 function _birthEcho(view) {
   var t = _LAST_BIRTH[view];
-  return t ? '<p class="hit-cite">📅 按生日 ' + esc(t) +
-    ' 排的，不是你的生日就去上面改一下再算</p>' : '';
+  return t ? '<p class="hit-cite">' + _uiSvg('i-calendar') + '<span>按生日 ' + esc(t) +
+    ' 排的，不是你的生日就去上面改一下再算</span></p>' : '';
 }
 function warmEmpathy(question) {
   var q = question || "";
@@ -19282,8 +19291,8 @@ async function _hhDailyRender(ref) {
   window.__hhDaily = { title: title, score: j.score, line: j.line,
     tag: j.tag, ganzhi: j.ganzhi, date: j.date };
   box.innerHTML =
-    '<div class="hh-daily-head"><span class="hh-daily-title">💞 今日合拍指数 · ' +
-    esc(title) + '</span><span class="hh-daily-date">' + esc(j.date) +
+    '<div class="hh-daily-head"><span class="hh-daily-title">' + _uiSvg('i-heart') +
+    '<span>今日合拍指数 · ' + esc(title) + '</span></span><span class="hh-daily-date">' + esc(j.date) +
     ' · ' + esc(j.ganzhi) + '日</span></div>' +
     '<div class="hh-daily-body"><span class="hh-daily-score">' +
     esc(String(j.score)) + '</span><span class="hh-daily-unit">分</span>' +
@@ -19294,7 +19303,8 @@ async function _hhDailyRender(ref) {
      * 每天不一样的摆动若无解释会被读成「我们变不合适了」。 */
     '<div class="hh-daily-note">日子每天在轮转，分和昨天不一样很正常</div>' +
     '</div></div>' +
-    '<button type="button" class="ghost hh-daily-share" data-hhdaily="share">📸 晒今天</button>';
+    '<button type="button" class="ghost hh-daily-share" data-hhdaily="share">' +
+    _uiSvg('i-download') + '<span>晒今天</span></button>';
   box.hidden = false;
 }
 
