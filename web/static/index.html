@@ -360,6 +360,7 @@ try {
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v12M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 8c-1.8 0-4-.8-4-2.5C8 3.9 9.9 3.5 11 4.7c.6.7 1 2 1 3.3Zm0 0c1.8 0 4-.8 4-2.5 0-1.6-1.9-2-3-.8-.6.7-1 2-1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.7 19 10.5l-5.3 1.8L12 17.5l-1.7-5.2L5 10.5l5.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 16.5v4M16.5 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.2 4.8 5.2.6-3.9 3.6 1.1 5.1L12 15.4l-4.6 2.7 1.1-5.1-3.9-3.6 5.2-.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
   <symbol id="i-money" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 8 3.5 4 3.5-4M12 12v5M9.5 14.5h5M9.5 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8V6.5A2.5 2.5 0 0 1 11.5 4h1A2.5 2.5 0 0 1 15 6.5V8M4 12.5h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3.5 6.5 13h4.7l-1 7.5L17.5 10h-4.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
@@ -1450,13 +1451,38 @@ try {
   <!-- D-005：星座 -->
   <div class="view" id="view-xingzuo">
     <div class="card">
-      <h2><span aria-hidden="true">⭐</span> 星座 <span class="card-sub">十二宫 · 今日运势</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-star"/></svg> 星座 <span class="card-sub">十二宫 · 今日运势</span></h2>
       <!-- R220b（P1-1）：原生 type="date" 在 390px 移动端要唤起系统日历、
-           点选层级深。改成「前一天／后一天 + 年月日三 select」——进页面默认
-           今天，一次点击就能翻天，不必打开任何弹层。 -->
+           点选层级深。改成「前一天／后一天 + 年月日三 select」；R36 起
+           三 select 收进日期按钮，翻一天/今天/明天仍不必打开任何弹层。 -->
+      <!-- R36：日期导航主线收窄——翻一天/今天/明天是高频，年月日精确
+           select 保留但收进 disclosure，不再让低频控件把日运挤出首屏。 -->
+      <div class="xz-datebar">
+        <button id="xzPrev" type="button" class="xz-nav" aria-label="前一天">‹</button>
+        <button id="xzDateToggle" type="button" class="xz-date-toggle" aria-expanded="false" aria-controls="xzCustomPanel">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <span class="visually-hidden">改具体日期，当前</span><span id="xzDateLabel">今天</span>
+          <span class="xz-date-chev" aria-hidden="true">›</span>
+        </button>
+        <button id="xzNext" type="button" class="xz-nav" aria-label="后一天">›</button>
+      </div>
+      <div class="xz-custom" id="xzCustomPanel" hidden>
+        <div class="xz-selects">
+          <select id="xz_year" aria-label="年"></select>
+          <select id="xz_month" aria-label="月"></select>
+          <select id="xz_day" aria-label="日"></select>
+        </div>
+      </div>
+      <div class="xz-quick xz-actions">
+        <button id="xzToday" type="button" class="xz-chip">今天</button>
+        <button id="xzTomorrow" type="button" class="xz-chip">明天</button>
+        <button id="xzSubmit" type="button">查一查</button>
+      </div>
+      <div id="xzResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑个日子，看今天哪个星座当班～</div></div>
+
       <!-- v2 新增：我的本命盘（生日→太阳星座+四柱+五行+日主解读） -->
       <details class="pro-drawer" id="birthDrawer" style="margin-bottom:12px;">
-        <summary style="cursor:pointer;font-size:14px;color:var(--primary-ink);">💖 查我的本命盘（输入生日，看专属于你的星座×八字解读）</summary>
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="xz-drawer-main">查我的本命盘</span><small>生日 × 八字解读</small></summary>
         <!-- R3232（用户实测）：8 字段塞一排称呼框被挤烂——拆两行：
              上行生辰本体，下行性别/称呼/历法补充。 -->
         <div class="row" style="margin-top:10px;" id="birthForm">
@@ -1480,13 +1506,13 @@ try {
           <div class="field" id="f_b_leap" hidden><label for="b_leap">闰月</label>
             <input id="b_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
         </div>
-        <button id="birthSubmit" type="button" style="margin-top:10px;">看我的本命解读 ✨</button>
+        <button id="birthSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>看我的本命解读</span></button>
         <div id="birthResult" style="margin-top:14px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑完生日，看你的本命小卡～</div></div>
       </details>
       <!-- R2349l（R73-P1-7）：星座速配——两个星座 → 四象兼容一句判，
            比合婚门槛低（不用填生辰时辰），结果页再导流合婚。 -->
       <details class="pro-drawer" id="xzMatchDrawer" style="margin-bottom:12px;">
-        <summary style="cursor:pointer;font-size:14px;color:var(--primary-ink);">💞 星座速配（挑两个星座，看看合不合）</summary>
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="xz-drawer-main">星座速配</span><small>两个星座 · 看看合不合</small></summary>
         <div class="row" style="margin-top:10px;">
           <div class="field"><label for="xzm_a">你</label>
             <select id="xzm_a"></select></div>
@@ -1500,25 +1526,10 @@ try {
               <option value="同事">同事</option>
             </select></div>
         </div>
-        <button id="xzmSubmit" type="button" style="margin-top:10px;">测测合拍度 💗</button>
+        <button id="xzmSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>测测合拍度</span></button>
         <!-- R2400（R124-P2）：结果区补空态，不再是一片空白 -->
         <div id="xzmResult" style="margin-top:12px;"><div class="ph-empty" style="padding:12px;">选你们的星座，点「测测合拍度」～</div></div>
       </details>
-      <div class="xz-datebar">
-        <button id="xzPrev" type="button" class="xz-nav" aria-label="前一天">‹</button>
-        <div class="xz-selects">
-          <select id="xz_year" aria-label="年"></select>
-          <select id="xz_month" aria-label="月"></select>
-          <select id="xz_day" aria-label="日"></select>
-        </div>
-        <button id="xzNext" type="button" class="xz-nav" aria-label="后一天">›</button>
-      </div>
-      <div class="xz-quick">
-        <button id="xzToday" type="button" class="xz-chip">今天</button>
-        <button id="xzTomorrow" type="button" class="xz-chip">明天</button>
-      </div>
-      <button id="xzSubmit" type="button">查一查</button>
-      <div id="xzResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑个日子，看今天哪个星座当班～</div></div>
     </div>
   </div>
 

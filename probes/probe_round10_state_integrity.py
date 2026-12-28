@@ -306,7 +306,10 @@ def main() -> int:
                   const cells = [...document.querySelectorAll('.hl-week-cell')].map(n => {
                     const x = n.getBoundingClientRect(); return {w: x.width};
                   });
-                  const yi = document.querySelector('.hl-week-yi');
+                  // R36 回归校准：首个格子可能是「宜 —」占位，宽度天然只有
+                  // 两三字；可读性应看一周内真正宜项的最宽文本，而不是惩罚空占位。
+                  const yi = [...document.querySelectorAll('.hl-week-yi')]
+                    .sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
                   const a = document.getElementById('themeToggle').getBoundingClientRect();
                   const sh = document.getElementById('shareHuangli');
                   const s = sh ? sh.getBoundingClientRect() : null;

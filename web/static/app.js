@@ -13144,6 +13144,9 @@ async function doHehun() {
 
 
 function _xzPad(n) { return String(n).padStart(2, '0'); }
+function _xzSvg(icon) {
+  return '<svg class="ui-icon" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
 
 
 function xzDateStr() {
@@ -13187,6 +13190,10 @@ function xzSetDate(y, m, d) {
       m + ' 月 ' + days + ' 号查了', 'info');
   }
   ds.value = String(Math.min(d, days));
+  var _xzLab = el('xzDateLabel');
+  if (_xzLab) {
+    _xzLab.textContent = y + '年' + m + '月' + Math.min(d, days) + '日';
+  }
 }
 
 
@@ -13214,6 +13221,9 @@ function xzShiftDay(step) {
     return doXingzuo(true);
   }
   xzSetDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  var _xcpN = el('xzCustomPanel'), _xdtN = el('xzDateToggle');
+  if (_xcpN) _xcpN.hidden = true;
+  if (_xdtN) _xdtN.setAttribute('aria-expanded', 'false');
   /* R230d（R16-P1-1）：return 才能在 on() 在途锁里生效 */
   return doXingzuo(true);
 }
@@ -13240,6 +13250,8 @@ async function doXingzuo(force) {
   var _xzBox = el('xzResult');
   if (!force && _xzLastDate === dateStr && _xzBox && _xzBox.children.length) return;
   var _gen = ++_XZ_GEN;
+  /* R36：翻日期/重新查询时保留十二宫全览展开态；grid 默认收纳但不丢用户上下文。 */
+  var _xzGridOpen = !!(_xzBox && _xzBox.querySelector('.xz-more-signs[open]'));
   busy('xzResult', '查询中…');
   try {
     var j = await api('/api/xingzuo?date=' + encodeURIComponent(dateStr));
@@ -13271,13 +13283,12 @@ async function doXingzuo(force) {
       }
       if (_todayDetail) {
         html += '<div class="xz-detail">';
-        if (_todayDetail.love) html += '<div class="xz-dim"><span class="xz-dim-label">💕 爱情</span><span class="xz-dim-text">' + esc(_todayDetail.love) + '</span></div>';
-        if (_todayDetail.career) html += '<div class="xz-dim"><span class="xz-dim-label">💼 事业</span><span class="xz-dim-text">' + esc(_todayDetail.career) + '</span></div>';
-        if (_todayDetail.wealth) html += '<div class="xz-dim"><span class="xz-dim-label">💰 财运</span><span class="xz-dim-text">' + esc(_todayDetail.wealth) + '</span></div>';
+        if (_todayDetail.love) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-heart') + '<span>爱情</span></span><span class="xz-dim-text">' + esc(_todayDetail.love) + '</span></div>';
+        if (_todayDetail.career) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-briefcase') + '<span>事业</span></span><span class="xz-dim-text">' + esc(_todayDetail.career) + '</span></div>';
+        if (_todayDetail.wealth) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-money') + '<span>财运</span></span><span class="xz-dim-text">' + esc(_todayDetail.wealth) + '</span></div>';
         html += '</div>';
       }
       if (j.today_note) html += '<p class="xz-today-note">' + esc(j.today_note) + '</p>';
-      html += '</div>';
     }
     if (j.signs && j.signs.length) {
       /* R3174：me 档案生日→太阳星座，十二宫里点亮「我」的宫——
@@ -13290,7 +13301,11 @@ async function doXingzuo(force) {
           _mySign = window.__sunSign(+_meX.m, +_meX.d) || '';
         }
       } catch (eMS) {}
-      html += '<div class="xz-grid">';
+      html += '<details class="xz-more-signs"' + (_xzGridOpen ? ' open' : '') + '>' +
+        '<summary>' + _xzSvg('i-star') + '<span>看看十二宫全览</span>' +
+        '<span class="xz-more-count">' + j.signs.length + '宫</span>' +
+        '<span class="xz-more-chev" aria-hidden="true">›</span></summary>' +
+        '<div class="xz-grid">';
       j.signs.forEach(function (s) {
         var cls = s.is_today ? ' xz-active' : '';
         if (_mySign && s.sign === _mySign) cls += ' xz-mine';
@@ -13326,10 +13341,10 @@ async function doXingzuo(force) {
           (_stt ? '<span class="xz-more">三运 ›</span>' : '') +
           _tri + '</div></div>';
       });
-      html += '</div>';
+      html += '</div></details>';
     }
     /* R229z续23（R11-#5）：星座结果卡补免责 */
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">星座日运看个开心，不构成任何建议 ✨</div>';
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">星座日运看个开心，不构成任何建议</div>';
     html += '</div>';
     html += tailHook('xingzuo');
     paint('xzResult', html);
@@ -13374,7 +13389,7 @@ async function doXingzuo(force) {
       var xzBtn = document.createElement('button');
       xzBtn.className = 'ghost fav-btn';
       xzBtn.id = 'shareXingzuo'; xzBtn.title = '生成分享图';
-      xzBtn.textContent = '📸 分享图';   /* R231d（R37-F11） */
+      xzBtn.innerHTML = _xzSvg('i-download') + '<span>分享图</span>';
       xzBtn.style.margin = '10px 0 0';
       xzCard2.appendChild(xzBtn);
       xzBtn.addEventListener('click', function () { downloadPoster(j, 'xingzuo'); });
@@ -18858,7 +18873,12 @@ function initDivination() {
   /* R230d（R16-P1-1）：包装函数必须 return 异步调用——否则
    * Promise.resolve(undefined) 下个微任务就释放 on() 的 _busy 锁，
    * 双击实发两遍请求（实测 xzSubmit/xzNext 各发 2 次）。 */
-  on('xzSubmit', function () { return doXingzuo(true); });
+  on('xzSubmit', function () {
+    var _xc = el('xzCustomPanel'), _xt = el('xzDateToggle');
+    if (_xc) _xc.hidden = true;
+    if (_xt) _xt.setAttribute('aria-expanded', 'false');
+    return doXingzuo(true);
+  });
   /* R2349l（R73-P1-7）：星座速配——12 星座双 select + 四象兼容判词。 */
   (function () {
     var _SIGNS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女',
@@ -18932,6 +18952,14 @@ function initDivination() {
   /* R233k（R45-P1-2）：翻页钮不进在途锁——锁会把连点整个吞掉
    * （实测连点「→」3 次只走 1 天）。乐观先改日期再发请求，
    * _XZ_GEN 代际号把过期响应丢掉，连点几天就翻几天。 */
+  var _xdt = el('xzDateToggle'), _xcp = el('xzCustomPanel');
+  if (_xdt && _xcp) {
+    _xdt.addEventListener('click', function () {
+      xzInitDate();
+      _xcp.hidden = !_xcp.hidden;
+      _xdt.setAttribute('aria-expanded', _xcp.hidden ? 'false' : 'true');
+    });
+  }
   var _xzp = el('xzPrev'), _xzn = el('xzNext');
   if (_xzp) _xzp.addEventListener('click', function () { xzShiftDay(-1); });
   if (_xzn) _xzn.addEventListener('click', function () { xzShiftDay(1); });
@@ -18952,12 +18980,18 @@ function initDivination() {
   on('xzToday', function () {
     var t = new Date();
     xzSetDate(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    var _xcpT = el('xzCustomPanel'), _xdtT = el('xzDateToggle');
+    if (_xcpT) _xcpT.hidden = true;
+    if (_xdtT) _xdtT.setAttribute('aria-expanded', 'false');
     return doXingzuo(true);
   });
   on('xzTomorrow', function () {
     var t = new Date();
     t.setDate(t.getDate() + 1);
     xzSetDate(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    var _xcpM = el('xzCustomPanel'), _xdtM = el('xzDateToggle');
+    if (_xcpM) _xcpM.hidden = true;
+    if (_xdtM) _xdtM.setAttribute('aria-expanded', 'false');
     return doXingzuo(true);
   });
   ['xz_year', 'xz_month', 'xz_day'].forEach(function (id) {

@@ -2613,32 +2613,51 @@ details.warm-pro-fold > summary{
 .chat-retry-chip:hover{ background:var(--accent); color:var(--card); }
 .chat-retry-chip:disabled{ opacity:.5; cursor:default; }
 
-/* R220b（P1-1）：星座日期条——箭头 + 年月日三 select + 今天/明天快捷。
-   替代原生 type="date"（移动端要唤起系统日历，翻一天也得开弹层）。
-   触控目标 ≥44px 高，390px 宽下三个 select 平分剩余宽度不溢出。 */
-.xz-datebar{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
-.xz-nav{ flex:0 0 auto; width:44px; height:44px; padding:0; font-size:22px;
-  line-height:1; border:1px solid var(--border); border-radius:12px;
-  background:var(--card); color:var(--primary-ink); cursor:pointer;
-  transition:all .15s ease; }   /* R129-P2-19：hover 硬切补齐 */
-.xz-nav:hover{ background:var(--bg); }
-.xz-selects{ flex:1 1 auto; display:flex; gap:6px; min-width:0; }
-.xz-selects select{ flex:1 1 0; min-width:0; height:44px; padding:0 6px;
-  font-size:16px; border:1px solid var(--border); border-radius:12px;
-  background:var(--card); color:var(--primary-ink); }
-/* R228n：≤480px 三个 select 平分只剩 ~37px 不可读——箭头与 selects 折行，
- * selects 独占一整行；16px 字号守住 iOS 聚焦缩放防线（上方注释）。 */
-@media (max-width:480px){
-  .xz-datebar{ flex-wrap:wrap; }
-  .xz-selects{ flex:1 1 100%; order:3; }
-  .xz-selects select{ min-width:80px; }
-}
-.xz-quick{ display:flex; gap:8px; margin-bottom:12px; }
-.xz-chip{ padding:7px 16px; font-size:13px; min-height:var(--tap);   /* R228d */
+/* R220b（P1-1）：星座日期条——替代原生 type="date"。
+ * R36：翻一天/今天/明天是高频，年月日精确 select 收进 disclosure；
+ * 所有控件清掉全局 button 的 20px margin，触控目标仍 ≥44px。 */
+.xz-datebar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;
+  align-items:center;gap:8px;margin-bottom:8px;}
+.xz-nav{width:44px;height:44px;margin:0;padding:0;font-size:22px;
+  line-height:1;border:1px solid var(--border);border-radius:12px;
+  background:var(--card);color:var(--primary-ink);cursor:pointer;
+  transition:background .15s ease,color .15s ease,border-color .15s ease;}
+.xz-nav:hover{background:var(--bg);}
+.xz-date-toggle{height:44px;min-width:0;margin:0;padding:0 10px;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid var(--border);border-radius:12px;background:var(--card);
+  color:var(--primary-ink);font-size:13px;font-weight:700;cursor:pointer;
+  box-shadow:none;transition:background .15s ease,border-color .15s ease;}
+.xz-date-toggle:hover{background:var(--bg);}
+.xz-date-toggle .ui-icon{width:16px;height:16px;flex:none;}
+#xzDateLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.xz-date-chev{font-size:18px;line-height:1;transform:rotate(90deg);
+  transition:transform .15s ease;}
+.xz-date-toggle[aria-expanded="true"] .xz-date-chev{transform:rotate(-90deg);}
+.xz-date-toggle:focus-visible,.xz-nav:focus-visible,.xz-chip:focus-visible,
+#xzSubmit:focus-visible{outline:3px solid var(--primary-ink);outline-offset:2px;}
+.xz-custom{margin:0 0 8px;padding:8px;border:1px dashed var(--border);
+  border-radius:12px;background:color-mix(in srgb,var(--card) 76%,transparent);}
+.xz-custom[hidden]{display:none;}
+.xz-selects{display:grid;grid-template-columns:1.2fr .9fr .9fr;gap:6px;min-width:0;}
+.xz-selects select{min-width:0;height:44px;padding:0 5px;
+  font-size:16px;border:1px solid var(--border);border-radius:12px;
+  background:var(--card);color:var(--primary-ink);}
+.xz-quick{display:flex;gap:8px;margin-bottom:12px;}
+.xz-actions{display:grid;grid-template-columns:1fr 1fr 1.25fr;}
+.xz-chip{width:100%;margin:0;padding:7px 8px;font-size:13px;min-height:var(--tap);
   border:1px solid var(--border);
-  border-radius:999px; background:var(--card); color:var(--secondary);
-  cursor:pointer; transition:all .15s ease; }   /* R129-P2-19 */
-.xz-chip:hover{ background:var(--bg); color:var(--primary-ink); }
+  border-radius:999px;background:var(--card);color:var(--secondary);
+  cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease;}
+.xz-chip:hover{background:var(--bg);color:var(--primary-ink);}
+#xzSubmit{width:100%;margin:0;min-height:44px;padding:8px 10px;font-size:14px;}
+@media (max-width:360px){
+  /* R36：320px 下日期是导航状态，不能省掉月日；装饰日历图标让位。 */
+  .xz-date-toggle{padding:0 5px;gap:3px;font-size:12.5px;}
+  .xz-date-toggle .ui-icon{display:none;}
+  .xz-date-chev{font-size:15px;}
+  #view-xingzuo h2 .card-sub{display:block;padding-left:0;margin-top:2px;}
+}
 
 /* D-005：星座视图样式 */
 .xz-result{ margin-top:8px; }
@@ -2655,6 +2674,39 @@ details.warm-pro-fold > summary{
 .xz-dim-label{ font-size:13px; font-weight:600; color:var(--primary-ink); flex-shrink:0; }
 .xz-dim-text{ font-size:13px; color:var(--secondary); line-height:1.5; }
 .xz-today-note{ font-size:13px; color:var(--secondary); margin-top:8px; line-height:1.5; }
+
+/* R36：星座页主线前置后的二级收纳与本地图标。 */
+#view-xingzuo h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}
+#view-xingzuo .pro-drawer{margin:10px 0 0;padding:0 12px;}
+#view-xingzuo .pro-drawer>summary{gap:7px;font-size:13px;color:var(--primary-ink);}
+#view-xingzuo .pro-drawer>summary .ui-icon{width:16px;height:16px;flex:none;}
+#view-xingzuo .xz-drawer-main{font-weight:700;white-space:nowrap;}
+#view-xingzuo .pro-drawer>summary small{min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--muted);font-size:12px;font-weight:400;}
+#birthSubmit,#xzmSubmit{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+#birthSubmit .ui-icon,#xzmSubmit .ui-icon{width:15px;height:15px;}
+.xz-dim-label{display:inline-flex;align-items:center;gap:4px;}
+.xz-dim-label .ui-icon{width:15px;height:15px;flex:none;}
+.xz-more-signs{margin-top:12px;border:1px dashed var(--border);border-radius:14px;
+  background:color-mix(in srgb,var(--card) 72%,transparent);}
+.xz-more-signs>summary{min-height:44px;display:flex;align-items:center;gap:6px;
+  padding:9px 10px;cursor:pointer;list-style:none;color:var(--primary-ink);
+  font-size:13px;font-weight:700;border-radius:13px;}
+.xz-more-signs>summary::-webkit-details-marker{display:none;}
+.xz-more-signs>summary:hover{background:var(--accent-soft);}
+.xz-more-signs>summary:focus-visible{outline:3px solid var(--primary-ink);outline-offset:2px;}
+.xz-more-signs>summary .ui-icon{width:16px;height:16px;flex:none;}
+.xz-more-count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500;white-space:nowrap;}
+.xz-more-chev{font-size:18px;line-height:1;transform:rotate(90deg);transition:transform .15s ease;}
+.xz-more-signs[open] .xz-more-chev{transform:rotate(-90deg);}
+.xz-more-signs .xz-grid{padding:0 10px 10px;}
+@media (max-width:680px){
+  /* R36：details 内边距吃掉约24px，auto-fill 的 150px 下限会退成一列长墙；
+   * 移动端显式两列，保持宫卡可读且不倍增高度。 */
+  .xz-more-signs .xz-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+#shareXingzuo{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+#shareXingzuo .ui-icon{width:15px;height:15px;}
 
 /* C-003：交叉引用样式 */
 .cross-ref{ margin-top:10px; padding:8px 12px; background:#F5F0FF; border-radius:12px; font-size:13px; color:var(--secondary); line-height:1.5; }

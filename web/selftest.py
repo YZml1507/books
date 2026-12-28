@@ -5654,6 +5654,37 @@ def _run_inner() -> list[str]:
         '#view-oracleh2.card-sub,#sqCardh2.card-sub{display:block;' in _cssflat35, \
         "R35灵魂小测：分步密度/完成态/桌面栏宽/副题样式缺一"
     ok.append("frontend.round35_soul_quiz_stepper")
+    # R36：星座页日运主线前置——精确日期/十二宫按需披露；不把本命盘、
+    # 速配抽屉或 1747px 宫格压在今日结果前。算法/API/宫卡三运不改。
+    assert 'id="i-star"' in _idxsrc and \
+        '<use href="#i-star"/></svg> 星座' in _idxsrc and \
+        'id="xzDateToggle"' in _idxsrc and 'aria-controls="xzCustomPanel"' in _idxsrc and \
+        'id="xzCustomPanel" hidden' in _idxsrc and \
+        '<div class="xz-quick xz-actions">' in _idxsrc and \
+        '<use href="#i-user"/></svg><span class="xz-drawer-main">查我的本命盘</span>' in _idxsrc and \
+        '<use href="#i-heart"/></svg><span class="xz-drawer-main">星座速配</span>' in _idxsrc, \
+        "R36星座页：标题/日期 disclosure/抽屉图标结构缺一"
+    assert _idxsrc.index('id="xzResult"') < _idxsrc.index('id="birthDrawer"') < \
+        _idxsrc.index('id="xzMatchDrawer"'), \
+        "R36星座页：结果必须先于两个低频抽屉"
+    assert 'function _xzSvg(icon)' in _appsrc2 and \
+        'xzDateLabel' in _appsrc2 and '_xzGridOpen' in _appsrc2 and \
+        '<details class="xz-more-signs"' in _appsrc2 and \
+        '看看十二宫全览' in _appsrc2 and \
+        "_xzSvg('i-heart')" in _appsrc2 and "_xzSvg('i-briefcase')" in _appsrc2 and \
+        "_xzSvg('i-money')" in _appsrc2 and \
+        "xzBtn.innerHTML = _xzSvg('i-download') + '<span>分享图</span>'" in _appsrc2, \
+        "R36星座页：日期标签/十二宫收纳/三运图标/分享图标逻辑缺一"
+    _cssflat36 = "".join(_csssrc2.split())
+    assert '.xz-datebar{display:grid;grid-template-columns:44pxminmax(0,1fr)44px;' in _cssflat36 and \
+        '.xz-custom[hidden]{display:none;}' in _cssflat36 and \
+        '.xz-actions{display:grid;grid-template-columns:1fr1fr1.25fr;}' in _cssflat36 and \
+        '#xzSubmit{width:100%;margin:0;min-height:44px;' in _cssflat36 and \
+        '.xz-more-signs>summary{min-height:44px;display:flex;' in _cssflat36 and \
+        '.xz-more-signs.xz-grid{grid-template-columns:repeat(2,minmax(0,1fr));}' in _cssflat36 and \
+        '#view-xingzuo.pro-drawer{margin:10px00;padding:012px;}' in _cssflat36, \
+        "R36星座页：紧凑日期条/二级抽屉/十二宫两列样式缺一"
+    ok.append("frontend.round36_xingzuo_hierarchy")
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

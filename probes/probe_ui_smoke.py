@@ -407,7 +407,7 @@ def main() -> int:
     _covered = {btn.lstrip("#") for _n, _v, _t, btn, _r in BUTTON_CASES}
     _covered |= {"dailyMore", "submit",
                  # R2344：内联用例覆盖的裸绑定/容器委托 id（见 ui:* 用例）
-                 "historyImportBtn", "xzPrev", "xzToday", "birthSubmit",
+                 "historyImportBtn", "xzPrev", "xzToday", "xzDateToggle", "birthSubmit",
                  "hlPickBtn", "recentToggle", "recentClose", "themeToggle",
                  "dailyCover", "viewBack", "dailyTomorrow", "historyRefresh",
                  "historyExport", "historyExportJson",
@@ -2399,6 +2399,30 @@ def main() -> int:
                     "detail": f"日期 {_d0!r}→{_d1!r} 卡面 {_x0[:16]!r}→{_x1[:16]!r}"})
             except Exception as exc:
                 results.append({"name": "ui:xznav.next", "ok": False,
+                                "detail": f"{type(exc).__name__}: {exc}"})
+
+            # R36：精确日期 disclosure 真开合——xzDateToggle 是直达
+            # addEventListener，不进 on() 在途锁（它不查询，只展开本地面板）。
+            try:
+                goto_view('xingzuo')
+                page.wait_for_selector('#xzDateToggle', timeout=10000)
+                page.evaluate("document.getElementById('xzDateToggle').click()")
+                page.wait_for_timeout(200)
+                _xo = page.evaluate(
+                    "({open:!document.getElementById('xzCustomPanel').hidden,"
+                    "aria:document.getElementById('xzDateToggle').getAttribute('aria-expanded')})")
+                page.evaluate("document.getElementById('xzDateToggle').click()")
+                page.wait_for_timeout(200)
+                _xc = page.evaluate(
+                    "({closed:document.getElementById('xzCustomPanel').hidden,"
+                    "aria:document.getElementById('xzDateToggle').getAttribute('aria-expanded')})")
+                results.append({
+                    "name": "ui:xzdate.toggle",
+                    "ok": _xo["open"] and _xo["aria"] == "true" and
+                          _xc["closed"] and _xc["aria"] == "false",
+                    "detail": f"开={_xo} 关={_xc}"})
+            except Exception as exc:
+                results.append({"name": "ui:xzdate.toggle", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
             # 表单显隐联动：scope=range→range_row 现/ask_row 隐；
