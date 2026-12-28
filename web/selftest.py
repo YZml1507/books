@@ -6043,6 +6043,44 @@ def _run_inner() -> list[str]:
         "R46解梦：紧凑输入/折叠/动作/mini-label 样式缺一"
     ok.append("frontend.round46_dream_hierarchy")
 
+    # R47：五行人格结果层级——一句判词后先给聊聊/分享，三段解释保持完整；
+    # 完整命盘是三级深入行，小红书/帮 TA 收进默认关闭的更多玩法，结构图标本地化。
+    assert '<use href="#i-sparkle"/></svg> 五行人格' in _idxsrc and \
+        'id="rgSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon"' in _idxsrc and \
+        '<use href="#i-sparkle"/></svg><span>看我是哪型</span>' in _idxsrc, \
+        "R47人格：标题/提交本地 SVG 缺一"
+    assert 'var html = \'<div class="card renge-card"><div class="rg-top">\';' in _appsrc2 and \
+        'html += \'<div class="rg-id">\';' in _appsrc2 and \
+        '<div class="result-actions rg-result-actions">' in _appsrc2 and \
+        '<span>聊聊这型</span></button>' in _appsrc2 and \
+        '<span>分享图</span></button></div></div></div>' in _appsrc2 and \
+        'class="ghost rg-full-link" id="rgFull"' in _appsrc2 and \
+        '<details class="rg-more"><summary>' in _appsrc2 and \
+        '<span>复制文案 · 帮 TA 测</span></summary>' in _appsrc2 and \
+        '<span>复制小红书文案</span></button>' in _appsrc2 and \
+        '<span>帮 TA 也测一型</span></button>' in _appsrc2 and \
+        '<div class="card-brand">' in _appsrc2 and \
+        _appsrc2.count('id="rgPoster"') == 1, \
+        "R47人格：结果动作/更多玩法/品牌结构缺一"
+    _rg_act = _appsrc2.find('<div class="result-actions rg-result-actions">')
+    _rg_lines = _appsrc2.find('pts.slice(0, 3).forEach')
+    _rg_full = _appsrc2.find('class="ghost rg-full-link" id="rgFull"')
+    _rg_more = _appsrc2.find('<details class="rg-more"><summary>')
+    assert 0 < _rg_act < _rg_lines < _rg_full < _rg_more, \
+        "R47人格：动作/解释/深入/更多玩法顺序回归"
+    _cssflat47 = "".join(_csssrc2.split())
+    assert '.rg-result-actions .chat-entry{' in _csssrc2 and \
+        (('.rg-result-actions.fav-btn.share-secondary{' in _cssflat47) or
+         ('.rg-result-actions .fav-btn.share-secondary{' in _csssrc2)) and \
+        '.rg-full-link{' in _cssflat47 and \
+        '.rg-more>summary{' in _cssflat47 and \
+        '.rg-more-actions{' in _cssflat47 and \
+        '.rg-top{display:flex;gap:16px;align-items:center;text-align:left;}' in _cssflat47 and \
+        '.rg-top .rg-hero{flex:0 0 154px;margin:0;}' in _csssrc2 and \
+        '#view-renge h2 .ui-icon' in _csssrc2, \
+        "R47人格：动作/折叠/桌面双列/图标样式缺一"
+    ok.append("frontend.round47_renge_actions")
+
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

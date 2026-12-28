@@ -17494,7 +17494,7 @@ async function doRenge() {
       '壬':'water','癸':'water'}[_rgGan] || '';
     var _rgElCn = {'wood':'木','fire':'火','earth':'土',
       'metal':'金','water':'水'}[_rgEl] || '';
-    var html = '<div class="card renge-card">';
+    var html = '<div class="card renge-card"><div class="rg-top">';
     if (_rgEl) {
       html += '<div class="rg-hero">' +
         '<img class="rg-persona" src="/static/cream/persona-' + _rgEl +
@@ -17504,6 +17504,7 @@ async function doRenge() {
         '<span class="rg-el-tag">' + esc(_rgElCn) + '型' +
         (_rgGan ? ' · 日主' + esc(_rgGan) : '') + '</span></div>';
     }
+    html += '<div class="rg-id">';
     var _nick = '';
     for (var _ri = 0; _ri < Math.min(pts.length, 5); _ri++) {
       var _mm = String(pts[_ri]).match(/「(.{2,8}?)」/);
@@ -17535,17 +17536,31 @@ async function doRenge() {
       html += '<div class="rg-fes" aria-label="五行配比">' + _bars + '</div>';
     } catch (eFE) {}
     if (w.one_liner) html += '<p class="renge-l0">' + esc(w.one_liner) + '</p>';
+    /* R47：轻人格结果先有“我是谁”，马上能聊/分享，再读解释；
+     * 低频社交动作收进更多玩法，结束五颗按钮墙。 */
+    html += '<div class="result-actions rg-result-actions">' +
+      '<button class="chat-entry rg-chat-primary" type="button" data-chat-entry ' +
+      'aria-label="打开小满聊天，聊聊这型">' + _uiSvg('i-chat') +
+      '<span>聊聊这型</span></button>' +
+      '<button class="ghost fav-btn share-secondary" type="button" id="rgPoster" ' +
+      'title="生成人格分享图">' + _uiSvg('i-download') +
+      '<span>分享图</span></button></div></div></div>';
     pts.slice(0, 3).forEach(function (ln) {
       html += '<p class="renge-line">' + esc(ln) + '</p>';
     });
-    html += '<div class="renge-actions">' +
-      '<button type="button" class="ghost" id="rgPoster">📸 分享图</button>' +
-      '<button type="button" class="ghost" id="rgXhs">📕 复制小红书文案</button>' +
-      '<button type="button" class="ghost" id="rgFull">看完整命盘 →</button>' +
+    html += '<button type="button" class="ghost rg-full-link" id="rgFull">' +
+      _uiSvg('i-search') + '<span>看完整命盘</span></button>' +
+      '<details class="rg-more"><summary>' + _uiSvg('i-sparkle') +
+      '<span>复制文案 · 帮 TA 测</span></summary><div class="rg-more-actions">' +
+      '<button type="button" class="ghost" id="rgXhs">' + _uiSvg('i-scroll') +
+      '<span>复制小红书文案</span></button>' +
       /* R3260（N6 社交回路）：「帮TA也测一型」——人格测试天然是
        * 接力素材，一键把表单还给 TA 的生日。 */
-      '<button type="button" class="ghost" id="rgAgain">帮 TA 也测一型</button>' +
-      '</div></div>';
+      '<button type="button" class="ghost" id="rgAgain">' + _uiSvg('i-user') +
+      '<span>帮 TA 也测一型</span></button>' +
+      '</div></details>' +
+      '<div class="card-brand">' + _uiSvg('i-bear') +
+      '<span>小满的解忧铺</span></div></div>';
     box.classList.remove('is-working');
     box.innerHTML = html;
     rememberResult('bazi', j, '我是哪一型');

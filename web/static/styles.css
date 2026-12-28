@@ -3236,13 +3236,63 @@ html[data-theme="dark"] .tr-xfest-strip{
 }
 /* R3249i（UX-AUDIT D）：五行人格小卡——大字型名+暖行，轻测试结果页 */
 .renge-card{margin-top:6px; text-align:center; padding:18px 14px;}
-.renge-nick{font-size:30px; font-weight:800; color:var(--primary-ink);
-  letter-spacing:.04em; margin-bottom:8px;}
-.renge-l0{font-size:14px; color:var(--accent-ink); margin:0 0 8px;}
-.renge-line{font-size:13.5px; color:var(--text); line-height:1.75;
-  margin:4px 0;}
-.renge-actions{display:flex; gap:8px; justify-content:center;
-  margin-top:14px; flex-wrap:wrap;}
+.renge-nick{font-size:28px; line-height:1.15; font-weight:800;
+  color:var(--primary-ink); letter-spacing:.04em; margin-bottom:6px;}
+.renge-l0{font-size:14px; color:var(--accent-ink); margin:0 0 4px;}
+.renge-line{font-size:13.5px; color:var(--text); line-height:1.65;
+  margin:3px 0; text-align:left;}
+.rg-top{display:block;}
+.rg-id{min-width:0;}
+@media (min-width:720px){
+  .rg-top{display:flex;gap:16px;align-items:center;text-align:left;}
+  .rg-top .rg-hero{flex:0 0 154px;margin:0;}
+  .rg-top .rg-id{flex:1;min-width:0;}
+  .rg-id .rg-fes{margin-left:0;margin-right:0;max-width:280px;}
+  .rg-id .rg-result-actions{justify-content:flex-start;margin-left:0;
+    margin-right:0;}
+  .renge-card{padding-top:16px;}
+}
+/* R47：人格结果动作分层——聊/分享紧跟判词；完整命盘是三级深入行，
+ * 小红书/帮 TA 收进更多玩法，不再落成五颗按钮墙。 */
+#view-renge h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;
+  color:var(--c-bazi);}
+#rgSubmit{display:flex;align-items:center;justify-content:center;gap:7px;}
+#rgSubmit .ui-icon{width:16px;height:16px;flex:none;}
+.rg-result-actions{align-items:center;margin:4px auto 10px;justify-content:center;}
+.rg-result-actions .chat-entry{width:auto;flex:0 1 170px;margin:0;
+  background:var(--cta-grad);color:#fff;border:none;font-weight:600;
+  box-shadow:0 4px 14px rgba(194,90,78,.24);}
+.rg-result-actions .chat-entry:hover{background:var(--cta-grad);color:#fff;
+  box-shadow:0 5px 18px rgba(194,90,78,.28);}
+.rg-result-actions .chat-entry .ui-icon,.rg-result-actions .fav-btn .ui-icon,
+.rg-full-link .ui-icon,.rg-more .ui-icon{width:15px;height:15px;flex:none;}
+.rg-result-actions .fav-btn{display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;margin-top:0;}
+.rg-full-link{width:100%;margin:10px auto 0;display:flex;align-items:center;
+  justify-content:center;gap:7px;border-style:dashed;background:transparent;
+  color:var(--primary-ink);}
+.rg-full-link:hover{background:var(--accent-soft);color:var(--primary-ink);
+  border-color:var(--primary-ink);}
+.rg-more{margin-top:8px;border-top:1px dashed var(--border);padding-top:2px;}
+.rg-more>summary{min-height:44px;display:flex;align-items:center;gap:6px;
+  cursor:pointer;list-style:none;color:var(--secondary);font-size:12.5px;
+  font-weight:600;user-select:none;}
+.rg-more>summary::-webkit-details-marker{display:none;}
+.rg-more>summary::after{content:'▾';margin-left:auto;color:var(--muted);}
+.rg-more[open]>summary::after{content:'▴';}
+.rg-more-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;padding:2px 0 8px;}
+.rg-more-actions .ghost{margin:0;display:inline-flex;align-items:center;
+  justify-content:center;gap:6px;min-height:44px;white-space:normal;
+  padding-left:10px;padding-right:10px;font-size:13px;}
+@media (max-width:560px){
+  .rg-result-actions .chat-entry{flex:1 1 130px;min-width:0;}
+  .rg-result-actions .fav-btn.share-secondary{flex:0 0 auto;
+    padding-left:10px;padding-right:10px;}
+}
+@media (max-width:350px){
+  .rg-more-actions{grid-template-columns:1fr;}
+}
 .checkin-opt.picked{
   background:var(--cta-grad); color:#fff;
   border-color:transparent; box-shadow:0 3px 10px rgba(232,106,138,.35);
@@ -3393,8 +3443,8 @@ html[data-theme="dark"] .tr-xfest-strip{
 
 /* R3251（用户实测「五行人格要形象一点」）：拟人形象卡——
  * 结果顶部先看图再看字，图本身是人格隐喻。 */
-.rg-hero{position:relative; width:170px; margin:2px auto 10px;}
-.rg-persona{width:170px; height:170px; object-fit:cover;
+.rg-hero{position:relative; width:154px; margin:0 auto 7px;}
+.rg-persona{width:154px; height:154px; object-fit:cover;
   border-radius:24px; display:block;
   box-shadow:0 8px 28px rgba(150,100,70,.18);
   border:2px solid rgba(255,255,255,.9);}
@@ -3404,11 +3454,11 @@ html[data-theme="dark"] .tr-xfest-strip{
   box-shadow:0 2px 8px rgba(232,106,138,.35);}
 /* 五行配比彩条——传统五色降饱和贴奶油底 */
 .rg-fes{display:flex; gap:6px; justify-content:center;
-  margin:10px auto 4px; max-width:320px;}
+  margin:6px auto 2px; max-width:320px;}
 .rg-fe{display:flex; flex-direction:column; align-items:center;
   gap:3px; flex:1;}
 .rg-fe-n{font-style:normal; font-size:11px; color:var(--secondary);}
-.rg-fe-t{display:block; width:100%; height:34px; border-radius:8px;
+.rg-fe-t{display:block; width:100%; height:28px; border-radius:8px;
   background:rgba(160,120,80,.10); position:relative; overflow:hidden;}
 .rg-fe-f{position:absolute; left:0; bottom:0; width:100%;
   border-radius:8px; transition:height .4s ease;}
