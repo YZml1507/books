@@ -5990,6 +5990,18 @@ def _run_inner() -> list[str]:
         "R44塔罗：答案/动作/指引/折叠样式缺一"
     ok.append("frontend.round44_tarot_hierarchy")
 
+    # R45：日夜间切换后功能卡整行空白——display:none 展开会按规范
+    # 重启逐卡 opacity/transform 动画，fill-mode:both 又把动画结束后的
+    # will-change/层叠副作用长期保留。导航卡不再逐格入场；外层与日卡
+    # 保留一次性入场但只用 backwards 填充。
+    assert '.home-main .ia-group,\n.daily-card{\n  animation:animotion-fadeInUp .45s ease-out backwards;\n}' in _csssrc2 and \
+        'html[data-daypart] .func-grid .func-card:nth-child' not in _csssrc2 and \
+        '.func-grid .func-card{\n  animation:animotion' not in _csssrc2 and \
+        '.home-main .ia-group,.daily-card,.func-grid .func-card{animation:none;}' not in _csssrc2 and \
+        '.home-main .ia-group,.daily-card{animation:none;}' in _csssrc2, \
+        "R45首页：功能卡逐格动画/永久填充未拆除"
+    ok.append("frontend.round45_theme_home_reveal")
+
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。

@@ -172,15 +172,18 @@ html[data-theme="legacy"] .page-glow{display:none;}
 [hidden]{display:none !important;}
 .animotion-respect-motion{animation-duration:.5s;}
 .view.active{animation-name:none;}
+/* R45（用户直报日夜间切换后功能卡整行空白）：功能卡不再逐格
+ * fadeInUp。W3C 规定 display:none → block 会重启动画；「更多玩法」
+ * 展开时新卡因此先从 opacity:0/位移 40px 出现，主题切换的大面积
+ * 重绘又放大了这条合成路径。外层 ia-group 保留一次入场即可，导航
+ * 卡必须始终稳定可见。fill-mode 改 backwards：末帧本来等于自然
+ * 样式，不用 forwards/both 在结束后继续保留 will-change/层叠副作用。 */
 .home-main .ia-group,
-.daily-card,
-.func-grid .func-card{
-  animation:animotion-fadeInUp .45s ease-out both;
+.daily-card{
+  animation:animotion-fadeInUp .45s ease-out backwards;
 }
-html[data-daypart] .func-grid .func-card:nth-child(2){animation-delay:.06s;}
-html[data-daypart] .func-grid .func-card:nth-child(3){animation-delay:.12s;}
 @media (prefers-reduced-motion: reduce){
-  .home-main .ia-group,.daily-card,.func-grid .func-card{animation:none;}
+  .home-main .ia-group,.daily-card{animation:none;}
 }
 
 /* ── R198b（US4）：时辰感知背景——五档晨昏色调 ─────────────────────

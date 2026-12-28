@@ -271,7 +271,8 @@ def main() -> int:
                 if touch1["hourMin"] is not None and touch1["hourMin"] < 40:
                     failures.append(f"{label} 时辰速查格命中高度不足：{touch1}")
 
-                # toast：移动端全宽可读、× ≥40、无粉影，不叠底导航/回顶。
+                # toast：移动端按内容收成可读胶囊（R31 起不再固定全宽）、
+                # × ≥40、无粉影，不叠底导航/回顶。
                 page.evaluate("() => showView('home')")
                 page.wait_for_timeout(150)
                 if label.startswith("mobile"):
@@ -296,8 +297,8 @@ def main() -> int:
                     if tx["drift"] >= 0.5 or tx["after"]["c"]["transform"] != "none" or tx["after"]["c"]["shadow"] != "none":
                         failures.append(f"{label} toast × hover 仍跳动/冒影：{tx}")
                     if label.startswith("mobile"):
-                        if toast["item"]["width"] < 330:
-                            failures.append(f"{label} toast 仍过窄：{toast['item']}")
+                        if toast["item"]["width"] < 180:
+                            failures.append(f"{label} toast 仍过窄不可读：{toast['item']}")
                         if toast["x"]["width"] < 40 or toast["x"]["height"] < 40:
                             failures.append(f"{label} toast × 命中仍缩水：{toast['x']}")
                         if toast["navOverlap"] or toast["backOverlap"]:
