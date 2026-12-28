@@ -3792,7 +3792,9 @@ def main() -> int:
                     # R21：明天预告收进「今日手账小卡」抽屉；先展开再点。
                     page.evaluate(
                         "var j=document.getElementById('dailyJournal');"
-                        "if(j)j.open=true")
+                        "if(j)j.open=true;"
+                        "var p=document.getElementById('djPersonalFold');"
+                        "if(p)p.open=true")
                     # goto_view(home) 会重跑 loadDaily——等预告重新
                     # 出字（hidden 摘除）再点
                     page.wait_for_selector(

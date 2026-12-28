@@ -407,12 +407,15 @@ try {
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.2C10.4 4.9 8.1 4.5 5 4.8v13.6c3.1-.3 5.4.1 7 1.4 1.6-1.3 3.9-1.7 7-1.4V4.8c-3.1-.3-5.4.1-7 1.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.2v13.6M8 8.5h1.8M8 11.5h1.8M14.2 8.5H16M14.2 11.5H16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
   <symbol id="i-beads" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="13.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="14.5" cy="17.8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9.5" cy="17.8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="13.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 19.8h2l-1 2.2Z" fill="currentColor"/></symbol>
   <symbol id="i-knock" viewBox="0 0 24 24"><path d="M6 12.2c0-4 2.7-6.7 6.6-6.7 3.6 0 6 2.2 6 5.5 0 3.1-2.2 5.3-6 5.3H6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M6 12.2v3.8c0 1.5 2.5 2.7 6 2.7 4.2 0 6.8-1.7 6.8-4.2M15.5 8.5l4.7-2.4M18.5 5.2l2 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14.2" cy="5.8" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.5" fill="currentColor"/><path d="m5.5 17 4.2-4.5 3 3.2 2.4-2.5 3.4 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M7.5 7.5 9 5h6l1.5 2.5H19v11H5v-11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12.8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="10" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-hanger" viewBox="0 0 24 24"><path d="M12 7.2a2.2 2.2 0 1 0-2.2-2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 7.2v2.1M4.3 19 12 9.3 19.7 19Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
   <div id="returnBanner" class="return-banner" role="note" hidden>
-    <span>🌾 你不在的日子小满也在，今天想测什么？</span>
-    <button type="button" class="ghost" id="returnChat" data-chat-entry data-chat-bare>和小满聊聊</button>
+    <span><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>小满一直在，今天测什么？</span></span>
+    <button type="button" class="ghost return-chat" id="returnChat" data-chat-entry data-chat-bare>聊聊</button>
     <button type="button" class="welcome-close" id="returnDismiss" aria-label="知道了">×</button>
   </div>
   <!-- R210b（US7/US9）：页面装饰光斑层（纯装饰，不遮内容不挡点击） -->
@@ -527,8 +530,8 @@ try {
           <div class="dj-section-body" id="djTodayBody">
             <!-- R233f（R43-P3-17）：窄屏横滚区需可键盘聚焦，否则 Tab 进不去 -->
             <div class="daily-meta" tabindex="0" role="region" aria-label="今日提示">
-              <div class="daily-meta-item" data-group="yiji" title="天乙贵人，传统里最帮你的方位/时段 · 今天最合得来的属相">🍀 今日贵人 <strong id="dailyNoble">—</strong> · 💞 合拍 <strong id="dailyPal">—</strong></div>
-              <div class="daily-meta-item" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌">✅ 宜试试 <strong id="dailyDo">—</strong> · 🚫 先缓缓 <strong id="dailyDont">—</strong></div>
+              <div class="daily-meta-item dm-pair" data-group="yiji" title="天乙贵人，传统里最帮你的方位/时段 · 今天最合得来的属相"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>今日贵人</span><strong id="dailyNoble">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>合拍</span><strong id="dailyPal">—</strong></span></div>
+              <div class="daily-meta-item dm-yiji" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>宜试试</span><strong id="dailyDo">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span>先缓缓</span><strong id="dailyDont">—</strong></span></div>
             </div>
             <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
             <div class="daily-xingzuo" id="dailyXingzuo" hidden>
@@ -537,12 +540,12 @@ try {
             </div>
           </div>
         </section>
-        <section class="dj-section" aria-labelledby="djPersonalTitle">
-          <div class="dj-section-title" id="djPersonalTitle">给你的专属提醒</div>
+        <details class="dj-section dj-fold" id="djPersonalFold" aria-labelledby="djPersonalTitle">
+          <summary><span class="dj-section-title" id="djPersonalTitle">给你的专属提醒</span><span class="dj-fold-sub">能量、明天和铺子动态</span></summary>
           <div class="dj-section-body" id="djPersonalBody"></div>
-        </section>
-        <section class="dj-section" aria-labelledby="djLuckyTitle">
-          <div class="dj-section-title" id="djLuckyTitle">开运小物与分享</div>
+        </details>
+        <details class="dj-section dj-fold" id="djLuckyFold" aria-labelledby="djLuckyTitle">
+          <summary><span class="dj-section-title" id="djLuckyTitle">开运小物与分享</span><span class="dj-fold-sub">壁纸、穿搭和分享图</span></summary>
           <div class="dj-section-body" id="djLuckyBody">
             <!-- R76+R25：横幅本身就是唯一「开运图」入口；dailyWap 保留
                  既有 id/事件契约并移进横幅，wapBannerGo 这枚重复按钮退役。 -->
@@ -552,26 +555,26 @@ try {
               <span class="wap-banner-scrim" aria-hidden="true"></span>
               <span class="wap-banner-tag" aria-hidden="true">9:16 锁屏尺寸</span>
               <button class="wap-banner-swap" id="wapSwap" type="button"
-                      title="换一张底图" aria-label="换一张底图">🔄</button>
+                      title="换一张底图" aria-label="换一张底图"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
               <button class="wap-banner-go" id="dailyWap" type="button"
                       title="生成今日开运图，可存壁纸或头像"
                       aria-label="生成今日开运图，可存成锁屏或头像">
-                <span class="wap-banner-lb">🖼 今日开运图</span>
+                <span class="wap-banner-lb"><svg class="ui-icon" aria-hidden="true"><use href="#i-image"/></svg><span>今日开运图</span></span>
                 <span class="wap-banner-sub">小满今天给你画了张，存锁屏刚刚好</span>
               </button>
             </div>
             <div class="daily-ghost-grid">
               <!-- R198b（US5）：今日运势分享图入口 -->
               <button class="ghost" type="button" id="shareDaily"
-                      title="生成分享图" aria-label="把今日运势存成分享图">📸 分享图</button>
+                      title="生成分享图" aria-label="把今日运势存成分享图"><svg class="ui-icon" aria-hidden="true"><use href="#i-camera"/></svg><span>分享图</span></button>
               <!-- R3264（R29）：今日护身符——晒今日开运色/幸运数/财神方位 -->
               <button class="ghost" type="button" id="shareLucky"
-                      title="生成今日护身符" aria-label="生成今日护身符分享图">🧿 护身符</button>
+                      title="生成今日护身符" aria-label="生成今日护身符分享图"><svg class="ui-icon" aria-hidden="true"><use href="#i-gem"/></svg><span>护身符</span></button>
             </div>
           </div>
-        </section>
+        </details>
         <!-- R229z续23（R11-每日免责缺口）：首页卡面此前无免责；R25 置底，做整张手账卡的底注。 -->
-        <div class="daily-disclaimer">仅供娱乐，新的一天照常过 ✨</div>
+        <div class="daily-disclaimer">仅供娱乐，新的一天照常过</div>
       </div>
     </details>
     <!-- R228c：aria-expanded 由 loadDailyDetail 随展开/收起同步 -->

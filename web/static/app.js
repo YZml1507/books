@@ -7729,8 +7729,8 @@ async function loadDaily() {
        * 横滚容器 overflow+mask 会裁剪内部浮卡。 */
       /* R3411-P2-10（终审）：「第N签」两套并存——这里 64 卦系、
        * 每日一签页百签系，聊「我那签」必然歧义。这边改叫卦签。 */
-      _sg.innerHTML = '📜 今日卦签：<strong>第' +
-        _signNo(j.date) + '卦</strong>' +
+      _sg.innerHTML = _uiSvg('i-scroll') + '<span>今日卦签：<strong>第' +
+        _signNo(j.date) + '卦</strong></span>' +
         '<button type="button" class="sign-peek" id="signPeekBtn"' +
         ' aria-expanded="false" aria-controls="signCard"' +
         ' title="看看这签说了啥">解签</button>';
@@ -7887,7 +7887,7 @@ async function loadDaily() {
          * （R3245、开运色「今日通版」），这里补「对你·」前缀，
          * 两数各归其位；算法一律不动。 */
         _pcEnergy.push('<span class="daily-energy">' +
-          '⚡ 对你·今日能量 <strong>' + esc(_en.score) + '</strong> 分</span> ' +
+          '对你·今日能量 <strong>' + esc(_en.score) + '</strong> 分</span> ' +
           esc(_en.line || ''));
       }
       /* R3624：晚间预告——20 点后挂「明天 N 分」轻回访钩；
@@ -7899,7 +7899,7 @@ async function loadDaily() {
          * parity 钉扎表同源）。 */
         var _tmTag = _TEN_GOD_TAG[_enT.god] || '';
         _pcMore.push('<span class="daily-energy daily-energy-tm">' +
-          '🌙 明天 ' + esc(_enT.score) + ' 分' +
+          '明天 ' + esc(_enT.score) + ' 分' +
           (_tmTag ? '·' + esc(_tmTag) + '日' : '') + '</span>' +
           ' <span style="font-size:12px;opacity:.75;">' +
           '明天再来看看～</span>');
@@ -7909,7 +7909,7 @@ async function loadDaily() {
       var _enP = j.personal.partner_energy;
       if (_enP && _enP.score) {
         _pcSocial.push('<span class="daily-energy">' +
-          '💞 TA 今天 ' + esc(_enP.score) + ' 分</span>' +
+          'TA 今天 ' + esc(_enP.score) + ' 分</span>' +
           ' <span style="font-size:12px;opacity:.75;">' +
           (_enP.score >= 70 ? '状态不错，可以拉 TA 一起' :
            _enP.score < 55 ? '今天分低点，多担待 TA 一点' :
@@ -7928,7 +7928,7 @@ async function loadDaily() {
             var _dwd3 = ['周日', '周一', '周二', '周三',
                          '周四', '周五', '周六'];
             var _pdd = new Date(_ppk.d + 'T00:00:00');
-            _pcSocial.push('<span class="e-week-low">💞 ' +
+            _pcSocial.push('<span class="e-week-low">' +
               (_ppk.d === _today ? '今天' :
                (_dwd3[_pdd.getDay()] || '')) +
               '你们俩都电满（你 ' + esc(_wk3[_mpk].s) +
@@ -8013,7 +8013,7 @@ async function loadDaily() {
           _pcMore.push('<span class="e-week-low dq-line" role="button"' +
             ' tabindex="0" data-dq="' +
             esc('「' + _dq.t + '」——' + _dq.s) +
-            '" title="点一下抄走这句">📜 ' + _dqForYou +
+            '" title="点一下抄走这句">' + _dqForYou +
             '「' + esc(_dq.t) + '」（' + esc(_dq.s) + '）' +
             '——' + esc(_dq.g) + '</span>');
         }
@@ -8021,12 +8021,12 @@ async function loadDaily() {
       if (_mine) {
         _pcMine.push('<span class="daily-mine ' +
           esc(_mine.tone || 'flat') + '">' +
-          '🧭 对你：' + esc(_mine.verdict || '') + '</span> ' +
+          '对你：' + esc(_mine.verdict || '') + '</span> ' +
           esc(_mine.line || ''));
       }
       if (j.summary) {
         _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
-          '☁️ 今日通版：' + esc(j.summary) + '</span>');
+          '今日通版：' + esc(j.summary) + '</span>');
       }
       if (j.personal.year_line) {
         /* R3314（R3311-高2）：年度签扩容——流年干支+五行基调+犯太岁
@@ -8038,7 +8038,7 @@ async function loadDaily() {
         if (_yd.ts_dir) _ybits.push('太岁在' + _yd.ts_dir);
         if (_yd.sp_dir) _ybits.push('岁破在' + _yd.sp_dir);
         _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
-          '📅 ' + esc(j.personal.year_line) +
+          esc(j.personal.year_line) +
           (_ybits.length ? ' · ' + esc(_ybits.join('，')) : '') +
           '</span>');
       }
@@ -8105,7 +8105,7 @@ async function loadDaily() {
        * 成个人判词，写明点熊拆的是大家同款。 */
       _dailyMetaItem('dailyPersonal',
         '<button type="button" class="daily-personal-cta" id="dailyPersonalCta">' +
-        '🪞 现在是通版日签 · 存个生日就变成你的了</button>');
+        _uiSvg('i-user') + '<span>现在是通版日签 · 存个生日就变成你的了</span></button>');
       var _pc = el('dailyPersonalCta');
       if (_pc && !_pc.dataset.bound) {
         _pc.dataset.bound = '1';
@@ -8119,7 +8119,7 @@ async function loadDaily() {
       _dailyMetaItem('dailyLucky',
         /* R3314（R3312-P1-1）：与命盘「幸运色（本命）」双口径标注——
          * 这颗是按今天干支算的通版色。 */
-        '🎨 开运色（今日通版）<strong>' + esc(j.lucky.color || '—') + '</strong>' +
+        _uiSvg('i-gem') + '开运色（今日通版）<strong>' + esc(j.lucky.color || '—') + '</strong>' +
         ' · 幸运数 <strong>' + esc(j.lucky.num || '—') + '</strong>' +
         (j.lucky.color_word
           ? '<span class="daily-lucky-word">' + esc(j.lucky.color_word) + '</span>' : ''));
@@ -8139,12 +8139,12 @@ async function loadDaily() {
           '<span class="outfit-tip">' + esc(t.tip) + '</span></div>';
       }).join('');
       _dailyMetaItem('dailyOutfit',
-        '<details class="outfit-kit"><summary>👗 今日穿搭 · ' +
+        '<details class="outfit-kit"><summary>' + _uiSvg('i-hanger') + '今日穿搭 · ' +
         esc(j.outfit.wx || '') + '日 · 大吉 ' +
         esc(j.outfit.tiers[0].colors) + '</summary>' +
         '<div class="outfit-body">' + _ofRows +
         '<button type="button" id="outfitShare" class="outfit-share">' +
-        '📸 存穿搭图</button>' +
+        _uiSvg('i-camera') + '<span>存穿搭图</span></button>' +
         '<p class="outfit-note">按今天天干五行算，通版参考</p>' +
         '</div></details>');
       var _ofs = el('outfitShare');
@@ -8163,20 +8163,20 @@ async function loadDaily() {
      * 给「搞钱」人群一个每日小落点。无数据静默缺席。 */
     if (_pStr(j.money_dir)) {
       _dailyMetaItem('dailyCai',
-        '🧭 财神方位 <strong>' + esc(j.money_dir) + '</strong>' +
+        _uiSvg('i-compass') + '财神方位 <strong>' + esc(j.money_dir) + '</strong>' +
         '<span class="daily-lucky-word">朝那边坐坐</span>');
     } else { _dailyMetaItem('dailyCai', ''); }
     if (j.mercury && j.mercury.on) {
       _dailyMetaItem('dailyMercury',
-        '💫 水逆中 · 第' + j.mercury.day_no + '天（到 ' +
+        '水逆中 · 第' + j.mercury.day_no + '天（到 ' +
         esc(String(j.mercury.until || '').slice(5).replace('-', '月')) + '日），心放宽，事多检查');
       /* R3261（R16）：水逆关怀副行——54% 的人在长期水逆时求助，
        * 这是产品最该接住人的时刻；多一句不催的。 */
       _dailyMetaItem('dailyMercCare',
-        '🫖 小满多嘴：这几天慢一点没关系，签都替你留着');
+        '小满多嘴：这几天慢一点没关系，签都替你留着');
       /* R3263（R23）：水逆急救包——可执行小仪式 + 忌冲动提醒。 */
       _dailyMetaItem('dailyMercKit',
-        '<details class="merc-kit"><summary>🆘 水逆急救包</summary>' +
+        '<details class="merc-kit"><summary>水逆急救包</summary>' +
         '<div class="merc-kit-body">' +
         '<p class="merc-dont">今日忌冲动：' + esc(j.dont || '—') + '</p>' +
         '<button type="button" id="mercBreathe" class="merc-breathe">' +
@@ -8197,13 +8197,13 @@ async function loadDaily() {
      * 火逆=行动力慢拍。 */
     if (j.venus && j.venus.on) {
       _dailyMetaItem('dailyVenus',
-        '💞 金逆中 · 第' + j.venus.day_no + '天（到 ' +
+        '金逆中 · 第' + j.venus.day_no + '天（到 ' +
         esc(String(j.venus.until || '').slice(5).replace('-', '月')) +
         '日），旧人旧事翻上来就看一眼，不用回头');
     } else { _dailyMetaItem('dailyVenus', ''); }
     if (j.mars && j.mars.on) {
       _dailyMetaItem('dailyMars',
-        '🔥 火逆中 · 第' + j.mars.day_no + '天（到 ' +
+        '火逆中 · 第' + j.mars.day_no + '天（到 ' +
         esc(String(j.mars.until || '').slice(5).replace('-', '月')) +
         '日），手脚慢半拍的日子，少开新局多收尾');
     } else { _dailyMetaItem('dailyMars', ''); }
@@ -8212,7 +8212,7 @@ async function loadDaily() {
      * 「下周有满月」是最轻的前瞻回访钩；全确定性历表，无件不占位。 */
     if (j.week_sky && j.week_sky.length) {
       _dailyMetaItem('dailyWeekSky',
-        '🔮 下周早知道：' + j.week_sky.map(function (e) {
+        '下周早知道：' + j.week_sky.map(function (e) {
           return esc(e.d + ' ' + e.t);
         }).join(' · '));
     } else { _dailyMetaItem('dailyWeekSky', ''); }
@@ -8226,11 +8226,11 @@ async function loadDaily() {
       _dailyMetaItem('dailyYearEnd',
         (_yeNow.getMonth() === 11 && _yeNow.getDate() >= 26)
           ? (_yeLeft === 0
-            ? '🏮 今天是今年最后一天——把想说的留在今年'
-            : '🏮 今年还剩 ' + _yeLeft + ' 天')
+            ? '今天是今年最后一天——把想说的留在今年'
+            : '今年还剩 ' + _yeLeft + ' 天')
           /* R4081：元旦对称行——岁末有倒数，年头有点题。 */
           : (_yeNow.getMonth() === 0 && _yeNow.getDate() === 1)
-          ? '🏮 今天是今年第一天——去年没说完的，今年接着说'
+          ? '今天是今年第一天——去年没说完的，今年接着说'
           : '');
     } catch (eYE) { _dailyMetaItem('dailyYearEnd', ''); }
     /* R3816：签窗钩公共行——窗宣原只活在 dailyPersonal，
@@ -8276,7 +8276,7 @@ async function loadDaily() {
     var _uDays = _usageDays();
     if (_uDays >= 2) {
       var _uTop = _usageTop();
-      _dailyMetaItem('dailyDays', '🏮 你来铺子 <strong>第 ' +
+      _dailyMetaItem('dailyDays', '你来铺子 <strong>第 ' +
         _uDays + ' 天</strong> 啦' +
         (_uTop ? ' · 最常翻「' + esc(_uTop) + '」' : ''));
     } else { _dailyMetaItem('dailyDays', ''); }
@@ -8467,12 +8467,12 @@ async function loadDaily() {
     } catch (eYE) {}
     /* R2349t（R88-1a）：生日当天日签也认得她——横幅之外的第二层。 */
     _dailyMetaItem('dailyBday', _isMyBirthday()
-      ? '🎂 生日签·今天的宜忌为你加一分：宜收下所有好意' : '');
+      ? '生日签·今天的宜忌为你加一分：宜收下所有好意' : '');
     /* R2349t（R88-7b）：深夜档收口句——23 点后陪她收摊。 */
     (function () {
       var _hn = new Date().getHours();
       _dailyMetaItem('dailyNight',
-        (_hn >= 23 || _hn < 5) ? '🌙 夜深了，看完就睡吧，明天再来' : '');
+        (_hn >= 23 || _hn < 5) ? '夜深了，看完就睡吧，明天再来' : '');
     })();
     /* R2349l（R73-P1-15）：周日给「本周辛苦了→下周哪天顺」，
      * 周一给「新的一周看宜忌」——跳黄历页，周条本就在那。 */
@@ -8480,11 +8480,11 @@ async function loadDaily() {
       var _wd = new Date().getDay();
       if (_wd === 0) {
         _dailyMetaItem('dailyWeekHint',
-          '🗓 这周辛苦了，<button type="button" ' +
+          '这周辛苦了，<button type="button" ' +
           'class="sign-peek" id="dailyWeekGo">看看下周哪天顺</button>');
       } else if (_wd === 1) {
         _dailyMetaItem('dailyWeekHint',
-          '🗓 新的一周，<button type="button" ' +
+          '新的一周，<button type="button" ' +
           'class="sign-peek" id="dailyWeekGo">本周宜忌速览</button>');
       }
       var _wg = el('dailyWeekGo');
@@ -8532,8 +8532,8 @@ async function loadDaily() {
           /* R2349t（R88-3）：生日周升级——「还有 7 天」和「还有 30 天」
            * 不该是同一句倒数。 */
           _dailyMetaItem('dailyBdayCtd', _best.dd <= 7
-            ? '🎂 ' + esc(_best.n) + '的生日周：本周的签到藏着蛋糕'
-            : '🎁 ' + esc(_best.n) + '的生日还有 <strong>' +
+            ? esc(_best.n) + '的生日周：本周的签到藏着蛋糕'
+            : esc(_best.n) + '的生日还有 <strong>' +
               _best.dd + '</strong> 天');
         }
       } catch (e) {}
@@ -8557,7 +8557,7 @@ async function loadDaily() {
           _ckb2.parentNode.insertBefore(_tbar, _ckb2);
         }
       }
-      _tbar.innerHTML = '🌾 今日节气·<strong>' + esc(j.term.name) + '</strong>' +
+      _tbar.innerHTML = _uiSvg('i-leaf') + '今日节气·<strong>' + esc(j.term.name) + '</strong>' +
         (j.term.time ? '（北京时间' + esc(j.term.time) + ' 交节）' : '') +
         (j.term.tip ? '' + esc(j.term.tip) : '');  // esc-reviewed
       _tbar.hidden = false;
@@ -8605,7 +8605,7 @@ async function loadDaily() {
          * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
         var _tmc = (tm.lucky && tm.lucky.color)
           ? ' · 穿' + tm.lucky.color : '';
-        _tmrEl.textContent = '🌙 明天「' +
+        _tmrEl.textContent = '明天「' +
           (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」' + _tmFest +
           _tmc + ' · 宜 ' + _tdo + ' ' +
           /* R2349g（R68-P1-1）：明天预告导引 3→6。 */
@@ -8632,7 +8632,7 @@ async function loadDaily() {
       _tmsEl.type = 'button';
       _tmsEl.id = 'dailyTomorrowShare';
       _tmsEl.className = 'daily-tomorrow-share';
-      _tmsEl.textContent = '📸 晒明天的穿搭';
+      _tmsEl.innerHTML = _uiSvg('i-camera') + '<span>晒明天的穿搭</span>';
       _tmsEl.addEventListener('click', function () {
         var _tmD = _tmsEl._tm;
         if (_tmD && typeof downloadPoster === 'function') {
@@ -8706,7 +8706,11 @@ async function loadDaily() {
       const box = el('dailyXingzuo');
       if (box && x && x.today_sign) {
         /* R216b 续3（U-010）：「值官/龙首星」术语腔 → 人话。 */
-        setText('dxLabel', '⭐ 今天轮到' + (x.today_sign || '—') + '座当班');
+        var _dxl = el('dxLabel');
+        if (_dxl) {
+          _dxl.innerHTML = _uiSvg('i-star') + '<span>今天轮到' +
+            esc(x.today_sign || '—') + '座当班</span>';
+        }
         setText('dxNote', x.today_note || '');
         box.hidden = false;
       }
@@ -19479,6 +19483,11 @@ function initDivination() {
   } catch (eSA) {}
   /* R3264（R40）：久归深拥——关闭横幅 / 开聊天。 */
   on('returnChat', function () {
+    /* R52：点 CTA 本身就是承接动作——与 × 一样当日收起，避免聊完
+     * 回来横幅仍占着首屏。 */
+    var _rb1 = el('returnBanner');
+    if (_rb1) _rb1.hidden = true;
+    try { localStorage.setItem('returnBannerDismissed', todayIso()); } catch (eSR) {}
     try { chatOpen(); } catch (eC) {}
   });
   on('returnDismiss', function () {
@@ -21948,17 +21957,10 @@ if (document.readyState === 'loading') {
   /* R233t（R51-P2-18c）：老用户点朋友分享链接也要有承接语境——
    * welcomeBar 跳过、toast 一句即可。 */
   if (_seen) {
-    /* R2349m（R58-B-001 后半）：二次回访补一句指路——迎新条已撤，
-     * 日签卡入口对回访者值得再点一次名（只此一次）。 */
-    try {
-      if (!window.localStorage.getItem('ret_tip') &&
-          !location.search) {
-        window.localStorage.setItem('ret_tip', '1');
-        setTimeout(function () {
-          showToast('日签每天更新：点第一张卡看今天的', 'ok');
-        }, 1500);
-      }
-    } catch (e) {}
+    /* R52：一次性「点第一张卡」toast 退役。NN/g onboarding 口径是能
+     * 通过使用学会的界面不再加教学；实测它在 320px 折三行并盖住日卡
+     * 正文，且与久归横幅同时打断。ret_tip 键仍保留在备份/导入白名单里，
+     * 只为兼容旧档，不再新写。 */
     try {
       var _qs = new URLSearchParams(location.search);
       /* R2349s（R86-P1-7）：剥参过的别名视图从内存里捞回 from/view。 */
@@ -25585,7 +25587,8 @@ var _META_GROUP_OF = {
   dailyMercury: 'lucky', dailyMercCare: 'lucky', dailyMercKit: 'lucky',
   dailyVenus: 'lucky', dailyMars: 'lucky',
   dailyWeekSky: 'life', dailyDays: 'life', dailyMoodJar: 'life',
-  dailyMoon: 'life', dailyYearEnd: 'life'
+  dailyMoon: 'life', dailyYearEnd: 'life', dailyWeekHint: 'life',
+  dailyBdayCtd: 'life'
 };
 function _metaGroupOf(n) {
   return (n && (n.dataset.group || _META_GROUP_OF[n.id])) || '';
@@ -25669,22 +25672,38 @@ function _dailyMetaCap() {
 function _dailyMetaItem(id, html) {
   var _metaRow = document.querySelector('#dailyCard .daily-meta');
   var n = el(id);
+  var _grp = _META_GROUP_OF[id] || '';
+  /* R52：三段标题原本名实不符——lucky/life 粒名义分组，实际仍全塞进
+   * 第一段药丸流，靠 +N 收纳，导致首层仍是一堵胶囊墙。这里按信息
+   * 架构真正归位：开运件进「开运小物与分享」，生活/足迹/月相进
+   * 「给你的专属提醒」；yiji 仍留在今日第一段。DOM/事件/算法不动。 */
+  var _host = null;
+  var _before = null;
+  if (id === 'dailyPersonal' || id === 'dailyQianWin') {
+    _host = el('djPersonalBody');
+  } else if (_grp === 'lucky') {
+    _host = el('djLuckyBody');
+    _before = el('wapBanner');
+  } else if (_grp === 'life') {
+    _host = el('djPersonalBody');
+  }
   if (!n) {
     n = document.createElement('div');
     n.id = id;
     /* R72（抱怨4）：JS 粒也带上分组标记，与 index.html 静态粒一致。 */
-    n.dataset.group = _META_GROUP_OF[id] || '';
+    n.dataset.group = _grp;
     /* R3248b：personal 粒是多行文本块——挪出胶囊行自立一块（不进 +N）。 */
     n.className = (id === 'dailyPersonal' || id === 'dailyQianWin')
                             ? 'daily-mine-block' : 'daily-meta-item';
-    if ((id === 'dailyPersonal' || id === 'dailyQianWin') && el('djPersonalBody')) {
-      el('djPersonalBody').appendChild(n);
-    } else if ((id === 'dailyPersonal' || id === 'dailyQianWin') &&
-        _metaRow && _metaRow.parentNode) {
-      _metaRow.parentNode.insertBefore(n, _metaRow.nextSibling);
-    } else if (_metaRow) {
-      _metaRow.appendChild(n);
+  }
+  if (_host) {
+    if (n.parentNode !== _host || (_before && n.nextSibling !== _before)) {
+      _host.insertBefore(n, _before);
     }
+  } else if (!n.parentNode) {
+    if (_metaRow) _metaRow.appendChild(n);
+  } else if (!_grp && _metaRow && n.parentNode !== _metaRow) {
+    _metaRow.appendChild(n);
   }
   if (html) { n.innerHTML = html; n.hidden = false; }  // esc-reviewed
   else { n.hidden = true; n.innerHTML = ''; }

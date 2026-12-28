@@ -5459,6 +5459,39 @@ def _run_inner() -> list[str]:
         ".mw-e-empty{display:none;}" in _csssrc2, \
         "R51心情周记：就地记录/月历折叠/本地心情脸/写键同步缺一"
     ok.append("frontend.round51_moodweek_action")
+    # R52：首页回访降噪与今日手账二级渐进披露。静态钉住四件事：
+    # 回访钮清全局 margin/CTA 当日收起；ret_tip 教学 toast 不再新写；
+    # lucky/life 动态粒按 section 真归位；Round51 心情脸尺寸/颜色不被
+    # `.ui-icon` 基础规则与全局 button 白字盖掉。
+    assert 'id="i-image"' in _idxsrc and 'id="i-camera"' in _idxsrc and \
+        'id="i-hanger"' in _idxsrc and \
+        'class="ghost return-chat" id="returnChat"' in _idxsrc and \
+        'id="djPersonalFold"' in _idxsrc and 'id="djLuckyFold"' in _idxsrc and \
+        'class="daily-meta-item dm-pair"' in _idxsrc and \
+        '<use href="#i-check"/></svg><span>宜试试</span>' in _idxsrc and \
+        '<use href="#i-image"/></svg><span>今日开运图</span>' in _idxsrc, \
+        "R52首页手账：图标 sprite/回访结构/二级折叠/首层键值缺一"
+    assert '一次性「点第一张卡」toast 退役' in _appsrc2 and \
+        "showToast('日签每天更新：点第一张卡看今天的'" not in _appsrc2 and \
+        "var _grp = _META_GROUP_OF[id] || '';" in _appsrc2 and \
+        "_host = el('djLuckyBody');" in _appsrc2 and \
+        "_host = el('djPersonalBody');" in _appsrc2 and \
+        "dailyWeekHint: 'life'" in _appsrc2 and \
+        "_uiSvg('i-scroll')" in _appsrc2 and \
+        "_uiSvg('i-hanger')" in _appsrc2 and \
+        "_uiSvg('i-compass')" in _appsrc2 and \
+        "localStorage.setItem('returnBannerDismissed', todayIso())" in _appsrc2, \
+        "R52首页手账：toast退役/动态粒归位/结构图标/CTA收起缺一"
+    assert '.return-banner .return-chat{' in _csssrc2 and \
+        '.return-banner{box-sizing:border-box;' in _csssrc2 and \
+        '.dj-fold>summary{' in _csssrc2 and \
+        '.mood-face-wrap .mood-face{width:24px; height:24px;}' in _csssrc2 and \
+        '.mood-face{width:24px; height:24px;}' in _csssrc2 and \
+        '.mood-b{color:var(--secondary);}' in ''.join(_csssrc2.split()) and \
+        '.dm-yiji{flex-direction:column;}' in ''.join(_csssrc2.split()) and \
+        '#djLuckyBody>.daily-meta-item,#djPersonalBody>.daily-meta-item{display:block;' in ''.join(_csssrc2.split()), \
+        "R52首页手账：紧凑横幅/二级summary/心情脸/宜忌换行/自然文本流缺一"
+    ok.append("frontend.round52_home_journal")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

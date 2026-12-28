@@ -7677,3 +7677,100 @@ html[data-theme="dark"] .chat-jump{background:#352E33;color:#EDE1CF;border-color
   max-height:min(320px,42vh);}
 .side-chat > .chat-tools[open] > summary{flex:none;}
 .side-chat > .chat-tools[open] .chat-tools-body{min-height:0;overflow-y:auto;}
+
+/* ── R52（第五十二轮）：首页回访降噪与今日手账可读层级 ─────────────
+ * 依据 NN/g mobile UX/progressive disclosure：移动小屏每个元素都有
+ * 机会成本；次级提醒/分享件保留但按需展开。 */
+.return-banner{min-height:52px; padding:4px 10px; gap:8px;}
+.return-banner>span{display:inline-flex; align-items:center; justify-content:center;
+  gap:5px; flex:1 1 auto; min-width:0; font-size:12.5px; line-height:1.25;
+  white-space:nowrap;}
+.return-banner>span>.ui-icon{width:15px; height:15px; flex:none;
+  color:var(--accent-ink); vertical-align:0;}
+.return-banner .return-chat{margin:0 !important; flex:none; min-height:44px;
+  padding:4px 13px; font-size:12px;}
+.return-banner .welcome-close{margin:0 !important; flex:none;
+  width:44px; height:44px; min-height:44px; padding:0;}
+@media (max-width:350px){
+  .return-banner{padding-left:6px; padding-right:6px; gap:5px;}
+  .return-banner>span{font-size:12px;}
+}
+
+/* R52/R51 接续：`.ui-icon` 的基础尺寸定义在样式表后部，早先按类名
+ * 写入的 mood 尺寸会被它盖掉；这里用更高 specificity 收口。同时全局
+ * button{color:#fff} 此前让首页心情脸白线白底。 */
+.mood-b{color:var(--secondary);}
+.mood-b.on{color:var(--accent-ink);}
+.mood-face-wrap .mood-face{width:24px; height:24px;}
+.mw-e .mw-face{width:14px; height:14px;}
+.mw-main-e .mw-main-icon{width:44px; height:44px;}
+
+/* 今日手账二级渐进披露：第一段仍直接读，专属提醒/开运分享只露
+ * 信息 scent；DOM 与功能不删，键盘原生 details 可达。 */
+.dj-fold>summary{position:relative; box-sizing:border-box; min-height:var(--tap);
+  display:flex; align-items:center; gap:8px; padding:6px 24px 6px 0;
+  cursor:pointer; list-style:none; user-select:none;}
+.dj-fold>summary::-webkit-details-marker{display:none;}
+.dj-fold>summary::after{content:""; position:absolute; right:5px; top:50%;
+  width:7px; height:7px; border-right:1.6px solid var(--muted);
+  border-bottom:1.6px solid var(--muted);
+  transform:translateY(-70%) rotate(45deg);}
+.dj-fold[open]>summary::after{transform:translateY(-30%) rotate(225deg);}
+.dj-fold>summary:focus-visible{outline:3px solid var(--primary-ink);
+  outline-offset:2px; border-radius:8px;}
+.dj-fold .dj-section-title{margin:0;}
+.dj-fold-sub{margin-left:auto; color:var(--muted); font-size:11px;
+  font-weight:400; line-height:1.3; text-align:right;}
+.dj-fold[open]>summary{border-bottom:1px dashed var(--border);
+  padding-bottom:7px; margin-bottom:7px;}
+@media (max-width:340px){
+  .dj-fold-sub{font-size:10.5px;}
+}
+
+/* 贵人/宜忌首层从“胶囊里挤碎句”改成两组键值行；长值可自然换行。 */
+.dm-pair,.dm-yiji{align-items:flex-start; gap:5px 12px; border-radius:16px;}
+.dm-kv{display:flex; align-items:flex-start; gap:4px; flex:1 1 126px;
+  min-width:0; line-height:1.45;}
+.dm-kv>.ui-icon{width:14px; height:14px; flex:none; margin-top:2px;
+  color:var(--accent-ink); vertical-align:0;}
+.dm-kv>span{flex:none; color:var(--secondary);}
+.dm-kv>strong{flex:1 1 auto; min-width:0; overflow-wrap:anywhere;
+  color:var(--primary-ink); font-weight:600;}
+.dm-pair .dm-kv{align-items:center; flex:0 1 auto;}
+.dm-pair .dm-kv>.ui-icon{margin-top:0;}
+
+/* 开运/分享位的本地 SVG 对齐；文字仍做主语义，图标只是识别辅助。 */
+.wap-banner-swap .ui-icon{width:18px; height:18px; vertical-align:0;}
+.wap-banner-lb{display:inline-flex; align-items:center; justify-content:center;
+  gap:5px;}
+.wap-banner-lb .ui-icon{width:16px; height:16px; vertical-align:0;}
+.daily-ghost-grid>.ghost{display:inline-flex; align-items:center;
+  justify-content:center; gap:5px;}
+.daily-ghost-grid .ui-icon{width:15px; height:15px; flex:none; vertical-align:0;}
+#dailySignNo>.ui-icon,#dxLabel>.ui-icon,#dailyLucky>.ui-icon,#dailyCai>.ui-icon,
+.daily-term>.ui-icon{width:15px;height:15px;flex:none;margin-top:2px;
+  color:var(--accent-ink);vertical-align:0;}
+#dxLabel{display:inline-flex;align-items:center;gap:5px;}
+#dxLabel>.ui-icon{margin-top:0;}
+.daily-personal-cta{display:inline-flex;align-items:center;gap:6px;
+  color:var(--primary-ink);}
+.daily-personal-cta>.ui-icon,.outfit-kit>summary>.ui-icon,.outfit-share>.ui-icon,
+.daily-tomorrow-share>.ui-icon{width:15px;height:15px;flex:none;vertical-align:0;}
+.outfit-kit>summary{display:flex;align-items:center;gap:5px;}
+.outfit-share,.daily-tomorrow-share{display:inline-flex;align-items:center;
+  justify-content:center;gap:5px;}
+/* 二级收纳里的 meta 粒不是药丸流：改回自然 inline 文本流，图标不再把
+ * 每个 text node 拆成独立 flex 列。 */
+#djLuckyBody>.daily-meta-item,#djPersonalBody>.daily-meta-item{display:block;
+  width:100%; min-width:0;}
+#djLuckyBody>.daily-meta-item>.ui-icon,#djPersonalBody>.daily-meta-item>.ui-icon{
+  display:inline-block; vertical-align:-.18em; margin-right:3px;}
+/* 320px 档两条宜忌并排会把长值挤成 3 字竖列；宜忌句先纵向整行读。 */
+.dm-yiji{flex-direction:column;}
+.dm-yiji .dm-kv{flex:1 1 100%; width:100%;}
+/* `.mood-face` 本身就代表 24px 交互心情脸；小尺寸场景另有 `.mw-face`。 */
+.mood-face{width:24px; height:24px;}
+@media (min-width:700px){
+  .return-banner{box-sizing:border-box; width:min(680px,calc(100% - 32px));
+    margin:8px auto 0; border:1px solid var(--border); border-radius:999px;}
+}

@@ -48,7 +48,7 @@ def main():
                     pg.click("#dailyCover")
                 pg.wait_for_selector(
                     "#dailyCover", state="hidden", timeout=15000)
-            pg.evaluate("() => { const j=document.querySelector('#dailyJournal'); if (j) j.open = true; }")
+            pg.evaluate("() => { const j=document.querySelector('#dailyJournal'); if (j) j.open = true; const l=document.querySelector('#djLuckyFold'); if (l) l.open = true; }")
             pg.wait_for_selector("#dailyWap:not([disabled])", timeout=30000)
             btn_ok = pg.is_visible("#dailyWap")
             pg.click("#dailyWap")
