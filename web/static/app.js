@@ -5369,6 +5369,7 @@ try { history.replaceState({ view: 'home' }, ''); } catch (e) {}
 
 /** 命中/证据列表（search / addr / research.evidence / liuyao 經文 共用）。
  *  字段以实测响应为准：citation / text / layer / disclosure / score。 */
+var HIT_SEQ = 0;
 function renderHits(hits, opts) {
   const o = opts || {};
   if (!hits || !hits.length) {
@@ -5393,7 +5394,22 @@ function renderHits(hits, opts) {
         (Number(h.score) > -5 ? '更相关' : (Number(h.score) > -15 ? '较相关' : '沾边')) +
         '</span>' : '') +
       '</div>';
-    html += '<div class="ev-text">' + esc(_rmMarks(h.text || '')) + '</div>';
+    /* R50：长证据默认视觉收起。关键边界：不切片、不生成摘要、不删字——
+     * 完整原文仍在同一个 .ev-text 的 textContent 里，只是 CSS 收低；
+     * 「读全段」展开后逐字可见。这样检索页先能扫 10 条，古籍证据
+     * 的完整性又不靠重新请求或隐藏副本。 */
+    var _full = _rmMarks(h.text || '');
+    var _long = _full.length > 180;
+    HIT_SEQ += 1;
+    var _textId = 'ev-text-' + HIT_SEQ;
+    html += '<div class="ev-text' + (_long ? ' ev-long' : '') + '" id="' + _textId + '">' +
+      esc(_full) + '</div>';
+    if (_long) {
+      html += '<button type="button" class="ev-more" data-ev-toggle ' +
+        'aria-expanded="false" aria-controls="' + _textId + '" ' +
+        'data-ev-len="' + esc(String(_full.length)) + '">' +
+        '<span>读全段（' + esc(String(_full.length)) + ' 字）</span></button>';
+    }
     if (h.disclosure) html += '<div class="ev-disc">' + esc(h.disclosure) + '</div>';
     html += '</div>';
   });
@@ -16377,7 +16393,10 @@ function activateRsec(secId) {
   document.querySelectorAll('.rtab[data-rsec]').forEach(function (b) {
     var on = b.dataset.rsec === secId;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));   /* R228d：激活态读屏可知 */
+    /* R50：按 W3C tabs pattern 用 aria-selected + roving tabindex；
+     * data-rsec/面板 id 仍保留给既有 probe 与功能契约。 */
+    b.setAttribute('aria-selected', String(on));
+    b.setAttribute('tabindex', on ? '0' : '-1');
   });
   document.querySelectorAll('.rsec').forEach(function (s) {
     s.classList.toggle('active', s.id === secId);
@@ -16422,7 +16441,8 @@ function activateBssec(key) {
   document.querySelectorAll('.rtab[data-rsec2]').forEach(function (b) {
     var on = b.dataset.rsec2 === key;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));   /* R228d */
+    b.setAttribute('aria-selected', String(on));
+    b.setAttribute('tabindex', on ? '0' : '-1');
   });
   document.querySelectorAll('.bssec').forEach(function (s) {
     s.classList.toggle('active', s.id === entry.panel);
@@ -18229,6 +18249,23 @@ function initBazi() {
   });
 }
 
+/* R50：古籍页签键盘导航。W3C tabs pattern 允许自动激活；这里同级
+ * 左/右/Home/End 移动焦点并激活，roving tabindex 由 activate* 维护。 */
+function _tabArrowNavigate(tab, key) {
+  var sel = tab.hasAttribute('data-rsec') ? '.rtab[data-rsec]' : '.rtab[data-rsec2]';
+  var list = Array.prototype.slice.call((tab.parentNode || document).querySelectorAll(sel));
+  var at = list.indexOf(tab);
+  if (at < 0) return;
+  var next = null;
+  if (key === 'ArrowRight' || key === 'ArrowDown') next = list[(at + 1) % list.length];
+  if (key === 'ArrowLeft' || key === 'ArrowUp') next = list[(at - 1 + list.length) % list.length];
+  if (key === 'Home') next = list[0];
+  if (key === 'End') next = list[list.length - 1];
+  if (!next || next === tab) return;
+  next.focus();
+  next.click();
+}
+
 function initReading() {
   on('searchBtn', doSearch);
   on('researchBtn', doResearch);
@@ -18370,8 +18407,33 @@ function initReading() {
     }
   });
 
+  document.addEventListener('keydown', function (e) {
+    var keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+    if (keys.indexOf(e.key) < 0) return;
+    var tab = e.target.closest && e.target.closest('.rtab[data-rsec],.rtab[data-rsec2]');
+    if (!tab) return;
+    e.preventDefault();
+    _tabArrowNavigate(tab, e.key);
+  });
+
   // 事件委托：标签页 + 动态生成的按钮（书目卡片/线程/历史/收藏）
   document.addEventListener('click', function (e) {
+    /* R50：长证据展开/收起。原文一直在 .ev-text；这里只切视觉高度。 */
+    var evbtn = e.target.closest('[data-ev-toggle]');
+    if (evbtn) {
+      var evItem = evbtn.closest('.ev-item');
+      if (evItem) {
+        var evOpen = evItem.classList.toggle('ev-open');
+        evbtn.setAttribute('aria-expanded', String(evOpen));
+        var evSpan = evbtn.querySelector('span');
+        if (evSpan) {
+          var evLen = evbtn.getAttribute('data-ev-len') || '';
+          evSpan.textContent = evOpen ? '收起全段' :
+            '读全段' + (evLen ? '（' + evLen + ' 字）' : '');
+        }
+      }
+      return;
+    }
     const rtab = e.target.closest('.rtab[data-rsec]');
     if (rtab) {
       activateRsec(rtab.dataset.rsec);

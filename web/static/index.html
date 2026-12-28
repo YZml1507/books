@@ -872,43 +872,48 @@ try {
   <!-- 古籍读书视图 -->
   <div class="view" id="view-read">
     <div class="card">
-      <h2><span aria-hidden="true">📜</span> 古籍读书 <span class="card-sub">知往圣 · 绝学</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg> 古籍读书 <span class="card-sub">知往圣 · 绝学</span></h2>
       <!-- R2400（R125-P2）：常驻语境说明——这块是给查证用的工具，
            原文多为繁体，免得误入的朋友一脸懵。 -->
       <p style="font-size:12px;color:var(--secondary);margin:4px 0 10px;">
         这里放的是原文查证工具，古籍多为繁体，找句子、对版本、看引用用。</p>
-      <div class="rtabs">
-        <button class="rtab active" data-rsec="rsec-search" type="button" aria-pressed="true">检索</button>
-        <button class="rtab" data-rsec="rsec-research" type="button" aria-pressed="false">深度研究</button>
-        <button class="rtab" data-rsec="rsec-addr" type="button" aria-pressed="false">定位</button>
-        <button class="rtab" data-rsec="rsec-compare" type="button" aria-pressed="false">比对</button>
-        <button class="rtab" data-rsec="rsec-works" type="button" aria-pressed="false">书目</button>
-        <button class="rtab" data-rsec="rsec-threads" type="button" aria-pressed="false">研究线程</button>
-        <button class="rtab" data-rsec="rsec-bookstudy" type="button" aria-pressed="false">读书</button>
-        <button class="rtab" data-rsec="rsec-cw" type="button" aria-pressed="false">两书对照</button>
-        <button class="rtab" data-rsec="rsec-concept" type="button" aria-pressed="false">概念研究</button>
+      <div class="rtabs read-main-tabs" role="tablist" aria-label="古籍研究工具">
+        <button class="rtab active" id="rtab-search" data-rsec="rsec-search" type="button" role="tab" aria-selected="true" aria-controls="rsec-search" aria-label="全文检索">检索</button>
+        <button class="rtab" id="rtab-research" data-rsec="rsec-research" type="button" role="tab" aria-selected="false" aria-controls="rsec-research" tabindex="-1" aria-label="深度研究">研究</button>
+        <button class="rtab" id="rtab-addr" data-rsec="rsec-addr" type="button" role="tab" aria-selected="false" aria-controls="rsec-addr" tabindex="-1" aria-label="地址定位">定位</button>
+        <button class="rtab" id="rtab-compare" data-rsec="rsec-compare" type="button" role="tab" aria-selected="false" aria-controls="rsec-compare" tabindex="-1" aria-label="同址比对">比对</button>
+        <button class="rtab" id="rtab-works" data-rsec="rsec-works" type="button" role="tab" aria-selected="false" aria-controls="rsec-works" tabindex="-1" aria-label="书目">书目</button>
+        <button class="rtab" id="rtab-threads" data-rsec="rsec-threads" type="button" role="tab" aria-selected="false" aria-controls="rsec-threads" tabindex="-1" aria-label="研究线程">线程</button>
+        <button class="rtab" id="rtab-bookstudy" data-rsec="rsec-bookstudy" type="button" role="tab" aria-selected="false" aria-controls="rsec-bookstudy" tabindex="-1" aria-label="读书">读书</button>
+        <button class="rtab" id="rtab-cw" data-rsec="rsec-cw" type="button" role="tab" aria-selected="false" aria-controls="rsec-cw" tabindex="-1" aria-label="两书对照">对照</button>
+        <button class="rtab" id="rtab-concept" data-rsec="rsec-concept" type="button" role="tab" aria-selected="false" aria-controls="rsec-concept" tabindex="-1" aria-label="概念研究">概念</button>
       </div>
 
       <!-- 检索 -->
-      <section class="rsec active" id="rsec-search">
+      <section class="rsec active" id="rsec-search" role="tabpanel" aria-labelledby="rtab-search" tabindex="0">
         <h3>全文检索</h3>
-        <div class="row">
-          <div class="field" style="flex:3;"><label for="rq">查询词</label>
+        <div class="row read-query-row">
+          <div class="field"><label for="rq">查询词</label>
             <input id="rq" type="text" maxlength="200" placeholder="如：君子終日乾乾 / 亢龍有悔"></div>
-          <div class="field"><label for="rlayer">层过滤</label>
-            <!-- R2400（R125-P1-1）：层选项换实测分布——旧表 11 选 9 个
-                 必 400（傳/疏/箋/緒/衍/演/評/纂/misc 库里根本没有），
-                 占 80% 的「正文」反而没得选。 -->
-            <select id="rlayer"><option value="">全部</option><option value="正文">正文</option><option value="注">注</option><option value="經">經</option><option value="林辭">林辭</option><option value="十翼">十翼</option><option value="圖">圖</option><option value="標題">標題</option></select></div>
-          <div class="field"><label for="rwork">限定某本书</label>
-            <input id="rwork" type="text" maxlength="32" placeholder="可不填：书目页点一本自动填"></div>
+          <button id="searchBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg> 搜一下</button>
         </div>
-        <button id="searchBtn" type="button">搜一下</button>
+        <details class="read-advanced">
+          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>限定层或某本书（可不开）</span></summary>
+          <div class="row read-filter-row">
+            <div class="field"><label for="rlayer">层过滤</label>
+              <!-- R2400（R125-P1-1）：层选项换实测分布——旧表 11 选 9 个
+                   必 400（傳/疏/箋/緒/衍/演/評/纂/misc 库里根本没有），
+                   占 80% 的「正文」反而没得选。 -->
+              <select id="rlayer"><option value="">全部</option><option value="正文">正文</option><option value="注">注</option><option value="經">經</option><option value="林辭">林辭</option><option value="十翼">十翼</option><option value="圖">圖</option><option value="標題">標題</option></select></div>
+            <div class="field"><label for="rwork">限定某本书</label>
+              <input id="rwork" type="text" maxlength="32" placeholder="可不填：书目编号"></div>
+          </div>
+        </details>
         <div id="searchResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>写个词，比如「无为」，搜全库古籍～</div></div>
       </section>
 
       <!-- 深度研究 -->
-      <section class="rsec" id="rsec-research">
+      <section class="rsec" id="rsec-research" role="tabpanel" aria-labelledby="rtab-research" tabindex="0">
         <h3>深度研究</h3>
         <div class="row">
           <div class="field" style="flex:3;"><label for="rq2">查询词</label>
@@ -921,7 +926,7 @@ try {
       </section>
 
       <!-- 定位 -->
-      <section class="rsec" id="rsec-addr">
+      <section class="rsec" id="rsec-addr" role="tabpanel" aria-labelledby="rtab-addr" tabindex="0">
         <h3>地址定位</h3>
         <div class="row">
           <div class="field"><label for="ascheme">编址方式</label>
@@ -949,7 +954,7 @@ try {
       </section>
 
       <!-- 比对 -->
-      <section class="rsec" id="rsec-compare">
+      <section class="rsec" id="rsec-compare" role="tabpanel" aria-labelledby="rtab-compare" tabindex="0">
         <h3>同址比对</h3>
         <div class="row">
           <div class="field"><label for="cgua">卦（1–64）</label>
@@ -962,14 +967,14 @@ try {
       </section>
 
       <!-- 书目 -->
-      <section class="rsec" id="rsec-works">
+      <section class="rsec" id="rsec-works" role="tabpanel" aria-labelledby="rtab-works" tabindex="0">
         <h3>书目</h3>
         <button id="worksBtn" type="button">列一下</button>
         <div id="worksResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>点「列一下」，看看库里都有什么书～</div></div>
       </section>
 
       <!-- 研究线程 -->
-      <section class="rsec" id="rsec-threads">
+      <section class="rsec" id="rsec-threads" role="tabpanel" aria-labelledby="rtab-threads" tabindex="0">
         <h3>研究线程</h3>
         <div class="row">
           <div class="field" style="flex:3;"><label for="tq">新建线程主题</label>
@@ -980,7 +985,7 @@ try {
       </section>
 
       <!-- 读书 -->
-      <section class="rsec" id="rsec-bookstudy">
+      <section class="rsec" id="rsec-bookstudy" role="tabpanel" aria-labelledby="rtab-bookstudy" tabindex="0">
         <h3>读书（结构/章节/摘要）</h3>
         <div class="row">
           <div class="field"><label for="bswork">哪本书</label>
@@ -1011,20 +1016,20 @@ try {
              改这三个值等于改验收契约（R179b 一度改成驼峰，实测把对方
              probe 打成 3 个 TimeoutError）。面板 id 与它的映射在 app.js
              的 BSSEC_PANELS 里。 -->
-        <div class="rtabs" style="margin-top:12px;">
-          <button class="rtab active" data-rsec2="bs-structure" type="button" aria-pressed="true">结构</button>
-          <button class="rtab" data-rsec2="bs-chapter" type="button" aria-pressed="false">章节</button>
-          <button class="rtab" data-rsec2="bs-summary" type="button" aria-pressed="false">摘要</button>
+        <div class="rtabs read-sub-tabs" style="margin-top:12px;" role="tablist" aria-label="读书子页">
+          <button class="rtab active" id="rtab-bs-structure" data-rsec2="bs-structure" type="button" role="tab" aria-selected="true" aria-controls="bsStructure">结构</button>
+          <button class="rtab" id="rtab-bs-chapter" data-rsec2="bs-chapter" type="button" role="tab" aria-selected="false" aria-controls="bsChapter" tabindex="-1">章节</button>
+          <button class="rtab" id="rtab-bs-summary" data-rsec2="bs-summary" type="button" role="tab" aria-selected="false" aria-controls="bsSummary" tabindex="-1">摘要</button>
         </div>
         <!-- 三个面板加 .bssec 类由 JS 互斥切换（原来三个 div 永远同时显示，
              且三个子标签完全没有事件绑定 —— R000a-03）。 -->
-        <div class="bssec active" id="bsStructure" style="margin-top:12px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，看它的目录～</div></div>
-        <div class="bssec" id="bsChapter" style="margin-top:12px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>在结构页点一节，读它的原文～</div></div>
-        <div class="bssec" id="bsSummary" style="margin-top:12px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，听小满讲讲它～</div></div>
+        <div class="bssec active" id="bsStructure" style="margin-top:12px;" role="tabpanel" aria-labelledby="rtab-bs-structure" tabindex="0"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，看它的目录～</div></div>
+        <div class="bssec" id="bsChapter" style="margin-top:12px;" role="tabpanel" aria-labelledby="rtab-bs-chapter" tabindex="0"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>在结构页点一节，读它的原文～</div></div>
+        <div class="bssec" id="bsSummary" style="margin-top:12px;" role="tabpanel" aria-labelledby="rtab-bs-summary" tabindex="0"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，听小满讲讲它～</div></div>
       </section>
 
       <!-- 两书对照 -->
-      <section class="rsec" id="rsec-cw">
+      <section class="rsec" id="rsec-cw" role="tabpanel" aria-labelledby="rtab-cw" tabindex="0">
         <h3>两书对照</h3>
         <div class="row">
           <div class="field"><label for="cwa">书 A</label>
@@ -1039,7 +1044,7 @@ try {
       </section>
 
       <!-- 概念研究 -->
-      <section class="rsec" id="rsec-concept">
+      <section class="rsec" id="rsec-concept" role="tabpanel" aria-labelledby="rtab-concept" tabindex="0">
         <h3>概念研究</h3>
         <div class="row">
           <div class="field" style="flex:3;"><label for="cq">概念</label>

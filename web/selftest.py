@@ -5426,6 +5426,24 @@ def _run_inner() -> list[str]:
         '<span>排盘结果</span>' in _appsrc2, \
         "R49八字结果：行动层级/能量卡/本地结构图标缺一"
     ok.append("frontend.round49_bazi_actions")
+    # R50：古籍读书工作台——一级页签短标签/ARIA tabs/高级筛选折叠、
+    # 长证据视觉收低但原文 textContent 完整、书目类目 mini-IA。
+    _researchsrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "static", "app_research.js"),
+                        encoding="utf-8").read()
+    assert "read-main-tabs" in _idxsrc and 'role="tablist"' in _idxsrc and \
+        'role="tabpanel"' in _idxsrc and 'aria-selected' in _idxsrc and \
+        'class="read-advanced"' in _idxsrc and \
+        '<use href="#i-book"/></svg> 古籍读书' in _idxsrc and \
+        "_tabArrowNavigate" in _appsrc2 and "data-ev-toggle" in _appsrc2 and \
+        "读全段（" in _appsrc2 and "ev-open" in _appsrc2 and \
+        ".read-main-tabs{" in _csssrc2 and "#view-read #searchBtn" in _csssrc2 and \
+        ".ev-item:not(.ev-open) .ev-text.ev-long" in _csssrc2 and \
+        ".ev-more{" in _csssrc2 and "_WORK_GROUP_ORDER" in _researchsrc and \
+        "work-group" in _researchsrc and ".work-group>summary" in _csssrc2 and \
+        "按类目收成" in _researchsrc, \
+        "R50古籍读书：tabs语义/高级筛选/长证据展开/书目分组缺一"
+    ok.append("frontend.round50_reading_workspace")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

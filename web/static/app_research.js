@@ -85,7 +85,7 @@ function _srcLabel(src) {
     var parts = s.split('/').map(function (p) {
       return _SRC_CN[p.trim().toLowerCase()] || '';
     }).filter(Boolean);
-    if (parts.length) return parts.join('·');
+    if (parts.length) return parts.join(' · ');
   }
   if (_SRC_CN[s.toLowerCase()]) return _SRC_CN[s.toLowerCase()];
   if (!/^https?:\/\//.test(s)) return s;
@@ -138,7 +138,7 @@ async function doSearch() {
     paint('searchResult',
       (j.hint ? '<p class="hit-cite">' + esc(j.hint) + '</p>' : '') +
       '<p class="hit-cite">' + searchCountLine + '</p>' +
-      renderHits(j.hits, { empty: '🔍 无命中，换个词试试？', score: true }));
+      renderHits(j.hits, { empty: '无命中，换个词试试？', score: true }));
   } catch (e) {
     failWithRetry('searchResult', '检索失败：' + e.message, function () { doSearch(); });
   }
@@ -198,7 +198,7 @@ async function doResearch() {
     }
     // R000a-04：原读 j.addresses（后端从来没这个键）→ 现读 evidence。
     html += '<h3>证据集</h3>' +
-      renderHits(j.evidence, { empty: '🔍 无命中，换个词试试？' });
+      renderHits(j.evidence, { empty: '无命中，换个词试试？' });
     if (j.flagged && j.flagged.length) {
       html += '<h3>质量闸门标记（默认不采信）</h3>' +
         renderHits(j.flagged, { empty: '' });
@@ -244,7 +244,7 @@ async function doAddr() {
     var _aschLabel = (_aschOpt && _aschOpt.textContent) || j.scheme;
     paint('addrResult',
       '<p class="hit-cite">' + esc(_aschLabel) + ' · 翻到 ' + esc(j.count) + ' 条</p>' +
-      renderHits(j.hits, { empty: '🔍 无命中，换个定位参数？' }));
+      renderHits(j.hits, { empty: '无命中，换个定位参数？' }));
   } catch (e) {
     failWithRetry('addrResult', '定位失败：' + e.message, function () { doAddr(); });
   }
@@ -318,7 +318,7 @@ async function doCompare() {
           esc(line) + '</div>';
       });
     } else {
-      html += '<div class="no-evidence">🔍 无差异发现，换个卦爻试试？</div>';
+      html += '<div class="no-evidence">无差异发现，换个卦爻试试？</div>';
     }
     paint('compareResult', html);
   } catch (e) {
@@ -333,6 +333,23 @@ function _bsTitle(wid) {
   return _BS_TITLE[wid] || '';
 }
 
+/* R50：书目先给类目 mini-IA，再进单书。分组只改呈现，不改 API
+ * 顺序内每组的先后；无 genre 的西方经典归一组，未知类目放后面。 */
+var _WORK_GROUP_ORDER = ['命理', '易類', '道家', '卜筮', '五行', '三式',
+  '擬易', '占候', '堪輿', '相術', '西方经典'];
+function _workGroupName(w) {
+  return w.genre || '西方经典';
+}
+function _workGroupSort(names) {
+  return names.slice().sort(function (a, b) {
+    var ia = _WORK_GROUP_ORDER.indexOf(a), ib = _WORK_GROUP_ORDER.indexOf(b);
+    if (ia < 0) ia = 99;
+    if (ib < 0) ib = 99;
+    if (ia !== ib) return ia - ib;
+    return a.localeCompare(b, 'zh-Hans-CN');
+  });
+}
+
 async function doWorks() {
   busy('worksResult', '加载中…');
   try {
@@ -343,27 +360,42 @@ async function doWorks() {
       fail('worksResult', '书目还没翻出来——点「列出」试试');
       return;
     }
-    let html = '<p class="hit-cite">共 ' + esc(j.total) + ' 部</p><div class="work-grid">';
-    works.forEach(function (w, i) {
-      const c = colorAt(i);
-      // 实测键名是 id / units（不是 work_id / count）。
-      // B-008（R201b）：补展示 genre 与编址率 addressed/anchored——
-      // 可编址率是本项目核心质量指标。
-      const rate = w.units ? Math.round((w.addressed || 0) / w.units * 100) : null;
-      const anchoredRate = w.units ? Math.round((w.anchored || 0) / w.units * 100) : null;
-      /* R228d：整卡可点但纯 div 时键盘不可达——补 role/tabindex，
-       * Enter/Space 触发在 initReading 的全局 keydown 委托里。 */
-      html += '<div class="calc-block work-card" role="button" tabindex="0" data-work="' + esc(w.id) +
-        '" title="书目编号 ' + esc(w.id) + '" style="border-left:3px solid ' + c + ';">' +
-        '<h3 style="color:' + c + ';font-size:14px;">' + esc(w.title || w.id) + '</h3>' +
-        '<p style="font-size:12px;color:var(--secondary);">' +
-        (w.genre ? esc(w.genre) + ' · ' : '') +
-        esc(_srcLabel(w.source)) + '</p>' +
-        '<p style="font-size:18px;color:' + c + ';font-weight:600;">' +
-        esc(w.units == null ? '?' : w.units) + '</p>' +
-        '<p style="font-size:11px;color:var(--secondary);">段落 · 可定位 ' +
-        esc(rate == null ? '?' : rate + '%') +
-        (anchoredRate == null ? '' : '（细到节 ' + anchoredRate + '%）') + '</p></div>';
+    var groups = {};
+    works.forEach(function (w) {
+      var g = _workGroupName(w);
+      if (!groups[g]) groups[g] = [];
+      groups[g].push(w);
+    });
+    var names = _workGroupSort(Object.keys(groups));
+    var openName = groups['命理'] ? '命理' : names[0];
+    let html = '<p class="hit-cite">共 ' + esc(j.total) + ' 部 · 按类目收成 ' +
+      esc(String(names.length)) + ' 组，点开翻</p><div class="work-groups">';
+    names.forEach(function (g, gi) {
+      var list = groups[g] || [];
+      html += '<details class="work-group"' + (g === openName ? ' open' : '') + '>' +
+        '<summary><span class="work-group-name">' + esc(g) + '</span>' +
+        '<span class="work-group-count">' + esc(String(list.length)) + ' 部</span></summary>' +
+        '<div class="work-grid">';
+      list.forEach(function (w, i) {
+        const c = colorAt(gi + i);
+        // 实测键名是 id / units（不是 work_id / count）。
+        // B-008（R201b）：补展示 genre 与编址率 addressed/anchored——
+        // 可编址率是本项目核心质量指标。
+        const rate = w.units ? Math.round((w.addressed || 0) / w.units * 100) : null;
+        const anchoredRate = w.units ? Math.round((w.anchored || 0) / w.units * 100) : null;
+        /* R228d：整卡可点但纯 div 时键盘不可达——补 role/tabindex，
+         * Enter/Space 触发在 initReading 的全局 keydown 委托里。 */
+        html += '<div class="calc-block work-card" role="button" tabindex="0" data-work="' + esc(w.id) +
+          '" title="书目编号 ' + esc(w.id) + '" style="border-left:3px solid ' + c + ';">' +
+          '<div class="work-row-main"><h3 style="color:' + c + ';">' + esc(w.title || w.id) + '</h3>' +
+          '<span class="work-count">' + esc(w.units == null ? '?' : w.units) + ' 段</span></div>' +
+          '<p class="work-sub">' +
+          (w.genre ? esc(w.genre) + ' · ' : '') +
+          esc(_srcLabel(w.source)) + ' · 可定位 ' +
+          esc(rate == null ? '?' : rate + '%') +
+          (anchoredRate == null ? '' : '（细到节 ' + anchoredRate + '%）') + '</p></div>';
+      });
+      html += '</div></details>';
     });
     html += '</div>';
     paint('worksResult', html);
