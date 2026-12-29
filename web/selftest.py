@@ -7516,6 +7516,27 @@ def _run_inner() -> list[str]:
     ), "R90移动首页宫格：3×2首层/次级跨列/短注/完整桌面说明缺一"
     ok.append("frontend.round90_mobile_home_service_grid")
 
+    # R91：视觉活力。调研后不采用高饱和全屏跑动渐变；只做两团
+    # transform/opacity 慢呼吸环境光、移动宫格模块色浅洗层和按压微反馈。
+    assert (
+        'R91：用户实测整体“有点素”' in _css71 and
+        '.page-glow::before,.page-glow::after' in _css71 and
+        '@media (prefers-reduced-motion:no-preference)' in _css71 and
+        'animation:pageGlowDriftA 28s ease-in-out infinite alternate;' in _css71 and
+        'animation:pageGlowDriftB 36s ease-in-out infinite alternate;' in _css71 and
+        '@keyframes pageGlowDriftA' in _css71 and
+        'translate3d(-26px,18px,0) scale(1.045)' in _css71 and
+        'R91：第一眼“素”的主因是六张首层卡几乎全是白卡' in _css71 and
+        'color-mix(in srgb,var(--card-accent,var(--primary)) 15%,var(--card))' in _css71 and
+        'color-mix(in srgb,var(--card-accent,var(--primary)) 34%,var(--surface-line))' in _css71 and
+        '.func-grid > .func-card:not(.func-more):active .func-icon-badge,' in _css71 and
+        'transform:scale(1.08) rotate(-3deg);' in _css71 and
+        '.func-grid > .func-more-btn .fmb-icon{transition:none;}' in _css71 and
+        'R91 回滚边界：legacy 主题不吃本轮新增的宫格洗层/按压反馈' in _css71 and
+        'html[data-theme="legacy"] .func-grid > .func-card:not(.func-more),' in _css71
+    ), "R91视觉活力：环境光/宫格浅洗层/按压反馈/reduced-motion/legacy缺一"
+    ok.append("frontend.round91_visual_vitality")
+
     return ok
 
 
