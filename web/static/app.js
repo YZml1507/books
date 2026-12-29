@@ -3095,7 +3095,7 @@ function _chatEmptyRebuild() {
   d.innerHTML =
     '<img class="chat-empty-avatar" loading="lazy" decoding="async" ' +
     'src="/static/cream/avatar-xiaoman-cream.jpg" alt="" width="56" height="56">' +
-    '<p class="chat-empty-hi">我是小满 ✨</p>' +
+    '<p class="chat-empty-hi">我是小满 ' + _uiSvg('i-sparkle', 'chat-empty-sparkle') + '</p>' +
     '<p class="chat-empty-sub">想聊什么都可以，或者从下面挑一个开始</p>' +
     '<p class="chat-empty-shop" id="chatShopLine"></p>' +
     '<div class="chat-empty-chips">' +
@@ -28673,25 +28673,29 @@ function _chatChipsPersonalize() {
   var _hh2 = new Date().getHours();
   var _gap2 = _visitsGap();
   var _nn2 = (me && me.n) || '';
-  var _hiTxt = null;
+  var _hiTxt = null, _hiIco = 'i-sparkle';
   /* R2349z（R96-P2-1）：生日分支补进空态——封面/日签/打卡三处都有
    * 生日态，独漏这里；优先级最高（生日 > 时段 > 久归 > 昵称）。 */
   var _bday = false;
   try { _bday = _isMyBirthday(); } catch (eB) {}
   if (_bday) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '生日快乐 🎂 今天先给你占个彩头';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '生日快乐，今天先给你占个彩头';
+    _hiIco = 'i-gift';
   } else if (_hh2 >= 23 || _hh2 < 5) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '夜深了，睡不着的话我在这儿 🌙';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '夜深了，睡不着的话我在这儿';
+    _hiIco = 'i-moon';
   } else if (_hh2 >= 5 && _hh2 < 10) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '早啊，新的一天先看看运 ☀️';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '早啊，新的一天先看看运';
+    _hiIco = 'i-sun';
   } else if (_gap2 > 3) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '好久没来了，最近怎么样 ✨';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '好久没来了，最近怎么样';
   } else if (_nn2) {
-    _hiTxt = _nn2 + '，我是小满 ✨';
+    _hiTxt = _nn2 + '，我是小满';
   } else if (_visitCount() > 3) {
-    _hiTxt = '第 ' + _visitCount() + ' 次来坐～今天想看点什么 ✨';
+    _hiTxt = '第 ' + _visitCount() + ' 次来坐～今天想看点什么';
   }
-  if (_hi && _hiTxt) _hi.textContent = _hiTxt;
+  /* R92：问候尾部的系统 emoji 在部分字体栈是破方框；统一本地 SVG。 */
+  if (_hi && _hiTxt) _hi.innerHTML = esc(_hiTxt) + ' ' + _uiSvg(_hiIco, 'chat-empty-sparkle');
   /* R3263（R21）：记忆显化——聊天空态顶部列出最近 3 条事由，
    * 让用户直接感知「小满记得」。只显示有记录时。 */
   /* R3264（R26）：记忆芯片可点击——点击事由预填输入框，

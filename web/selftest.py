@@ -7537,6 +7537,25 @@ def _run_inner() -> list[str]:
     ), "R91视觉活力：环境光/宫格浅洗层/按压反馈/reduced-motion/legacy缺一"
     ok.append("frontend.round91_visual_vitality")
 
+    # R92：核心聊天侧栏宽度与破字符。移动实测 320px 屏侧栏仅 262px、
+    # 输入框 158px；近全宽浮层用足 Material 400dp 上限，空态问候不再赌系统 emoji。
+    assert (
+        'R92：移动实测 320px 屏侧栏仅 262px、输入框仅 158px' in _css71 and
+        'width:min(400px, calc(100vw - 24px));' in _css71 and
+        'left:calc(min(400px, calc(100vw - 24px)) + 16px);' in _css71 and
+        'R92：系统 emoji ✨ 在部分 Linux/Android 字体栈渲染成破方框' in _css71 and
+        '.chat-empty-sparkle{width:.95em; height:.95em;' in _css71 and
+        '<use href="#i-sparkle"/></svg></p>' in _idxsrc and
+        '我是小满 ✨' not in _idxsrc and
+        '我是小满 ✨' not in _appsrc2 and
+        '生日快乐 🎂' not in _appsrc2 and
+        '我在这儿 🌙' not in _appsrc2 and
+        '先看看运 ☀️' not in _appsrc2 and
+        '_hi.innerHTML = esc(_hiTxt)' in _appsrc2 and
+        "_uiSvg(_hiIco, 'chat-empty-sparkle')" in _appsrc2
+    ), "R92聊天侧栏：近全宽/FAB让位/本地问候图标/系统emoji清理缺一"
+    ok.append("frontend.round92_chat_sidebar_width")
+
     return ok
 
 

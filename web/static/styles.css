@@ -1608,9 +1608,9 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
    * 用户点原位只会命中侧栏 .chatFlow，什么都没发生。R74 把 z-index 从
    * 60 抬到 190 治的是「被遮罩压住」，这条治的是「主动放弃可点」——
    * 两件事都做了才闭合。改为：开栏时 FAB 右移到抽屉外侧（侧栏宽
-   * min(320px,82vw)），保持可见可点并变 ✕，点它=关栏。 */
+   * R92 起 min(400px,calc(100vw - 24px))，保持可见可点并变 ✕，点它=关栏。 */
   .recent-toggle.is-open{
-    left:calc(min(320px, 82vw) + 16px);
+    left:calc(min(400px, calc(100vw - 24px)) + 16px);
     opacity:.94; pointer-events:auto; transform:none;}
   .recent-toggle.is-open:hover{transform:scale(1.06);}
   .recent-toggle.is-open .recent-toggle-txt{visibility:hidden;}
@@ -1658,8 +1658,11 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
    * 输入区；仍低于 poster-modal(200)/toast(300)/celeb(310)。 */
   position:fixed; top:0; left:0; bottom:0; z-index:185;
   overscroll-behavior:contain;
-  /* R218a-01：聊天侧栏挡主区——宽度封顶 ≤320px 且 82vw，留出 ≥18vw 主区可点 */
-  width:min(320px, 82vw);
+  /* R218a-01：聊天侧栏挡主区——宽度封顶且留出主区可点。
+   * R92：移动实测 320px 屏侧栏仅 262px、输入框仅 158px，聊天主任务
+   * 被迫碎行；Material modal side sheet 上限 400dp。改为近全宽浮层，
+   * 仍留 24px 背景缝与明确 ×/遮罩/Esc 退出，不冒充普通页面。 */
+  width:min(400px, calc(100vw - 24px));
   /* 用户直报：侧栏底背景画在 .side-chat 上——聊天内容超过一屏时
    * 溢出部分（气泡/输入行）落到 aside 的 var(--card) 浅底，
    * 滚到下面像「背景断开了」。渐变上提到 aside 本身（滚动容器
@@ -3011,6 +3014,9 @@ details.warm-pro-fold > summary{
 .chat-empty-avatar{ border-radius:50%; margin-bottom:4px; }
 .chat-empty-hi{ margin:0; font-size:16px; font-weight:600;
   color:var(--primary-ink); }
+/* R92：系统 emoji ✨ 在部分 Linux/Android 字体栈渲染成破方框；
+ * 空态第一句只留本地 SVG 星光，不再赌平台字体。 */
+.chat-empty-sparkle{width:.95em; height:.95em; vertical-align:-.1em;}
 .chat-empty-sub{ margin:0 0 14px; font-size:13px; color:var(--secondary);
   line-height:1.6; }
 .chat-empty-shop{ margin:-8px 0 12px; font-size:11.5px; color:var(--muted);
@@ -3111,7 +3117,7 @@ details.warm-pro-fold > summary{
 }
 .chat-empty-chips{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
   gap:8px; width:100%; max-width:280px; }
-/* R4944：侧栏最宽也只有 320px，整行 chip 是纯浪费高度；两列+
+/* R4944：侧栏宽度有限，整行 chip 是纯浪费高度；两列+
  * 单行省略保住输入行。完整问题仍在 data-ask，不受标签截断影响。 */
 .chat-empty-chips .chat-chip{padding-left:8px; padding-right:8px;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
