@@ -7438,6 +7438,23 @@ def _run_inner() -> list[str]:
     ), "R85咒语册入口：清单登记/本地图标/数量文案/分色/窄屏空格密度缺一"
     ok.append("frontend.round85_mantra_entry_density")
 
+    # R86：移动端场景快捷条恢复 44px 触控目标；加高成本由
+    # 首页品牌簇非内容留白补回，不能反过来压功能入口。
+    assert (
+        'R86：触控目标回到全站 44px 下限' in _css71 and
+        '.wrap:has(.home-main:not([hidden])){padding-top:22px;}' in _css71 and
+        '.home-main .brand{gap:8px; padding-inline-end:48px;}' in _css71 and
+        '.home-main .ink-hero-wrap,.home-main .ink-hero{width:44px; height:44px;}' in _css71 and
+        '.home-main .brand-tagline{font-size:12.5px; letter-spacing:0; white-space:nowrap; margin-top:1px;}' in _css71 and
+        '#homeMain .ia-group[data-group="ask"]{margin-top:6px;}' in _css71 and
+        '.scene-chip{padding:6px 9px; min-height:44px;}' in _css71 and
+        '.scene-chip{padding:5px 6px; min-height:44px;}' in _css71 and
+        '.home-main .brand-tagline{display:none;}' in _css71 and
+        '.scene-chip{padding:6px 9px; min-height:36px;}' not in _css71 and
+        '.scene-chip{padding:5px 6px; min-height:34px;}' not in _css71
+    ), "R86场景入口触控：44px下限/首页品牌密度/旧窄屏覆盖残留缺一"
+    ok.append("frontend.round86_scene_touch_density")
+
     return ok
 
 

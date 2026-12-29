@@ -3475,16 +3475,30 @@ html[data-theme="dark"] .tr-xfest-strip{
   transform:none; box-shadow:none;}
 @media (max-width:560px){
   /* R59：五个一级场景不横向藏。小屏隐藏二级小字、保留 aria-label，
-   * 让全部入口换行直出；比“截半个 chip 提示右滑”更有信息 scent。 */
-  .scene-bar{flex-wrap:wrap; overflow-x:visible; padding-bottom:0; margin-bottom:8px;}
-  .scene-chip{padding:6px 9px; min-height:36px;}
+   * 让全部入口换行直出；比“截半个 chip 提示右滑”更有信息 scent。
+   * R86：触控目标回到全站 44px 下限。加高成本不从功能卡/字号里扣，
+   * 而从首页品牌簇的非内容换行与留白里补回。 */
+  .wrap:has(.home-main:not([hidden])){padding-top:22px;}
+  .home-main .brand{gap:8px; padding-inline-end:48px;}
+  .home-main .ink-hero-wrap,.home-main .ink-hero{width:44px; height:44px;}
+  .home-main .brand-tagline{font-size:12.5px; letter-spacing:0; white-space:nowrap; margin-top:1px;}
+  .home-main .daily-me{margin-bottom:6px;}
+  #homeMain .ia-group[data-group="ask"]{margin-top:6px;}
+  .home-main .ia-label{margin-bottom:6px;}
+  .scene-bar{flex-wrap:wrap; overflow-x:visible; padding-bottom:0; margin-bottom:6px;}
+  .scene-chip{padding:6px 9px; min-height:44px;}
   .scene-chip b{font-size:12.5px;}
   .scene-chip i{display:none;}
 }
 @media (max-width:360px){
-  .scene-chip{padding:5px 6px; min-height:34px;}
+  .scene-chip{padding:5px 6px; min-height:44px;}
   .scene-chip b{font-size:12px; gap:4px;}
   .scene-chip .ui-icon{width:13px;height:13px;}
+}
+@media (max-width:319px){
+  /* R86：单行 tagline 在 320px 刚好可读；再窄宁收装饰句，
+   * 也不能让品牌簇横向溢出。 */
+  .home-main .brand-tagline{display:none;}
 }
 
 /* R61：复合页页内目录——长页后方完整功能的“电梯口”。
