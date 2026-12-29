@@ -5814,6 +5814,16 @@ def _run_inner() -> list[str]:
         '#lySeedDrawer > summary::after' in _csssrc2, \
         "R68六爻首填：方式同步/固定编号抽屉/紧凑生辰网格缺一"
     ok.append("frontend.round68_liuyao_first_form")
+    # R69：桃花首填——年月日/性别是主路径；时辰/历法进明确抽屉但
+    # 仍保留原输入 ID、时辰对照挂载点、payload/算法。
+    assert 'class="row compact-birth compact-birth-4 th-main-row"' in _idxsrc and \
+        'id="thMore"' in _idxsrc and '选填：时辰/历法</summary>' in _idxsrc and \
+        _idxsrc.find('for="th_gender"') < _idxsrc.find('id="thMore"') < _idxsrc.find('for="th_hour"') < _idxsrc.find('id="thSubmit"') and \
+        'R69：桃花首填——年月日性别是主路径' in _csssrc2 and \
+        'grid-template-columns:1.1fr .68fr .68fr 1fr' in _csssrc2 and \
+        '#thMore > summary::after' in _csssrc2, \
+        "R69桃花首填：主路径/选填抽屉/紧凑生辰网格缺一"
+    ok.append("frontend.round69_taohua_first_form")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

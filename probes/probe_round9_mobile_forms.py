@@ -165,6 +165,8 @@ def main() -> int:
                 "() => !!document.querySelector('#thResult .warm-wrap')",
                 15000):
                 failures.append("桃花首轮结果未生成")
+            # R69：时辰已进选填抽屉；校验测试按真实用户路径先展开。
+            page.evaluate("document.querySelector('#thMore').open=true")
             page.fill("#th_hour", "25")
             page.click("#thSubmit")
             page.wait_for_timeout(500)

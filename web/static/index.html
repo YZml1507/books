@@ -1209,26 +1209,30 @@ try {
   <div class="view" id="view-taohua">
     <div class="card">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg> 桃花运 <span class="card-sub">看桃花 · 知缘分</span></h2>
-      <div class="row compact-birth compact-birth-4">
+      <div class="row compact-birth compact-birth-4 th-main-row">
         <div class="field"><label for="th_year">年</label>
           <input id="th_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
         <div class="field"><label for="th_month">月</label>
           <input id="th_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
         <div class="field"><label for="th_day">日</label>
           <input id="th_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-        <div class="field"><label for="th_hour">时辰（可留空）</label>
-          <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
-      </div>
-      <!-- R3232：与合婚/本命盘同拆——生辰本体一行，补充项一行。 -->
-      <div class="row" style="margin-top:2px;">
         <div class="field"><label for="th_gender">性别</label>
             <select id="th_gender"><option value="" disabled selected>排盘性别</option><option>女</option><option>男</option></select></div>
-        <!-- R3206：农历生日 -->
-        <div class="field"><label for="th_cal">历法</label>
-          <select id="th_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
-        <div class="field" id="f_th_leap" hidden><label for="th_leap">闰月</label>
-          <input id="th_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
       </div>
+      <!-- R69：时辰/历法是可增强项，不再把「测测桃花」压出 320px 首屏；
+           ID、草稿键、payload 与算法不变。 -->
+      <details class="pro-drawer" id="thMore">
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/历法</summary>
+        <div class="row th-optional-row" style="margin-top:8px;">
+          <div class="field"><label for="th_hour">时辰（可留空）</label>
+            <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
+          <!-- R3206：农历生日 -->
+          <div class="field"><label for="th_cal">历法</label>
+            <select id="th_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
+          <div class="field" id="f_th_leap" hidden><label for="th_leap">闰月</label>
+            <input id="th_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
+        </div>
+      </details>
       <button id="thSubmit" type="button">测测桃花</button>
       <div id="thResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「测测桃花」也能看，换成你的更准～</div></div>
     </div>
