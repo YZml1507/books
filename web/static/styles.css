@@ -95,6 +95,7 @@
   --c-ansb:    #9ED8C4;       /* 书页青绿 · 答案之书 */
   --c-muyu:    #D7B899;       /* 檀木浅棕 · 敲敲木鱼 */
   --c-mood:    #F2B8C6;       /* 心情粉雾 · 心情周记 */
+  --c-mantra:  #E8C8A8;       /* 念珠暖砂 · 咒语册 */
   /* R3324：c-* 是装饰色，被借作文字/pill 底时全线 <3:1——配对文字级深档。 */
   --c-bazi-ink:#5A7FA8;
   --c-hehun-ink:#D14A6E;
@@ -1147,6 +1148,12 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
 .mb-hint{font-size:11.5px; color:var(--muted); line-height:1.7;
   margin-top:2px;}
 .mb-hint strong{color:var(--primary-ink);}
+/* R85：320px 宽度只比单格 minmax 多一点，6 个教学空格会竖排 6 行；
+ * 实句保持整行可读，纯提示性的待收空格两列成 3 行。 */
+@media (max-width:360px){
+  .mb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .mb-cell:not(.mb-blank){grid-column:1/-1;}
+}
 /* R3317-E：上周小记信卡——信纸感淡卡，收下即收 */
 .weekly-letter{margin:0 0 10px; border-radius:16px; overflow:hidden;
   border:1px solid rgba(214,169,110,.4);
@@ -1392,7 +1399,7 @@ html[data-theme="dark"] .daily-mantra b{
 .func-more{display:none;}
 .func-grid.more-open .func-more{display:block;}
 .func-more-btn{
-  /* R59：这是“进入 13 个功能”的门，不是说明文字。保持功能卡同族，
+  /* R59：这是“进入 14 个功能”的门，不是说明文字。保持功能卡同族，
    * 但用本地网格图标 + 明确数量提示 + 状态箭头表达可展开。
    * R60：必须吃掉全局 button 的 margin-top——它排在 grid 单元里，
    * 20px 外边距会让它和同排功能卡错位，并恰好跌到底部导航后面。 */
@@ -1431,6 +1438,7 @@ html[data-theme="dark"] .daily-mantra b{
 .func-card[data-view="xingzuo"]{--card-accent:var(--c-xingzuo);}
 .func-card[data-view="dream"]  {--card-accent:var(--c-dream);}
 .func-card[data-view="moodweek"]{--card-accent:var(--c-mood);}
+.func-card[data-view="mantra"]  {--card-accent:var(--c-mantra);}
 .func-card[data-view="oracle"] {--card-accent:var(--c-oracle);}
 .func-card[data-view="mochi"]  {--card-accent:var(--c-mochi);}
 .func-card[data-view="qian"]   {--card-accent:var(--c-qian);}

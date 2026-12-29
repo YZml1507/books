@@ -17973,8 +17973,8 @@ function initViews() {
     var _nm = _fmb.querySelector('.func-name');
     var _ds = _fmb.querySelector('.func-desc');
     if (_nm) _nm.textContent = open ? '收起玩法' : '更多玩法';
-    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有13个玩法';
-    _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 13 个，点开看看');
+    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有14个玩法';
+    _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 14 个，点开看看');
   });
   /* R200b（US3）：顶层返回条 → 回首页（簇页/叶页通用） */
   var back = el('viewBack');
@@ -31339,7 +31339,7 @@ function _qianData(cb) {
   _qianJsLoad.then(function () { cb(); }).catch(function (e) {
     /* R3396-P2-10：懒载挂掉时别只剩一闪的 toast——签页写内联
      * 空态（ph-empty 惯例），点「重试」重新进视图即重拉。 */
-    toast(e && e.message ? e.message : '签文没加载上');
+    showToast(e && e.message ? e.message : '签文没加载上', 'warn');
     var _bx = document.getElementById('qianBox');
     if (_bx) _bx.innerHTML =
       '<div class="ph-empty qian-load-error">' +

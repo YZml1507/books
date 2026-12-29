@@ -431,6 +431,8 @@ try {
   <symbol id="i-feat-answer-book" viewBox="0 0 24 24"><path d="M12 6.2C10.4 4.9 8.1 4.5 5 4.8v13.6c3.1-.3 5.4.1 7 1.4 1.6-1.3 3.9-1.7 7-1.4V4.8c-3.1-.3-5.4.1-7 1.4Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M12 6.2v13.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="M10.5 10c.2-1 1.1-1.6 2-1.4 1 .2 1.6 1.1 1.3 2.1-.3 1-1.5 1.2-1.7 2.1v.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="12.1" cy="15.6" r=".75" fill="currentColor"/></symbol>
   <symbol id="i-feat-muyu" viewBox="0 0 24 24"><path d="M5.2 13.6c0-4.3 3.2-7.1 7.4-7.1 3.8 0 6.3 2.1 6.3 5.4 0 4-3.1 6.6-7.2 6.6H5.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5.2 13.6c1.8 1 3.7 1 5.6 0M8.2 15.9c1.6.8 3.5.8 5.3 0" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="15.3" cy="10.5" r=".85" fill="currentColor"/><path d="M15.6 7.2 20 4.2M19 3.2l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></symbol>
   <symbol id="i-feat-mood" viewBox="0 0 24 24"><rect x="4.5" y="5.5" width="15" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.8v3.5M16 3.8v3.5M4.5 9.8h15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 16.9s-2.4-1.4-2.4-2.9c0-.8.6-1.4 1.3-1.4.4 0 .8.2 1.1.6.3-.4.7-.6 1.1-.6.7 0 1.3.6 1.3 1.4 0 1.5-2.4 2.9-2.4 2.9Z" fill="currentColor"/></symbol>
+  <!-- R85：咒语册入口的同族功能 glyph——小册页 + 念珠点，仍只用 currentColor。 -->
+  <symbol id="i-feat-mantra" viewBox="0 0 24 24"><rect x="6" y="4.5" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4.5v15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M14.6 4.5v3.9l1.3-1 1.3 1V4.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><circle cx="13.7" cy="12" r=".9" fill="currentColor"/><circle cx="13.7" cy="14.6" r=".9" fill="currentColor"/><circle cx="13.7" cy="17.2" r=".9" fill="currentColor"/></symbol>
 </svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
@@ -695,12 +697,12 @@ try {
 
     <!-- R59（用户反馈「功能藏在里面」）：渐进披露保留，但进入二级
          功能的门必须一眼能看懂；DOM/键盘/读屏顺序统一为常用 5 入口
-         → 更多玩法开关 → 次级 13 入口。展开后开关留在内容前面，
-         不再被 13 张卡挤到页尾。R81 补入心情周记。 -->
-    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid" aria-label="更多玩法，还有 13 个，点开看看">
+         → 更多玩法开关 → 次级 14 入口。展开后开关留在内容前面，
+         不再被 14 张卡挤到页尾。R81 补入心情周记，R85 补入咒语册。 -->
+    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid" aria-label="更多玩法，还有 14 个，点开看看">
       <span class="func-icon-badge fmb-icon" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-grid"/></svg></span>
       <span class="func-name">更多玩法</span>
-      <span class="func-desc">还有13个玩法</span>
+      <span class="func-desc">还有14个玩法</span>
       <span class="fmb-chev" aria-hidden="true"><svg><use href="#i-chevron-right"/></svg></span>
     </button>
     <div class="func-card func-entry func-more" data-view="taohua" role="button" tabindex="0" aria-label="桃花运">
@@ -719,6 +721,11 @@ try {
          独立 view 和本地图标；登记进功能清单，不再只藏在手账上下文里。 -->
     <div class="func-card func-entry func-more" data-view="moodweek" role="button" tabindex="0" aria-label="心情周记">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-mood"/></svg></span><div class="func-name">心情周记</div><div class="func-desc">7天心情点 · 看懂这周的你</div>
+    </div>
+    <!-- R85（同 R81 的入口遗漏）：咒语册已经有收藏/念咒/复制/删除/备份
+         能力，不应只藏在日卡 meta；登记进功能清单，深链与原小链保留。 -->
+    <div class="func-card func-entry func-more" data-view="mantra" role="button" tabindex="0" aria-label="咒语册">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-mantra"/></svg></span><div class="func-name">咒语册</div><div class="func-desc">收来的好句子 · 每天念一遍</div>
     </div>
     <!-- R3210（用户决策项）：起名上提主格——受众给 CP/游戏角色/圈名
          起名是高频玩法，抽屉埋太深；六爻留进阶抽屉（术语门槛高、
@@ -1703,8 +1710,8 @@ try {
     </div>
   </div>
   <!-- 心情周记：近 7 天心情点阵 + 主情绪 + 连记 + 可保存小卡。
-       数据全本机（mood:<date>），无入口卡——打卡区「看看这周的你」
-       小链/深链 ?view=moodweek 进。 -->
+       数据全本机（mood:<date>）。R81 已登记进首页「更多玩法」；
+       打卡区「看看这周的你」小链/深链 ?view=moodweek 也保留。 -->
   <div class="view" id="view-moodweek">
     <div class="card">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg> 这周的你 <span class="card-sub"><span class="mw-sub-kind">心情周记 ·</span> 只给你一个人看</span></h2>
@@ -1716,8 +1723,8 @@ try {
   </div>
 
   <!-- R3350：我的咒语册——今日咒语点 ❤️ 收进来的句子格页。
-       数据全本机（mantraFav），无入口卡——日卡 meta「咒语册」小链
-       /深链 ?view=mantra 进，与 view-moodweek 同模式。 -->
+       数据全本机（mantraFav）。R85 已登记进首页「更多玩法」；
+       日卡 meta「咒语册」小链/深链 ?view=mantra 也保留。 -->
   <div class="view" id="view-mantra">
     <div class="card">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-beads"/></svg> 我的咒语册 <span class="card-sub">收来的好句子 · 只给你一个人看</span></h2>
