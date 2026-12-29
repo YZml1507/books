@@ -3306,18 +3306,9 @@ function _chatActChip(bubble, action) {
   b.className = 'chat-chip chat-act-chip';
   b.textContent = action.label;
   b.addEventListener('click', function () {
-    /* 关抽屉：与 _setRecent(false) 同口径（局部函数够不着，照抄复位）。 */
-    var sb = el('recentSidebar');
-    if (sb) {
-      sb.classList.remove('open'); sb.inert = true;
-      sb.setAttribute('aria-hidden', 'true');
-      try { sbFocusable(sb, false); } catch (e1) {}
-    }
-    var bd = el('recentBackdrop');
-    if (bd) bd.classList.remove('open');
-    var tg = el('recentToggle');
-    if (tg) tg.setAttribute('aria-expanded', 'false');
-    try { _mainInert(false); } catch (e2) {}
+    /* R93：动作路标是主动跳功能页；先消化 chat modal 历史项再
+     * showView，避免把陈旧聊天层埋进目标页历史。 */
+    try { chatClose({ navigate: true }); } catch (e0) {}
     try { showView(action.view); } catch (e3) {}
     /* R3352：锚点落位——路标不再只到页顶：目标 details 展开 +
      * 滚到门口。年报钮没达标时是 disabled 无 id 变体，回落打卡区。 */
@@ -3946,10 +3937,109 @@ function _mainInert(on, except) {
   });
 }
 
+/* R93：聊天近全宽浮层必须参与浏览器/系统返回语义。打开时在同一
+ * URL 上推一个 modal state；Back 只关浮层，Forward 还能恢复。这里
+ * 不改地址栏——聊天不是可分享页面，刷新不应硬 reopen。 */
+function _chatBaseView() {
+  var av = document.querySelector('.view.active');
+  return (av && av.id ? av.id.replace(/^view-/, '') : '') ||
+    document.body.dataset.view || 'home';
+}
+function _chatPushHistory() {
+  var sb = el('recentSidebar');
+  if (!sb || !sb.classList.contains('open')) return;
+  var st = null;
+  try { st = history.state; } catch (eHS) {}
+  /* 每次真正打开都递增代数，用来取消刚排队的“主动关闭 history.back”。
+   * 当前 state 已是 chat 时不能重复 push：快速关闭+重开应复用这颗
+   * 尚未消化的 modal 项，而不是再叠一层。 */
+  window.__chatHistGen = (window.__chatHistGen || 0) + 1;
+  if (window.__chatPushed || (st && st.modal === 'chat')) {
+    window.__chatPushed = true;
+    return;
+  }
+  try {
+    history.pushState({
+      view: (st && st.view) || _chatBaseView(),
+      modal: 'chat'
+    }, '');
+    window.__chatPushed = true;
+  } catch (ePS) { /* file:// 或老内核无 History API：保留原有关闭语义 */ }
+}
+function _chatCloseUIOnly() {
+  var closer = window.__setRecentSidebar;
+  if (closer) { closer(false); return; }
+  var sb = el('recentSidebar');
+  if (!sb) return;
+  sb.classList.remove('open'); sb.inert = true;
+  sb.setAttribute('aria-hidden', 'true');
+  try { sbFocusable(sb, false); } catch (eSF) {}
+  var bd = el('recentBackdrop');
+  if (bd) bd.classList.remove('open');
+  var tg = el('recentToggle');
+  if (tg) {
+    tg.setAttribute('aria-expanded', 'false');
+    tg.classList.remove('is-open');
+  }
+  try { _mainInert(false); } catch (eMI) {}
+  try { bottomNavSync(); } catch (eBN) {}
+}
+/* opts.navigate：聊天内路标/底部导航主动跳功能页。此时当前 modal
+ * 项先 replace 成底层普通视图，再让 showView 正常推目标页；否则陈旧
+ * 聊天层会埋进目标页历史，返回时出现不可预测的半层状态。 */
+function chatClose(opts) {
+  opts = opts || {};
+  var sb = el('recentSidebar');
+  if (!sb || !sb.classList.contains('open')) {
+    if (!opts.keepState) window.__chatPushed = false;
+    return;
+  }
+  var st = null, atModal = false;
+  try {
+    st = history.state;
+    atModal = !!(st && st.modal === 'chat');
+  } catch (eHS) {}
+  if (opts.navigate) {
+    /* 主动跳页必须同步 replace：showView 会在同一事件循环里继续 push
+     * 目标页，若还等 history.back，陈旧 modal 项会被埋进目标页历史。 */
+    if (atModal) {
+      try {
+        history.replaceState({ view: (st && st.view) || _chatBaseView() }, '',
+          location.pathname + location.search + location.hash);
+      } catch (eRS) {}
+    }
+    window.__chatHistGen = (window.__chatHistGen || 0) + 1;
+    window.__chatPushed = false;
+    _chatCloseUIOnly();
+    return;
+  }
+  var _closeGen = (window.__chatHistGen || 0) + 1;
+  window.__chatHistGen = _closeGen;
+  window.__chatPushed = false;
+  _chatCloseUIOnly();
+  if (atModal) {
+    /* 普通显式关闭要真正减少历史深度，不能像 replace 那样留一颗同 URL
+     * 的“原地踏步”项。back 必须排到下一任务：若用户/脚本在同一事件循环
+     * 立刻重开，_chatPushHistory 已递增代数，这里取消，避免误关新浮层。 */
+    setTimeout(function () {
+      if (_closeGen !== window.__chatHistGen) return;
+      try {
+        var sbNow = el('recentSidebar');
+        var stNow = history.state;
+        if (sbNow && !sbNow.classList.contains('open') && stNow && stNow.modal === 'chat') {
+          history.back();
+        }
+      } catch (eHB) {}
+    }, 0);
+  }
+}
+window.chatClose = chatClose;
+
 /* R209b：聊天并入左侧统一栏——打开聊天=打开侧栏并滚到聊天段。 */
 function chatOpen() {
   var sb = el('recentSidebar');
   if (!sb) return;
+  var _wasOpen = sb.classList.contains('open');
   sb.classList.add('open');
   /* R228d：chatOpen 与 _setRecent 都能拉开侧栏——inert/aria 同步复位 */
   sb.inert = false;
@@ -3997,6 +4087,7 @@ function chatOpen() {
       window.matchMedia('(pointer: coarse)').matches;
     if (inp && window.innerWidth > 767 && !_coarse) inp.focus();
   }, 300);
+  if (!_wasOpen) _chatPushHistory();
   try { bottomNavSync(); } catch (eBN) {}
 }
 
@@ -5054,8 +5145,9 @@ function initBottomNav() {
     var key = btn.dataset.bnav || '';
     var sb = el('recentSidebar');
     if (key !== 'chat' && sb && sb.classList.contains('open')) {
-      var close = el('recentClose');
-      if (close) close.click();
+      /* R93：底部导航是主动跳页，不是“解散后留在原地”。先把当前
+       * chat modal 历史项改写成底层普通视图，再由 showView 推目标页。 */
+      chatClose({ navigate: true });
     }
     if (key === 'chat') {
       chatOpen();
@@ -5365,6 +5457,22 @@ window.addEventListener('popstate', function (e) {
   if (_flm) {
     window.__flPushed = false;
     try { if (_flm._flClose) _flm._flClose(); } catch (eFM) {}
+  }
+  /* R93：聊天浮层是一颗真实历史项。Back 落到非 chat state 时只
+   * 纯关 UI，不再 history.back（浏览器已经回退）；Forward 落回
+   * modal:'chat' 时恢复浮层，保证每条历史都对应可见变化。 */
+  var _stateChat = !!(e.state && e.state.modal === 'chat');
+  var _sbPop = el('recentSidebar');
+  if (_stateChat) {
+    window.__chatPushed = true;
+    if (_sbPop && !_sbPop.classList.contains('open')) {
+      try { chatOpen(); } catch (eCO) {}
+    }
+  } else {
+    window.__chatPushed = false;
+    if (_sbPop && _sbPop.classList.contains('open')) {
+      try { _chatCloseUIOnly(); } catch (eCC) {}
+    }
   }
   var _sv = (e.state && e.state.view) ? e.state.view : 'home';
   /* R3381-P1：默契挑战的 #mc=/#mcr= 载荷是同视图内 hash 导航——
@@ -17787,6 +17895,7 @@ function initChatSidebar() {
   if (sb) { sb.inert = true; sb.setAttribute('aria-hidden', 'true'); sbFocusable(sb, false); }
   function _setRecent(open) {
     if (!sb) return;
+    var _wasOpen = sb.classList.contains('open');
     sb.classList.toggle('open', open);
     if (!open) sb.style.bottom = '';   /* R3204：关栏清键盘态残留 */
     sb.inert = !open;
@@ -17818,7 +17927,9 @@ function initChatSidebar() {
     if (!open && sb.contains(document.activeElement) && tgl) {
       try { tgl.focus(); } catch (e) {}
     }
+    if (open && !_wasOpen) _chatPushHistory();
   }
+  window.__setRecentSidebar = _setRecent;
   /* R228d：Esc 关侧栏（全站此前只有海报层有 Esc）
    * R230d（R16-P2-3）：Esc 同时收拢开着的 <details> 抽屉
    * （hlPickDrawer 等——此前 Esc 对它们无效，只能再点一次开关钮）。
@@ -17842,7 +17953,7 @@ function initChatSidebar() {
       }
       d.open = false;
     });
-    if (sb && sb.classList.contains('open')) { _setRecent(false); }
+    if (sb && sb.classList.contains('open')) { chatClose(); }
   });
   /* 2026-11-19 续修兜底：捕获段直开——冒泡链任何一环被上层
    * stopPropagation 或 inert 吞掉时，FAB 仍保底开栏（幂等：
@@ -17865,10 +17976,11 @@ function initChatSidebar() {
     /* R210b（US5 用户裁决）：侧栏全宽度抽屉化——桌面端恢复与移动端
      * 一致的 open/closed 抽屉语义（R209b 的 collapsed 常驻方案废除；
      * collapsed 类仍保留为强制收起兼容探针）。 */
-    _setRecent(!sb.classList.contains('open'));
+    if (sb.classList.contains('open')) chatClose();
+    else _setRecent(true);
   });
-  if (cls) cls.addEventListener('click', function () { _setRecent(false); });
-  if (bd) bd.addEventListener('click', function () { _setRecent(false); });
+  if (cls) cls.addEventListener('click', function () { chatClose(); });
+  if (bd) bd.addEventListener('click', function () { chatClose(); });
   /* R3368（积压-滑关）：移动端抽屉此前只能点 ✕/遮罩关——
    * 右抽屉自然手势是向右滑走。整栏监听，横向位移 >64px 且
    * 横向占优（不抢纵向聊天滚动）即收。 */
@@ -17886,7 +17998,7 @@ function initChatSidebar() {
       var _dy = e.changedTouches[0].clientY - _sw0.y;
       _sw0 = null;
       if (_dx > 64 && Math.abs(_dx) > Math.abs(_dy) * 1.5) {
-        _setRecent(false);
+        chatClose();
       }
     }, { passive: true });
     sb.addEventListener('touchcancel', function () { _sw0 = null; },
@@ -17905,7 +18017,7 @@ function initChatSidebar() {
     if (!t || t.nodeType !== 1) return;
     if (sb.contains(t) || (tgl && tgl.contains(t))) return;
     if (t.closest && t.closest('[data-chat-entry]')) return;
-    _setRecent(false);
+    chatClose();
     /* 收栏后同一次点击不许点穿到下层元素（遮罩吃点击的原有
      * 语义）——记下坐标，随后的 click 捕获段吞掉。 */
     _swallowPt = { x: e.clientX, y: e.clientY, ts: Date.now() };

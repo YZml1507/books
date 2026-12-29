@@ -7557,6 +7557,24 @@ def _run_inner() -> list[str]:
     ), "R92聊天侧栏：近全宽/FAB让位/本地问候图标/系统emoji清理缺一"
     ok.append("frontend.round92_chat_sidebar_width")
 
+    # R93：聊天近全宽浮层纳入 History API 模态栈。浏览器 Back 只关浮层，
+    # Forward 可恢复；×/遮罩/Esc/右滑主动消化历史项，主动跳页不埋陈旧聊天层。
+    assert (
+        'R93：聊天近全宽浮层必须参与浏览器/系统返回语义' in _appsrc2 and
+        "modal: 'chat'" in _appsrc2 and
+        'function chatClose(opts)' in _appsrc2 and
+        "e.state && e.state.modal === 'chat'" in _appsrc2 and
+        'window.__setRecentSidebar = _setRecent;' in _appsrc2 and
+        "chatClose({ navigate: true })" in _appsrc2 and
+        'window.__chatHistGen' in _appsrc2 and
+        '_closeGen !== window.__chatHistGen' in _appsrc2 and
+        'history.replaceState({ view: (st && st.view) || _chatBaseView() }' in _appsrc2 and
+        "if (sb && sb.classList.contains('open')) { chatClose(); }" in _appsrc2 and
+        "if (cls) cls.addEventListener('click', function () { chatClose(); });" in _appsrc2 and
+        "if (bd) bd.addEventListener('click', function () { chatClose(); });" in _appsrc2
+    ), "R93聊天返回语义：modal历史项/popstate恢复/主动关闭/跳页replace缺一"
+    ok.append("frontend.round93_chat_back_history")
+
     return ok
 
 
