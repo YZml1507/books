@@ -4825,6 +4825,26 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
   font-size:16px;font-family:inherit;background:var(--card);color:var(--text);}
 .or-text:focus{outline:none;border-color:var(--hover-line);}
 .or-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+/* R67：替你决定首屏——目录与首卡之间不再叠 32px 空白；
+ * 示例 chip/主按钮不吃全局 button 的 20px 上外边距。 */
+#view-oracle .page-toc{margin-bottom:8px;}
+#view-oracle .page-toc + .card{margin-top:0;}
+#view-oracle .or-chip{margin:0;}
+#orSubmit{margin-top:8px;}
+@media (max-width:560px){
+  /* 窄屏装饰图会挤占说明文字宽度；本地结构 SVG/目录图标已足够识别。 */
+  #view-oracle .or-icon{display:none;}
+  #view-oracle .or-panel-head{margin-right:0;}
+  #view-oracle .or-chips{margin:4px 0;}
+}
+@media (max-width:360px){
+  /* 320px 下目录 chips 实际只占半行，说明不必强制独占一行。 */
+  #view-oracle .page-toc-label{flex:0 0 auto;}
+  #view-oracle > .card{padding-top:18px; padding-left:14px; padding-right:14px;}
+  #view-oracle .card > h2{margin-bottom:10px; padding-bottom:8px;}
+  #view-oracle .or-panel-head{margin-bottom:8px;}
+  #orSubmit{margin-top:4px;}
+}
 .or-stage{display:flex;justify-content:center;gap:40px;padding:26px 0 10px;}
 .jiao{width:58px;height:30px;box-sizing:border-box;}
 .jiao.yang{border-radius:56px 56px 10px 10px/52px 52px 10px 10px;
@@ -6338,8 +6358,9 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 #orSubmit{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
 #orSubmit .ui-icon{width:16px;height:16px;}
 @media (max-width:480px){
-  /* R35：副题整体落第二行，不再把「掷筊 ·」「8 题 ·」孤在标题尾。 */
-  #view-oracle h2 .card-sub,#sqCard h2 .card-sub{display:block;padding-left:0;margin-top:2px;}
+  /* R35：灵魂原型副题整体落第二行，不再把「8 题 ·」孤在标题尾。
+   * R67：oracle 副题已缩短为「掷筊 · 一天一问」，320px 可整段同行，恢复内联。 */
+  #sqCard h2 .card-sub{display:block;padding-left:0;margin-top:2px;}
 }
 /* R3462：灵魂色谱卡——色条即产品（各段 flex 占比=五行权重）。 */
 .sa-strip { display: flex; gap: 3px; height: 46px; margin: 14px 8px 6px;

@@ -5791,6 +5791,17 @@ def _run_inner() -> list[str]:
     assert _ix_qm66_row < _ix_qm66_more < _ix_qm66_hour < _ix_qm66_cal < _ix_qm66_avoid < _ix_qm66_submit < _ix_qm66_fav, \
         "R66起名首填：主生辰须在抽屉前，hour/cal/avoid 须在抽屉内，心水名单不得压住主 CTA"
     ok.append("frontend.round66_qiming_first_form")
+    # R67：替你决定首屏密度。目录和示例 chips 都保留；删掉的是叠加空白、
+    # 窄屏装饰图挤压和 chip/CTA 误吃的全局 20px 上外边距。
+    assert '掷筊 · 一天一问</span>' in _idxsrc and \
+        'class="or-text" rows="2" maxlength="60"' in _idxsrc and \
+        'R67：替你决定首屏——目录与首卡之间不再叠 32px 空白' in _csssrc2 and \
+        '#view-oracle .or-chip{margin:0;}' in _csssrc2 and \
+        '#view-oracle .page-toc + .card{margin-top:0;}' in _csssrc2 and \
+        '#view-oracle .or-icon{display:none;}' in _csssrc2 and \
+        '#view-oracle .page-toc-label{flex:0 0 auto;}' in _csssrc2, \
+        "R67替你决定首屏：短副题/rows2/目录间距/chip外边距/窄屏装饰图缺一"
+    ok.append("frontend.round67_oracle_first_screen")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
@@ -6043,7 +6054,7 @@ def _run_inner() -> list[str]:
         '.sq-jump{margin:0;min-height:44px;' in _cssflat35 and \
         '.sq-review>summary:focus-visible{outline:3pxsolidvar(--primary-ink);' in _cssflat35 and \
         '.sq-intro{max-width:560px;margin:6pxauto12px;}' in _cssflat35 and \
-        '#view-oracleh2.card-sub,#sqCardh2.card-sub{display:block;' in _cssflat35, \
+        '#sqCardh2.card-sub{display:block;' in _cssflat35, \
         "R35灵魂小测：分步密度/完成态/桌面栏宽/副题样式缺一"
     ok.append("frontend.round35_soul_quiz_stepper")
     # R36：星座页日运主线前置——精确日期/十二宫按需披露；不把本命盘、
