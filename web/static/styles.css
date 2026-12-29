@@ -1309,7 +1309,37 @@ html[data-theme="dark"] .daily-mantra b{
    * 收到 12px，保留卡片分离度但消灭 false floor。 */
   gap:12px; margin-bottom:32px;
 }
-@media (max-width:560px){ .func-grid{grid-template-columns:repeat(2,1fr);} }
+@media (max-width:560px){
+  /* R79：移动功能入口从 140px 图片格改成紧凑文本行。NN/g 移动导航
+   * 研究：文本列表同屏能放更多选项；本地 SVG/模块色仍保留识别性。 */
+  .func-grid{display:flex; flex-direction:column; gap:7px; margin-bottom:24px;}
+  .func-grid > .func-card,
+  .func-grid > .func-more-btn{
+    width:100%; min-height:52px; padding:7px 34px 7px 10px;
+    border-radius:15px; display:grid;
+    grid-template-columns:32px minmax(0,1fr);
+    grid-template-areas:"icon name" "icon desc";
+    column-gap:9px; align-items:center; text-align:left;
+  }
+  .func-grid:not(.more-open) > .func-more{display:none;}
+  .func-grid.more-open > .func-card.func-more{display:grid;}
+  .func-grid > .func-card::before{
+    content:""; position:absolute; right:15px; top:50%; width:7px; height:7px;
+    border-right:1.8px solid var(--secondary); border-bottom:1.8px solid var(--secondary);
+    transform:translateY(-70%) rotate(-45deg);
+  }
+  .func-grid > .func-card:hover{transform:none; box-shadow:var(--shadow);}
+  .func-grid .func-icon-badge{grid-area:icon; width:32px; height:32px; margin:0;}
+  .func-grid .func-icon-badge .func-icon-svg{width:19px; height:19px;}
+  .func-grid .func-name{grid-area:name; font-size:15px; line-height:1.15; margin:0;}
+  .func-grid .func-desc{grid-area:desc; font-size:11.5px; line-height:1.2; margin:1px 0 0;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .func-grid > .func-more-btn{gap:0;}
+  .func-grid > .func-more-btn .func-name,
+  .func-grid > .func-more-btn .func-desc{text-align:left;}
+  .func-grid > .func-more-btn .fmb-icon{width:32px; height:32px; margin:0;}
+  .func-grid > .func-more-btn .fmb-chev{right:12px;}
+}
 .func-card{
   background:var(--card); border:1px solid var(--surface-line); border-radius:var(--radius);
   /* R60：卡片仍是整块大触达面；压缩的是上下空白，不是文字/图标可读区。 */
@@ -7183,7 +7213,7 @@ html[data-theme="dark"] .tr-liao-strip{
 .daily-card.mini-compact .daily-checkin,
 .daily-card.mini-compact .daily-journal,
 .daily-card.mini-compact .daily-more{display:none;}
-.home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}
+/* R79：回访态不再藏 scene-bar；这些按心事直达的入口本身就是首屏导航。 */
 .home-main:has(.daily-card.mini-compact) .ia-group{margin-top:14px;}
 
 /* R4947：同步冲突不再是「点一个不存在的按钮」死胡同。 */

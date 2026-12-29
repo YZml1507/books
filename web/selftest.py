@@ -7330,6 +7330,22 @@ def _run_inner() -> list[str]:
             '先存 TA 生日（不测）' not in _hsrc), \
         "R78窄屏表单：人格四列/合婚次行动同排/短文案规则缺一"
     ok.append("frontend.round78_narrow_forms")
+
+    # R79：已建档移动回访首页行动优先。DOM 物理重排（不用 CSS order）
+    # 保持键盘/读屏一致；≤560px 入口改约 52px 文本行，次级玩法仍收合，
+    # mini-compact 不再隐藏 scene-bar。
+    assert ('R79：已建档的移动回访者带任务回来' in _asrc and
+            "window.matchMedia('(max-width:560px)')" in _asrc and
+            "home-actions-first" in _asrc and
+            'R79：移动功能入口从 140px 图片格改成紧凑文本行' in _css71 and
+            '.func-grid{display:flex; flex-direction:column; gap:7px;' in _css71 and
+            '.func-grid:not(.more-open) > .func-more{display:none;}' in _css71 and
+            '.func-grid.more-open > .func-card.func-more{display:grid;}' in _css71 and
+            '.func-grid > .func-card::before{' in _css71 and
+            'min-height:52px; padding:7px 34px 7px 10px;' in _css71 and
+            '.home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}' not in _css71), \
+        "R79首页行动优先：DOM重排/紧凑列表/渐进披露/场景条规则缺一"
+    ok.append("frontend.round79_home_actions_first")
     return ok
 
 

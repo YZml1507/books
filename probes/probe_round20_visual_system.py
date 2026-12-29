@@ -288,8 +288,9 @@ def main() -> int:
               return {
                 margin: getComputedStyle(tab).marginTop,
                 offset: tab.getBoundingClientRect().top - tabs.getBoundingClientRect().top,
-                valueBg: getComputedStyle(av).backgroundColor,
-                valueColor: getComputedStyle(av).color,
+                valueGone: !av,
+                valueBg: av ? getComputedStyle(av).backgroundColor : '',
+                valueColor: av ? getComputedStyle(av).color : '',
                 goBg: getComputedStyle(go).backgroundImage,
                 wallBg: getComputedStyle(document.getElementById('authWall')).backgroundImage
               };
@@ -297,8 +298,8 @@ def main() -> int:
             print("深色登录墙：", auth)
             if auth["margin"] != "0px" or auth["offset"] > 8:
                 failures.append(f"登录/注册胶囊仍错位：{auth}")
-            if auth["valueBg"] != "rgb(58, 50, 55)" or auth["valueColor"] != "rgb(240, 231, 220)":
-                failures.append(f"登录墙价值说明深色对比未修复：{auth}")
+            if not auth["valueGone"]:
+                failures.append(f"登录墙机制说明块应按 R74 退场：{auth}")
             if "rgb(184, 86, 73)" not in auth["goBg"] or "rgba(34, 29, 32" not in auth["wallBg"]:
                 failures.append(f"登录墙深色主按钮/背景未修复：{auth}")
             dp.evaluate("() => localStorage.setItem('xmguest','1')")

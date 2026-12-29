@@ -125,8 +125,9 @@ def main() -> int:
             browser = pw.chromium.launch()
             for label, vp, expect_w, expect_sw in (
                 ("desktop1280", {"width": 1280, "height": 800}, 56, 30),
-                ("mobile390", {"width": 390, "height": 844}, 52, 28),
-                ("narrow320", {"width": 320, "height": 568}, 52, 28),
+                # R79：移动入口改 52px 紧凑行，徽章随行高收敛。
+                ("mobile390", {"width": 390, "height": 844}, 32, 19),
+                ("narrow320", {"width": 320, "height": 568}, 32, 19),
             ):
                 ctx = browser.new_context(viewport=vp)
                 ctx.add_init_script(

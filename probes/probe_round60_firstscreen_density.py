@@ -4,9 +4,9 @@
 
 判据：
 1. 「更多玩法」吃掉全局 button margin，和 grid 同排入口对齐，不再跌到底部导航后。
-2. 390×844 首屏底部导航前能看到「更多玩法」标题的一部分，形成明确续滚/入口线索。
-3. 1280×800 桌面「更多玩法」完整落在首屏内；320×568 至少保持功能卡被折叠线截断的续滚线索。
-4. 压缩只发生在空白密度：头像/场景入口/功能顺序/键盘开合/触达尺寸与横向溢出契约不回退。
+2. R79 后移动入口改为约 52px 紧凑文本行；390×844 首屏底部导航前完整看到「更多玩法」。
+3. 1280×800 桌面「更多玩法」完整落在首屏内；320×568 至少前四个主入口完整可见，第五入口露出续滚线索。
+4. 压缩只发生在空白密度/导航形态：头像/场景入口/功能顺序/键盘开合/触达尺寸与横向溢出契约不回退。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
 """
@@ -132,18 +132,21 @@ def main() -> int:
                     failures.append(f"{label} 主入口顺序回归：{d['visible']}")
                 if d["chips"] != 5 or d["scene"]["scrollW"] > d["scene"]["clientW"] + 1:
                     failures.append(f"{label} 场景入口回归：{d['chips']} {d['scene']}")
-                if d["grid"]["gap"] != "12px" or d["first"]["padTop"] != "16px":
-                    failures.append(f"{label} 密度样式未生效：grid={d['grid']} first={d['first']}")
+                mobile = vp["width"] <= 560
+                if mobile:
+                    if d["grid"]["gap"] != "7px" or d["first"]["padTop"] != "7px" or not (49 <= d["first"]["h"] <= 56):
+                        failures.append(f"{label} R79 紧凑列表样式未生效：grid={d['grid']} first={d['first']}")
+                elif d["grid"]["gap"] != "12px" or d["first"]["padTop"] != "16px":
+                    failures.append(f"{label} 桌面密度样式回退：grid={d['grid']} first={d['first']}")
                 b = d["btn"]
-                if b["marginTop"] != "0px" or b["justify"] != "flex-start":
-                    failures.append(f"{label} 更多玩法仍吃全局外边距/居中错位：{b}")
+                if b["marginTop"] != "0px":
+                    failures.append(f"{label} 更多玩法仍吃全局外边距：{b}")
                 if b["h"] < 44 or d["first"]["h"] < 44:
                     failures.append(f"{label} 触达高度被压坏：btn={b['h']} card={d['first']['h']}")
                 if label.startswith("mobile"):
                     nav_top = d["nav"]["y"]
-                    visible = nav_top - b["y"]
-                    if visible < 70:
-                        failures.append(f"{label} 更多玩法在底部导航前露出不足：{visible}px {b} nav={d['nav']}")
+                    if b["bottom"] >= nav_top:
+                        failures.append(f"{label} 更多玩法未完整落在底部导航前：{b} nav={d['nav']}")
                     if not d["name"] or nav_top - d["name"]["y"] < 8:
                         failures.append(f"{label} 更多玩法标题未形成可见线索：{d['name']} nav={d['nav']}")
                     if not d["face"] or abs(d["face"]["w"] - 52) > 1:
@@ -159,9 +162,14 @@ def main() -> int:
                         failures.append(f"{label} 桌面档案头像尺寸回归：{d['face']}")
                 if label == "narrow320":
                     nav_top = d["nav"]["y"]
-                    f = d["first"]
-                    if not (f["y"] < nav_top < f["bottom"] - 35):
-                        failures.append(f"{label} 窄屏功能卡截断续滚线索不足：first={f} nav={d['nav']}")
+                    rows = page.evaluate(r"""() => ['renge','tarot','bazi','huangli','chat'].map(v=>{
+                      const e=document.querySelector(`.func-card[data-view="${v}"]`);const r=e.getBoundingClientRect();return {v,y:r.y,b:r.bottom,h:r.height};
+                    })""")
+                    for row in rows[:4]:
+                        if row["b"] >= nav_top + 1:
+                            failures.append(f"{label} 窄屏前四主入口未完整进首屏：{row} nav={d['nav']}")
+                    if rows[4]["y"] >= nav_top:
+                        failures.append(f"{label} 窄屏第五入口缺少续滚线索：{rows[4]} nav={d['nav']}")
                 # 键盘开合仍必须可用；详细顺序由 round59 探针钉。
                 page.focus("#funcMoreBtn")
                 page.keyboard.press("Enter")

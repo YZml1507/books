@@ -20415,6 +20415,32 @@ function init() {
   var _lymInit = el('ly_method');
   if (_lymInit) _lymInit.dispatchEvent(new Event('change'));
   _chatChipsPersonalize();   /* R231g（R39-P2-3）：聊天空态 chips 个性化 */
+  /* R79：已建档的移动回访者带任务回来——功能组物理提到礼物卡前。
+   * 必须动 DOM 而不是 CSS order：视觉/键盘/读屏顺序保持一致。 */
+  try {
+    if (window.matchMedia) {
+      var _mq79 = window.matchMedia('(max-width:560px)');
+      var _syncHomeActions79 = function () {
+        var _me79 = _meGet('me') || {};
+        var _main79 = el('homeMain');
+        var _gift79 = document.querySelector('#homeMain > .home-gift');
+        var _acts79 = document.querySelector('#homeMain > .ia-group[data-group="ask"]');
+        if (!_main79 || !_gift79 || !_acts79) return;
+        var _before79 = !!(_gift79.compareDocumentPosition(_acts79) & 2);
+        var _should79 = !!(_mq79.matches && _me79.y && _me79.m && _me79.d);
+        if (_should79 && !_before79) {
+          _main79.insertBefore(_acts79, _gift79);
+          _main79.classList.add('home-actions-first');
+        } else if (!_should79 && _before79) {
+          _main79.insertBefore(_gift79, _acts79);
+          _main79.classList.remove('home-actions-first');
+        }
+      };
+      _syncHomeActions79();
+      if (_mq79.addEventListener) _mq79.addEventListener('change', _syncHomeActions79);
+      else if (_mq79.addListener) _mq79.addListener(_syncHomeActions79);
+    }
+  } catch (eHA) {}
   /* R3264（R40）：久归深拥——≥3 天没来时首页给温暖横幅。 */
   try {
     var _last = localStorage.getItem('usage:last') || '';
