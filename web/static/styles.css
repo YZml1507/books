@@ -7434,6 +7434,10 @@ button.nr-retry{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
   .bottom-nav{display:flex;}
   .wrap{padding-bottom:84px;
     padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px));}
+  /* R88：返回钮自身已经留 12px 下间距；active view 的首张直接子卡
+   * 再继承普通卡片列表 20px margin，是纯重复 chrome。底部导航视口
+   * 清掉这一层，功能内容整体上移；后续卡片间距与桌面布局不变。 */
+  .view.active>.card:first-child{margin-top:0;}
   /* 移动端聊天入口迁入正式导航；桌面仍保留原 FAB。 */
   .recent-toggle{display:none !important;}
   .back-top{

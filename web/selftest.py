@@ -7470,6 +7470,14 @@ def _run_inner() -> list[str]:
     ), "R87久归问候：移动小注/桌面横幅/触发解锁/双端同步收起缺一"
     ok.append("frontend.round87_return_note_density")
 
+    # R88：底部导航视口的首张功能卡不再重复继承 20px 列表
+    # margin。返回钮自身 12px 下间距已经承担分隔；后续卡片与桌面不变。
+    assert (
+        'R88：返回钮自身已经留 12px 下间距' in _css71 and
+        '.view.active>.card:first-child{margin-top:0;}' in _css71
+    ), "R88移动功能页首屏chrome：首卡重复margin清除规则缺失"
+    ok.append("frontend.round88_mobile_view_chrome_density")
+
     return ok
 
 
