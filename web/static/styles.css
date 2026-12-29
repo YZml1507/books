@@ -6764,6 +6764,34 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   background: var(--cta-grad); transition: width .18s ease; }
 .mc-stage { min-height: 236px; }
 .mc-step-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* R95：5/5 完成时把下一步抬到底部导航上方；只出现在手机视口，
+ * 点击或回改答案即退场，不抢答题/回看主流程。 */
+.mc-complete-dock { position: fixed; left: 12px; right: 12px;
+  bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 150;
+  display: none; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 7px 8px 7px 12px; border: 1px solid var(--border); border-radius: 16px;
+  background: var(--card);
+  background: color-mix(in srgb, var(--card) 94%, var(--accent-soft));
+  box-shadow: 0 10px 28px rgba(91,65,70,.16); }
+@media (max-width:839px) {
+  body[data-view="mochi"] .mc-complete-dock:not([hidden]) { display: flex; }
+}
+.mc-complete-text { min-width: 0; color: var(--text); font-size: 12.5px;
+  font-weight: 700; white-space: nowrap; }
+.mc-complete-go { flex: none; margin: 0; min-height: 44px; padding: 9px 14px;
+  border: 0; border-radius: 999px; background: var(--primary); color: #fff;
+  font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: none; }
+.mc-complete-go:active { transform: scale(.96); }
+.mc-complete-go:focus-visible { outline: 3px solid var(--primary-ink); outline-offset: 2px; }
+@media (prefers-reduced-motion:no-preference) {
+  .mc-complete-dock { animation: mcDockIn .18s ease-out; }
+}
+@keyframes mcDockIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+html[data-theme="dark"] .mc-complete-dock {
+  box-shadow: 0 10px 28px rgba(0,0,0,.34); }
 .mc-nav { margin: 0; min-height: 44px; padding: 9px 12px; border-radius: 12px;
   border: 1px solid var(--border); background: var(--card); color: var(--primary-ink);
   font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: none; }

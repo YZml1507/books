@@ -1833,6 +1833,13 @@ try {
     </div>
   </aside>
 
+  <!-- R95：默契挑战 5/5 完成桥。必须挂在 body 级：功能卡入场
+       transform 会把 fixed 后代困在卡片坐标里；显隐仍由答题状态控制。 -->
+  <div class="mc-complete-dock" id="mochiCompleteDock" hidden>
+    <span class="mc-complete-text" role="status">5 题都答完啦</span>
+    <button type="button" class="mc-complete-go" id="mochiCompleteGo">去写名字</button>
+  </div>
+
   <!-- R21（第二十一轮）：移动端三目的地底部导航——首页/小满/我的。
        桌面仍由右下 FAB 与首页功能卡承担；导航本身是 body 级覆盖层，
        聊天侧栏打开时由 _mainInert 统一隔离。 -->

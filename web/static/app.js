@@ -30844,7 +30844,10 @@ function _mcRestoreAns(box) {
 }
 function _mcStepSync(box, focus) {
   var qNodes = Array.prototype.slice.call(box.querySelectorAll('.mc-q'));
-  if (!qNodes.length) return;
+  if (!qNodes.length) {
+    _mcHideCompleteDock();
+    return;
+  }
   var step = parseInt(box.dataset.step || '0', 10);
   if (isNaN(step) || step < 0) step = 0;
   if (step >= qNodes.length) step = qNodes.length - 1;
@@ -30879,6 +30882,17 @@ function _mcStepSync(box, focus) {
   if (rc) rc.textContent = '已答 ' + done + '/' + qNodes.length;
   var bar = el('mochiBar');
   if (bar) bar.textContent = '已答 ' + done + '/' + qNodes.length;
+  var dock = el('mochiCompleteDock');
+  if (dock) {
+    var go = el('mochiCompleteGo');
+    if (go) go.textContent = el('mochiDone') ? '看默契分' : '去写名字';
+    if (done === qNodes.length) {
+      if (dock.dataset.dismissed !== '1') dock.hidden = false;
+    } else {
+      dock.hidden = true;
+      delete dock.dataset.dismissed;
+    }
+  }
   ['mochiMake', 'mochiDone'].forEach(function (id) {
     var g = el(id);
     if (g) g.disabled = (done < qNodes.length);
@@ -30891,9 +30905,51 @@ function _mcStepSync(box, focus) {
     }
   }
 }
+function _mcResetCompleteDock() {
+  var dock = el('mochiCompleteDock');
+  if (!dock) return;
+  dock.hidden = true;
+  delete dock.dataset.dismissed;
+}
+function _mcHideCompleteDock() {
+  var dock = el('mochiCompleteDock');
+  if (!dock) return;
+  dock.dataset.dismissed = '1';
+  dock.hidden = true;
+}
+function _mcCompleteAct() {
+  _mcHideCompleteDock();
+  var doneBtn = el('mochiDone');
+  if (doneBtn) {
+    doneBtn.click();
+    return;
+  }
+  var make = el('mochiMake'), nick = el('mochiNick');
+  if (!make || !nick) return;
+  var reduced = false;
+  try {
+    reduced = !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch (eRM) {}
+  var nav = document.querySelector('.bottom-nav');
+  var navH = (nav && nav.checkVisibility && nav.checkVisibility())
+    ? nav.getBoundingClientRect().height : 0;
+  var r = make.getBoundingClientRect();
+  var limit = window.innerHeight - navH - 12;
+  if (r.bottom > limit || r.top < 0) {
+    var top = Math.max(0, window.scrollY + r.bottom - limit);
+    try { window.scrollTo({ top: top, behavior: reduced ? 'auto' : 'smooth' }); }
+    catch (eST) { window.scrollTo(0, top); }
+  }
+  setTimeout(function () {
+    try { nick.focus({ preventScroll: true }); }
+    catch (eF) { nick.focus(); }
+  }, reduced ? 0 : 280);
+}
 function _renderMochi() {
   var box = el('mochiBox');
   if (!box) return;
+  _mcResetCompleteDock();
   var st = _mcParse();
   if (st && st.mode === 'bad') {
     /* R3430-P2-4（审）：弄丢卡无视图内回退——坏链只能返出本页。
@@ -31196,6 +31252,7 @@ function _renderMochi() {
                    (box.dataset.pack || 'bestie'))
           : _mcEnc('v3|' + nick + '|' + ans + '|c|' +
                    _mcEnc(JSON.stringify(_hq2))));
+      _mcHideCompleteDock();
       box.innerHTML = '<div class="mc-head">挑战书包好啦——' +
         '发给 TA，看 TA 有多懂你</div>' +
         '<input type="text" id="mochiLink" class="mc-link" readonly ' +
@@ -31263,6 +31320,7 @@ function _renderMochi() {
        * 消费（_mcCompareHtml 内部自算）——删死读点。 */
       var mn = '';
       try { mn = localStorage.getItem('mochi:nick') || ''; } catch (eM) {}
+      _mcHideCompleteDock();
       box.innerHTML = '<div class="mc-head">你和「<b>' +
         esc(st.nick || 'TA') + '</b>」的默契结果出来啦</div>' +
         _mcCompareHtml(st.nick || 'TA', '你', st.ans, ga, st.pack,
@@ -31422,6 +31480,10 @@ function _renderMochi() {
       return;
     }
   });
+  var _mcCompleteGo = document.getElementById('mochiCompleteGo');
+  if (_mcCompleteGo) {
+    _mcCompleteGo.addEventListener('click', _mcCompleteAct);
+  }
   /* 同视图内 hash 变化（贴了新链）即重渲。 */
   window.addEventListener('hashchange', function () {
     var vw = el('view-mochi');

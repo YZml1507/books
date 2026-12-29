@@ -432,6 +432,10 @@ def main() -> int:
                  # R3381：默契挑战——mochiBox 容器委托由 ui:mochi 用例
                  # 覆盖（出题→受邀→对分→回传→回敬全链）。
                  "mochiBox",
+                 # R95：完成桥是 5/5 后才出现的条件件；出题人滚动/聚焦、
+                 # 受邀人直达结果、换题退场、自写题/直接生成清理由
+                 # probes/probe_round95_mochi_completion_bridge.py 专项覆盖。
+                 "mochiCompleteGo",
                  # R4939：更多玩法开关——ui:func_more 用例覆盖
                  # （收合→展开→副卡可见→aria→收起全链）。
                  "funcMoreBtn",

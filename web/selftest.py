@@ -7595,6 +7595,25 @@ def _run_inner() -> list[str]:
     ), "R94咒语册空态：装饰空格/ARIA/集中教学顺序/旧重复文案清理缺一"
     ok.append("frontend.round94_mantra_empty_state")
 
+    # R95：默契挑战完成桥。5/5 前昵称/生成或默契分按钮沉在底部导航下；
+    # 完成条挂在 body 级避开功能卡 transform，只把下一步露出而不自动提交。
+    assert (
+        'R95：默契挑战 5/5 完成桥' in _idxsrc and
+        'id="mochiCompleteDock" hidden>' in _idxsrc and
+        'id="mochiCompleteGo">去写名字</button>' in _idxsrc and
+        'function _mcCompleteAct()' in _appsrc2 and
+        "go.textContent = el('mochiDone') ? '看默契分' : '去写名字'" in _appsrc2 and
+        "dock.dataset.dismissed = '1'" in _appsrc2 and
+        'nick.focus({ preventScroll: true })' in _appsrc2 and
+        "_mcCompleteGo.addEventListener('click', _mcCompleteAct)" in _appsrc2 and
+        'R95：5/5 完成时把下一步抬到底部导航上方' in _css71 and
+        'bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 150;' in _css71 and
+        '.mc-complete-go { flex: none; margin: 0; min-height: 44px;' in _css71 and
+        'body[data-view="mochi"] .mc-complete-dock:not([hidden]) { display: flex; }' in _css71 and
+        '@media (prefers-reduced-motion:no-preference)' in _css71
+    ), "R95默契完成桥：body级完成条/显隐/出题人或受邀人动作/reduced-motion缺一"
+    ok.append("frontend.round95_mochi_completion_bridge")
+
     return ok
 
 
