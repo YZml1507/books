@@ -5754,6 +5754,24 @@ def _run_inner() -> list[str]:
         '#view-hehun .card h2{padding-right:0;}' in _csssrc2, \
         "R64标题区密度：默认清零/动态角标例外/已有例外缺一"
     ok.append("frontend.round64_heading_density")
+    # R65：八字首填只保留必填生辰 + 主表单出生地；时辰/问句是可选项，
+    # 必须在明确命名的抽屉最前，不能再把主 CTA 压出 390×667/320×568 首屏。
+    assert '选填：时辰/问题 · 更多设置</summary>' in _idxsrc and \
+        'class="row bazi-optional-row"' in _idxsrc and \
+        'R65：时辰/问句同为可选项' in _idxsrc and \
+        'R65：时辰/问句进选填抽屉后' in _csssrc2 and \
+        'grid-template-columns:1.1fr .68fr .68fr 1fr' in _csssrc2 and \
+        '#form > .compact-birth-4 input,#form > .compact-birth-4 select{' in _csssrc2, \
+        "R65八字首填：选填抽屉/四列生辰/窄屏输入密度缺一"
+    _ix_b65_loc = _idxsrc.index('id="location"')
+    _ix_b65_adv = _idxsrc.index('id="baziAdvanced"')
+    _ix_b65_hour = _idxsrc.index('id="hour"')
+    _ix_b65_q = _idxsrc.index('id="question"')
+    _ix_b65_min = _idxsrc.index('id="minute"')
+    _ix_b65_submit = _idxsrc.index('id="submit"')
+    assert _ix_b65_loc < _ix_b65_adv < _ix_b65_hour < _ix_b65_q < _ix_b65_min < _ix_b65_submit, \
+        "R65八字首填：出生地须留主表单，hour/question 须在抽屉内且先于分钟"
+    ok.append("frontend.round65_bazi_first_form")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

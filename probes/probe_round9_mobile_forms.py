@@ -244,6 +244,7 @@ def main() -> int:
 
             # 时辰对照点选后收起，不再把提交钮顶出首屏。
             page.evaluate("() => showView('bazi')")
+            page.evaluate("document.getElementById('baziAdvanced').open = true")
             page.locator("#hour").scroll_into_view_if_needed()
             page.locator("#hour_cheat summary").click()
             page.locator("#hour_cheat .hour-pick[data-h='19']").click()

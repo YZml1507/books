@@ -1940,17 +1940,17 @@ label{display:block; font-size:14px; color:var(--secondary); margin:12px 0 4px; 
 /* R9：紧凑生辰栅格里的短文本（如姓氏）不能沿用自由文本 150px
  * 最小宽——390px 三列会压住旁边格。grid 已负责分配宽度。 */
 .row.compact-birth .field:has(> input[type=text]){min-width:0;}
-/* R9：时辰/问句/出生地混排行只是换行分组，不是三块独立内容；
- * 行距压到 6px，390×667 下主按钮回到首屏。 */
+/* R9/R65：出生地混排行只是换行分组，不是独立内容；时辰/问句已进
+ * 选填抽屉。行距压到 6px，390×667 下主按钮回到首屏。 */
 .row.compact-mixed{row-gap:6px;}
 #baziAdvanced{margin-top:14px;}
 @media (max-width:560px){
   #view-bazi > .card > h2{margin-bottom:8px;}
-  #form{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px 8px;}
+  /* R65：时辰/问句进选填抽屉后，主表单只剩一条必填生辰行 + 出生地。
+   * 直接用 4 列比例排年月日性别；320px 也不再留半个性别行。 */
+  #form{display:grid; grid-template-columns:1.1fr .68fr .68fr 1fr; gap:6px 8px;}
   #form > :is(.compact-birth-4,.compact-mixed){display:contents;}
-  #form > .compact-birth-4 > .field{grid-column:span 2;}
-  #form > .compact-birth-4 > .field:has(#gender),
-  #form > .compact-mixed > .field:has(#hour){grid-column:span 3;}
+  #form > .compact-birth-4 > .field{grid-column:auto;}
   #form > .compact-mixed > .field{grid-column:1/-1; min-width:0;}
   #form > .compact-birth-4 > .field > label,
   #form > .compact-mixed > .field > label{
@@ -1960,6 +1960,13 @@ label{display:block; font-size:14px; color:var(--secondary); margin:12px 0 4px; 
   #form > #submit{grid-column:1/-1; justify-self:start; margin-top:4px;}
 }
 @media (max-width:340px){
+  #view-bazi .card{padding-left:12px; padding-right:12px;}
+  #form{column-gap:5px;}
+  /* R65：同 Round63——必须压过 .row.compact-birth input 的 8px，
+   * 否则 320px 下「15/20」这类两位数日期会裁切。 */
+  #form > .compact-birth-4 input,#form > .compact-birth-4 select{
+    padding-left:5px; padding-right:5px;
+  }
   .row.compact-birth,.row.compact-birth-4{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 /* R3232（用户实测）：混排行参差——label 有长有短折行高度不一，

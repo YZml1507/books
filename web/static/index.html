@@ -801,24 +801,27 @@ try {
           <div class="field" id="f_day"><label for="day">日</label>
             <input id="day" type="number" inputmode="numeric" min="1" max="31" value="15" required autocomplete="bday-day"></div>
           <div class="field"><label for="gender">性别</label>
-            <select id="gender"><option value="" disabled selected>排盘性别</option><option>女</option><option>男</option></select></div>
+            <select id="gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
         </div>
-        <!-- 时辰可选：不知道就留空。服务端仍用占位午时排柱形，
-             但五行/十神/关系只按年/月/日三柱计算并明示不确定。 -->
+        <!-- R4939（外部评测）：出生地留在主表单——排盘记录里它就是出生地，
+             藏抽屉里没人填。R16 起候选地名可参与真太阳时校正。R65 起时辰/问句
+             这两个可选项进下方选填抽屉，不再把主按钮压出窄屏首屏。 -->
         <div class="row compact-mixed">
-          <div class="field"><label for="hour">出生时辰（可留空）</label>
-            <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
-          <div class="field"><label for="question">想问什么？（可选）</label>
-            <input id="question" type="text" maxlength="200" placeholder="例如：最近感情怎么样？"></div>
-          <!-- R4939（外部评测）：出生地留在主表单——排盘记录里它就是出生地，
-               藏抽屉里没人填。R16 起候选地名可参与真太阳时校正。 -->
           <div class="field"><label for="location" title="选中候选地名后可按真太阳时校正">出生地（可选）</label>
             <input id="location" type="text" maxlength="100" placeholder="例如：成都" list="placeOptions" autocomplete="off">
             <datalist id="placeOptions"></datalist>
             <small class="field-hint" id="locationHint">选中候选地名后默认按真太阳时校正；未识别只随盘记录。</small></div>
         </div>
         <details class="pro-drawer" id="baziAdvanced">
-          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 更多设置（历法 · 看多久 · 问事时间）</summary>
+          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/问题 · 更多设置</summary>
+          <!-- R65：时辰/问句同为可选项，放在选填抽屉最前；ID/草稿键/提交字段不变。
+               时辰对照表由 _hourCheatAttach 跟随 hour 所在的 .row 自动挂载。 -->
+          <div class="row bazi-optional-row" style="margin-top:8px;">
+            <div class="field"><label for="hour">出生时辰（可留空）</label>
+              <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
+            <div class="field"><label for="question">想问什么？（可选）</label>
+              <input id="question" type="text" maxlength="200" placeholder="例如：最近感情怎么样？"></div>
+          </div>
           <!-- R9（第九轮表单）：分钟是少数准校时场景才需要的精度信息，
                主表单先压低频控件；出生地按 R4939 外部评测继续留在主表单。ID 不变。 -->
           <div class="row" style="margin-top:8px;">

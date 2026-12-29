@@ -44,6 +44,7 @@ with sync_playwright() as pw:
             failures.append(f"{label} 八字表单结构图标回归：{form_icons}")
 
         page.select_option("#gender", "女")
+        page.evaluate("document.getElementById('baziAdvanced').open = true")
         page.fill("#hour", "19")
         page.fill("#question", "最近感情怎么样？")
         page.evaluate("document.querySelector('#submit').click()")
