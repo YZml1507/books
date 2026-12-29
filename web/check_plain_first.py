@@ -235,6 +235,9 @@ def _submit(page, port: int, payload: dict):
     page.wait_for_timeout(1200)
     page.click(".func-card[data-view='bazi']")
     page.wait_for_selector("#view-bazi.active", timeout=5000)
+    page.evaluate(
+        "() => { const d = document.querySelector('#baziAdvanced');"
+        " if (d && !d.open) d.open = true; }")
     for k in ("year", "month", "day", "hour"):
         page.fill(f"#{k}", str(payload[k]))
     page.select_option("#gender", payload["gender"])
