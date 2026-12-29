@@ -5802,6 +5802,18 @@ def _run_inner() -> list[str]:
         '#view-oracle .page-toc-label{flex:0 0 auto;}' in _csssrc2, \
         "R67替你决定首屏：短副题/rows2/目录间距/chip外边距/窄屏装饰图缺一"
     ok.append("frontend.round67_oracle_first_screen")
+    # R68：六爻首填——铜钱起卦不吃年月日/时辰，时辰对照也不能留在
+    # 主按钮前；切时间起卦再恢复。固定编号抽屉保持可见但轻量化。
+    assert 'class="row ly-main-row"' in _idxsrc and \
+        '高级：固定编号</summary>' in _idxsrc and \
+        'placeholder="今年"' in _idxsrc and 'placeholder="此时"' in _idxsrc and \
+        'R68：铜钱起卦不吃时辰，时辰对照表同样不该留在主按钮前' in _appsrc2 and \
+        'R68：时辰对照挂载晚于 initDivination' in _appsrc2 and \
+        'R68：六爻首填——label 不为已隐藏的兄弟字段预留' in _csssrc2 and \
+        'grid-template-columns:1.25fr .8fr .8fr .95fr' in _csssrc2 and \
+        '#lySeedDrawer > summary::after' in _csssrc2, \
+        "R68六爻首填：方式同步/固定编号抽屉/紧凑生辰网格缺一"
+    ok.append("frontend.round68_liuyao_first_form")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \

@@ -4812,6 +4812,25 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
 }
 .ck-shred-done{font-size:15px;color:var(--primary-ink);line-height:1.7;
   padding:4px 0;}
+/* R68：六爻首填——label 不为已隐藏的兄弟字段预留 2.6em；
+ * 时间起卦露出时，窄屏年月日时辰按四列短字段排。 */
+#view-liuyao .row .field > label{min-height:0; margin:6px 0 3px;
+  font-size:12px; line-height:1.4;}
+#lySubmit{margin-top:8px; min-height:44px;}
+#lySeedDrawer{margin-top:8px !important;}
+#lySeedDrawer > summary{font-weight:600;}
+@media (max-width:560px){
+  #view-liuyao .ly-main-row{display:grid; grid-template-columns:1.25fr .8fr .8fr .95fr; gap:6px 8px;}
+  #view-liuyao .ly-main-row .field{min-width:0;}
+  #view-liuyao .ly-main-row .field:has(#ly_method){grid-column:1/-1;}
+  #view-liuyao .ly-main-row .hour-cheat{grid-column:1/-1;}
+}
+@media (max-width:340px){
+  #view-liuyao .card{padding-left:12px; padding-right:12px;}
+  #view-liuyao .ly-main-row{column-gap:5px;}
+  #view-liuyao .ly-main-row input,#view-liuyao .ly-main-row select{padding-left:6px; padding-right:6px;}
+  #lySubmit{margin-top:6px;}
+}
 /* R3336：替你决定——掷筊面板与筊杯 */
 .or-panel{position:relative;}
 .or-icon{position:absolute;top:-6px;right:6px;width:56px;height:56px;
@@ -7416,27 +7435,28 @@ html[data-theme="dark"] .th-result-actions button.fav-btn.sm-open-btn{
 }
 
 /* 折叠条统一成塔罗第 18 轮的轻卡片语言。 */
-#baziAdvanced,#qmMore,.hour-cheat{
+#baziAdvanced,#qmMore,#lySeedDrawer,.hour-cheat{
   margin:10px 0 0; padding:0; border:1px solid var(--surface-line);
   border-radius:12px; background:var(--card);
 }
-#baziAdvanced > summary,#qmMore > summary,.hour-cheat > summary{
+#baziAdvanced > summary,#qmMore > summary,#lySeedDrawer > summary,.hour-cheat > summary{
   display:flex; align-items:center; gap:6px; list-style:none;
   padding:10px 14px; line-height:1.4; color:var(--primary-ink); font-weight:600;
 }
 #baziAdvanced > summary::-webkit-details-marker,
 #qmMore > summary::-webkit-details-marker,
+#lySeedDrawer > summary::-webkit-details-marker,
 .hour-cheat > summary::-webkit-details-marker{display:none;}
-#baziAdvanced > summary::after,#qmMore > summary::after,.hour-cheat > summary::after{
+#baziAdvanced > summary::after,#qmMore > summary::after,#lySeedDrawer > summary::after,.hour-cheat > summary::after{
   content:""; width:6px; height:6px; flex:none; margin-inline-start:auto;
   border:solid currentColor; border-width:0 1.5px 1.5px 0;
   transform:translateY(-2px) rotate(45deg);
 }
-#baziAdvanced[open] > summary::after,#qmMore[open] > summary::after,.hour-cheat[open] > summary::after{
+#baziAdvanced[open] > summary::after,#qmMore[open] > summary::after,#lySeedDrawer[open] > summary::after,.hour-cheat[open] > summary::after{
   transform:translateY(2px) rotate(225deg);
 }
-#baziAdvanced[open],#qmMore[open],.hour-cheat[open]{padding:0 14px 10px;}
-#baziAdvanced[open] > summary,#qmMore[open] > summary,.hour-cheat[open] > summary{margin-inline:-14px;}
+#baziAdvanced[open],#qmMore[open],#lySeedDrawer[open],.hour-cheat[open]{padding:0 14px 10px;}
+#baziAdvanced[open] > summary,#qmMore[open] > summary,#lySeedDrawer[open] > summary,.hour-cheat[open] > summary{margin-inline:-14px;}
 .hour-cheat-grid{margin-top:8px;background:var(--bg);}
 .hour-cheat-grid .hour-pick{color:var(--text);font-weight:500;}
 html[data-theme="dark"] .pile-topic{

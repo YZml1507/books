@@ -1097,7 +1097,7 @@ try {
   <div class="view" id="view-liuyao">
     <div class="card">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg> 六爻占卜 <span class="card-sub">摇卦问事</span></h2>
-      <div class="row">
+      <div class="row ly-main-row">
         <div class="field"><label for="ly_method">起卦方式</label>
           <!-- 实测后端只认 coins|time；原 option value="dice" 必得 400 -->
           <select id="ly_method"><option value="coins">铜钱起卦</option><option value="time">时间起卦</option></select></div>
@@ -1105,13 +1105,13 @@ try {
           <!-- R2350b（R98-P0-1）：写死 value="1990/5/15/10" 使
                syncLiuyaoToday 的「空才填」恒败——时间起卦默起
                1990-05-15 的卦。改 placeholder：留空=以现在起卦。 -->
-          <input id="ly_year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="留空=今年"></div>
+          <input id="ly_year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="今年"></div>
         <div class="field"><label for="ly_month">月</label>
-          <input id="ly_month" type="number" inputmode="numeric" min="1" max="12" placeholder="留空=本月"></div>
+          <input id="ly_month" type="number" inputmode="numeric" min="1" max="12" placeholder="本月"></div>
         <div class="field"><label for="ly_day">日</label>
-          <input id="ly_day" type="number" inputmode="numeric" min="1" max="31" placeholder="留空=今天"></div>
+          <input id="ly_day" type="number" inputmode="numeric" min="1" max="31" placeholder="今天"></div>
         <div class="field"><label for="ly_hour">时辰</label>
-          <input id="ly_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="留空=此时"></div>
+          <input id="ly_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="此时"></div>
       </div>
       <!-- R216b 续（U-006）：同塔罗——Seed 收进高级折叠。 -->
       <div class="row" style="margin-top:6px;">
@@ -1119,7 +1119,7 @@ try {
           <input id="ly_question" type="text" maxlength="200" placeholder="可选"></div>
       </div>
       <details class="pro-drawer" id="lySeedDrawer" style="margin-top:6px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">高级设置（铜钱起卦的固定编号）</summary>
+        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);"><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 高级：固定编号</summary>
         <div class="row" style="margin-top:8px;">
           <div class="field"><label for="ly_seed">固定编号</label>
             <input id="ly_seed" type="number" inputmode="numeric" placeholder="不知道就留空，自动来"></div>

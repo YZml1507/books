@@ -18656,6 +18656,9 @@ function initDivination() {
         var f = el(id);
         if (f && f.closest('.field')) f.closest('.field').style.display = hide ? 'none' : '';
       });
+      /* R68：铜钱起卦不吃时辰，时辰对照表同样不该留在主按钮前。 */
+      var _lyCheat = el('ly_hour_cheat');
+      if (_lyCheat) _lyCheat.style.display = hide ? 'none' : '';
       /* R3259（用户实测「固定编号没用」）：时间起卦按日时推算，
        * seed 压根不入参——抽屉却可填，填了被静默丢弃。对称收起：
        * 哪种方式不吃的输入就不让它露头。 */
@@ -20383,6 +20386,10 @@ function init() {
   ['hour', 'th_hour', 'qm_hour', 'hh_a_hour', 'hh_b_hour', 'b_hour',
    'ly_hour', 'ask_hour', 'range_hour']
     .forEach(_hourCheatAttach);
+  /* R68：时辰对照挂载晚于 initDivination；补一次方式同步，
+   * 让默认铜钱起卦把无关的 ly_hour_cheat 一并收起。 */
+  var _lymInit = el('ly_method');
+  if (_lymInit) _lymInit.dispatchEvent(new Event('change'));
   _chatChipsPersonalize();   /* R231g（R39-P2-3）：聊天空态 chips 个性化 */
   /* R3264（R40）：久归深拥——≥3 天没来时首页给温暖横幅。 */
   try {
