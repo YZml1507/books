@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import http.client
+import json
 import os
 import socket
 import subprocess
@@ -28,6 +29,10 @@ try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
     pass
+
+# 今日咒语按日期哈希轮换；收藏态 fixture 必须跟着当天咒语走，
+# 不能写死池子里某一句（否则跨天后按钮仍是“收进咒语册”）。
+from web.services import _day_mantra  # noqa: E402
 
 TODAY = date.today().isoformat()
 
@@ -52,7 +57,7 @@ def seed_script(with_data: bool, theme: str = "") -> str:
             "for(let i=13;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);"
             "const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+"
             "String(d.getDate()).padStart(2,'0');localStorage.setItem('mood:'+k,String(i%4));}"
-            "localStorage.setItem('mantraFav',JSON.stringify([{t:'不急不慌，好事不慌',d:'" + TODAY + "',ts:Date.now()}]));"
+            "localStorage.setItem('mantraFav',JSON.stringify([{t:" + json.dumps(_day_mantra(TODAY), ensure_ascii=False) + ",d:'" + TODAY + "',ts:Date.now()}]));"
         )
     return js
 

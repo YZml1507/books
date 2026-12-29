@@ -5953,7 +5953,9 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
 .ck-fl-sum::before{content:'▸ ';}
 /* R22/R48：quiet 行 hover 只给同组柔光底色——全局 button:hover 的上跳/放大/粉影
  * 在这里是误伤，也是用户点名的“鼠标放上去不一样”。 */
-.ck-fl-sum:hover{background:var(--accent-soft); color:var(--accent-ink);
+/* R75：hover 只换行底色/边框；整行变粉会和签册/许愿瓶/粉碎机
+ * 三行不同族。 */
+.ck-fl-sum:hover{background:var(--accent-soft);
   transform:none; box-shadow:none;}
 .ck-fl-sum:active{transform:none; box-shadow:none;}
 .ck-fl-sum .ui-icon{width:15px;height:15px;flex:none;color:var(--secondary);}
@@ -5966,8 +5968,13 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
   display:inline-flex; align-items:center; gap:4px 8px; flex-wrap:wrap;}
 .fl-pend-count{display:inline-flex; align-items:center; min-height:32px;}
 .fl-pend-sep{color:var(--border); flex:none;}
+.fl-pend:empty{display:none;}
 @media (max-width:560px){
-  .ck-fl .fl-pend{margin-left:0; flex-basis:100%; padding-left:22px;}
+  /* R75：空 pend 不制造幻影 flex 行；有内容时按图标后的正文缩进。
+   * 找回链与在途计数同屏时竖排，分隔符不再孤悬第二行行首。 */
+  .ck-fl .fl-pend{margin-left:0; flex-basis:100%; padding-left:38px;
+    flex-direction:column; align-items:flex-start; row-gap:2px;}
+  .ck-fl .fl-pend-sep{display:none;}
 }
 /* .fl-recover（坏 JSON 救援链）住在 .fl-pend 里，跟着它右对齐 */
 /* R81（用户直报 2026-11-19 第 3 条）：与 .ck-fl-sum 同一条行上的按钮，

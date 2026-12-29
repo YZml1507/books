@@ -7268,6 +7268,17 @@ def _run_inner() -> list[str]:
             "if (_fd2) _fd2.value = '';" in _asrc), \
         "R74动态文案/出厂重置：登录态、默契链接或人格帮TA测清理缺一"
     ok.append("frontend.round74_user_facing_copy")
+
+    # R75：未来信入口与同组手账行同族。空 pend 不占幻影 flex 行；
+    # 窄屏元信息按正文缩进竖排，hover 不再整行变粉/漂移。
+    assert ('.fl-pend:empty{display:none;}' in _css71 and
+            'padding-left:38px;' in _css71 and
+            '.ck-fl .fl-pend-sep{display:none;}' in _css71 and
+            'R75：hover 只换行底色/边框' in _css71 and
+            '.ck-fl-sum:hover{background:var(--accent-soft);\n  transform:none; box-shadow:none;}' in _css71 and
+            '.ck-fl-sum:hover{background:var(--accent-soft); color:var(--accent-ink);' not in _css71), \
+        "R75未来信排版：幻影行/窄屏元信息/hover 同族规则缺一"
+    ok.append("frontend.round75_futureletter_layout")
     return ok
 
 
