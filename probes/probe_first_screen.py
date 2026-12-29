@@ -292,6 +292,7 @@ def main() -> int:
             page.fill("#year", str(CASE["year"]))
             page.fill("#month", str(CASE["month"]))
             page.fill("#day", str(CASE["day"]))
+            page.evaluate("document.getElementById('baziAdvanced').open = true")
             page.fill("#hour", str(CASE["hour"]))
             page.select_option("#gender", CASE["gender"])
             page.fill("#question", CASE["question"])

@@ -269,6 +269,7 @@ def main() -> int:
                 failures.append(f"旧 AI 任务串写到新结果：{stale_guard}")
 
             # 第二次测算返回 404：轮询终态必须在结果旁留轻提示，而不是静默消失。
+            page.evaluate("document.getElementById('baziAdvanced').open = true")
             page.fill("#hour", "19")
             page.select_option("#gender", "女")
             page.click("#submit")

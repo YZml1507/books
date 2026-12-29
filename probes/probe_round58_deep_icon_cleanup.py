@@ -171,6 +171,7 @@ def main() -> int:
             page.goto(base + "/?view=bazi", wait_until="domcontentloaded")
             page.wait_for_selector("#submit", timeout=10000)
             page.select_option("#gender", "女")
+            page.evaluate("document.getElementById('baziAdvanced').open = true")
             page.fill("#hour", "19")
             page.fill("#question", "最近感情怎么样？")
             page.evaluate("document.querySelector('#submit').click()")

@@ -94,6 +94,7 @@ def main(self_check: bool = False) -> int:
             page.fill("#year", "1998")
             page.fill("#month", "7")
             page.fill("#day", "20")
+            page.evaluate("document.getElementById('baziAdvanced').open = true")
             page.fill("#hour", "14")
             page.select_option("#gender", PAYLOAD["gender"])
             page.fill("#question", PAYLOAD["question"])
