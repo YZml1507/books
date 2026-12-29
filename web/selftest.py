@@ -7333,19 +7333,16 @@ def _run_inner() -> list[str]:
     ok.append("frontend.round78_narrow_forms")
 
     # R79：已建档移动回访首页行动优先。DOM 物理重排（不用 CSS order）
-    # 保持键盘/读屏一致；≤560px 入口改约 52px 文本行，次级玩法仍收合，
-    # mini-compact 不再隐藏 scene-bar。
+    # 保持键盘/读屏一致；次级玩法仍收合，mini-compact 不再隐藏 scene-bar。
+    # ≤560px 的具体首层形态由 R90 服务宫格接管，不再把 52px 行当永久合同。
     assert ('R79：已建档的移动回访者带任务回来' in _asrc and
             "window.matchMedia('(max-width:560px)')" in _asrc and
             "home-actions-first" in _asrc and
-            'R79：移动功能入口从 140px 图片格改成紧凑文本行' in _css71 and
-            '.func-grid{display:flex; flex-direction:column; gap:7px;' in _css71 and
             '.func-grid:not(.more-open) > .func-more{display:none;}' in _css71 and
             '.func-grid.more-open > .func-card.func-more{display:grid;}' in _css71 and
             '.func-grid > .func-card::before{' in _css71 and
-            'min-height:52px; padding:7px 34px 7px 10px;' in _css71 and
             '.home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}' not in _css71), \
-        "R79首页行动优先：DOM重排/紧凑列表/渐进披露/场景条规则缺一"
+        "R79首页行动优先：DOM重排/渐进披露/场景条规则缺一"
     ok.append("frontend.round79_home_actions_first")
 
     # R80：首访生日礼物窄屏表单。年月日/时辰是短逻辑字段，320px
@@ -7500,6 +7497,24 @@ def _run_inner() -> list[str]:
         '百日不间断，小满真心佩服你' in _appsrc2
     ), "R89措辞信任：入口/掷筊/六爻/答案之书/聊天/黄历/木鱼/奖励替换缺一"
     ok.append("frontend.round89_voice_tone")
+
+    # R90：移动端首页首层排版。用户实测“下半部分全是紧密的一行行”；
+    # 五个主入口+更多玩法改 3×2 服务宫格，14 个次级玩法展开后仍全宽成行。
+    assert (
+        'R90：用户实测首屏下半部分“全是紧密的一行行”' in _css71 and
+        '.func-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;' in _css71 and
+        '.func-grid > .func-more{grid-column:1/-1;}' in _css71 and
+        'min-height:80px; padding:9px 5px 7px; border-radius:var(--radius);' in _css71 and
+        '.func-grid > .func-card:not(.func-more)::before{display:none;}' in _css71 and
+        '.func-grid > .func-card:not(.func-more) .fd-full{display:none;}' in _css71 and
+        '.fd-short{display:none;}' in _css71 and
+        '<span class="fd-full">填个生日 · 看你是哪一型</span><span class="fd-short">看你是哪型</span>' in _idxsrc and
+        '<span class="fd-full">抽一张，看看指引</span><span class="fd-short">抽一张看看</span>' in _idxsrc and
+        '<span class="fd-full">生日一填 · 大白话解读</span><span class="fd-short">大白话解读</span>' in _idxsrc and
+        '<span class="fd-full">宜忌一览 · 轻决策</span><span class="fd-short">宜忌速查</span>' in _idxsrc and
+        '<span class="fd-full">有心事随时来说</span><span class="fd-short">有心事来说</span>' in _idxsrc
+    ), "R90移动首页宫格：3×2首层/次级跨列/短注/完整桌面说明缺一"
+    ok.append("frontend.round90_mobile_home_service_grid")
 
     return ok
 

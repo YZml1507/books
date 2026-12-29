@@ -5,7 +5,7 @@
 判据：
 1. ≤560px 五个 scene-chip 全部直出且高 ≥44px；≥561px 不受移动密度规则污染。
 2. 320/390px 品牌行收成单行 tagline，账号钮与主题钮不重叠；首个功能入口不因 chip 加高而后移。
-3. 320×568 第五主入口至少有 8px 续滚线索；560×700 五个 chip 同排。
+3. 320×568 首层 3×2 宫格底边完整落在导航前；560×700 五个 chip 同排。
 4. 鼠标/键盘点 scene-chip 仍直达对应视图；无横向溢出、无页面 JS 错误，深色不回退。
 """
 import http.client
@@ -139,9 +139,8 @@ def main() -> int:
                     if vp["width"] == 320:
                         if d["brand"]["h"] > 53 or d["renge"]["y"] > 264:
                             failures.append(f"{label} 320 首页密度回归：brand={d['brand']} renge={d['renge']}")
-                        peek = d["nav"]["y"] - d["chat"]["y"]
-                        if peek < 8:
-                            failures.append(f"{label} 320 第五入口续滚线索不足：peek={peek} chat={d['chat']} nav={d['nav']}")
+                        if d["more"]["b"] >= d["nav"]["y"] - 1:
+                            failures.append(f"{label} 320 宫格底边未落在导航前：more={d['more']} nav={d['nav']}")
                 else:
                     if any(c["subDisplay"] == "none" for c in d["chips"]):
                         failures.append(f"{label} ≥561px 副标题被移动规则污染：{[c['subDisplay'] for c in d['chips']]}")

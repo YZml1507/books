@@ -134,8 +134,8 @@ def main() -> int:
                     failures.append(f"{label} 场景入口回归：{d['chips']} {d['scene']}")
                 mobile = vp["width"] <= 560
                 if mobile:
-                    if d["grid"]["gap"] != "7px" or d["first"]["padTop"] != "7px" or not (49 <= d["first"]["h"] <= 56):
-                        failures.append(f"{label} R79 紧凑列表样式未生效：grid={d['grid']} first={d['first']}")
+                    if d["grid"]["gap"] != "10px" or d["first"]["padTop"] != "9px" or not (78 <= d["first"]["h"] <= 94):
+                        failures.append(f"{label} R90 服务宫格样式未生效：grid={d['grid']} first={d['first']}")
                 elif d["grid"]["gap"] != "12px" or d["first"]["padTop"] != "16px":
                     failures.append(f"{label} 桌面密度样式回退：grid={d['grid']} first={d['first']}")
                 b = d["btn"]
@@ -165,11 +165,9 @@ def main() -> int:
                     rows = page.evaluate(r"""() => ['renge','tarot','bazi','huangli','chat'].map(v=>{
                       const e=document.querySelector(`.func-card[data-view="${v}"]`);const r=e.getBoundingClientRect();return {v,y:r.y,b:r.bottom,h:r.height};
                     })""")
-                    for row in rows[:4]:
+                    for row in rows:
                         if row["b"] >= nav_top + 1:
-                            failures.append(f"{label} 窄屏前四主入口未完整进首屏：{row} nav={d['nav']}")
-                    if rows[4]["y"] >= nav_top:
-                        failures.append(f"{label} 窄屏第五入口缺少续滚线索：{rows[4]} nav={d['nav']}")
+                            failures.append(f"{label} 窄屏主入口宫格未完整进首屏：{row} nav={d['nav']}")
                 # 键盘开合仍必须可用；详细顺序由 round59 探针钉。
                 page.focus("#funcMoreBtn")
                 page.keyboard.press("Enter")

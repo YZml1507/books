@@ -5,7 +5,7 @@
 判据：
 1. 已建档移动回访用户的「今天想看点什么」物理移到礼物卡前；桌面和未建档首访不重排。
 2. mini-compact 回访态五个 scene-chip 不再隐藏；次级玩法仍由「更多玩法」渐进披露。
-3. ≤560px 功能入口是约 52px 紧凑文本行：390×844 五主入口+更多玩法完整在导航前，320×568 至少前三主入口完整在导航前。
+3. ≤560px 功能首层在 R90 后是 3×2 服务宫格：390×844 与 320×568 五主入口+更多玩法都完整在导航前。
 4. 键盘展开更多玩法后次级入口出现；无横向溢出、无页面 JS 错误，深色不回退。
 """
 import http.client
@@ -126,18 +126,18 @@ def main() -> int:
                 if mobile:
                     for name in PRIMARY[:-1]:
                         c = d["cards"][name]
-                        if not c or c["display"] != "grid" or not (49 <= c["h"] <= 56):
-                            failures.append(f"{label} {name} 不是约 52px 紧凑行：{c}")
+                        if not c or c["w"] < 44 or not (44 <= c["h"] <= 96):
+                            failures.append(f"{label} {name} 移动宫格触控尺寸回归：{c}")
                     nav_y = d["nav"]["y"]
                     if vp["width"] == 390:
                         if d["cards"]["chat"]["b"] >= nav_y or d["more"]["b"] >= nav_y:
                             failures.append(f"{label} 五主入口/更多玩法未完整进首屏：chat={d['cards']['chat']} more={d['more']} nav={d['nav']}")
                     if vp["width"] == 320:
-                        for name in ("renge", "tarot", "bazi"):
+                        for name in PRIMARY:
                             if d["cards"][name]["b"] >= nav_y + 1:
-                                failures.append(f"{label} 320 前三主入口未完整进首屏：{name}={d['cards'][name]} nav={d['nav']}")
-                        if d["cards"]["huangli"]["y"] >= nav_y:
-                            failures.append(f"{label} 320 缺少第四入口续滚线索：{d['cards']['huangli']} nav={d['nav']}")
+                                failures.append(f"{label} 320 主入口未完整进首屏：{name}={d['cards'][name]} nav={d['nav']}")
+                        if d["more"]["b"] >= nav_y + 1:
+                            failures.append(f"{label} 320 更多玩法未完整进首屏：{d['more']} nav={d['nav']}")
                 else:
                     if d["gridDisplay"] != "grid" or d["cards"]["renge"]["h"] < 100:
                         failures.append(f"{label} 桌面卡片网格被移动列表污染：{d['gridDisplay']} {d['cards']['renge']}")
