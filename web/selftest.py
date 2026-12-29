@@ -7172,6 +7172,18 @@ def _run_inner() -> list[str]:
             "case 'cpdaily'" in _psrc), \
         "hehun.daily.wiring"
     ok.append("frontend.hehun_daily_wiring")
+
+    # R71：塔罗首屏主路径先于次级玩法——问题/快捷抽牌在大众占卜前，
+    # 大众占卜/高级牌阵/牌册仍保留可见入口；只改顺序与间距，不改抽牌算法。
+    _css71 = open("web/static/styles.css", encoding="utf-8").read()
+    assert (_hsrc.find('id="tr_question"') < _hsrc.find('class="tr-quick"') <
+            _hsrc.find('id="pileBlock"') < _hsrc.find('懂牌阵？展开自己选') <
+            _hsrc.find('id="trPickPanel"') < _hsrc.find('id="tarotAlbumDrawer"') <
+            _hsrc.find('id="trResult"') and
+            "R71：大众占卜移到快捷抽牌后" in _css71 and
+            "#pileBlock{margin-top:4px; margin-bottom:6px;}" in _css71), \
+        "R71塔罗首屏顺序：主路径/次级入口/窄屏间距规则缺一"
+    ok.append("frontend.round71_tarot_order")
     return ok
 
 

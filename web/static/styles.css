@@ -5866,7 +5866,14 @@ html[data-theme="dark"] .outfit-share{background:#3A3237;color:#E8C6D4;
 .tarot-disclosure[open]{padding:0 14px 10px;}
 .tarot-disclosure[open] > summary{margin-inline:-14px;}
 .tarot-disclosure .pile-sub{margin:0;}
-#pileBlock{margin-top:0;}
+/* R71：大众占卜移到快捷抽牌后，保留 10px 分组间距；
+ * 原先“首元素贴标题”的归零规则只适用于旧顺序。 */
+#pileBlock{margin-top:10px;}
+@media (max-width:360px){
+  /* 320px 首屏每个分组间距都要算数：大众占卜闭合态下方留 6px，
+   * 让高级牌阵/牌册入口不被底部导航裁掉。 */
+  #pileBlock{margin-top:4px; margin-bottom:6px;}
+}
 .tarot-question{margin:8px 0 10px;}
 .tarot-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
 .tarot-actions button{margin:0;padding:8px 16px;}

@@ -1333,27 +1333,6 @@ try {
       <!-- R3249e（UX-AUDIT C·塔罗）：8 种牌阵+张数+编号对新客是
            控制台。先给三档零思考入口（各带一句「什么时候用它」），
            牌阵/张数/编号全部收进「懂牌阵」折叠——老用户路径不变。 -->
-      <!-- R3325：大众占卜——凭直觉选一堆（事业/感情/财运），
-           同日同堆同牌可晒同款。每张牌 seed=日期+主题+堆位，确定性。 -->
-      <details class="pile-block tarot-disclosure" id="pileBlock">
-        <summary>大众占卜<span class="pile-sub">凭直觉选一堆</span></summary>
-        <div class="pile-topics" role="group" aria-label="选一个主题">
-          <button type="button" class="pile-topic" data-ptopic="career">事业</button>
-          <button type="button" class="pile-topic" data-ptopic="love">感情</button>
-          <button type="button" class="pile-topic" data-ptopic="money">财运</button>
-        </div>
-        <div class="pile-row" id="pileRow" hidden>
-          <button type="button" class="pile-card" data-pile="0" aria-label="第一堆">
-            <img src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='🂠'"><i>A</i></button>
-          <button type="button" class="pile-card" data-pile="1" aria-label="第二堆">
-            <img src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='🂠'"><i>B</i></button>
-          <button type="button" class="pile-card" data-pile="2" aria-label="第三堆">
-            <img src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='🂠'"><i>C</i></button>
-        </div>
-        <p class="pile-hint" id="pileHint" hidden>凭直觉点一堆，点完就定——同主题每天只能选一堆</p>
-        <div class="pile-result" id="pileResult" hidden></div>
-      </details>
-
       <!-- R3866：窗前预告——限定开窗前 1-5 天挂行（JS 填句）。 -->
       <div class="tr-tease" id="trTease" hidden></div>
       <div class="row tarot-question">
@@ -1376,6 +1355,29 @@ try {
         <button type="button" class="tr-quick-btn tr-xfest" id="trQX" hidden>
           <b>圣诞心愿限定</b><i>默念心愿，翻一张看它会怎么来</i></button>
       </div>
+      <!-- R3325：大众占卜——凭直觉选一堆（事业/感情/财运），
+           同日同堆同牌可晒同款。每张牌 seed=日期+主题+堆位，确定性。 -->
+      <!-- R71：大众占卜是次级玩法，仍保留可见入口，但不能排在
+           问题输入与快捷抽牌前抢占首轮视觉/键盘顺序。 -->
+      <details class="pile-block tarot-disclosure" id="pileBlock">
+        <summary>大众占卜<span class="pile-sub">凭直觉选一堆</span></summary>
+        <div class="pile-topics" role="group" aria-label="选一个主题">
+          <button type="button" class="pile-topic" data-ptopic="career">事业</button>
+          <button type="button" class="pile-topic" data-ptopic="love">感情</button>
+          <button type="button" class="pile-topic" data-ptopic="money">财运</button>
+        </div>
+        <div class="pile-row" id="pileRow" hidden>
+          <button type="button" class="pile-card" data-pile="0" aria-label="第一堆">
+            <img src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='🂠'"><i>A</i></button>
+          <button type="button" class="pile-card" data-pile="1" aria-label="第二堆">
+            <img src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='🂠'"><i>B</i></button>
+          <button type="button" class="pile-card" data-pile="2" aria-label="第三堆">
+            <img src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.outerHTML='🂠'"><i>C</i></button>
+        </div>
+        <p class="pile-hint" id="pileHint" hidden>凭直觉点一堆，点完就定——同主题每天只能选一堆</p>
+        <div class="pile-result" id="pileResult" hidden></div>
+      </details>
+
       <details class="pro-drawer tarot-disclosure">
         <summary>懂牌阵？展开自己选<span class="pile-sub">高级设置</span></summary>
       <div class="row">
