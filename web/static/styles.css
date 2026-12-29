@@ -1738,6 +1738,24 @@ html[data-theme="dark"] .daily-mantra b{
 .qm-badge.qm-top1{background:var(--cta-grad);}
 .qm-badge.qm-top2{background:linear-gradient(135deg,#B07850,#9A5E3E);}
 .qm-badge.qm-top3{background:linear-gradient(135deg,#8A7358,#6E5942);}
+/* R66：起名首填——主路径只留姓氏/生辰/性别。桌面一排按内容定宽；
+ * ≤560px 改 6 列两行：姓氏+性别一行，年月日一行。 */
+#view-qiming .compact-birth{grid-template-columns:1.1fr 1.1fr .65fr .65fr 1fr;}
+#qmSubmit{margin-top:10px; min-height:44px;}
+@media (max-width:560px){
+  #view-qiming .compact-birth{grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px 8px;}
+  #view-qiming .compact-birth .field{min-width:0;}
+  #view-qiming .compact-birth .field:has(#qm_surname){grid-column:1/4; grid-row:1;}
+  #view-qiming .compact-birth .field:has(#qm_gender){grid-column:4/7; grid-row:1;}
+  #view-qiming .compact-birth .field:has(#qm_year){grid-column:1/3; grid-row:2;}
+  #view-qiming .compact-birth .field:has(#qm_month){grid-column:3/5; grid-row:2;}
+  #view-qiming .compact-birth .field:has(#qm_day){grid-column:5/7; grid-row:2;}
+}
+@media (max-width:340px){
+  #view-qiming .card{padding-left:12px; padding-right:12px;}
+  #view-qiming .compact-birth{column-gap:5px;}
+  #qmSubmit{margin-top:8px;}
+}
 /* R3244：.qm-hint-em——风格 chip 自带换批的提示强调。 */
 .qm-hint-em{color:var(--primary-ink); font-weight:600;}
 
@@ -7377,26 +7395,27 @@ html[data-theme="dark"] .th-result-actions button.fav-btn.sm-open-btn{
 }
 
 /* 折叠条统一成塔罗第 18 轮的轻卡片语言。 */
-#baziAdvanced,.hour-cheat{
+#baziAdvanced,#qmMore,.hour-cheat{
   margin:10px 0 0; padding:0; border:1px solid var(--surface-line);
   border-radius:12px; background:var(--card);
 }
-#baziAdvanced > summary,.hour-cheat > summary{
+#baziAdvanced > summary,#qmMore > summary,.hour-cheat > summary{
   display:flex; align-items:center; gap:6px; list-style:none;
   padding:10px 14px; line-height:1.4; color:var(--primary-ink); font-weight:600;
 }
 #baziAdvanced > summary::-webkit-details-marker,
+#qmMore > summary::-webkit-details-marker,
 .hour-cheat > summary::-webkit-details-marker{display:none;}
-#baziAdvanced > summary::after,.hour-cheat > summary::after{
+#baziAdvanced > summary::after,#qmMore > summary::after,.hour-cheat > summary::after{
   content:""; width:6px; height:6px; flex:none; margin-inline-start:auto;
   border:solid currentColor; border-width:0 1.5px 1.5px 0;
   transform:translateY(-2px) rotate(45deg);
 }
-#baziAdvanced[open] > summary::after,.hour-cheat[open] > summary::after{
+#baziAdvanced[open] > summary::after,#qmMore[open] > summary::after,.hour-cheat[open] > summary::after{
   transform:translateY(2px) rotate(225deg);
 }
-#baziAdvanced[open],.hour-cheat[open]{padding:0 14px 10px;}
-#baziAdvanced[open] > summary,.hour-cheat[open] > summary{margin-inline:-14px;}
+#baziAdvanced[open],#qmMore[open],.hour-cheat[open]{padding:0 14px 10px;}
+#baziAdvanced[open] > summary,#qmMore[open] > summary,.hour-cheat[open] > summary{margin-inline:-14px;}
 .hour-cheat-grid{margin-top:8px;background:var(--bg);}
 .hour-cheat-grid .hour-pick{color:var(--text);font-weight:500;}
 html[data-theme="dark"] .pile-topic{

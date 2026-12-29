@@ -1177,26 +1177,30 @@ try {
           <input id="qm_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
         <div class="field"><label for="qm_day">日</label>
           <input id="qm_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-        <div class="field"><label for="qm_hour">时辰（可留空）</label>
-          <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="qm_gender">性别</label>
-            <select id="qm_gender"><option value="" disabled selected>排盘性别</option><option>女</option><option>男</option></select></div>
+            <select id="qm_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
-      <!-- R3232：与桃花/合婚/本命盘同拆——姓氏+生辰本体一行，
-           历法补充一行。 -->
-      <div class="row" style="margin-top:2px;">
-        <!-- R3206：农历生日——只记得农历的人也能起名 -->
-        <div class="field"><label for="qm_cal">历法</label>
-          <select id="qm_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
-        <div class="field" id="f_qm_leap" hidden><label for="qm_leap">闰月</label>
-          <input id="qm_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
-        <!-- R3340（审-P3）：排除字输入——家里钦定不要的字直接不进候选 -->
-        <div class="field"><label for="qm_avoid">不想用的字</label>
-          <input id="qm_avoid" type="text" maxlength="20" placeholder="如：春、草"></div>
-      </div>
-      <!-- R230z（R36-P2-3）：心水名单——♡ 过的名字固定在这，换一批不丢 -->
-      <div id="qmFavRow" class="fav-row" hidden></div>
+      <!-- R66：时辰/历法/避讳字都是可选项，收进明确命名的抽屉；
+           主表单先让姓氏、性别、年月日和「起一个名」完整进窄屏首屏。
+           ID、回填键与提交 payload 不变。 -->
+      <details class="pro-drawer" id="qmMore">
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/历法/避讳字</summary>
+        <div class="row qm-optional-row" style="margin-top:8px;">
+          <div class="field"><label for="qm_hour">时辰（可留空）</label>
+            <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
+          <!-- R3206：农历生日——只记得农历的人也能起名 -->
+          <div class="field"><label for="qm_cal">历法</label>
+            <select id="qm_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
+          <div class="field" id="f_qm_leap" hidden><label for="qm_leap">闰月</label>
+            <input id="qm_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
+          <!-- R3340（审-P3）：排除字输入——家里钦定不要的字直接不进候选 -->
+          <div class="field"><label for="qm_avoid">不想用的字</label>
+            <input id="qm_avoid" type="text" maxlength="20" placeholder="如：春、草"></div>
+        </div>
+      </details>
+      <!-- R66：主行动先于心水名单；♡ 过的名字仍在提交按钮下方固定，换一批不丢。 -->
       <button id="qmSubmit" type="button">起一个名</button>
+      <div id="qmFavRow" class="fav-row" hidden></div>
       <div id="qmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「起一个名」也能看，换成你的更准～</div></div>
     </div>
   </div>

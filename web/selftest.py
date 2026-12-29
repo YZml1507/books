@@ -5772,6 +5772,25 @@ def _run_inner() -> list[str]:
     assert _ix_b65_loc < _ix_b65_adv < _ix_b65_hour < _ix_b65_q < _ix_b65_min < _ix_b65_submit, \
         "R65八字首填：出生地须留主表单，hour/question 须在抽屉内且先于分钟"
     ok.append("frontend.round65_bazi_first_form")
+    # R66：起名首填同样先保必填主路径。时辰/历法/避讳字是可选项，
+    # 收进明确抽屉；移动端姓氏+性别、年月日两行，不再把 CTA 压出首屏。
+    assert 'id="qmMore"' in _idxsrc and \
+        '选填：时辰/历法/避讳字</summary>' in _idxsrc and \
+        'class="row qm-optional-row"' in _idxsrc and \
+        'R66：起名首填——主路径只留姓氏/生辰/性别' in _csssrc2 and \
+        '#view-qiming .compact-birth{grid-template-columns:repeat(6,minmax(0,1fr))' in _csssrc2 and \
+        '#qmMore > summary::after' in _csssrc2, \
+        "R66起名首填：选填抽屉/两行生辰网格/折叠箭头缺一"
+    _ix_qm66_row = _idxsrc.index('id="qm_day"')
+    _ix_qm66_more = _idxsrc.index('id="qmMore"')
+    _ix_qm66_hour = _idxsrc.index('id="qm_hour"')
+    _ix_qm66_cal = _idxsrc.index('id="qm_cal"')
+    _ix_qm66_avoid = _idxsrc.index('id="qm_avoid"')
+    _ix_qm66_submit = _idxsrc.index('id="qmSubmit"')
+    _ix_qm66_fav = _idxsrc.index('id="qmFavRow"')
+    assert _ix_qm66_row < _ix_qm66_more < _ix_qm66_hour < _ix_qm66_cal < _ix_qm66_avoid < _ix_qm66_submit < _ix_qm66_fav, \
+        "R66起名首填：主生辰须在抽屉前，hour/cal/avoid 须在抽屉内，心水名单不得压住主 CTA"
+    ok.append("frontend.round66_qiming_first_form")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
