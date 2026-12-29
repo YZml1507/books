@@ -30518,12 +30518,13 @@ function _mcQuizHtml(ctx) {
         '<button type="button" id="mochiMakeC" class="mc-go" data-mc="makec">' +
         _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';
     }
-    return '<div class="mc-head">挑你会选的答案——答完生成挑战书发给 TA，' +
-      '看 TA 有多懂你</div>' + _packBtns +
+    /* R73：昵称只有生成挑战书时才用，不能压在第一题前；
+     * 先答题，答完/回看后就在生成按钮上方补昵称。ID、回填与 payload 不变。 */
+    return '<div class="mc-head">选你会选的答案，答完生成挑战书</div>' + _packBtns +
+      _mcStepShell(qs, _set) +
       '<label class="mc-nick-lab" for="mochiNick">你叫什么（对方会看到）</label>' +
       '<input type="text" id="mochiNick" class="mc-nick" maxlength="12" ' +
       'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' +
-      _mcStepShell(qs, _set) +
       '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
       '<button type="button" id="mochiMake" class="mc-go" data-mc="make" ' +
       'disabled>' + _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';

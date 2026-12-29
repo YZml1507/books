@@ -7197,6 +7197,19 @@ def _run_inner() -> list[str]:
             '.hl-toc .page-toc-label{flex:0 0 auto;}' in _css71), \
         "R72黄历页内目录：入口/动态等待/窄屏布局缺一"
     ok.append("frontend.round72_huangli_toc")
+
+    # R73：默契挑战先答题后要昵称——mochiNick 保留同一 ID/回填/payload，
+    # 但从第一题前移到 stepper 后、生成按钮前；窄屏只收空白不缩 44px 选项。
+    _r73 = _asrc.find('选你会选的答案，答完生成挑战书')
+    assert (_r73 >= 0 and
+            _asrc.find('_mcStepShell(qs, _set) +', _r73) <
+            _asrc.find('for="mochiNick"', _r73) <
+            _asrc.find('id="mochiMake"', _r73) and
+            'R73：昵称只有生成挑战书时才用' in _asrc and
+            'R73：320px 首题四选项要完整落在底部导航前' in _css71 and
+            '#view-mochi .mc-opts{gap:6px;}' in _css71), \
+        "R73默契挑战首题：昵称顺序/窄屏密度规则缺一"
+    ok.append("frontend.round73_mochi_first_question")
     return ok
 
 

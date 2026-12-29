@@ -6433,6 +6433,16 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 #view-mochi h2 .card-sub { display: inline; padding-left: 8px; margin-top: 0; }
 #view-mochi.view { padding-bottom: 60px; }
 #view-mochi .card { margin-top: 10px; padding-top: 14px; padding-bottom: 14px; }
+/* R73：320px 首题四选项要完整落在底部导航前。昵称移到答题后是
+ * 大头；这里只收标题/组间空白，44px 选项触控不缩。 */
+@media (max-width:360px){
+  #view-mochi .card{padding-top:10px;}
+  #view-mochi h2{padding-bottom:4px;margin-bottom:5px;}
+  #view-mochi .mc-box{gap:8px;}
+  #view-mochi .mc-step-shell{gap:6px;}
+  #view-mochi .mc-q{gap:6px;}
+  #view-mochi .mc-opts{gap:6px;}
+}
 .mc-box { display: flex; flex-direction: column; gap: 10px; }
 @media (min-width:760px){
   /* R37：桌面全宽卡片里 1000px 选项难扫读；答题/编辑主线收成阅读栏。 */
