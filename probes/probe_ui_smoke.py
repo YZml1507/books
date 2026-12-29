@@ -1183,6 +1183,14 @@ def main() -> int:
                     ).first.click()
                 page.wait_for_selector(f"#view-{view}.active", timeout=5000)
 
+            def fill_bazi_required():
+                # R74 后表单不再带出厂生日；凡是“提交测结果”的用例，
+                # 都按真实用户路径显式填必填坐标，不再吃假默认值。
+                page.fill('#year', '1990')
+                page.fill('#month', '5')
+                page.fill('#day', '15')
+                page.select_option('#gender', '女')
+
             def force_show_rsec(sec: str) -> bool:
                 """绕过坏掉的标签切换，直接让目标 .rsec 可见。
 
@@ -1205,14 +1213,25 @@ def main() -> int:
 
             # ── R2342（R60-P0）：覆盖盲区补钉——真实点击路径 ──
 
-            # R2501：出厂示例盘直接提交不能污染本人档案；真实改动仍要落档。原生 select
-            # 的 defaultValue 为空；旧实现拿它和首选项值比较，误判
-            # 「用户改过性别」，于是 1990-05-15 被写进 localStorage.me。
+            # R74：空表不得提交/污染本人档案；真实填写仍要落档。
+            # 原生 select 的 defaultValue 为空， touched/invite/me 标记仍要
+            # 参与“是否动过”的判定。
             try:
                 page.evaluate("localStorage.removeItem('me')")
                 goto_view('bazi')
                 page.wait_for_selector("#view-bazi.active", timeout=5000)
                 page.select_option('#gender', '女')
+                # R74：空表只选性别不得发 API/写档案，校验先聚焦缺少年份。
+                _pre_bazi_calls = len(api_calls)
+                page.click('#submit')
+                page.wait_for_timeout(700)
+                _blank_block = page.evaluate(
+                    "() => ({focus: document.activeElement && document.activeElement.id,"
+                    " txt: (document.getElementById('result') || {}).innerText || ''})")
+                _blank_api_delta = len(api_calls) - _pre_bazi_calls
+                _default_me = page.evaluate("localStorage.getItem('me')")
+                # 后续边界用例仍需要一张真实结果卡；显式填写合法坐标再提交。
+                fill_bazi_required()
                 with page.expect_response(
                         lambda r: r.url.endswith('/api/bazi')
                         and r.request.method == 'POST',
@@ -1223,7 +1242,6 @@ def main() -> int:
                     "() => { const r = document.getElementById('result');"
                     " return r && r.querySelector('.card'); }",
                     timeout=20000)
-                _default_me = page.evaluate("localStorage.getItem('me')")
                 # 用户改过后再改回默认值/首选项时，档案回填也不能覆盖；
                 # data-me 会被事件监听清掉，但 data-touched 必须继续保护该值。
                 _refill_respected = page.evaluate("""() => {
@@ -1314,6 +1332,10 @@ def main() -> int:
                     const year = document.getElementById('year');
                     year.value = '1991';
                     year.dispatchEvent(new Event('input', {bubbles: true}));
+                    document.getElementById('month').value = '6';
+                    document.getElementById('month').dispatchEvent(new Event('input', {bubbles: true}));
+                    document.getElementById('day').value = '16';
+                    document.getElementById('day').dispatchEvent(new Event('input', {bubbles: true}));
                     const gender = document.getElementById('gender');
                     gender.selectedIndex = 2;   // 男
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
@@ -1335,8 +1357,9 @@ def main() -> int:
                 _custom = json.loads(_custom_me) if _custom_me else None
                 results.append({
                     "name": "ui:profile.bazi_save_boundary",
-                    "ok": (_default_status == 200 and _default_me is None
-                           and _refill_respected.get('y') == '1990'
+                    "ok": (_blank_api_delta == 0 and _blank_block.get('focus') == 'year'
+                           and _default_status == 200 and _default_me is None
+                           and _refill_respected.get('y') == ''
                            and _refill_respected.get('g') == '女'
                            and _refill_respected.get('yt') == '1'
                            and _refill_respected.get('gt') == '1'
@@ -1345,7 +1368,7 @@ def main() -> int:
                            and _custom is not None
                            and _custom.get('y') == 1991
                            and _custom.get('g') == '男'),
-                    "detail": (f"默认盘 HTTP={_default_status} me={_default_me!r}；"
+                    "detail": (f"空表拦截={_blank_block!r}/api+{_blank_api_delta}；合法盘 HTTP={_default_status} me={_default_me!r}；"
                                f"回填尊重touched={_refill_respected!r}；邀请标记判改="
                                f"{not _invite_default}；select改回首项判改="
                                f"{not _select_to_first}；回填后改回首项 pre={_first_select_pre} "
@@ -2542,6 +2565,10 @@ def main() -> int:
                 page.wait_for_timeout(600)
                 page.evaluate(
                     "document.getElementById('birthDrawer').open = true")
+                # R74 后本命盘不再带出厂生日；按真实用户路径填必填项。
+                page.fill('#b_year', '1995')
+                page.fill('#b_month', '5')
+                page.fill('#b_day', '20')
                 page.select_option('#b_gender', '女')
                 page.click('#birthSubmit')
                 page.wait_for_function(
@@ -2562,14 +2589,27 @@ def main() -> int:
             try:
                 goto_view('qiming')
                 # 深链用例 reload 过页面——qmResult 为空，重提交再收 ♡
+                # R74 后不再有出厂姓氏/假生日：按真实用户路径先填必填项。
+                page.fill('#qm_surname', '李')
+                page.fill('#qm_year', '1990')
+                page.fill('#qm_month', '5')
+                page.fill('#qm_day', '15')
                 page.select_option('#qm_gender', '女')
-                page.click('#qmSubmit')
+                # R74 空表后这里仍按真实路径提交；显式等本次响应，
+                # 避免点上一次结果里尚未被重绘替换的旧 ♡。
+                with page.expect_response(
+                        lambda r: r.request.method == 'POST' and
+                        r.url.endswith('/api/qiming'), timeout=20000):
+                    page.click('#qmSubmit')
                 page.wait_for_selector(
                     '#qmResult .qm-fav', timeout=20000)
                 _f0 = page.evaluate(
                     "var e=document.querySelector('#qmResult .qm-fav');"
                     "e?e.dataset.favName:''")
-                page.click('#qmResult .qm-fav >> nth=0')
+                with page.expect_response(
+                        lambda r: r.request.method == 'POST' and
+                        r.url.endswith('/api/favorites'), timeout=10000):
+                    page.click('#qmResult .qm-fav >> nth=0')
                 page.wait_for_function(
                     "var r=document.getElementById('qmFavRow');"
                     "r && !r.hidden && r.querySelector('.fav-chip-x')",
@@ -3347,7 +3387,7 @@ def main() -> int:
                 })()""")
                 if _bp.get("resubmit"):
                     goto_view('bazi')
-                    page.select_option('#gender', '女')
+                    fill_bazi_required()
                     page.click('#submit')
                     page.wait_for_function(
                         "() => { const r = document.getElementById('result');"
@@ -4070,7 +4110,7 @@ def main() -> int:
                 # 此前 reload/init 期的杂散噪声与本用例无关，排空。
                 errors.clear()
                 try:
-                    page.select_option("#gender", "女")
+                    fill_bazi_required()
                     page.click("#submit")
                     page.wait_for_selector(".ai-polish", timeout=25000)
                     page.wait_for_timeout(300)
@@ -4125,7 +4165,7 @@ def main() -> int:
             errors.clear()
             goto_view("bazi")
             try:
-                page.select_option("#gender", "女")
+                fill_bazi_required()
                 page.click("#submit")
                 page.wait_for_timeout(4000)
                 depth = page.evaluate(
@@ -4169,12 +4209,39 @@ def main() -> int:
             overflow = page.evaluate(
                 "() => document.documentElement.scrollWidth - "
                 "document.documentElement.clientWidth")
+            offenders = []
+            if overflow > 0:
+                offenders = page.evaluate(r"""() => {
+                  const vw = document.documentElement.clientWidth;
+                  const clipInfo = (e) => {
+                    for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+                      const cs = getComputedStyle(n);
+                      if (/(auto|scroll|hidden)/.test(cs.overflowX)) {
+                        return (n.id ? '#' + n.id : n.tagName + '.' + String(n.className || ''));
+                      }
+                    }
+                    return '';
+                  };
+                  const out = [];
+                  document.querySelectorAll('body *').forEach(e => {
+                    const r = e.getBoundingClientRect();
+                    if (r.right > vw + 1) out.push({
+                      tag:e.tagName,id:e.id,cls:String(e.className && (e.className.baseVal || e.className) || '').slice(0,80),
+                      x:Math.round(r.x),w:Math.round(r.width),right:Math.round(r.right),
+                      clippedBy:clipInfo(e),txt:(e.innerText||'').trim().slice(0,60)});
+                  });
+                  return {
+                    root:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,
+                      bodySw:document.body.scrollWidth,bodyW:Math.round(document.body.getBoundingClientRect().width),
+                      wrapW:Math.round((document.querySelector('.wrap')||document.body).getBoundingClientRect().width)},
+                    items:out.sort((a,b) => (a.clippedBy?1:0)-(b.clippedBy?1:0) || b.right-a.right).slice(0,10)};
+                }""")
             page.screenshot(path=os.path.join(LOGDIR, "viewport_375.png"),
                             full_page=True)
             results.append({
                 "name": "viewport.375.no-hscroll",
                 "ok": overflow <= 0,
-                "detail": f"横向溢出 {overflow}px（≤0 为通过）",
+                "detail": f"横向溢出 {overflow}px（≤0 为通过） offenders={offenders}",
             })
             # R21：移动 FAB 退役，聊天目的地由底部导航承担；钉住 375px
             # 下旧 FAB 不显示、底部导航三枚目的地可见。桌面 FAB 留存由

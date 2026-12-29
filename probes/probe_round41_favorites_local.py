@@ -94,6 +94,10 @@ def main() -> int:
             # 起名 ♡：演示写闸 400 后本机生效，刷新保留，× 本地摘除。
             page.goto(f"{base}/?view=qiming", wait_until="domcontentloaded")
             page.wait_for_selector("#qmSubmit", timeout=10000)
+            page.fill("#qm_surname", "李")
+            page.fill("#qm_year", "1990")
+            page.fill("#qm_month", "5")
+            page.fill("#qm_day", "15")
             page.select_option("#qm_gender", "女")
             page.evaluate("document.querySelector('#qmSubmit').click()")
             page.wait_for_selector("#qmResult .qm-fav", timeout=15000)
@@ -148,6 +152,9 @@ def main() -> int:
             # 合婚存这对：演示写闸 400 后本机生效，刷新保留，chip 可回填，× 本地摘除。
             page.goto(f"{base}/?view=hehun", wait_until="domcontentloaded")
             page.wait_for_selector("#hhSubmit", timeout=10000)
+            page.fill("#hh_b_year", "1992")
+            page.fill("#hh_b_month", "8")
+            page.fill("#hh_b_day", "20")
             page.select_option("#hh_a_gender", "女")
             page.select_option("#hh_b_gender", "男")
             page.evaluate("document.querySelector('#hhSubmit').click()")

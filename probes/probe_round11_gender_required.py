@@ -130,8 +130,8 @@ def main() -> int:
               mPressed: document.getElementById('acctGM').getAttribute('aria-pressed')
             })""")
             print("首访登录墙：", wall)
-            if wall["hidden"] or "今日判词" not in wall["value"] or "先逛逛" not in wall["browse"]:
-                failures.append(f"首访价值预览/游客入口缺失：{wall}")
+            if wall["hidden"] or wall["value"] or "先进铺逛逛" not in wall["browse"]:
+                failures.append(f"首访解释块/游客入口异常：{wall}")
             if wall["fPressed"] != "false" or wall["mPressed"] != "false":
                 failures.append(f"注册性别仍带默认：{wall}")
             first_ctx.close()
@@ -163,6 +163,9 @@ def main() -> int:
                     failures.append(f"性别占位初始态异常：{row}")
 
             page.evaluate("() => showView('bazi')")
+            page.fill('#year', '1990')
+            page.fill('#month', '5')
+            page.fill('#day', '15')
             before_posts = len(api_posts)
             page.click("#submit")
             page.wait_for_timeout(600)
@@ -327,7 +330,7 @@ def main() -> int:
         for f in failures:
             print(" -", f)
         return 1
-    print("probe_round11_gender_required PASS: 性别显式必选、旧值映射与首访价值预览达标")
+    print("probe_round11_gender_required PASS: 性别显式必选、旧值映射与首访简洁入口达标")
     return 0
 
 

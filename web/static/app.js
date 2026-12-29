@@ -764,8 +764,8 @@ function buildHehunResult(j) {
   {
     var _hhpills =
       /* R3233：时辰留空侧第 4 柱显示「时辰未知」不显示默认午时。 */
-      (j.a_bazi && j.a_bazi.render ? '<span class="pill">A 四柱：' + esc(_pillarsHonest(j.a_bazi.render, val('hh_a_hour') !== '')) + '</span>' : '') +
-      (j.b_bazi && j.b_bazi.render ? '<span class="pill">B 四柱：' + esc(_pillarsHonest(j.b_bazi.render, val('hh_b_hour') !== '')) + '</span>' : '') +
+      (j.a_bazi && j.a_bazi.render ? '<span class="pill">A 四柱：' + esc(_pillarsFirstLine(j.a_bazi.render, val('hh_a_hour') !== '')) + '</span>' : '') +
+      (j.b_bazi && j.b_bazi.render ? '<span class="pill">B 四柱：' + esc(_pillarsFirstLine(j.b_bazi.render, val('hh_b_hour') !== '')) + '</span>' : '') +
       (j.day_zhi_rel ? '<span class="pill">日支关系：' + esc(j.day_zhi_rel) + '</span>' : '') +
       (j.nayin_rel ? '<span class="pill">纳音：' + esc(j.nayin_rel) + '</span>' : '') +
       (j.god_a_sees_b ? '<span class="pill">十神互见：' + esc(j.god_a_sees_b) + ' ↔ ' + esc(j.god_b_sees_a || '') + '</span>' : '');
@@ -4024,7 +4024,7 @@ function chatEmptyGuide() {
     if (_nick) _who = _nick;
   } catch (e) {}
   t.textContent = '我是小满，解忧铺的店员。\n' + _who +
-    '最近有什么心事，都可以跟我说说，\n仅供陪伴，不构成任何建议。';
+    '最近有什么心事，都可以跟我说说，\n小满陪你聊，不替你做决定。';
   d.appendChild(t);
   flow.appendChild(d);
 }
@@ -5018,6 +5018,11 @@ function _pillarsHonest(render, hourKnown) {
   return String(render || '').replace(
     /^(\S+\s+\S+\s+\S+\s+)\S+时/, '$1时辰未知');
 }
+/* render 首行是四柱，后续行可能带边界/夏令时警示。卡片/胶囊只取首行；
+ * 警示仍由 paipan.warn 的独立 .warn 行完整展示。 */
+function _pillarsFirstLine(render, hourKnown) {
+  return String(_pillarsHonest(render, hourKnown) || '').split('\n')[0];
+}
 
 /* ── R21：移动端底部三目的地导航 ─────────────────────────── */
 function bottomNavSync() {
@@ -5222,7 +5227,7 @@ function showView(viewId) {
       ((document.querySelector('.func-card[data-view="' + viewId + '"] .func-name') || {}).textContent ||
         /* R2349v（R92-P2-5）：无入口卡的视图（read/history）此前兜底
          * 直泄英文 id 上标题栏——视图名小表兜底。 */
-        ({read:'古籍',history:'排盘台账',moodweek:'这周的你',
+        ({read:'古籍',history:'排盘记录',moodweek:'这周的你',
           mantra:'咒语册'})[viewId] || viewId);
     document.title = (_vn ? (_vn + ' · ') : '') + '小满的解忧铺 · 知命';
   } catch (eT) {}
@@ -6910,7 +6915,7 @@ function renderInterpretation(interp, title) {
      * 显示层换成人话；API/基线字节零改动。 */
     var _d = String(interp.disclaimer);
     if (_d.indexOf('非生成文本') !== -1) {
-      _d = '这些解读由固定规则生成：同样的问题，答案不会变来变去～';
+      _d = '同样的问题，这里的答案不会变来变去～';
     }
     html += '<div class="interp-disclaimer interp-disclaimer-soft">' + esc(_d) + '</div>';
   }
@@ -9371,7 +9376,7 @@ function buildBaziResult(j) {
     /* R24：四柱速览常显为一行 pills；完整生辰/纳音细节与四柱图一起
      * 后移到「细看这张盘」，不再把人话正文挤出手机首屏。 */
     var pillarPills = '<div class="pill-row">';
-    String(_pillarsHonest(paipan.render, j.hour_known)).split(/\s+/).forEach(function (p, i) {
+    String(_pillarsFirstLine(paipan.render, j.hour_known)).split(/\s+/).forEach(function (p, i) {
       if (p.length >= 2) {
         pillarPills += '<span class="pill" style="background:' + colorAt(i) + ';">' +
           esc(p) + '</span>';
@@ -9721,7 +9726,7 @@ function _baziPlate(j) {
     /* ── 四柱解析：render 形如「戊寅年 丁巳月 丁卯日 丙午时」，
      * 时辰未知时第 4 柱已被 _pillarsHonest 换成「时辰未知」。 */
     var pillars = [];
-    String(_pillarsHonest(paipan.render, j.hour_known) || '')
+    String(_pillarsFirstLine(paipan.render, j.hour_known) || '')
       .split(/\s+/).forEach(function (t) {
         var m = t.match(/^(.{1,2})([年月日时])$/);
         if (m && /^[甲乙丙丁戊己庚辛壬癸]/.test(m[1])) pillars.push(m[1]);
@@ -13622,7 +13627,7 @@ async function doXingzuo(force) {
           '</div>' +
           /* R2500（R144-P3-7）：宫名/星名是《星学大成》原典繁体，
            * 与卡片简体 chip 混排观感不统一——加脚注说明出处。 */
-          '<div class="xz-palace-src">宫名·星名照原典写法</div>';
+          '<div class="xz-palace-src">沿用原典叫法</div>';
         if (_todayDetail.sign_note) {
           html += '<div class="xz-palace-note">' +
             esc(_todayDetail.sign_note) + '</div>';
@@ -13691,7 +13696,7 @@ async function doXingzuo(force) {
       html += '</div></details>';
     }
     /* R229z续23（R11-#5）：星座结果卡补免责 */
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">星座日运看个开心，不构成任何建议</div>';
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">星座日运图个开心，别让它替你拿主意</div>';
     html += '</div>';
     html += tailHook('xingzuo');
     paint('xzResult', html);
@@ -15834,7 +15839,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
      * 后由 polish 串成人话；与各面同契约（无 task 时零占位）。 */
     html += renderAiPolish(j);
     html += tailHook('huangli');
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:12px;">黄历按传统历法规则计算，仅供娱乐，不构成决策依据，大事还是相信自己的判断</div>';
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:12px;">黄历图个参考；大事还是听自己的判断</div>';
     /* R230d（R16-P2-6）：黄历卡没有 .card 容器，paint 的自动挂钮
      * 找不到宿主——手动挂「聊聊这件事」（其他五个视图都有）。 */
     html += '<button class="chat-entry" type="button" data-chat-entry ' +
@@ -16603,7 +16608,7 @@ function _mirrorWriteWarn() {
   /* R2400（R127-P2-6）：隐身/禁写态此前静默零持久化——提示一次。 */
   if (_MIRROR_WARNED) return;
   _MIRROR_WARNED = true;
-  try { showToast('浏览器不让存本机留档（隐私模式？），关了这页就留不下', 'warn'); } catch (e0) {}
+  try { showToast('浏览器不让把档案留在这台设备（隐私模式？），关了这页就留不下', 'warn'); } catch (e0) {}
 }
 function _phMirrorLoad() {
   _phMirrorMigrate();
@@ -16892,9 +16897,9 @@ function _phRenderMirrorList(listEl, m) {
   /* R3306-P3：断网回落本机留档时别说「清盘」——把普通断网说成
    * 服务重启清掉是谎报，用户会误判数据丢了。 */
   var _phFbTitle = (navigator && navigator.onLine === false)
-    ? '📴 离线中，先看你设备上留下的本机备份（未打开过的只有摘要行）'
-    : '☁️ 云端记录被服务重启清掉了，下面是你设备上留下的本机备份' +
-      '（未打开过的只有摘要行）';
+    ? '离线中，先看这台设备留下的备份（没打开过的只有摘要）'
+    : '账号里的记录取不回来了，先看这台设备留下的备份' +
+      '（没打开过的只有摘要）';
   listEl.innerHTML = '<div class="ph-empty" style="margin-bottom:10px;">' +
     _phFbTitle + '</div>' +
     _localItems.map(function (it) {
@@ -16910,7 +16915,7 @@ function _phRenderMirrorList(listEl, m) {
         esc(it.type || 'bazi') + '">' + esc(_tL) + '</span>' +
         '<span class="ph-name">' + esc(it.name || ('记录 #' + it.id)) + '</span>' +
         '<span class="ph-ts">' + esc(_t) + '</span>' +
-        '<span class="ph-type" style="opacity:.7;">本机留档</span></div>' +
+        '<span class="ph-type" style="opacity:.7;">这台设备</span></div>' +
         '<div class="ph-render">' + esc(_r) + '</div>' +
         '<div class="ph-actions"><button type="button" class="ghost ph-open">查看</button>' +
         '<button type="button" class="ghost ph-del">删除</button></div></div>';
@@ -17665,12 +17670,11 @@ async function doRenge() {
     });
     var _ga = el('rgAgain');
     if (_ga) _ga.addEventListener('click', function () {
-      /* 帮TA测：表单还回出厂值（不回填我的档案——那是我的型），
-       * 结果区清回空态，焦点落回年份格。 */
+      /* R74：帮TA测清空为真正的空白表单，不再回填出厂假生日。 */
       var _fy2 = el('rg_year'), _fm2 = el('rg_month'), _fd2 = el('rg_day');
-      if (_fy2) _fy2.value = '2000';
-      if (_fm2) _fm2.value = '6';
-      if (_fd2) _fd2.value = '15';
+      if (_fy2) _fy2.value = '';
+      if (_fm2) _fm2.value = '';
+      if (_fd2) _fd2.value = '';
       box.innerHTML = '<div class="ph-empty">换 TA 的生日——看看 TA 是哪一型～</div>';
       if (_fy2) { _fy2.focus(); try { _fy2.select(); } catch (eS) {} }
       try { box.scrollIntoView({ block: 'nearest' }); } catch (eV) {}
@@ -19167,7 +19171,7 @@ function initDivination() {
           if (_mirrorOnly) cnt = Object.keys(got).length;
           box.innerHTML = '<div class="tarot-album-count">' +
             (_mirrorOnly
-              ? '云端牌册被服务重启清掉了，你设备上还亮着 <strong>' +
+              ? '账号里的牌册没取回来；这台设备上还亮着 <strong>' +
                 cnt + '</strong> / ' + esc(String(cj.total)) + ' 张'
               : '已收集 <strong>' + cnt + '</strong> / ' +
                 esc(String(cj.total)) + ' 张：多抽几签，把牌册点亮 ✨') +
@@ -19196,8 +19200,8 @@ function initDivination() {
   on('hhSubmit', doHehun);
   /* R3160：TA 档案免测入口——「想聊感情/想知道 TA 是怎样的人」不必
    * 先跑一遍合婚：生日+昵称直接落 me:partner（纯 localStorage，
-   * 不发请求）。字段还停在出厂示例值就不写——假生日喂给聊天比
-   * 没有更糟。受邀模式下 TA=A 侧（发起人）。 */
+   * 不发请求）。R74 后字段出厂为空；仍保持“没填就不写”的守卫。
+   * 受邀模式下 TA=A 侧（发起人）。 */
   on('hhSavePartner', async function () {
     var _p = window.__hhInviteMode ? 'hh_a_' : 'hh_b_';
     /* R3247：明星侧不存档案——公开生日玩梗不写 TA 档；用户改过
@@ -19208,7 +19212,7 @@ function initDivination() {
       return;
     }
     if (_fieldsUntouched([_p+'year', _p+'month', _p+'day', _p+'hour'])) {
-      showToast('先填一下 TA 的真实生日再存，现在还是示例值', 'warn');
+      showToast('先填一下 TA 的生日再存', 'warn');
       return;
     }
     var _pgSave = _genderCn(val(_p+'gender'));
@@ -25132,7 +25136,7 @@ function _renderMoodWeek() {
     if (_arch) html += '<div class="mw-archives">' +
       '<p class="mw-arch-h">往期小记</p>' + _arch + '</div>';
   } catch (eArch) {}
-  html += '<p class="mw-note">只在本机生成，不发任何人；图个乐呵，不当诊断。</p>';
+  html += '<p class="mw-note">这份周记只在你的设备上生成；图个乐呵，不当诊断。</p>';
   body.innerHTML = html;
   /* R3526：月历格点击回看——委派一次挂上（重渲覆盖不换监听）。 */
   if (!body._mdBound) {
@@ -28029,17 +28033,17 @@ function _meGet(key) {
     return j;
   } catch (e) { return null; }
 }
-/* R2501（R142-P1-3 收尾）：出厂示例生日（1990-5-15 等）原样提交就静默
- * 写进「我的档案」，污染次日判词/生日横幅。输入值仍与 HTML 出厂
- * defaultValue 一致、select 仍停首选项 = 用户没动过，这种提交不写档。 */
+/* R74：表单出厂为空后，本守卫仍判断“用户是否动过”。
+ * 输入值与 HTML defaultValue 一致、select 停首选项且没有 touch/invite/me
+ * 标记 = 没动过；这类提交不写档案，也不把空白当真实生日。 */
 function _fieldsUntouched(ids) {
   for (var i = 0; i < ids.length; i++) {
     var node = document.getElementById(ids[i]);
     if (!node) continue;
     var untouched = (node.dataset.invite !== '1')
       && (node.dataset.touched !== '1')
-      /* R11：data-me 说明这里不是出厂示例，而是已有档案回填进来的值。
-       * 不能因为生日碰巧等于示例生日，就把「只改性别」误判成没动过。 */
+      /* R11：data-me 说明这里是已有档案回填进来的值，
+       * 不能因为坐标碰巧与旧默认一致，就把「只改性别」误判成没动过。 */
       && (node.dataset.me !== '1')
       && ((node.tagName === 'SELECT')
         ? (node.selectedIndex <= 0)
@@ -28413,7 +28417,7 @@ function _authGate() {
     _gb.addEventListener('click', function () {
       try { localStorage.setItem('xmguest', '1'); } catch (eSG) {}
       _authGate();
-      showToast('先进去逛逛——想换设备同步时再登账号', 'info');
+      showToast('先进铺逛逛吧', 'info');
     });
   }
   if (_gb) _gb.hidden = guest && !c;
@@ -28495,8 +28499,8 @@ function _dailyAcctText() {
       '<use href="#i-user"></use></svg><span>账号</span>';
   }
   b.classList.toggle('is-on', !!n);
-  b.title = n ? ('已登 ' + n + ' · 点我管账号/同步') :
-    '登录 / 注册——填好生辰，礼物直接拆';
+  b.title = n ? ('已登 ' + n + ' · 打开账号') :
+    '登录 / 注册';
 }
 (function () {
     var _da = el('dailyAcct');
@@ -31013,7 +31017,7 @@ function _renderMochi() {
         'data-mc="copy">' + _mcSvg('i-link') + '<span>复制挑战书</span></button>' +
         '<button type="button" id="mochiHost" class="ghost" ' +
         'data-mc="host">重新出一套</button></div>' +
-        '<p class="mc-note">答案跟着链接走，不上服务器；' +
+        '<p class="mc-note">挑战书就在这条链接里，发给 TA 才能看到；' +
         'TA 答完会自动对分</p>';
       return;
     }
@@ -31060,7 +31064,7 @@ function _renderMochi() {
         'data-mc="copy">' + _mcSvg('i-link') + '<span>复制挑战书</span></button>' +
         '<button type="button" id="mochiHost" class="ghost" ' +
         'data-mc="host">重新出一套</button></div>' +
-        '<p class="mc-note">题目和答案都跟着链接走，不上服务器；' +
+        '<p class="mc-note">题目和答案都在这条链接里，发给 TA 才能看到；' +
         'TA 答完会自动对分</p>';
       return;
     }
@@ -32838,7 +32842,7 @@ function baziPersonaCard(j) {
       '<span class="ph-name">' + esc(it.name || ('记录 #' + it.id)) + '</span>' +
       '<span class="ph-ts">' + esc(ts) + '</span>' +
       (localIds[String(it.id) + '|' + String(it.ts || '')]
-        ? '<span class="ph-type" style="opacity:.7;">本机留档</span>' : '') +
+        ? '<span class="ph-type" style="opacity:.7;">这台设备</span>' : '') +
       '</div>' + q +
       '<div class="ph-render">' + esc(render) + '</div>' +
       '<div class="ph-actions"><button type="button" class="ghost ph-open">查看</button>' +
@@ -33049,7 +33053,7 @@ function baziPersonaCard(j) {
       listEl.innerHTML = '<div class="ph-empty">加载失败：' + esc(_humanizeErr(e.message)) + '（可点上方『刷新』重试）</div>';
       /* R2343（R58-P2-3）：与全站「错误必 toast」口径一致——被动加载
        * 失败也即时可感。 */
-      try { showToast('历史台账没拉成功：' + _humanizeErr(e.message), 'warn'); } catch (e0) {}
+      try { showToast('记录没拉成功：' + _humanizeErr(e.message), 'warn'); } catch (e0) {}
     }
   }
   document.addEventListener('click', async function (ev) {
@@ -33087,7 +33091,7 @@ function baziPersonaCard(j) {
       if (item.dataset.mirror === '1') {
         var _ml = _phMirrorLoad(); _phMirrorDrop(_ml, id); _phMirrorSave(_ml);
         if (item.isConnected) item.remove();
-        showToast('本机留档已摘掉', 'info');
+        showToast('这台设备上的留档已删掉', 'info');
         tg.dataset.inflight = '';
         return;
       }
@@ -33155,7 +33159,7 @@ function baziPersonaCard(j) {
         _phMirrorSave(_mmx);   /* 摘尸/序位变更落盘（同值不写） */
         if (!rec) {
           if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
-          showToast('这条云端已清、本机只留了摘要行，以后点过的记录会整条留在你设备上', 'warn');
+          showToast('这条账号里的记录已清，这台设备只留了摘要；以后打开过的记录会整条留在设备上', 'warn');
           if (/(404|没查到)/.test(e0 && e0.message || '') && item.isConnected) {
             item.remove();
           }
@@ -33310,11 +33314,11 @@ function baziPersonaCard(j) {
             return r.ok ? r.text() : Promise.reject(new Error('csv ' + r.status));
           })
           .then(function (csv) {
-            _showTextExportModal('排盘台账备份',
+            _showTextExportModal('排盘记录备份',
               csv, '点「复制全部」，存到备忘录或发给文件传输助手');
           })
           .catch(function () {
-            showToast('台账暂时取不来，稍后再试试', 'warn');
+            showToast('记录暂时取不来，稍后再试试', 'warn');
           });
       } else {
         window.open('/api/paipan/history/export', '_blank');
@@ -33485,11 +33489,11 @@ function baziPersonaCard(j) {
         /* R3345（审-低）：favorites/threads 实际入包却不点名——
          * 用户不知道带走了什么。各段计数明示。 */
         showToast((_noLedger && !_recsOut.length
-          ? '台账没开，只备份了本机偏好'
+          ? '只备份了这台设备上的偏好'
           : '备份已下载：' + _recsOut.length + ' 条记录' +
             (_favs.length ? ' + ' + _favs.length + ' 对合婚' : '') +
             (_threads.length ? ' + ' + _threads.length + ' 条线程' : '') +
-            ' + 本机偏好') +
+            ' + 这台设备的偏好') +
           '（含生辰昵称、心情愿望与未来信，存哪儿自己留心）', 'info');
       } catch (e) {
         showToast('备份失败：' + _humanizeErr(e.message), 'error');
@@ -33504,7 +33508,7 @@ function baziPersonaCard(j) {
       if (_hw.dataset.armed !== '1') {
         _hw.dataset.armed = '1';
         var _ot = _hw.textContent;
-        _hw.textContent = '再点一次：档案/记录/云端备份和账号全删';
+        _hw.textContent = '再点一次：档案/记录和账号全删';
         _hw.setAttribute('aria-label', '再点一次确认清空我的数据');
         _hw.classList.add('ph-del-armed');
         setTimeout(function () {
@@ -33750,8 +33754,8 @@ function baziPersonaCard(j) {
           }
         } catch (eBC) {}
         showToast(serverOk
-          ? '都忘掉啦，本机档案和台账都空了'
-          : '本机档案清了，台账没连上：联网后再点一次', serverOk ? 'info' : 'warn');
+          ? '都忘掉啦，这台设备上的档案和记录都清了'
+          : '这台设备上的档案清了，账号里的记录没连上：联网后再点一次', serverOk ? 'info' : 'warn');
       };
       /* R2349（R65-P1-2）：收藏表（合婚CP/心水名单）含双方生辰+昵称，
        * 「忘掉我的数据」承诺必须覆盖——与台账一起清。
@@ -34022,27 +34026,17 @@ function baziPersonaCard(j) {
            * 让人以为云端是空的（用户实测在 Chrome 上看成「没传过」，
            * 其实那份档案是从另一台设备推上去的）。 */
           _lastSync.textContent = _ls
-            ? ('上次上传 ' + _ls + (_lp ? ' · 上次拉回 ' + _lp : ''))
-            : (_lp ? ('没传过 · 上次拉回 ' + _lp)
-                   : (_cloudTs() ? '云端已有备份 · 本机还没传过'
-                                 : '还没同步过'));
+            ? ('上次备份 ' + _ls + (_lp ? ' · 上次恢复 ' + _lp : ''))
+            : (_lp ? ('这台设备还没备份 · 上次恢复 ' + _lp)
+                   : (_cloudTs() ? '账号里已有备份 · 这台设备还没备份过'
+                                 : '还没有备份记录'));
         } else {
           _form.hidden = false;
           _logged.hidden = true;
         }
-        /* R3362（R3361 审-P1）：「存本机库」是工程黑话——明说能力
-         * 边界：本地后端上注册登录能用，但服务端一清盘什么都没了。 */
-        /* R21（用户直报）：原文案「云端没接通——备份留不住，换设备拉不回」
-         * 对本机库是错的——本机库就在服务器上，实测换一台全新浏览器登录
-         * 能把生辰原样拉回（records 带 me$）。改成说实话，并点明唯一的
-         * 真实风险（服务器清盘），不夸大也不隐瞒。 */
-        _status.textContent = _issue ? _issue
-          : (_backend === 'libsql'
-            ? '云端已接' : (_backend === 'local'
-              /* R74（用户直报「服务器本机库/清盘」这类解释不需要）：
-               * 只留用户真正关心的——换设备登录，数据跟着回来。 */
-              ? '账号在服务器上，换设备登录能拉回生辰和数据'
-              : '查一下云端…'));
+        /* R74：账号状态只说登录态；服务器/云端/本机库是实现细节，
+         * 不进默认界面。异常仍由 _issue 原样提示。 */
+        _status.textContent = _issue ? _issue : (c ? '已登录' : '未登录');
         /* R20（用户直报）：日卡顶行账号钮跟着登录态刷——已登录显昵称，
          * 退出回「🔐 账号」。 */
         if (typeof _dailyAcctText === 'function') _dailyAcctText();
@@ -34171,7 +34165,7 @@ function baziPersonaCard(j) {
             await new Promise(function (r) { setTimeout(r, 200); });
           }
           if (_syncBusy) {
-            showToast('同步还在路上，稍等下再点', 'warn');
+            showToast('正在备份，稍等下再点', 'warn');
             return;
           }
         }
@@ -34280,7 +34274,7 @@ function baziPersonaCard(j) {
             } catch (e) {}
             _acctRender();
             if (showOk) {
-              showToast('同步好啦，换台设备登这个名字就能拉回', 'info');
+              showToast('备份好啦', 'info');
             }
           } else if (r && r.conflict) {
             /* R3372-P2-1：并发冲突——提示先拉回。
@@ -34293,10 +34287,10 @@ function baziPersonaCard(j) {
             showToast('另一台设备也改了数据——到「我的 · 账号」选保留哪份',
               'warn');
           } else {
-            _sayFail((r && r.msg) || '没同步上，过会儿再试');
+            _sayFail((r && r.msg) || '没备份上，过会儿再试');
           }
         } catch (e) {
-          _sayFail('没同步上：' + _humanizeErr(e.message || e));
+          _sayFail('没备份上：' + _humanizeErr(e.message || e));
         } finally { _syncBusy = false; }
       }
       window.__acctPush = _push;
@@ -34364,7 +34358,7 @@ function baziPersonaCard(j) {
         /* R3363-P2-11：零在途锁时双点=双份导入（双倍请求+双 toast）；
          * 与 push 互不感知还会产出撕裂 bundle。 */
         if (_pullBusy) {
-          showToast('拉回还在路上，稍等下', 'warn');
+          showToast('正在恢复，稍等下', 'warn');
           return;
         }
         /* R3421-P2-5（审）：pull 撞上在途 push 会把云端旧版再写
@@ -34375,7 +34369,7 @@ function baziPersonaCard(j) {
             await new Promise(function (r) { setTimeout(r, 200); });
           }
           if (_syncBusy) {
-            showToast('同步还在路上，落完再拉回', 'warn');
+            showToast('正在备份，备份完再恢复', 'warn');
             return;
           }
         }
@@ -34412,7 +34406,7 @@ function baziPersonaCard(j) {
                 _pullArmT = setTimeout(function () {
                   _pullArm = false;
                 }, 8000);
-                showToast('云端这份比本机上次传的旧，会盖掉较新的' +
+                showToast('账号里这份比这台设备上的旧，会盖掉较新的' +
                           '东西——8 秒内再点一次确认',
                           'warn');
                 return;
@@ -34422,7 +34416,7 @@ function baziPersonaCard(j) {
                * 新——另一台设备刚写过，点一句不拦路。 */
               if (_b0 && _b0.dev && _b0.dev !== _devId() &&
                   _ex && _ls0 && _ex > _ls0 + 60000 && !opt.quiet) {
-                showToast('另一台设备最近也同步过——已拉回最新这份',
+                showToast('另一台设备最近也备份过——已恢复最新这份',
                           'info');
               }
               /* R3363-P2-14：旧版页面打的包没有 ver2——新功能的
@@ -34436,7 +34430,7 @@ function baziPersonaCard(j) {
              * 数据」——世代戳变了整包不落盘（否则清掉的键立刻
              * 复活，wipe 形同虚设）。 */
             if ((window.__wipeEpoch || 0) !== _we) {
-              showToast('你刚清空了数据——这次拉回就不落盘了', 'warn');
+              showToast('你刚清空了数据——这次不会恢复回来', 'warn');
               return;
             }
             await _importBackupText(r.payload,
@@ -34461,13 +34455,13 @@ function baziPersonaCard(j) {
              * 事件打断是常态，后台同步不该把用户正在读的页面刷掉。 */
             if (opt.quiet) {
               /* R77：自动拉回也说一句——不挡页面，只交代状态。 */
-              showToast('另一台设备刚更新了档案——已拉回最新这份', 'info');
+              showToast('另一台设备刚更新了档案——已恢复最新这份', 'info');
             }
             _conflictHide();
             return true;
           } else {
             if (!opt.quiet) {
-              showToast((r && r.msg) || '云端还没有备份', 'warn');
+              showToast((r && r.msg) || '账号里还没有备份', 'warn');
             }
           }
         } catch (e) {
@@ -34648,9 +34642,7 @@ function baziPersonaCard(j) {
         if (_B) _B.hidden = (m !== 'reg');
         if (_G) _G.hidden = (m !== 'reg');
         if (_GO) _GO.textContent = (m === 'reg' ? '注册' : '登录');
-        if (_T) _T.textContent = (m === 'reg'
-          ? '口令码记个牢的就好。注册即同步一份备份到云端——换设备登录同名账号，生辰和数据都给你拉回来。'
-          : '口令码记个牢的就好。同名账号换设备登录，生辰和数据都给你拉回来。');
+        if (_T) _T.textContent = '口令码至少 6 位，记牢它。';
         try { localStorage.setItem('xm_acct_mode', m); } catch (eM) {}
       }
       try {
@@ -34700,7 +34692,7 @@ function baziPersonaCard(j) {
               try { _prevReg = localStorage.getItem(_OWNER_KEY) || ''; } catch (e) {}
               if (_prevReg && _prevReg !== f.n) {
                 _sweepForNewOwner();
-                showToast('本机留着「' + _prevReg +
+                showToast('这台设备上留着「' + _prevReg +
                   '」的数据，已替你清干净', 'info');
               }
               _saveCreds(f.n, f.p);
@@ -34718,7 +34710,7 @@ function baziPersonaCard(j) {
                * 即完整档案，_tryReveal 见 me 有 y/m/d 直接拆礼物，不必
                * 再回首页填那张年月日表单。生辰填不全只提示，不阻断注册
                * 与首推（账号已建成，生日随时能从「你的小档案 · 改」补）。 */
-              await _saveBirthThen('注册好啦，正在给你同步第一份备份');
+              await _saveBirthThen('注册好啦，正在给你备份第一份档案');
               /* R22b：头像必须单独合并写补一笔——_meSaveFromBirth 的 rec
                * 只挑 h/g/lunar/n/y/m/d，av 会被它整丢掉；这里补上，
                * 首份云备份才带得了头像。 */
@@ -34792,9 +34784,9 @@ function baziPersonaCard(j) {
                 if (_metaL && _metaL.ok && _metaL.updated_at) {
                   _mergeLocal = (await _acctChoice(
                     '这台设备上已有游客数据',
-                    '云端也有一份档案。选「合并」会保留这台设备上的打卡、心情和未同步记录，再传回云端；选「云端」则以云端档案为准。',
-                    [{ label: '合并，先保本机', value: 'local' },
-                     { label: '用云端这份', value: 'cloud' }]
+                    '账号里也有一份档案。选「合并」会保留这台设备上的打卡、心情和还没备份的记录，再存回账号；选「账号里这份」则以账号里的档案为准。',
+                    [{ label: '合并，先留这台设备的', value: 'local' },
+                     { label: '用账号里这份', value: 'cloud' }]
                   )) === 'local';
                 }
               }
@@ -34802,7 +34794,7 @@ function baziPersonaCard(j) {
               if (_mergeLocal && _pulled) {
                 _restoreGuestSnapshot(_guestSnap);
                 _push(false, false);
-                showToast('本机游客数据已合并进去，正在传回云端', 'info');
+                showToast('这台设备上的游客数据已合并进去，正在备份', 'info');
               }
               _syncMeName(f.n);
               /* R75d：登录拉回的云端档里可能带着另一个头像（换设备主
@@ -34824,7 +34816,7 @@ function baziPersonaCard(j) {
                       h: f.b.h == null ? null : +f.b.h, n: f.n,
                       g: _genderCn(f.g), av: _pickAvatar(f.g) });
                     _push(false, true);
-                    showToast('生辰补上啦，已同步到云端', 'info');
+                    showToast('生辰补上啦，已备份好', 'info');
                   } catch (eBL) {}
                 }
               }
@@ -34853,7 +34845,7 @@ function baziPersonaCard(j) {
           var _okp = await _pull({ force: true });
           if (_okp) {
             _conflictHide();
-            showToast('已用云端这份——本机未传上去的改动被盖掉了', 'info');
+            showToast('已用账号里这份——这台设备上还没备份的改动被盖掉了', 'info');
           }
         } finally { _uc.dataset.busy = ''; }
       });
@@ -34887,7 +34879,7 @@ function baziPersonaCard(j) {
            * 保持游客可读态；本机数据不动，账号云备份也还在。 */
           try { localStorage.setItem('xmguest', '1'); } catch (eG2) {}
           _acctRender();
-          showToast('已退出——还能先逛着，哪天登回来就能拉回云端', 'info');
+          showToast('已退出——还能先逛着', 'info');
         });
       /* 后台/关页时自动推一份——visibilitychange 比 beforeunload
        * 在移动端靠谱（iOS 不一定给 unload 机会）。
@@ -35670,7 +35662,7 @@ function baziPersonaCard(j) {
             /* R3363-P1-2：在途被改键保住本机的条数点名——
              * 静默留本地值用户不知道哪些没跟云端走。 */
             (_kept.length
-              ? '；' + _kept.length + ' 条本机较新的没盖' : '') +
+              ? '；' + _kept.length + ' 条这台设备较新的没盖' : '') +
             /* R3339（审-中）：线程批丢/超重如实报——「导到一半断了」
              * 不点名的静默丢尾违背披露纪律。 */
             (_thrSkipped ? '；' + _thrSkipped + ' 个研究线程太大没导进去' : '') +
@@ -35682,7 +35674,7 @@ function baziPersonaCard(j) {
             /* R3448（审-P1）：族墓碑拦下的也点名——「忘掉」过的
              * 族从旧备份回来却不吱声=假复活。 */
             (_mwSkipped
-              ? '；' + _mwSkipped + ' 条是你之前忘掉过的没拉回来' : '') +
+              ? '；' + _mwSkipped + ' 条是你之前删掉过的没恢复' : '') +
             /* R3372-低-6：聊天会话锚不跟机走——小满记得文字
              * 不记得语境，明说免误解。 */
             '；聊天上下文不跟机走，接着聊就行';
@@ -35911,7 +35903,7 @@ function baziPersonaCard(j) {
       html += renderAiPolish(j);
       html += '<button class="ghost fav-btn" type="button" id="shareBirth" ' +
         'title="生成分享图">分享图</button>';
-      html += '<div class="birth-note">以上由排盘引擎按你输入的生日实时计算，同生日同时辰的人解读也会不同。仅供娱乐，不构成决策依据 ✨</div></div>';
+      html += '<div class="birth-note">按你输入的生日排盘；图个参考，大事仍由你自己决定。</div></div>';
       /* R2350d（R100-P0-1）：busy() 挂的 is-working 此前永不摘除
        * （唯一绕过 paint() 的 busy 流）——整卡恒半透且子元素
        * pointer-events:none，分享钮/聊聊都是假的。 */

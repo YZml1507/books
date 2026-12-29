@@ -231,9 +231,12 @@ def main() -> int:
                   empty:document.querySelector('#rgResult').innerText
                 })""")
                 print(label, "again reset", json.dumps(again, ensure_ascii=False))
-                if (again["year"], again["month"], again["day"]) != ("2000", "6", "15") or \
+                if (again["year"], again["month"], again["day"]) != ("", "", "") or \
                         "换 TA 的生日" not in again["empty"]:
                     failures.append(f"{label} 帮 TA 重测链路回归：{again}")
+                page.fill('#rg_year', '2001')
+                page.fill('#rg_month', '9')
+                page.fill('#rg_day', '18')
                 page.evaluate("document.querySelector('#rgSubmit').click()")
                 page.wait_for_selector(".renge-card", timeout=10000)
                 page.wait_for_timeout(250)
@@ -263,7 +266,7 @@ def main() -> int:
                 })""")
                 print(label, "full bazi", json.dumps(full, ensure_ascii=False))
                 if not full["active"] or not full["result"] or \
-                        (full["year"], full["month"], full["day"]) != ("2000", "6", "15"):
+                        (full["year"], full["month"], full["day"]) != ("2001", "9", "18"):
                     failures.append(f"{label} 完整命盘回填/触发链路回归：{full}")
                 if errors:
                     failures.append(f"{label} 五行人格交互后 JS 错误：{errors}")

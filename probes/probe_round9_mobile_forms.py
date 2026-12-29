@@ -97,17 +97,25 @@ def main() -> int:
             page.wait_for_timeout(1000)
             page.evaluate("() => window.__dailyCoverCleanup && window.__dailyCoverCleanup()")
 
-            # 五行人格默认示例值：性别显式选后可以玩，但不能伪装成用户档案落盘。
+            # R74：人格表单出厂为空。空表只选性别不得生成/落档；
+            # 用户显式填写真实生日后才允许测算。
             page.evaluate("() => showView('renge')")
             page.select_option('#rg_gender', '女')
+            page.click("#rgSubmit")
+            page.wait_for_timeout(500)
+            if page.evaluate("() => !!document.querySelector('#rgResult .renge-card')"):
+                failures.append("五行人格空表仍生成结果")
+            if page.evaluate("() => localStorage.getItem('me')") is not None:
+                failures.append("五行人格空表污染 me 档案")
+            page.fill('#rg_year', '2000')
+            page.fill('#rg_month', '6')
+            page.fill('#rg_day', '15')
             page.click("#rgSubmit")
             if not wait_true(
                 page,
                 "() => !!document.querySelector('#rgResult .renge-card')",
                 15000):
-                failures.append("五行人格默认结果未生成")
-            if page.evaluate("() => localStorage.getItem('me')") is not None:
-                failures.append("五行人格默认示例值污染 me 档案")
+                failures.append("五行人格显式填写后结果未生成")
 
             # 男档案 g='m'：所有性别 select 都必须映射成“男”，不能空。
             page.evaluate("""() => {
@@ -194,6 +202,9 @@ def main() -> int:
 
             # 合婚：错误字段藏在折叠 details 时，自动展开、滚动并聚焦。
             page.evaluate("() => showView('hehun')")
+            page.fill('#hh_b_year', '1992')
+            page.fill('#hh_b_month', '8')
+            page.fill('#hh_b_day', '20')
             page.select_option('#hh_a_gender', '女')
             page.select_option('#hh_b_gender', '男')
             page.click("#hhSubmit")

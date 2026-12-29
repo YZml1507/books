@@ -153,6 +153,9 @@ def main() -> int:
                 if d["saveText"] != "先存 TA 生日（不测）" or d["drawerText"] != "选填：问题/时辰/昵称":
                     failures.append(f"{label} 精简文案回归：{d['saveText']} / {d['drawerText']}")
                 if label == "mobile390":
+                    page.fill("#hh_b_year", "1992")
+                    page.fill("#hh_b_month", "8")
+                    page.fill("#hh_b_day", "20")
                     page.select_option("#hh_a_gender", "女")
                     page.select_option("#hh_b_gender", "男")
                     page.evaluate("document.querySelector('#hhSubmit').click()")

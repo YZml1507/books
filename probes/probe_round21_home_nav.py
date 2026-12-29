@@ -252,10 +252,10 @@ def main() -> int:
             print("登录墙：", auth)
             if not auth["wall"] or not auth["bear"] or not auth["bearOk"]:
                 failures.append(f"登录墙小熊插画缺失：{auth}")
-            if auth["copy"] != "不登录也能直接玩，登录只为换设备带走你的小档案":
+            if auth["copy"] != "今天也给你留着灯":
                 failures.append(f"登录墙暖文案不对：{auth['copy']}")
-            if "先逛逛" not in auth["value"]:
-                failures.append(f"登录墙未明确可先逛：{auth['value']}")
+            if auth["value"]:
+                failures.append(f"登录墙不应外露机制解释块：{auth['value']}")
             actx.close()
             browser.close()
     finally:

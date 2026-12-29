@@ -258,14 +258,13 @@ try {
           <img class="auth-hello-bear" src="/static/cream/gate-bear.jpg" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="this.remove()">
           <div>
             <div class="auth-hello-title">欢迎回铺子</div>
-            <div class="auth-hello-sub">不登录也能直接玩，登录只为换设备带走你的小档案</div>
+            <div class="auth-hello-sub">今天也给你留着灯</div>
           </div>
         </div>
         <div class="acct-head">
           <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 小满账号
-          <span class="acct-sub" id="acctStatus">查一下云端…</span>
+          <span class="acct-sub" id="acctStatus">未登录</span>
         </div>
-        <div class="auth-value">今日判词、塔罗和排盘都能先玩；先逛逛也完全没问题。</div>
         <div class="acct-form" id="acctForm">
           <!-- R28-b（用户直报「登录和注册应该点击不同的按钮显示要填的东西
                应该不一样才对呀，你这个怎么一样」）：改成显式分段控件——
@@ -287,7 +286,7 @@ try {
                登录则从云端备份带回（_DATA_RE 含 me$），老账号云端没档时
                按这里填的补。想改随时能改：日卡「你的小档案 · 改」。 -->
           <div class="acct-birth" id="acctBirthBox" hidden>
-            <span class="acct-birth-lab">生辰（礼物照这个包，随时能改）</span>
+            <span class="acct-birth-lab">生辰</span>
             <div class="acct-birth-row">
               <input id="acctY" type="number" inputmode="numeric" min="1900"
                      max="2100" autocomplete="bday-year" placeholder="年">
@@ -305,13 +304,13 @@ try {
               <button type="button" class="acct-gender-btn" id="acctGF" data-g="f" aria-pressed="false">女生</button>
               <button type="button" class="acct-gender-btn" id="acctGM" data-g="m" aria-pressed="false">男生</button>
             </div>
-            <span class="acct-gender-note">排盘会按这个看大运，头像也按这个分</span>
+            <span class="acct-gender-note">排盘会用到</span>
           </div>
           <!-- 主操作唯一化：原先「注册」「登录」两颗并排，用户每次都要先
                猜哪颗是干什么的。现在一颗，文案跟着模式走。 -->
           <button id="acctGo" type="button" class="acct-go">登录</button>
-          <button id="acctGuest" type="button" class="acct-guest">先逛逛，不登录</button>
-          <div class="acct-tip" id="acctTip">口令码记个牢的就好。同名账号换设备登录，生辰和数据都给你拉回来。</div>
+          <button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>
+          <div class="acct-tip" id="acctTip">口令码至少 6 位，记牢它。</div>
           <!-- 原两颗按钮保留在 DOM 里（隐藏）——app.js 的既有绑定不动，
                #acctGo 只负责按当前模式去点对应那颗。 -->
           <div id="acctLegacyBtns" hidden>
@@ -324,15 +323,15 @@ try {
              「从云端拉回」「导出数据」「导入备份」是自动通路的手动重复面，
              留着会让人以为数据不会自己回来、得手动搬——已全部撤掉。 -->
         <div class="acct-logged" id="acctLogged" hidden>
-          <div class="acct-line"><span class="acct-dot" aria-hidden="true"></span><span class="visually-hidden">已登录，</span><b id="acctWho"></b> · <span id="acctLastSync">还没同步过</span></div>
+          <div class="acct-line"><span class="acct-dot" aria-hidden="true"></span><span class="visually-hidden">已登录，</span><b id="acctWho"></b> · <span id="acctLastSync">—</span></div>
           <!-- R74（用户直报「云端备份/数据跟着账号走那些解释不需要」）：
                原来这里挂一整段数据通路说明——能力用户用得上自然知道，
                内部机制（自动存云端/免导入导出）是工程口径，撤掉。 -->
           <div class="acct-conflict" id="acctConflict" hidden>
             <div class="acct-conflict-txt"><b>两台设备都改过数据</b><span>选一份继续，另一份会被覆盖</span></div>
             <div class="acct-conflict-btns">
-              <button id="acctUseCloud" type="button" class="ghost">用云端这份</button>
-              <button id="acctUseLocal" type="button" class="ghost">保留本机这份</button>
+              <button id="acctUseCloud" type="button" class="ghost">用账号里这份</button>
+              <button id="acctUseLocal" type="button" class="ghost">保留这台设备上的</button>
             </div>
           </div>
           <div class="btn-group">
@@ -488,7 +487,7 @@ try {
          封面层物理遮挡，放里面新用户反而点不到（实测 click 报
          "element is inert" / "intercepts pointer events"）。 -->
     <button type="button" class="daily-acct" id="dailyAcct"
-            title="登录 / 注册——填好生辰，礼物直接拆"><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>账号</span></button>
+            title="登录 / 注册"><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>账号</span></button>
   </div>
 
   <!-- 每日运势 -->
@@ -764,12 +763,12 @@ try {
        显示——能弹安装就弹，不能弹（iOS/国产浏览器阉割了 prompt）
        给手动步骤指引。已装过自动隐藏（standalone 检测在 JS 侧）。 -->
   <div class="install-pwa-row" id="installPwaWrap">
-    <button type="button" class="ghost" id="installPwa">装到桌面（点开当 app 用）</button>
+    <button type="button" class="ghost" id="installPwa">装到桌面</button>
   </div>
   <!-- R3264（R38）→R3420：提醒是纯 in-app toast，未布防时常显 -->
   <div class="notify-soft-row" id="notifySoftRow" hidden>
     <button type="button" class="ghost" id="notifySoftAsk">让小满轻轻叫我</button>
-    <p>每天你打开铺子时喊你领今日签，只本机，可关</p>
+    <p>每天打开铺子时提醒你领今日签</p>
   </div>
   </div><!-- /home-main -->
 
@@ -795,11 +794,11 @@ try {
              高级字段（农历/推算范围/问事日期地点）收进「更多设置」折叠。 -->
         <div class="row compact-birth compact-birth-4">
           <div class="field" id="f_year"><label for="year">出生年份</label>
-            <input id="year" type="number" inputmode="numeric" min="1900" max="2100" value="1990" required autocomplete="bday-year"></div>
+            <input id="year" type="number" inputmode="numeric" min="1900" max="2100" required autocomplete="bday-year"></div>
           <div class="field" id="f_month"><label for="month">月</label>
-            <input id="month" type="number" inputmode="numeric" min="1" max="12" value="5" required autocomplete="bday-month"></div>
+            <input id="month" type="number" inputmode="numeric" min="1" max="12" required autocomplete="bday-month"></div>
           <div class="field" id="f_day"><label for="day">日</label>
-            <input id="day" type="number" inputmode="numeric" min="1" max="31" value="15" required autocomplete="bday-day"></div>
+            <input id="day" type="number" inputmode="numeric" min="1" max="31" required autocomplete="bday-day"></div>
           <div class="field"><label for="gender">性别</label>
             <select id="gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
         </div>
@@ -878,9 +877,9 @@ try {
              #result + toast）——删掉；字段级错误提示仍走统一 fail 路径。 -->
       </form>
 
-      <div class="result" id="result"><div class="ph-empty bazi-form-note"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span>表单里是示例生日，直接点「看看我的盘」也能看，换成你的更准～</span></div></div>
+      <div class="result" id="result"><div class="ph-empty bazi-form-note"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span>填好生日和性别，点「看看我的盘」</span></div></div>
       <!-- R229z续23（R11-#24）：法条式长注 → 人话版 -->
-      <p class="footnote">盘面按命理规则计算、引文标出处、解读是写死的规则转述，不是算命先生在替你拿主意，仅供娱乐。</p>
+      <p class="footnote">传统命理图个参考；大事仍由你自己决定。</p>
 
       <!-- R200b（US3 方案①）：八字系「相关功能」——起名/桃花/合婚与排盘
            同源四柱，收在排盘视图底部作二级入口；首页不再平铺。 -->
@@ -995,9 +994,9 @@ try {
         <h3>同址比对</h3>
         <div class="row">
           <div class="field"><label for="cgua">卦（1–64）</label>
-            <input id="cgua" type="number" inputmode="numeric" min="1" max="64" value="28"></div>
+            <input id="cgua" type="number" inputmode="numeric" min="1" max="64" placeholder="1–64"></div>
           <div class="field"><label for="cyao">爻位</label>
-            <input id="cyao" type="text" maxlength="16" value="九二"></div>
+            <input id="cyao" type="text" maxlength="16" placeholder="如：九二"></div>
         </div>
         <button id="compareBtn" type="button">比一比</button>
         <div id="compareResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>写个词，看不同书里怎么讲它～</div></div>
@@ -1074,7 +1073,7 @@ try {
           <div class="field"><label for="cwb">书 B</label>
             <input id="cwb" type="text" maxlength="32" placeholder="书目页点一本自动填"></div>
           <div class="field"><label for="cwq">查询词</label>
-            <input id="cwq" type="text" maxlength="200" value="無爲" placeholder="如：無爲"></div>
+            <input id="cwq" type="text" maxlength="200" placeholder="如：無爲"></div>
         </div>
         <button id="cwBtn" type="button">对着看</button>
         <div id="cwResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑两本书，对照同一处内容～</div></div>
@@ -1122,7 +1121,7 @@ try {
         <summary style="cursor:pointer;font-size:13px;color:var(--secondary);"><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 高级：固定编号</summary>
         <div class="row" style="margin-top:8px;">
           <div class="field"><label for="ly_seed">固定编号</label>
-            <input id="ly_seed" type="number" inputmode="numeric" placeholder="不知道就留空，自动来"></div>
+            <input id="ly_seed" type="number" inputmode="numeric" placeholder="留空则随机"></div>
         </div>
       </details>
       <button id="lySubmit" type="button">摇一卦</button>
@@ -1181,13 +1180,13 @@ try {
           <!-- R230t（R33-P3-13）：后端恰好单字，前端 maxlength=8 放行复姓
              撞 400——对齐到 1。 -->
           <!-- R2350e（R101-P1-1）：后端已支持 1-2 字复姓，前端 maxlength=1 把欧阳拦死 -->
-          <input id="qm_surname" type="text" maxlength="2" value="李" autocomplete="family-name"></div>
+          <input id="qm_surname" type="text" maxlength="2" autocomplete="family-name"></div>
         <div class="field"><label for="qm_year">年</label>
-          <input id="qm_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
+          <input id="qm_year" type="number" inputmode="numeric" min="1900" max="2100"></div>
         <div class="field"><label for="qm_month">月</label>
-          <input id="qm_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
+          <input id="qm_month" type="number" inputmode="numeric" min="1" max="12"></div>
         <div class="field"><label for="qm_day">日</label>
-          <input id="qm_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
+          <input id="qm_day" type="number" inputmode="numeric" min="1" max="31"></div>
         <div class="field"><label for="qm_gender">性别</label>
             <select id="qm_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
@@ -1212,7 +1211,7 @@ try {
       <!-- R66：主行动先于心水名单；♡ 过的名字仍在提交按钮下方固定，换一批不丢。 -->
       <button id="qmSubmit" type="button">起一个名</button>
       <div id="qmFavRow" class="fav-row" hidden></div>
-      <div id="qmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「起一个名」也能看，换成你的更准～</div></div>
+      <div id="qmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好姓氏和生日，点「起一个名」</div></div>
     </div>
   </div>
 
@@ -1222,11 +1221,11 @@ try {
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg> 桃花运 <span class="card-sub">看桃花 · 知缘分</span></h2>
       <div class="row compact-birth compact-birth-4 th-main-row">
         <div class="field"><label for="th_year">年</label>
-          <input id="th_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
+          <input id="th_year" type="number" inputmode="numeric" min="1900" max="2100"></div>
         <div class="field"><label for="th_month">月</label>
-          <input id="th_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
+          <input id="th_month" type="number" inputmode="numeric" min="1" max="12"></div>
         <div class="field"><label for="th_day">日</label>
-          <input id="th_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
+          <input id="th_day" type="number" inputmode="numeric" min="1" max="31"></div>
         <div class="field"><label for="th_gender">性别</label>
             <select id="th_gender"><option value="" disabled selected>排盘性别</option><option>女</option><option>男</option></select></div>
       </div>
@@ -1245,7 +1244,7 @@ try {
         </div>
       </details>
       <button id="thSubmit" type="button">测测桃花</button>
-      <div id="thResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「测测桃花」也能看，换成你的更准～</div></div>
+      <div id="thResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好生日和性别，点「测测桃花」</div></div>
     </div>
   </div>
 
@@ -1393,7 +1392,7 @@ try {
         <summary>懂牌阵？展开自己选<span class="pile-sub">高级设置</span></summary>
       <div class="row">
         <div class="field"><label for="tr_seed">固定编号</label>
-          <input id="tr_seed" type="number" inputmode="numeric" placeholder="不知道就留空，自动来"></div>
+          <input id="tr_seed" type="number" inputmode="numeric" placeholder="留空则随机"></div>
       </div>
       <div class="row">
         <div class="field"><label for="tr_spread">牌阵</label>
@@ -1443,11 +1442,11 @@ try {
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg> 五行人格 <span class="card-sub">填个生日 · 看你是哪一型</span></h2>
       <div class="row compact-birth compact-birth-4">
         <div class="field"><label for="rg_year">出生年</label>
-          <input id="rg_year" type="number" inputmode="numeric" min="1900" max="2100" value="2000" autocomplete="bday-year"></div>
+          <input id="rg_year" type="number" inputmode="numeric" min="1900" max="2100" autocomplete="bday-year"></div>
         <div class="field"><label for="rg_month">月</label>
-          <input id="rg_month" type="number" inputmode="numeric" min="1" max="12" value="6" autocomplete="bday-month"></div>
+          <input id="rg_month" type="number" inputmode="numeric" min="1" max="12" autocomplete="bday-month"></div>
         <div class="field"><label for="rg_day">日</label>
-          <input id="rg_day" type="number" inputmode="numeric" min="1" max="31" value="15" autocomplete="bday-day"></div>
+          <input id="rg_day" type="number" inputmode="numeric" min="1" max="31" autocomplete="bday-day"></div>
         <div class="field"><label for="rg_gender">性别</label>
           <select id="rg_gender"><option value="" disabled selected>排盘性别</option><option>女</option><option>男</option></select></div>
       </div>
@@ -1470,11 +1469,11 @@ try {
         <legend>我</legend>
         <div class="row compact-birth compact-birth-4">
           <div class="field"><label for="hh_a_year">出生年</label>
-            <input id="hh_a_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
+            <input id="hh_a_year" type="number" inputmode="numeric" min="1900" max="2100"></div>
           <div class="field"><label for="hh_a_month">月</label>
-            <input id="hh_a_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
+            <input id="hh_a_month" type="number" inputmode="numeric" min="1" max="12"></div>
           <div class="field"><label for="hh_a_day">日</label>
-            <input id="hh_a_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
+            <input id="hh_a_day" type="number" inputmode="numeric" min="1" max="31"></div>
           <div class="field"><label for="hh_a_gender">性别</label>
             <select id="hh_a_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
         </div>
@@ -1483,11 +1482,11 @@ try {
         <legend>TA</legend>
         <div class="row compact-birth compact-birth-4">
           <div class="field"><label for="hh_b_year">出生年</label>
-            <input id="hh_b_year" type="number" inputmode="numeric" min="1900" max="2100" value="1992"></div>
+            <input id="hh_b_year" type="number" inputmode="numeric" min="1900" max="2100"></div>
           <div class="field"><label for="hh_b_month">月</label>
-            <input id="hh_b_month" type="number" inputmode="numeric" min="1" max="12" value="8"></div>
+            <input id="hh_b_month" type="number" inputmode="numeric" min="1" max="12"></div>
           <div class="field"><label for="hh_b_day">日</label>
-            <input id="hh_b_day" type="number" inputmode="numeric" min="1" max="31" value="20"></div>
+            <input id="hh_b_day" type="number" inputmode="numeric" min="1" max="31"></div>
           <div class="field"><label for="hh_b_gender">性别</label>
             <select id="hh_b_gender"><option value="" disabled selected>性别</option><option>男</option><option>女</option></select></div>
         </div>
@@ -1545,7 +1544,7 @@ try {
       <div id="celebPicked" class="celeb-picked" hidden></div>
       <div id="hhFavRow" class="fav-row" hidden></div>
       <div id="hhDailyBox" class="hh-daily" hidden></div>
-      <div id="hhResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「合一下」也能看，换成你们俩的更准～</div></div>
+      <div id="hhResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好两个人的生日，点「合一下」</div></div>
     </div>
   </div>
 
@@ -1602,11 +1601,11 @@ try {
              上行生辰本体，下行性别/称呼/历法补充。 -->
         <div class="row" style="margin-top:10px;" id="birthForm">
           <div class="field"><label for="b_year">出生年</label>
-            <input id="b_year" type="number" inputmode="numeric" min="1900" max="2100" value="2000"></div>
+            <input id="b_year" type="number" inputmode="numeric" min="1900" max="2100"></div>
           <div class="field"><label for="b_month">月</label>
-            <input id="b_month" type="number" inputmode="numeric" min="1" max="12" value="6"></div>
+            <input id="b_month" type="number" inputmode="numeric" min="1" max="12"></div>
           <div class="field"><label for="b_day">日</label>
-            <input id="b_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
+            <input id="b_day" type="number" inputmode="numeric" min="1" max="31"></div>
           <div class="field"><label for="b_hour">时辰（可留空）</label>
             <input id="b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19，可空"></div>
         </div>

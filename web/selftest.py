@@ -7210,6 +7210,64 @@ def _run_inner() -> list[str]:
             '#view-mochi .mc-opts{gap:6px;}' in _css71), \
         "R73默契挑战首题：昵称顺序/窄屏密度规则缺一"
     ok.append("frontend.round73_mochi_first_question")
+
+    # R74：默认界面只说用户需要知道的话。登录/游客/备份功能保留，
+    # 但服务器/云端/同步机制解释、示例生日和出厂假数据不再首屏外露。
+    assert ('<div class="auth-hello-sub">今天也给你留着灯</div>' in _hsrc and
+            'class="auth-value"' not in _hsrc and
+            '<span class="acct-sub" id="acctStatus">未登录</span>' in _hsrc and
+            '<span class="acct-birth-lab">生辰</span>' in _hsrc and
+            '<button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>' in _hsrc and
+            '口令码至少 6 位，记牢它。' in _hsrc and
+            '<span id="acctLastSync">—</span>' in _hsrc and
+            '不登录也能直接玩' not in _hsrc and
+            '表单里是示例生日' not in _hsrc and
+            '写死的规则转述' not in _hsrc and
+            '算命先生' not in _hsrc and
+            '点开当 app 用' not in _hsrc and
+            '只本机，可关' not in _hsrc and
+            '不知道就留空，自动来' not in _hsrc and
+            '传统命理图个参考；大事仍由你自己决定。' in _hsrc), \
+        "R74默认界面文案：机制话术/工程黑话残留"
+    assert ('<input id="year" type="number" inputmode="numeric" min="1900" max="2100" required autocomplete="bday-year">' in _hsrc and
+            '<input id="qm_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
+            '<input id="th_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
+            '<input id="rg_year" type="number" inputmode="numeric" min="1900" max="2100" autocomplete="bday-year">' in _hsrc and
+            '<input id="hh_a_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
+            '<input id="hh_b_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
+            '<input id="b_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
+            '<input id="qm_surname" type="text" maxlength="2" autocomplete="family-name">' in _hsrc and
+            'value="1990"' not in _hsrc and 'value="1992"' not in _hsrc and
+            'value="2000"' not in _hsrc and 'value="李"' not in _hsrc and
+            'value="無爲"' not in _hsrc and 'value="九二"' not in _hsrc), \
+        "R74出厂示例数据：生日/姓氏/研究示例值残留"
+    assert ("showToast('先进铺逛逛吧', 'info');" in _asrc and
+            "b.title = n ? ('已登 ' + n + ' · 打开账号') :" in _asrc and
+            "_status.textContent = _issue ? _issue : (c ? '已登录' : '未登录');" in _asrc and
+            "if (_T) _T.textContent = '口令码至少 6 位，记牢它。';" in _asrc and
+            '账号在服务器上，换设备登录能拉回生辰和数据' not in _asrc and
+            '口令码记个牢的就好' not in _asrc and
+            '想换设备同步时再登账号' not in _asrc and
+            '答案跟着链接走，不上服务器' not in _asrc and
+            '题目和答案都跟着链接走，不上服务器' not in _asrc and
+            '仅供陪伴，不构成任何建议' not in _asrc and
+            '宫名·星名照原典写法' not in _asrc and
+            '星座日运看个开心，不构成任何建议' not in _asrc and
+            '黄历按传统历法规则计算' not in _asrc and
+            '上次上传 ' not in _asrc and '上次拉回 ' not in _asrc and
+            '还没同步过' not in _asrc and '同步好啦' not in _asrc and
+            '正在给你同步第一份备份' not in _asrc and '已同步到云端' not in _asrc and
+            '固定规则生成' not in _asrc and
+            '服务重启清掉了' not in _asrc and
+            '台账没开' not in _asrc and '排盘台账备份' not in _asrc and
+            '不构成决策依据' not in _asrc and
+            '按你输入的生日排盘；图个参考，大事仍由你自己决定。' in _asrc and
+            'function _pillarsFirstLine(render, hourKnown)' in _asrc and
+            "if (_fy2) _fy2.value = '';" in _asrc and
+            "if (_fm2) _fm2.value = '';" in _asrc and
+            "if (_fd2) _fd2.value = '';" in _asrc), \
+        "R74动态文案/出厂重置：登录态、默契链接或人格帮TA测清理缺一"
+    ok.append("frontend.round74_user_facing_copy")
     return ok
 
 

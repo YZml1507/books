@@ -165,6 +165,9 @@ def main() -> int:
                   document.querySelector('#hh_a_name').value='';
                   document.querySelector('#hh_b_name').value='';
                 }""")
+                page.fill('#hh_b_year', '1992')
+                page.fill('#hh_b_month', '8')
+                page.fill('#hh_b_day', '20')
                 page.select_option('#hh_a_gender', '女')
                 page.select_option('#hh_b_gender', '男')
                 page.evaluate("document.querySelector('#hhSubmit').click()")
