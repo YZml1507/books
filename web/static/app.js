@@ -30163,18 +30163,23 @@ function _mantraBookMeta() {
 /* R80（用户实测「咒语册没有填满，而且这个咒语册好像和今日咒语的
  * 那颗小心心有关」）：原渲染只吐实句格——攒 1 句时整个册页就一格、
  * 四周全空，既读不出「这是个册子」也不知道拿什么填。改成「实句格 +
- * 待收空格」：空格补到至少 _MB_SLOTS 格，格面直接写明入口是今日咒语
- * 旁那颗 🤍；句数够了空格自动退场，格子往下长。 */
+ * 待收空格」：空格补到至少 _MB_SLOTS 格；R94 后格面只保留装饰
+ * 位置感，入口填法由一句集中提示说明。句数够了空格自动退场，
+ * 格子往下长。 */
 var _MB_SLOTS = 6;
 /* R38：深链落地时 init 可能仍在 defer 脚本求值中途，var 虽提升但值
  * 尚未赋上；读取必须走带兜底的函数，否则空册直接写 undefined。 */
 function _mbSlots() { return _MB_SLOTS || 6; }
 function _mbBlank(n) {
+  /* R94：空格只保留“册子会填满”的位置感。此前每格重复写
+   * 「待收/今日咒语旁那颗小心心」，6 张不可点卡像 6 遍伪按钮教学；
+   * NN/g 与 Material 空态口径都是一句集中说明+直接主行动。装饰格
+   * 对读屏隐藏，真实填法由 mb-hint 集中说一遍。 */
   var out = '';
   for (var i = 0; i < n; i++) {
-    out += '<div class="mb-cell mb-blank">' +
-      '<div class="mb-t mb-t-blank">待　收</div>' +
-      '<div class="mb-d">今日咒语旁那颗小心心</div></div>';
+    out += '<div class="mb-cell mb-blank" aria-hidden="true">' +
+      '<span class="mb-blank-mark">' + _uiSvg('i-heart', 'mb-blank-icon') +
+      '</span></div>';
   }
   return out;
 }
@@ -30189,6 +30194,13 @@ function _renderMantraBook() {
    * 并把今日咒语顺手进剪贴板；连念天数进册头。 */
   var _mst = _manifestStreak(), _mdone = _manifestDone(todayIso());
   var _blank = Math.max(0, _mbSlots() - a.length);
+  /* R94：填法只集中说一遍，并放在装饰空格前；长句压在格尾时
+   * 320px 首屏会被底部导航切断，空格反而比真正教学更显眼。 */
+  var _hintHtml = (_blank
+      ? '<div class="mb-hint">还有 <strong>' + _blank +
+        '</strong> 个空格——点「今日念一遍」，或在首页那句咒语旁点小心心就能收进来</div>'
+      : '<div class="mb-hint">前 ' + _mbSlots() + ' 格都收满了——' +
+        '再收的句子排在后面，格子自己往下长</div>');
   body.innerHTML = (a.length
       ? '<div class="mb-count">攒了 <strong>' + a.length +
         '</strong> 句 · 满 40 最旧的先出册</div>'
@@ -30203,6 +30215,7 @@ function _renderMantraBook() {
              : '<span class="mb-rit-tip">点一下，今天的咒语复制走，' +
                '顺手也收进册子</span>') +
     '</div>' +
+    (_blank ? _hintHtml : '') +
     '<div class="mb-grid">' +
     a.map(function (x) {
       return '<div class="mb-cell">' +
@@ -30222,12 +30235,7 @@ function _renderMantraBook() {
             '" title="从咒语册删掉" aria-label="删除这条咒语">请出册子</button>' +
         '</div></div>';
     }).join('') + _mbBlank(_blank) + '</div>' +
-    (_blank
-      ? '<div class="mb-hint">还有 <strong>' + _blank +
-        '</strong> 个空格等着——在今日咒语旁边点那颗小心心就收进来' +
-        '（点上面的「今日念一遍」也会顺手收今天这句）</div>'
-      : '<div class="mb-hint">前 ' + _mbSlots() + ' 格都收满了——' +
-        '再收的句子排在后面，格子自己往下长</div>');
+    (_blank ? '' : _hintHtml);
   /* 委托绑在容器上（innerHTML 重渲不掉绑定）——copy/del 同链路。 */
   if (!body.dataset.bound) {
     body.dataset.bound = '1';

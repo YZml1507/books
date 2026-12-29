@@ -7575,6 +7575,26 @@ def _run_inner() -> list[str]:
     ), "R93聊天返回语义：modal历史项/popstate恢复/主动关闭/跳页replace缺一"
     ok.append("frontend.round93_chat_back_history")
 
+    # R94：咒语册空态降噪。空格保留“册子会填满”的位置感，但不再
+    # 6 次重复伪按钮教学；集中说明位于空格前，装饰格对读屏隐藏。
+    assert (
+        'R94：空格只保留“册子会填满”的位置感' in _appsrc2 and
+        '\'<div class="mb-cell mb-blank" aria-hidden="true">\'' in _appsrc2 and
+        "_uiSvg('i-heart', 'mb-blank-icon')" in _appsrc2 and
+        '还有 <strong>' in _appsrc2 and
+        '个空格——点「今日念一遍」，或在首页那句咒语旁点小心心就能收进来' in _appsrc2 and
+        '(_blank ? _hintHtml : \'\')' in _appsrc2 and
+        '(_blank ? \'\' : _hintHtml)' in _appsrc2 and
+        '.mb-blank{border-style:dashed; background:rgba(214,137,90,.045);' in _css71 and
+        'min-height:56px; align-items:center; justify-content:center;' in _css71 and
+        'color:var(--muted); padding:10px;' in _css71 and
+        '.mb-blank-mark{width:28px; height:28px; border-radius:50%;' in _css71 and
+        'mb-t-blank' not in _appsrc2 and
+        'mb-t-blank' not in _css71 and
+        '今日咒语旁那颗小心心</div>' not in _appsrc2
+    ), "R94咒语册空态：装饰空格/ARIA/集中教学顺序/旧重复文案清理缺一"
+    ok.append("frontend.round94_mantra_empty_state")
+
     return ok
 
 

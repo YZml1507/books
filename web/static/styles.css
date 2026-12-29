@@ -1172,10 +1172,15 @@ html[data-theme="dark"] .e-today .e-bar{background:#e0bb6e;}
 .mb-rit-tip{font-size:11px; color:var(--muted);}
 /* R80：待收空格 + 填法提示——册子只有一两句时整页空着，既读不出
  * 「这是个册子」也不知道拿什么填（用户实测「咒语册没有填满」）。
- * 空格用虚线框+极淡底，格面写明入口是今日咒语旁那颗 🤍。 */
-.mb-blank{border-style:dashed; background:rgba(214,137,90,.05);
-  box-shadow:none;}
-.mb-t-blank{color:var(--muted); font-weight:500; letter-spacing:.24em;}
+ * R94：空格只保留安静位置感，不再每格重复一遍伪按钮教学；
+ * 真实入口由 mb-hint 集中说明。 */
+.mb-blank{border-style:dashed; background:rgba(214,137,90,.045);
+  box-shadow:none; min-height:56px; align-items:center; justify-content:center;
+  color:var(--muted); padding:10px;}
+.mb-blank-mark{width:28px; height:28px; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:rgba(214,137,90,.09); opacity:.62;}
+.mb-blank-icon{width:15px; height:15px;}
 .mb-hint{font-size:11.5px; color:var(--muted); line-height:1.7;
   margin-top:2px;}
 .mb-hint strong{color:var(--primary-ink);}
