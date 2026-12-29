@@ -18117,31 +18117,41 @@ function initViews() {
    * 若目的地是 details，先展开再滚动，避免用户点了却只见折叠标题。 */
   document.querySelectorAll('.page-toc-chip[data-toc-target]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var openId = btn.getAttribute('data-toc-open') || '';
-      if (openId) {
-        var drawer = el(openId);
-        if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;
+      /* R72：黄历等页的目的地由接口异步渲染。用户在网络慢时点目录，
+       * 目标可能尚未进 DOM；短轮询等它出现，而不是让入口静默失效。 */
+      function _tocJump(attempt) {
+        var openId = btn.getAttribute('data-toc-open') || '';
+        if (openId) {
+          var drawer = el(openId);
+          if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;
+        }
+        var target = el(btn.getAttribute('data-toc-target') || '');
+        if (!target || target.hidden) {
+          if (attempt < 20) {
+            window.setTimeout(function () { _tocJump(attempt + 1); }, 150);
+          }
+          return;
+        }
+        target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});
+        var wait = (window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 30 : 360;
+        window.setTimeout(function () {
+          var focusTarget = null;
+          if (target.tagName === 'DETAILS') {
+            focusTarget = target.querySelector('summary');
+          } else if (target.matches('input,textarea,select,button,[tabindex]')) {
+            focusTarget = target;
+          } else {
+            if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            focusTarget = target;
+          }
+          if (focusTarget && focusTarget.focus) {
+            try { focusTarget.focus({preventScroll: true}); }
+            catch (e) { focusTarget.focus(); }
+          }
+        }, wait);
       }
-      var target = el(btn.getAttribute('data-toc-target') || '');
-      if (!target) return;
-      target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});
-      var wait = (window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 30 : 360;
-      window.setTimeout(function () {
-        var focusTarget = null;
-        if (target.tagName === 'DETAILS') {
-          focusTarget = target.querySelector('summary');
-        } else if (target.matches('input,textarea,select,button,[tabindex]')) {
-          focusTarget = target;
-        } else {
-          if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-          focusTarget = target;
-        }
-        if (focusTarget && focusTarget.focus) {
-          try { focusTarget.focus({preventScroll: true}); }
-          catch (e) { focusTarget.focus(); }
-        }
-      }, wait);
+      _tocJump(0);
     });
   });
   /* 心情周记卡生成钮——view-moodweek 内静态按钮，guardedCall 忙态

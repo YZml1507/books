@@ -1155,6 +1155,17 @@ try {
         </div>
         <button id="hlSubmit" type="button">看这一天</button>
       </details>
+      <!-- R72：黄历长页的“电梯口”——场景判断、问一嘴与 7 天速览
+           原本都被长宜忌卡压到首屏外；目录只指路，不删正文。 -->
+      <nav class="page-toc page-toc-in-card hl-toc" aria-label="本页玩法">
+        <span class="page-toc-label">快速直达</span>
+        <button type="button" class="page-toc-chip" data-toc-target="hlScenes">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>查事吉凶</span>
+        </button>
+        <button type="button" class="page-toc-chip" data-toc-target="hlWeek">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>7天速览</span>
+        </button>
+      </nav>
       <div id="hlResult"><div class="ph-empty" data-ph="1"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>选个日子看看宜忌吧</div></div>
       <!-- R231d：未来 7 天宜忌速览——一周计划型查看路径，点格直接翻日 -->
       <div class="hl-week" id="hlWeek" hidden></div>

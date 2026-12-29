@@ -7184,6 +7184,19 @@ def _run_inner() -> list[str]:
             "#pileBlock{margin-top:4px; margin-bottom:6px;}" in _css71), \
         "R71塔罗首屏顺序：主路径/次级入口/窄屏间距规则缺一"
     ok.append("frontend.round71_tarot_order")
+
+    # R72：黄历长页“电梯口”——查事吉凶/7天速览首屏显性可见；
+    # 动态目标未渲染完成时页内目录短轮询等待，不静默失效。
+    assert ('class="page-toc page-toc-in-card hl-toc"' in _hsrc and
+            'data-toc-target="hlScenes"' in _hsrc and
+            'data-toc-target="hlWeek"' in _hsrc and
+            '查事吉凶' in _hsrc and '7天速览' in _hsrc and
+            'R72：黄历等页的目的地由接口异步渲染' in _asrc and
+            'if (!target || target.hidden)' in _asrc and
+            'R72：黄历目录只有两枚目的地' in _css71 and
+            '.hl-toc .page-toc-label{flex:0 0 auto;}' in _css71), \
+        "R72黄历页内目录：入口/动态等待/窄屏布局缺一"
+    ok.append("frontend.round72_huangli_toc")
     return ok
 
 

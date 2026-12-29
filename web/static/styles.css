@@ -3452,6 +3452,9 @@ html[data-theme="dark"] .tr-xfest-strip{
   .page-toc{gap:4px; padding:7px;}
   .page-toc-chip{font-size:12px; padding:4px 4px; gap:4px;}
   .page-toc-chip .ui-icon{width:13.5px; height:13.5px;}
+  /* R72：黄历目录只有两枚目的地，320px 与短标签同一行；
+   * 不为说明文字额外占一整行，把结果首屏再往下压。 */
+  .hl-toc .page-toc-label{flex:0 0 auto;}
 }
 /* R3249i（UX-AUDIT D）：五行人格小卡——大字型名+暖行，轻测试结果页 */
 .renge-card{margin-top:6px; text-align:center; padding:18px 14px;}
