@@ -162,7 +162,7 @@ def main() -> int:
                 })""")
                 print(label, "home initial", json.dumps(initial, ensure_ascii=False))
                 if initial["visible"] != ["renge", "tarot", "bazi", "huangli", "chat"] or \
-                        initial["hidden"] != 12 or initial["ox"] > 0:
+                        initial["hidden"] != 13 or initial["ox"] > 0:
                     failures.append(f"{label} 默认五卡/次级隐藏/横溢回归：{initial}")
 
                 # DOM click 避免 Playwright 自动滚动污染像素坐标；仍是真实 click 事件。
@@ -174,7 +174,7 @@ def main() -> int:
                             animation:cs.animationName,x:r.x,y:r.y,w:r.width,h:r.height};
                   })""")
                 print(label, "expanded immediate", json.dumps(immediate[:10], ensure_ascii=False))
-                if len(immediate) != 17:
+                if len(immediate) != 18:
                     failures.append(f"{label} 展开卡数回归：{len(immediate)}")
                 bad = [c for c in immediate if c["op"] != "1" or c["transform"] != "none" or
                        c["animation"] != "none"]

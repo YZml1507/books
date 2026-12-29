@@ -29,7 +29,7 @@ except Exception:
     pass
 
 EXPECTED_VISIBLE = ["renge", "tarot", "bazi", "huangli", "chat"]
-EXPECTED_HIDDEN = ["taohua", "hehun", "xingzuo", "dream", "qiming",
+EXPECTED_HIDDEN = ["taohua", "hehun", "xingzuo", "dream", "moodweek", "qiming",
                    "liuyao", "account", "oracle", "mochi", "qian",
                    "ansb", "muyu"]
 
@@ -165,7 +165,7 @@ def main() -> int:
                 if not opened["open"] or opened["aria"] != "true" or "收起玩法" not in opened["text"]:
                     failures.append(f"{label} 键盘展开状态/文案回归：{opened}")
                 if opened["visible"] != EXPECTED_VISIBLE + EXPECTED_HIDDEN:
-                    failures.append(f"{label} 展开后 17 入口顺序/完整性回归：{opened['visible']}")
+                    failures.append(f"{label} 展开后 18 入口顺序/完整性回归：{opened['visible']}")
                 if abs(opened["btn"]["docY"] - y0) > 2:
                     failures.append(f"{label} 展开后开关被挤移位：{y0}->{opened['btn']['docY']}")
                 fh = opened["firstHidden"]

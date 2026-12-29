@@ -6,7 +6,7 @@
 1. 空 .fl-pend 不作为 flex item 换行，未来信入口与相邻手账行同为 44px。
 2. 未来信 hover 与签册行一致：安静底色/边框，不整行变粉、无位移/粉影。
 3. 窄屏在途/找回元信息按正文缩进、竖排且不出现孤悬分隔符。
-4. 展开 17 张功能卡后连续切换日/夜/系统主题，卡片不空白、不消失。
+4. 展开 18 张功能卡后连续切换日/夜/系统主题，卡片不空白、不消失。
 5. 写信弹层在 320×568/深色下无横向溢出，输入与主按钮保持可读触控。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -184,7 +184,7 @@ def main() -> int:
                 failures.append("写信弹层 JS 错误：" + " | ".join(errors[:2]))
             ctx.close()
 
-            # 日夜间/系统主题切换：展开 17 张功能卡后不得出现整行空白。
+            # 日夜间/系统主题切换：展开 18 张功能卡后不得出现整行空白。
             ctx = browser.new_context(viewport={"width": 390, "height": 844})
             ctx.add_init_script("localStorage.setItem('xmguest','1');")
             page = ctx.new_page()
@@ -202,7 +202,7 @@ def main() -> int:
                       const r=e.getBoundingClientRect(),cs=getComputedStyle(e);
                       return {w:r.width,h:r.height,op:cs.opacity,vis:cs.visibility,txt:(e.innerText||'').trim()};})""")
                     bad = [r for r in rows if r["w"] < 20 or r["h"] < 20 or r["op"] == "0" or r["vis"] != "visible" or not r["txt"]]
-                    if len(rows) != 17 or bad:
+                    if len(rows) != 18 or bad:
                         failures.append(f"主题切换 cycle{cycle}-{tag} 功能卡空白：n={len(rows)} bad={bad[:3]}")
             if errors:
                 failures.append("主题切换 JS 错误：" + " | ".join(errors[:2]))

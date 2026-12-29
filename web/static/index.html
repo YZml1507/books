@@ -695,12 +695,12 @@ try {
 
     <!-- R59（用户反馈「功能藏在里面」）：渐进披露保留，但进入二级
          功能的门必须一眼能看懂；DOM/键盘/读屏顺序统一为常用 5 入口
-         → 更多玩法开关 → 次级 12 入口。展开后开关留在内容前面，
-         不再被 12 张卡挤到页尾。 -->
-    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid" aria-label="更多玩法，还有 12 个，点开看看">
+         → 更多玩法开关 → 次级 13 入口。展开后开关留在内容前面，
+         不再被 13 张卡挤到页尾。R81 补入心情周记。 -->
+    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid" aria-label="更多玩法，还有 13 个，点开看看">
       <span class="func-icon-badge fmb-icon" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-grid"/></svg></span>
       <span class="func-name">更多玩法</span>
-      <span class="func-desc">还有12个玩法</span>
+      <span class="func-desc">还有13个玩法</span>
       <span class="fmb-chev" aria-hidden="true"><svg><use href="#i-chevron-right"/></svg></span>
     </button>
     <div class="func-card func-entry func-more" data-view="taohua" role="button" tabindex="0" aria-label="桃花运">
@@ -714,6 +714,11 @@ try {
     </div>
     <div class="func-card func-entry func-more" data-view="dream" role="button" tabindex="0" aria-label="解梦">
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-dream"/></svg></span><div class="func-name">解梦</div><div class="func-desc">说说昨晚的梦 · 帮你翻翻</div>
+    </div>
+    <!-- R81（用户反馈「心情历和周复盘不像功能」）：心情周记本就有
+         独立 view 和本地图标；登记进功能清单，不再只藏在手账上下文里。 -->
+    <div class="func-card func-entry func-more" data-view="moodweek" role="button" tabindex="0" aria-label="心情周记">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-mood"/></svg></span><div class="func-name">心情周记</div><div class="func-desc">7天心情点 · 看懂这周的你</div>
     </div>
     <!-- R3210（用户决策项）：起名上提主格——受众给 CP/游戏角色/圈名
          起名是高频玩法，抽屉埋太深；六爻留进阶抽屉（术语门槛高、

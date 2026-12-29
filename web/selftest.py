@@ -2813,26 +2813,26 @@ def _run_inner() -> list[str]:
     _cards = _re.findall(r'class="func-card[^"]*" data-view="([a-z]+)"', _home_seg)
     # R76（用户裁决·删排盘记录）：入口卡随 view 一起撤——该功能服务端
     # BOOKS_PAIPAN_HISTORY_DISABLE=1 常关，线上永远是空列表，留着只是
-    # 一枚点开什么都没有的卡。18 → 17。
-    assert len(_cards) == 17, ("home.ia.count", len(_cards), _cards)
+    # 一枚点开什么都没有的卡。R81 登记 moodweek 后恢复 18。
+    assert len(_cards) == 18, ("home.ia.count", len(_cards), _cards)
     # R208b：read 卡移除（用户裁决不提供读书渠道）
     # R3249i：五行人格（renge）钉首位——最低门槛的 1-tap 轻测试前门。
     # R59：DOM/键盘/读屏顺序统一为常用 5 入口 → 更多玩法开关 →
-    # 次级 12 入口；展开后开关留在内容前面，不再被挤到页尾。
+    # 次级 13 入口；展开后开关留在内容前面，不再被挤到页尾。
     assert _cards[:5] == ["renge", "tarot", "bazi", "huangli", "chat"], \
         ("home.ia.order", _cards)
     assert _cards[5:] == ["taohua", "hehun", "xingzuo", "dream",
-                          "qiming", "liuyao", "account", "oracle",
+                          "moodweek", "qiming", "liuyao", "account", "oracle",
                           "mochi", "qian", "ansb", "muyu"], \
         ("home.ia.drawer", _cards)
-    # R4939（外部评测+用户拍板）：首屏减负——5 主入口可见，12 张副卡
+    # R4939（外部评测+用户拍板）：首屏减负——5 主入口可见，13 张副卡
     # 带 func-more 收进「更多玩法」开关（一次点开展全）。
     _more = _re.findall(
         r'class="func-card[^"]*func-more[^"]*" data-view="([a-z]+)"',
         _home_seg)
     # R76：history 卡随排盘记录一起撤（见 home.ia.count）。
     assert sorted(_more) == sorted(
-        ["taohua", "hehun", "xingzuo", "dream", "qiming", "liuyao",
+        ["taohua", "hehun", "xingzuo", "dream", "moodweek", "qiming", "liuyao",
          "account", "oracle", "mochi", "qian", "ansb", \
          "muyu"]), \
         ("home.ia.more", _more)
@@ -5499,8 +5499,8 @@ def _run_inner() -> list[str]:
         'func-card func-entry func-chat' in _idxsrc, \
         "R53聊天入口：桌面首页FAB恢复/移动退役/页内备用入口缺一"
     ok.append("frontend.round53_desktop_chat_fab")
-    # R54：用户直评首页图标割裂。静态钉住：17 个首页入口统一走
-    # func-icon-badge + 本地 SVG use，不再在入口卡拼混源位图；15 个
+    # R54：用户直评首页图标割裂。静态钉住：18 个首页入口统一走
+    # func-icon-badge + 本地 SVG use，不再在入口卡拼混源位图；16 个
     # 功能符号、三枚误读结构符号（咒语册/穿搭/占卜）和分色徽章底缺一
     # 都说明只改了局部图片而没有收编视觉语言。
     _home_grid = _idxsrc.split('<nav class="func-grid" id="funcGrid"', 1)[1].split('</nav>', 1)[0]
@@ -5508,16 +5508,16 @@ def _run_inner() -> list[str]:
         'i-feat-elements', 'i-feat-tarot', 'i-feat-bazi', 'i-feat-blossom',
         'i-feat-rings', 'i-feat-huangli', 'i-feat-zodiac', 'i-feat-dream',
         'i-feat-nametag', 'i-feat-yao', 'i-feat-jiao', 'i-feat-mochi',
-        'i-feat-qian', 'i-feat-answer-book', 'i-feat-muyu')
-    assert _home_grid.count('func-icon-badge') == 18 and \
-        _home_grid.count('</span><div class="func-name">') == 17 and \
+        'i-feat-qian', 'i-feat-answer-book', 'i-feat-muyu', 'i-feat-mood')
+    assert _home_grid.count('func-icon-badge') == 19 and \
+        _home_grid.count('</span><div class="func-name">') == 18 and \
         '<img class="func-icon-img"' not in _home_grid and \
         '<use href="#i-user"/></svg>' in _home_grid and \
         '<use href="#i-chat"/></svg>' in _home_grid and \
         'src="/static/cream/avatar-xiaoman-cream.jpg" alt="知命"' in _idxsrc and \
         all('id="' + _s + '"' in _idxsrc for _s in _r54_symbols) and \
         all('href="#' + _s + '"' in _home_grid for _s in _r54_symbols), \
-        "R54图标统一：17入口徽章/本地符号/账号聊天入口/小熊品牌标缺一"
+        "R54图标统一：18入口徽章/本地符号/账号聊天入口/小熊品牌标缺一"
     assert 'M9 4.5v15' in _idxsrc and \
         'M8.3 5.5 4.8 8.1' in _idxsrc and \
         'M7 4.8h10M7 7.7h3.6' in _idxsrc and \
@@ -5652,10 +5652,10 @@ def _run_inner() -> list[str]:
         '五个一级场景不横向藏' in _csssrc2 and \
         '.scene-bar{flex-wrap:wrap; overflow-x:visible' in _csssrc2 and \
         '.scene-chip i{display:none;}' in _csssrc2 and \
-        '这是“进入 12 个功能”的门' in _csssrc2 and \
+        '这是“进入 13 个功能”的门' in _csssrc2 and \
         '.fmb-icon{' in _csssrc2 and \
         '.func-grid.more-open .fmb-chev svg{transform:rotate(90deg);}' in _csssrc2 and \
-        '还有12个玩法' in _idxsrc and \
+        '还有13个玩法' in _idxsrc and \
         'class="func-icon-badge fmb-icon"' in _idxsrc and \
         "_fmb.setAttribute('aria-label'" in _appsrc2 and \
         '收起玩法' in _appsrc2 and \
@@ -7356,6 +7356,21 @@ def _run_inner() -> list[str]:
             '@media (max-width:279px){' in _css71), \
         "R80首访礼物表单：窄屏同排/行动行/极小屏兜底规则缺一"
     ok.append("frontend.round80_daily_gift_form")
+
+    # R81：心情周记登记进功能清单。用户反馈“心情历和周复盘”不像
+    # 功能；它已有独立 view/本地图标，不能只藏在手账上下文里。
+    assert 'R81（用户反馈「心情历和周复盘不像功能」）' in _idxsrc and \
+        'data-view="moodweek"' in _home_seg and \
+        '<use href="#i-feat-mood"/></svg>' in _home_seg and \
+        '<div class="func-name">心情周记</div>' in _home_seg and \
+        '7天心情点 · 看懂这周的你' in _home_seg and \
+        '还有13个玩法' in _idxsrc and \
+        "'还有13个玩法'" in _appsrc2 and \
+        '更多玩法，还有 13 个，点开看看' in _appsrc2 and \
+        '.func-card[data-view="moodweek"]{--card-accent:var(--c-mood);}' in _css71 and \
+        _home_seg.index('data-view="dream"') < _home_seg.index('data-view="moodweek"') < _home_seg.index('data-view="qiming"'), \
+        "R81心情周记入口：清单登记/本地图标/数量文案/分色/顺序缺一"
+    ok.append("frontend.round81_moodweek_entry")
     return ok
 
 

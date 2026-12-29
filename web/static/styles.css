@@ -94,6 +94,7 @@
   --c-qian:    #EBC978;       /* 签纸暖金 · 每日一签 */
   --c-ansb:    #9ED8C4;       /* 书页青绿 · 答案之书 */
   --c-muyu:    #D7B899;       /* 檀木浅棕 · 敲敲木鱼 */
+  --c-mood:    #F2B8C6;       /* 心情粉雾 · 心情周记 */
   /* R3324：c-* 是装饰色，被借作文字/pill 底时全线 <3:1——配对文字级深档。 */
   --c-bazi-ink:#5A7FA8;
   --c-hehun-ink:#D14A6E;
@@ -1391,7 +1392,7 @@ html[data-theme="dark"] .daily-mantra b{
 .func-more{display:none;}
 .func-grid.more-open .func-more{display:block;}
 .func-more-btn{
-  /* R59：这是“进入 12 个功能”的门，不是说明文字。保持功能卡同族，
+  /* R59：这是“进入 13 个功能”的门，不是说明文字。保持功能卡同族，
    * 但用本地网格图标 + 明确数量提示 + 状态箭头表达可展开。
    * R60：必须吃掉全局 button 的 margin-top——它排在 grid 单元里，
    * 20px 外边距会让它和同排功能卡错位，并恰好跌到底部导航后面。 */
@@ -1429,6 +1430,7 @@ html[data-theme="dark"] .daily-mantra b{
 .func-card[data-view="hehun"]   {--card-accent:var(--c-hehun);}
 .func-card[data-view="xingzuo"]{--card-accent:var(--c-xingzuo);}
 .func-card[data-view="dream"]  {--card-accent:var(--c-dream);}
+.func-card[data-view="moodweek"]{--card-accent:var(--c-mood);}
 .func-card[data-view="oracle"] {--card-accent:var(--c-oracle);}
 .func-card[data-view="mochi"]  {--card-accent:var(--c-mochi);}
 .func-card[data-view="qian"]   {--card-accent:var(--c-qian);}
@@ -3965,7 +3967,7 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 /* 横屏/宽屏：竖屏单列直接铺到 844px 宽会右半屏留白、纵向滚动极长。
    ≥700px 且横屏时给首页功能卡与结果卡做两栏，视觉密度对齐平板。 */
 /* R14-L1（审-布局，D-912）：原 orientation:landscape 查询为横屏手机/平板
-   书写，却命中全部桌面宽度——17 张功能卡恒 2 列排 9 行，1440 宽 docH
+   书写，却命中全部桌面宽度——18 张功能卡曾恒 2 列长排，1440 宽 docH
    2058px、1920 宽两侧各空 410px（实测）。改为宽度断点：横屏平板密度不
    低于原两栏，桌面宽屏按栏数吃掉留白。≤560 两栏由既有规则负责。 */
 @media (min-width: 561px) and (max-width: 899px){
