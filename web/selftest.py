@@ -7636,6 +7636,16 @@ def _run_inner() -> list[str]:
     ), "R97站内返回：aria/history.back/无历史兜底缺一"
     ok.append("frontend.round97_view_back_history")
 
+    # R98：结果槽与输入栏同宽。否则桌面端是 640/560px 输入、1010px
+    # 结果，短判词和陪拆文案被拉成超出中文舒适行长的长行。
+    assert (
+        'R98：结果槽与 Round96 输入栏同宽' in _css71 and
+        '#view-dream #dmResult{max-width:640px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-oracle #orResult{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-oracle #sqResult{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71
+    ), "R98结果阅读栏：dm640/or560/sq560 缺一"
+    ok.append("frontend.round98_result_reading_columns")
+
     return ok
 
 

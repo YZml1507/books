@@ -6685,6 +6685,13 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   #view-dream .dm-panel{max-width:640px;margin-left:auto;margin-right:auto;}
   #view-oracle .or-panel{max-width:560px;margin-left:auto;margin-right:auto;}
   #view-account .acct-card{max-width:430px;margin-left:auto;margin-right:auto;}
+  /* R98：结果槽与 Round96 输入栏同宽。否则解梦/掷筊/灵魂小测在
+   * 桌面端是 640/560px 输入、1010px 结果，短判词被拉成超长行。
+   * 空态/安全回退也在同一结果槽内，避免提交前后跳动；max-width
+   * 只作上限，窄父容器和手机端仍自然流体。 */
+  #view-dream #dmResult{max-width:640px;margin-left:auto;margin-right:auto;}
+  #view-oracle #orResult{max-width:560px;margin-left:auto;margin-right:auto;}
+  #view-oracle #sqResult{max-width:560px;margin-left:auto;margin-right:auto;}
 }
 .sq-progress { font-size: 12px; color: var(--muted);
   text-align: center; margin: 4px 0 2px; }
