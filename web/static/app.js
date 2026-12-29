@@ -18127,7 +18127,7 @@ function initViews() {
         }
         var target = el(btn.getAttribute('data-toc-target') || '');
         if (!target || target.hidden) {
-          if (attempt < 20) {
+          if (attempt < 40) {
             window.setTimeout(function () { _tocJump(attempt + 1); }, 150);
           }
           return;
