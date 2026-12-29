@@ -5824,6 +5824,15 @@ def _run_inner() -> list[str]:
         '#thMore > summary::after' in _csssrc2, \
         "R69桃花首填：主路径/选填抽屉/紧凑生辰网格缺一"
     ok.append("frontend.round69_taohua_first_form")
+    # R70：每日一签极窄屏——签筒图保留但降密度，主题 chips 仍 44px
+    # 并排成两行，主摇签 CTA 回到 320×568 首屏。
+    assert 'R70：极窄屏签筒降密度但保留仪式感' in _csssrc2 and \
+        '.qian-tube-img{width:64px;height:64px' in _csssrc2 and \
+        '.qian-tpick{padding-left:10px;padding-right:10px;}' in _csssrc2 and \
+        '.qian-topics{gap:6px;margin:10px 0;}' in _csssrc2 and \
+        'min-height: 44px' in _csssrc2, \
+        "R70每日一签首屏：窄屏签筒/主题chip密度规则缺一"
+    ok.append("frontend.round70_qian_first_screen")
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
