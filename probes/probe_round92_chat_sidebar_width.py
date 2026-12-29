@@ -84,10 +84,10 @@ def main() -> int:
         audit = r"""() => {
           const q=s=>document.querySelector(s);
           const R=e=>{if(!e)return null;const r=e.getBoundingClientRect();return{x:r.x,y:r.y,b:r.bottom,r:r.right,w:r.width,h:r.height}};
-          const sb=q('.recent-sidebar'), inp=q('#chatInput'), send=q('#chatSendBtn'), hi=q('.chat-empty-hi'), sp=q('.chat-empty-sparkle');
+          const sb=q('.recent-sidebar'), inp=q('#chatInput'), send=q('#chatSendBtn'), hi=q('.chat-empty-hi'), sp=q('.chat-empty-sparkle'), sub=q('.chat-empty-sub');
           return {
             ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-            vw:innerWidth, open:sb.classList.contains('open'), side:R(sb), input:R(inp), send:R(send),
+            vw:innerWidth, open:sb.classList.contains('open'), side:R(sb), input:R(inp), send:R(send), sub:R(sub),
             fab:R(q('#recentToggle')), fabDisplay:getComputedStyle(q('#recentToggle')).display,
             transition:getComputedStyle(sb).transitionDuration,
             hiText:hi?hi.textContent:'', hiHtml:hi?hi.innerHTML:'',
@@ -127,6 +127,8 @@ def main() -> int:
                     failures.append(f"{label} 输入框未同步增宽：{d['input']}")
                 if d["send"]["b"] > vp["height"] - 1 or d["input"]["b"] > vp["height"] - 1:
                     failures.append(f"{label} 输入行掉出视口：input={d['input']} send={d['send']}")
+                if w >= 320 and d["sub"] and d["sub"]["h"] > 25:
+                    failures.append(f"{label} 空态导语被挤出多行/孤字：{d['sub']}")
                 if not d["chips"] or any(c["w"] < 90 for c in d["chips"]):
                     failures.append(f"{label} 空态话题 chip 宽度回归：{d['chips']}")
                 bad_emoji = [x for x in ("✨", "🌙", "☀️", "🎂") if x in d["hiText"] or x in d["hiHtml"]]

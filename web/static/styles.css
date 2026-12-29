@@ -3009,7 +3009,10 @@ details.warm-pro-fold > summary{
   /* R4944：记忆/周报/便签行会随使用变多；空态自身内部滚动，
    * 输入行永远不被推出侧栏。safe center 防溢出时顶部被裁。 */
   justify-content:center; justify-content:safe center; gap:6px;
-  padding:20px; text-align:center;
+  /* R92：side-chat 本身已有 16px 左右内边距，空态再叠 20px 会在
+   * 320px 屏把 18 字导语挤出一个孤字；水平补到 12px，仍保留
+   * 合计 28px 边缘，不再浪费刚刚扩出来的聊天宽度。 */
+  padding:20px 12px; text-align:center;
   min-height:0; overflow-y:auto; scrollbar-width:none; }
 .chat-empty-avatar{ border-radius:50%; margin-bottom:4px; }
 .chat-empty-hi{ margin:0; font-size:16px; font-weight:600;

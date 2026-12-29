@@ -7542,6 +7542,7 @@ def _run_inner() -> list[str]:
     assert (
         'R92：移动实测 320px 屏侧栏仅 262px、输入框仅 158px' in _css71 and
         'width:min(400px, calc(100vw - 24px));' in _css71 and
+        'padding:20px 12px; text-align:center;' in _css71 and
         'left:calc(min(400px, calc(100vw - 24px)) + 16px);' in _css71 and
         'R92：系统 emoji ✨ 在部分 Linux/Android 字体栈渲染成破方框' in _css71 and
         '.chat-empty-sparkle{width:.95em; height:.95em;' in _css71 and
