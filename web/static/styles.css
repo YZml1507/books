@@ -3482,6 +3482,18 @@ html[data-theme="dark"] .tr-xfest-strip{
   color:var(--c-bazi);}
 #rgSubmit{display:flex;align-items:center;justify-content:center;gap:7px;}
 #rgSubmit .ui-icon{width:16px;height:16px;flex:none;}
+/* R78：320px 人格生辰不再退回 2×2。年月日性别是短且同组的字段，
+ * 复用八字/合婚已验证的四列比例；触控高度和 16px 输入字号不动。 */
+@media (max-width:340px){
+  #view-renge .card{padding-left:12px; padding-right:12px;}
+  #view-renge .compact-birth-4{
+    grid-template-columns:1.1fr .68fr .68fr 1fr; gap:5px;
+  }
+  #view-renge .compact-birth .field > label{font-size:11.5px; margin-top:2px; margin-bottom:2px;}
+  #view-renge .compact-birth input,#view-renge .compact-birth select{
+    padding-left:5px; padding-right:5px;
+  }
+}
 .rg-result-actions{align-items:center;margin:4px auto 10px;justify-content:center;}
 .rg-result-actions .chat-entry{width:auto;flex:0 1 170px;margin:0;
   background:var(--cta-grad);color:#fff;border:none;font-weight:600;
@@ -3630,6 +3642,11 @@ html[data-theme="dark"] .tr-xfest-strip{
 .hh-more[open] summary::after{transform:translateY(2px) rotate(225deg);}
 .hh-more .hh-question>label{margin-top:4px;}
 #hhSubmit{margin-top:10px; min-height:44px;}
+/* R78：320px 下「只存 TA 生日」不能再因长文案掉行后被底部导航压住。
+ * 与主按钮同一行时保持同一顶边；ghost 仍留 44px 触控。 */
+#hhSavePartner{margin-top:10px; min-height:44px; padding-top:8px; padding-bottom:8px;
+  padding-left:14px; padding-right:14px; white-space:nowrap; vertical-align:top;}
+#hhSubmit{vertical-align:top;}
 @media (max-width:340px){
   #view-hehun .card{margin-top:10px; padding:16px 12px 14px;}
   #view-hehun h2{margin-bottom:8px; padding-bottom:7px;}

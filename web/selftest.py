@@ -5708,7 +5708,7 @@ def _run_inner() -> list[str]:
         '<label for="hh_b_gender">性别</label>' in _idxsrc and \
         '<option value="" disabled selected>性别</option>' in _idxsrc and \
         'class="field hh-question"' in _idxsrc and \
-        '先存 TA 生日（不测）' in _idxsrc and \
+        '只存 TA 生日' in _idxsrc and \
         'R62：两个人先分成两组' in _csssrc2 and \
         '.hh-person{' in _csssrc2 and \
         '.hh-person legend{' in _csssrc2 and \
@@ -7312,6 +7312,24 @@ def _run_inner() -> list[str]:
             'setTimeout(function () {' in _asrc), \
         "R77账号足迹标签：中文映射/未知键兜底/深链补渲规则缺一"
     ok.append("frontend.round77_memory_labels")
+
+    # R78：320×568 人格生辰不再退回 2×2；合婚次行动短文案同排，
+    # 不被底部导航压住。触控高度/输入 ID/功能语义不变。
+    assert ('R78：320px 人格生辰不再退回 2×2' in _css71 and
+            '#view-renge .compact-birth-4{' in _css71 and
+            'grid-template-columns:1.1fr .68fr .68fr 1fr; gap:5px;' in _css71 and
+            '#view-renge .compact-birth input,#view-renge .compact-birth select{' in _css71 and
+            '#hhSavePartner{margin-top:10px; min-height:44px;' in _css71 and
+            'white-space:nowrap; vertical-align:top;}' in _css71 and
+            '>只存 TA 生日</button>' in _hsrc and
+            'title="只在本地记下 TA 生日：只给你一个人看，不提交、不测"' in _hsrc and
+            '<select id="rg_gender"><option value="" disabled selected>性别</option>' in _hsrc and
+            '<select id="th_gender"><option value="" disabled selected>性别</option>' in _hsrc and
+            '<select id="b_gender"><option value="" disabled selected>性别</option>' in _hsrc and
+            'disabled selected>排盘性别</option>' not in _hsrc and
+            '先存 TA 生日（不测）' not in _hsrc), \
+        "R78窄屏表单：人格四列/合婚次行动同排/短文案规则缺一"
+    ok.append("frontend.round78_narrow_forms")
     return ok
 
 

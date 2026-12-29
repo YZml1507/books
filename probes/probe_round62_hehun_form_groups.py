@@ -150,7 +150,9 @@ def main() -> int:
                     failures.append(f"{label} 主 CTA 被底部导航压住：submit={d['submit']} nav={d['nav']}")
                 if not (d["celeb"]["y"] < d["fav"]["y"] < d["daily"]["y"]):
                     failures.append(f"{label} 明星合盘未先于留存模块：{d}")
-                if d["saveText"] != "先存 TA 生日（不测）" or d["drawerText"] != "选填：问题/时辰/昵称":
+                # R78：次行动窄屏不再被导航压住，文案收成「只存 TA 生日」；
+                # 「不测/本地」完整含义保留在 title。
+                if d["saveText"] != "只存 TA 生日" or d["drawerText"] != "选填：问题/时辰/昵称":
                     failures.append(f"{label} 精简文案回归：{d['saveText']} / {d['drawerText']}")
                 if label == "mobile390":
                     page.fill("#hh_b_year", "1992")
