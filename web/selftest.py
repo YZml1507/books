@@ -7294,6 +7294,24 @@ def _run_inner() -> list[str]:
             'placeholder="时辰·选填"' not in _hsrc), \
         "R76账号页层次：嵌套卡/迎宾门面/表单密度规则缺一"
     ok.append("frontend.round76_account_layout")
+
+    # R77：rlast:<view> 是存储键不是界面语言。账号足迹展开后
+    # 只能给用户可读中文功能名；未知键也绝不回退拼音/内部 ID。
+    # 同轮修深链 ?view=account 初渲早于 memory renderer 注册导致的空白。
+    assert ('var _RLAST_LABEL = {' in _asrc and
+            "bazi: '八字排盘'" in _asrc and
+            "liuyao: '六爻占卜'" in _asrc and
+            "qiming: '五行起名'" in _asrc and
+            "taohua: '桃花运'" in _asrc and
+            "tarot: '塔罗占卜'" in _asrc and
+            "xzm: '星座速配'" in _asrc and
+            "function _rlastLabel(pg) { return _RLAST_LABEL[pg] || '其他功能'; }" in _asrc and
+            "'上次看' + _rlastLabel(pg)" in _asrc and
+            '_PAGE_LABEL[pg] || pg' not in _asrc and
+            'R77：深链 ?view=account 会在模块尾部的 memory renderer 注册前' in _asrc and
+            'setTimeout(function () {' in _asrc), \
+        "R77账号足迹标签：中文映射/未知键兜底/深链补渲规则缺一"
+    ok.append("frontend.round77_memory_labels")
     return ok
 
 

@@ -5091,7 +5091,17 @@ function showView(viewId) {
      历史视图加载时触发（_loadPaipanHistoryInner 里），挪窝后就
      再也不刷新，卡片永远是空的。切到账号视图时补一次。 */
   if (viewId === 'account') {
-    try { if (window.__xmMemRender) window.__xmMemRender(); } catch (eMM) {}
+    try {
+      if (window.__xmMemRender) {
+        window.__xmMemRender();
+      } else {
+        /* R77：深链 ?view=account 会在模块尾部的 memory renderer 注册前
+         * 先切视图；错过这一次就永远空白。推迟到整脚本跑完后补渲。 */
+        setTimeout(function () {
+          try { if (window.__xmMemRender) window.__xmMemRender(); } catch (eMM2) {}
+        }, 0);
+      }
+    } catch (eMM) {}
   }
   var _sy = window.scrollY;
   var isHome = (viewId === 'home');
@@ -24668,6 +24678,19 @@ var _USAGE_LABEL = { home: '日签', bazi: '排盘', liuyao: '六爻',
   xingzuo: '星座', huangli: '黄历', dream: '解梦', renge: '五行人格',
   book: '书库', read: '古籍', study: '研学', moodweek: '周记',
   mantra: '咒语册' };
+/* R77（用户直报）：rlast:<view> 是存储键，不是界面语言。账号足迹
+ * 展开时只许出现用户看得懂的中文功能名；未知/未来键统一“其他功能”，
+ * 永远不走 `|| pg` 把拼音/内部 ID 原样漏上屏。存储键本身不改。 */
+var _RLAST_LABEL = {
+  home: '首页', daily: '今日签', account: '账号',
+  bazi: '八字排盘', taohua: '桃花运', tarot: '塔罗占卜',
+  liuyao: '六爻占卜', hehun: '八字合婚', huangli: '黄历',
+  qiming: '五行起名', xingzuo: '星座日运', xzm: '星座速配',
+  dream: '解梦', renge: '五行人格', oracle: '替你决定',
+  mochi: '默契挑战', qian: '每日一签', ansb: '答案之书',
+  muyu: '敲敲木鱼', birth: '本命盘'
+};
+function _rlastLabel(pg) { return _RLAST_LABEL[pg] || '其他功能'; }
 function _usageTrack(view) {
   try {
     if (!localStorage.getItem('usage:first'))
@@ -32553,13 +32576,12 @@ function baziPersonaCard(j) {
             (v.length > 15 ? ' 等 ' + v.length + ' 天' : ''));
         }
       } catch (eV) {}
-      var _PAGE_LABEL = { home: '首页', daily: '今日', account: '账号' };
       _xmKeys().forEach(function (k) {
         if (k.indexOf('rlast:') === 0) {
           var d = '';
           try { d = localStorage.getItem(k) || ''; } catch (eR) {}
           var pg = k.slice(6);
-          L.push('上次看' + (_PAGE_LABEL[pg] || pg) + '：' +
+          L.push('上次看' + _rlastLabel(pg) + '：' +
             (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '刚看过'));
         }
       });
