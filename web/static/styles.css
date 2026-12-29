@@ -6124,6 +6124,24 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   border:1px dashed var(--border); border-radius:14px; text-align:center; }
 .acct-tip { font-size: 12px; color: var(--secondary); line-height: 1.5; }
 
+/* Round76：账号卡归位到「我的」后，外层 .card 已经是边界；
+ * 再套一圈 acct-card 只会把 320px 首屏的登录主按钮压到底部导航下。
+ * 迎宾熊/欢迎语只留在首登登录墙；账号页保留同一个表单与账号逻辑。 */
+#view-account .acct-card{
+  margin-top:8px; padding:0; border:0; border-radius:0; background:transparent;
+}
+#view-account .auth-hello{display:none;}
+#view-account .acct-form{margin-top:8px; gap:7px;}
+#view-account .acct-gender{margin:6px 0 0; display:grid;
+  grid-template-columns:auto minmax(0,1fr); column-gap:6px;}
+#view-account .acct-gender .acct-birth-lab{grid-column:1; grid-row:1;}
+#view-account .acct-gender-row{grid-column:1 / -1; grid-row:2; margin-top:4px;}
+#view-account .acct-gender-btn{margin-top:0;}
+#view-account .acct-gender-note{grid-column:2; grid-row:1; align-self:center;
+  margin-top:0; text-align:right;}
+#view-account .acct-go{margin-top:4px;}
+#view-account .acct-guest{margin-top:6px;}
+
 /* ---- R28-c：登录/注册表单重做 ----------------------------------------
    旧版三处硬伤：① 性别组和两颗同款 .ghost 按钮挤在同一行，主次不分；
    ② 生辰四格 flex-wrap，窄屏折成参差不齐的两行；③ 输入框没有统一的

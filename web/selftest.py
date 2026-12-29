@@ -7216,7 +7216,7 @@ def _run_inner() -> list[str]:
     assert ('<div class="auth-hello-sub">今天也给你留着灯</div>' in _hsrc and
             'class="auth-value"' not in _hsrc and
             '<span class="acct-sub" id="acctStatus">未登录</span>' in _hsrc and
-            '<span class="acct-birth-lab">生辰</span>' in _hsrc and
+            '<span class="acct-birth-lab">生辰 · 时辰可空</span>' in _hsrc and
             '<button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>' in _hsrc and
             '口令码至少 6 位，记牢它。' in _hsrc and
             '<span id="acctLastSync">—</span>' in _hsrc and
@@ -7279,6 +7279,21 @@ def _run_inner() -> list[str]:
             '.ck-fl-sum:hover{background:var(--accent-soft); color:var(--accent-ink);' not in _css71), \
         "R75未来信排版：幻影行/窄屏元信息/hover 同族规则缺一"
     ok.append("frontend.round75_futureletter_layout")
+
+    # R76：账号卡归位到「我的」后不再带登录墙门面/第二圈卡。
+    # 320×568 的登录主行动不能被底部导航压住；首登墙仍保留完整门面。
+    assert ('#view-account .acct-card{' in _css71 and
+            'margin-top:8px; padding:0; border:0; border-radius:0; background:transparent;' in _css71 and
+            '#view-account .auth-hello{display:none;}' in _css71 and
+            '#view-account .acct-form{margin-top:8px; gap:7px;}' in _css71 and
+            '#view-account .acct-gender-btn{margin-top:0;}' in _css71 and
+            '#view-account .acct-gender-note{grid-column:2; grid-row:1; align-self:center;' in _css71 and
+            '#view-account .acct-go{margin-top:4px;}' in _css71 and
+            '<span class="acct-birth-lab">生辰 · 时辰可空</span>' in _hsrc and
+            'max="23" placeholder="时辰">' in _hsrc and
+            'placeholder="时辰·选填"' not in _hsrc), \
+        "R76账号页层次：嵌套卡/迎宾门面/表单密度规则缺一"
+    ok.append("frontend.round76_account_layout")
     return ok
 
 
