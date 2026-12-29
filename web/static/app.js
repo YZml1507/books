@@ -36582,6 +36582,7 @@ var _MUYU_MILE_LINE = {
   1000: '攒 1000 下了——够镇住一整个月的烦' };
 var _muyuPend = 0;      /* 待上报共敲计数（防抖攒批/离线回攒） */
 var _muyuFlushT = null;
+var _muyuShared = null; /* null 未探测；false=公开写闸，共享共敲降级 */
 var _muyuAC = null;     /* AudioContext 惰性建——首次敲击本身就是手势 */
 function _muyuNum(k) {
   try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; }
@@ -36621,9 +36622,20 @@ function _muyuKnockSnd() {
     o.start(t); o.stop(t + 0.1);
   } catch (e) {}
 }
-function _muyuGlobal(n) {
+function _muyuGlobal(n, writable) {
   var _mg = document.getElementById('muyuGlobal');
-  if (_mg && n > 0) {
+  if (!_mg) return;
+  /* R99：公开写闸下共享计数永远不会因用户敲击增长。继续展示
+   * 「全铺子」是把静止数字伪装成现场数；降级成诚实的一句，
+   * 本地今天/总计仍由 muyuStats 正常累计。 */
+  if (writable === false) {
+    _muyuShared = false;
+    _mg.textContent = '共敲数今天歇着，你敲的小满照样记着';
+    _mg.hidden = false;
+    return;
+  }
+  _muyuShared = true;
+  if (n > 0) {
     _mg.textContent = '今天全铺子的人一起敲了 ' + n + ' 下';
     _mg.hidden = false;
   }
@@ -36632,7 +36644,9 @@ function _muyuGlobalFetch() {
   try {
     api('/api/muyu', { silent: true })
       .then(function (j) {
-        if (j && typeof j.today === 'number') _muyuGlobal(j.today);
+        if (j && typeof j.today === 'number') {
+          _muyuGlobal(j.today, j.writable !== false);
+        }
       })
       .catch(function () {});
   } catch (e) {}
@@ -36640,14 +36654,23 @@ function _muyuGlobalFetch() {
 function _muyuFlush() {
   _muyuFlushT = null;
   if (!_muyuPend) return;
+  if (_muyuShared === false) { _muyuPend = 0; return; }
   var n = Math.min(_muyuPend, 500);
   _muyuPend -= n;
   try {
     postJSON('/api/muyu', { n: n }, { silent: true })
       .then(function (j) {
-        if (j && typeof j.today === 'number') _muyuGlobal(j.today);
+        if (j && typeof j.today === 'number') _muyuGlobal(j.today, true);
       })
-      .catch(function () { _muyuPend += n; });   /* 失败回攒下批 */
+      .catch(function (ePost) {
+        /* 网络失败回攒下批；确定写闸是永久态，不能无限重试。 */
+        if (_favDemoWriteBlocked(ePost)) {
+          _muyuPend = 0;
+          _muyuGlobal(0, false);
+          return;
+        }
+        _muyuPend += n;
+      });
   } catch (e) { _muyuPend += n; }
 }
 function _muyuStats(box) {
@@ -36744,7 +36767,8 @@ function _renderMuyu() {
   /* 离页/切后台把攒着的共敲批先补投——sendBeacon 免被页面
    * 生命周期掐掉。 */
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden' && _muyuPend) {
+    if (document.visibilityState === 'hidden' && _muyuPend &&
+        _muyuShared !== false) {
       var n = Math.min(_muyuPend, 500);
       try {
         if (navigator.sendBeacon &&

@@ -3742,6 +3742,7 @@ def _run_inner() -> list[str]:
                 ("post", "/api/couple/checkin",
                  {"json": {"pair_id": "ab" * 32, "member": 0,
                            "days": ["2026-10-01"]}}),
+                ("post", "/api/muyu", {"json": {"n": 1}}),
                 ("post", "/api/threads",
                  {"json": {"kind": "answer", "claim": "x",
                            "method": "manual"}})):
@@ -5312,6 +5313,20 @@ def _run_inner() -> list[str]:
         "_muyuFlush" in _appsrc2 and "case 'muyu'" in _postsrc, \
         "敲敲木鱼：view/渲染/敲击/白名单/备份前缀/上报/海报缺一"
     ok.append("frontend.muyu_wiring")
+    # R99：公开写闸下木鱼不得把静止共享计数伪装成实时「全铺子」。
+    # GET 显式带 writable；前端写闸时降级成诚实本地提示，并停止
+    # POST/sendBeacon 无限重试。
+    assert (
+        '"writable": deps.public_writes_open()' in open(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "services.py"), encoding="utf-8").read() and
+        'var _muyuShared = null' in _appsrc2 and
+        '共敲数今天歇着，你敲的小满照样记着' in _appsrc2 and
+        '_favDemoWriteBlocked(ePost)' in _appsrc2 and
+        'if (_muyuShared === false) { _muyuPend = 0; return; }' in _appsrc2 and
+        '_muyuShared !== false' in _appsrc2
+    ), "R99木鱼写闸：writable/降级文案/清队列/停重试缺一"
+    ok.append("frontend.round99_muyu_write_gate")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -7118,7 +7133,8 @@ def _run_inner() -> list[str]:
     # n 上限 500（schema 闸）、越界 422、回读同日期口径。
     _r = client.get("/api/muyu")
     assert _r.status_code == 200 and \
-        isinstance(_r.json().get("today"), int), \
+        isinstance(_r.json().get("today"), int) and \
+        _r.json().get("writable") is True, \
         ("muyu.get", _r.status_code, _r.text[:200])
     ok.append("muyu.get")
     _n0 = _r.json()["today"]

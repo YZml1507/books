@@ -16244,12 +16244,15 @@ def couple_checkin(req) -> dict:
 
 
 def muyu_state() -> dict:
-    """敲敲木鱼（R3424）：今天的「全铺子一起敲」共敲数。
+    """敲敲木鱼（R3424/R99）：今天的「全铺子一起敲」共敲数。
 
-    匿名计数器——只按日累计数字，不记任何身份/指纹。"""
+    匿名计数器——只按日累计数字，不记任何身份/指纹。`writable`
+    显式告诉前端共享写入是否开着：公开演示写闸下不能再把静止
+    计数包装成会因敲击增长的“全铺子”现场数。"""
     _t = _today_cn().isoformat()
     with deps.knowledge() as kb:
-        return {"date": _t, "today": kb.counter_get("muyu:" + _t)}
+        return {"date": _t, "today": kb.counter_get("muyu:" + _t),
+                "writable": deps.public_writes_open()}
 
 
 def muyu_knock(n: int) -> dict:
