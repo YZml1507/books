@@ -7614,6 +7614,17 @@ def _run_inner() -> list[str]:
     ), "R95默契完成桥：body级完成条/显隐/出题人或受邀人动作/reduced-motion缺一"
     ok.append("frontend.round95_mochi_completion_bridge")
 
+    # R96：桌面书写/账号阅读栏。输入长度应匹配预期内容；桌面不再把
+    # 解梦/掷筊/账号表单拉成约 1010px 长条，移动端仍保持容器内满宽。
+    assert (
+        'R96：同类桌面长条收口' in _css71 and
+        '#view-dream .dm-panel{max-width:640px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-oracle .or-panel{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-account .acct-card{max-width:430px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '@media (min-width:681px){' in _css71
+    ), "R96桌面阅读栏：解梦640/掷筊560/账号430/媒体查询缺一"
+    ok.append("frontend.round96_desktop_reading_columns")
+
     return ok
 
 
