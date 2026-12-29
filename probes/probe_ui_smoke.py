@@ -2540,6 +2540,8 @@ def main() -> int:
                 page.click('#xzPrev'); page.wait_for_timeout(1200)
                 _d1 = page.evaluate(
                     "document.getElementById('xz_day').value")
+                # R83：「今天」收入精确日期面板；按真实用户路径先展开再点。
+                page.click('#xzDateToggle'); page.wait_for_timeout(120)
                 page.click('#xzToday'); page.wait_for_timeout(1200)
                 _d2 = page.evaluate(
                     "document.getElementById('xz_day').value")

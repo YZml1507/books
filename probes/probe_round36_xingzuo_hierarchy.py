@@ -93,6 +93,8 @@ def main() -> int:
                     resultY:R(q('#xzResult'))?.y||0,resultH:R(q('#xzResult'))?.height||0,
                     detailY:R(q('.xz-detail'))?.y||0,
                     datebarH:R(q('.xz-datebar'))?.height||0,actionsH:R(q('.xz-actions'))?.height||0,
+                    quickVisible:q('.xz-actions')?.checkVisibility()||false,
+                    quickInPanel:!!q('.xz-actions')?.closest('#xzCustomPanel'),
                     customHidden:q('#xzCustomPanel')?.hidden,
                     gridOpen:q('.xz-more-signs')?.open,gridH:R(q('.xz-more-signs'))?.height||0,
                     gridCount:qa('.xz-card').length,gridCountText:q('.xz-more-count')?.textContent||'',
@@ -114,8 +116,11 @@ def main() -> int:
                     failures.append(f"{label} 星座视图/横向溢出异常：{data}")
                 if data["sh"] > 1500 or data["resultY"] > 500:
                     failures.append(f"{label} 星座页仍是长卷或日运未前置：{data}")
-                if abs(data["datebarH"] - 44) > .3 or abs(data["actionsH"] - 44) > .3 or min(data["heights"]) < 39.5:
-                    failures.append(f"{label} 日期/快捷控制密度回归：{data}")
+                if abs(data["datebarH"] - 44) > .3 or min(data["heights"][:3]) < 39.5:
+                    failures.append(f"{label} 日期主导航密度回归：{data}")
+                # R83：快捷日期保留但收进精确日期面板，默认首屏不再重复占位。
+                if data["quickVisible"] or not data["quickInPanel"] or abs(data["actionsH"]) > .3:
+                    failures.append(f"{label} 快捷日期默认收纳层级回归：{data}")
                 if not data["customHidden"] or data["gridOpen"] or data["gridH"] > 70:
                     failures.append(f"{label} 精确日期/十二宫未默认收纳：{data}")
                 if data["gridCount"] != 12 or data["gridCountText"] != "12宫":
@@ -140,10 +145,11 @@ def main() -> int:
             opened = page.evaluate(r"""() => ({
               hidden:document.getElementById('xzCustomPanel').hidden,
               aria:document.getElementById('xzDateToggle').getAttribute('aria-expanded'),
-              selectH:Array.from(document.querySelectorAll('.xz-selects select')).map(n=>n.getBoundingClientRect().height)
+              selectH:Array.from(document.querySelectorAll('.xz-selects select')).map(n=>n.getBoundingClientRect().height),
+              quickH:['xzToday','xzTomorrow','xzSubmit'].map(id=>document.getElementById(id).getBoundingClientRect().height)
             })""")
             print("custom_open", opened)
-            if opened["hidden"] or opened["aria"] != "true" or min(opened["selectH"]) < 39.5:
+            if opened["hidden"] or opened["aria"] != "true" or min(opened["selectH"] + opened["quickH"]) < 39.5:
                 failures.append(f"精确日期 disclosure 展开/触控回归：{opened}")
             page.evaluate("""() => {
               xz_year.value='2025'; xz_year.dispatchEvent(new Event('change',{bubbles:true}));

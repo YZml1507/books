@@ -3065,6 +3065,9 @@ details.warm-pro-fold > summary{
   background:var(--card);color:var(--primary-ink);}
 .xz-quick{display:flex;gap:8px;margin-bottom:12px;}
 .xz-actions{display:grid;grid-template-columns:1fr 1fr 1.25fr;}
+/* R83：快捷日期已是精确日期面板内的次级控制；默认首屏不再让它们
+ * 与左右翻页重复占位。 */
+#xzCustomPanel .xz-quick{margin:8px 0 0;}
 .xz-chip{width:100%;margin:0;padding:7px 8px;font-size:13px;min-height:var(--tap);
   border:1px solid var(--border);
   border-radius:999px;background:var(--card);color:var(--secondary);
@@ -3076,7 +3079,6 @@ details.warm-pro-fold > summary{
   .xz-date-toggle{padding:0 5px;gap:3px;font-size:12.5px;}
   .xz-date-toggle .ui-icon{display:none;}
   .xz-date-chev{font-size:15px;}
-  #view-xingzuo h2 .card-sub{display:block;padding-left:0;margin-top:2px;}
 }
 
 /* D-005：星座视图样式 */
@@ -3087,7 +3089,11 @@ details.warm-pro-fold > summary{
 
 /* C-002：星座详情页分维度 */
 /* R2500（R144-P3-7）：宫名繁简混排的出处脚注 */
-.xz-palace-src{font-size:11px;color:var(--muted);margin-top:2px;}
+/* R83：宫名/签语是值宫卡的次级说明，不该沿用 16px 正文行高把
+ * 三维判词压出移动首屏；层级与 .xz-detail 的 13px 文本对齐。 */
+.xz-palace-line{font-size:13px;color:var(--secondary);line-height:1.5;}
+.xz-palace-src{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;}
+.xz-palace-note{font-size:13px;color:var(--secondary);line-height:1.5;}
 .xz-detail{ margin-top:10px; padding:10px 12px; background:#FFF5F0; border-radius:12px; }
 .xz-dim{ display:flex; gap:8px; margin-bottom:6px; }
 .xz-dim:last-child{ margin-bottom:0; }
@@ -4132,6 +4138,26 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .xz-today{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#FFE4E9,#E4D4FF);border:1px solid var(--border);border-radius:16px;padding:10px 14px;margin-bottom:12px;}
 .xz-today-img{width:64px;height:64px;border-radius:16px;object-fit:cover;box-shadow:0 3px 10px rgba(212,181,255,.35);}
 .xz-today-img.is-missing{display:none;}
+/* R83：规则必须跟在 page-toc/xz-today 基础样式之后，否则会被后定义
+ * 的桌面基线覆盖。移动端首屏主内容是日运正文，不是重复控制层。 */
+@media (max-width:560px){
+  /* 星座三枚目的地已经自解释；说明文字留给 nav 的可访问名，
+   * 移动端不再独占一整行。 */
+  #view-xingzuo .page-toc{padding:6px;gap:6px;margin-bottom:10px;}
+  #view-xingzuo .page-toc-label{display:none;}
+  #view-xingzuo .page-toc-chip{flex:1 1 0;min-width:0;padding:6px 4px;white-space:nowrap;}
+  /* 值宫主视觉保留，但不用桌面级留白把正文压出首屏。 */
+  .xz-today{padding:8px 10px;margin-bottom:8px;gap:9px;}
+  .xz-today-img{width:52px;height:52px;}
+  .xz-detail{padding:8px 10px;}
+}
+@media (max-width:360px){
+  /* 320px 下「星座 + 十二宫 · 今日运势」一行放得下，取消旧换行。 */
+  #view-xingzuo h2 .card-sub{display:inline;padding-left:8px;margin-top:0;}
+  #view-xingzuo .page-toc{gap:4px;}
+  #view-xingzuo .page-toc-chip{font-size:11.5px;padding:4px 2px;gap:3px;}
+  #view-xingzuo .page-toc-chip .ui-icon{width:12px;height:12px;}
+}
 .xz-today-sign{font-weight:800;font-size:18px;color:var(--primary-ink);}
 .birth-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);}
 .birth-head{display:flex;gap:14px;align-items:center;margin-bottom:12px;}

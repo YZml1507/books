@@ -7385,6 +7385,22 @@ def _run_inner() -> list[str]:
             "panel.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });" in _appsrc2), \
         "R82塔罗自己抽：响应式列数/居中限宽/滚动入视口/按钮密度缺一"
     ok.append("frontend.round82_tarot_pick_fan")
+
+    # R83：星座日运移动首屏内容优先。今天/明天/查一查不删，
+    # 但都是精确日期面板里的次级控制；默认首屏先看到签语和爱情判词。
+    assert ('R83：今天/明天/查一查都是日期次级控制' in _idxsrc and
+            _idxsrc.index('id="xzCustomPanel"') < _idxsrc.index('class="xz-quick xz-actions"') < _idxsrc.index('id="xzResult"') and
+            'id="xzToday"' in _idxsrc and 'id="xzTomorrow"' in _idxsrc and 'id="xzSubmit"' in _idxsrc and
+            '#xzCustomPanel .xz-quick{margin:8px 0 0;}' in _css71 and
+            '#view-xingzuo .page-toc-label{display:none;}' in _css71 and
+            '#view-xingzuo .page-toc-chip{flex:1 1 0;min-width:0;padding:6px 4px;white-space:nowrap;}' in _css71 and
+            '.xz-today-img{width:52px;height:52px;}' in _css71 and
+            '.xz-detail{padding:8px 10px;}' in _css71 and
+            '.xz-palace-line{font-size:13px;color:var(--secondary);line-height:1.5;}' in _css71 and
+            '.xz-palace-note{font-size:13px;color:var(--secondary);line-height:1.5;}' in _css71 and
+            '#view-xingzuo h2 .card-sub{display:inline;padding-left:8px;margin-top:0;}' in _css71), \
+        "R83星座首屏：快捷日期收纳/目录压缩/值宫密度/正文层级缺一"
+    ok.append("frontend.round83_xingzuo_first_content")
     return ok
 
 

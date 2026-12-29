@@ -1591,13 +1591,16 @@ try {
           <select id="xz_month" aria-label="月"></select>
           <select id="xz_day" aria-label="日"></select>
         </div>
+        <!-- R83：今天/明天/查一查都是日期次级控制。默认首屏已经自动
+             带今日运，左右箭头也会直接翻日查询；它们留在精确日期面板里，
+             不再把日运正文压出 320px 首屏。ID/事件/查询语义不变。 -->
+        <div class="xz-quick xz-actions">
+          <button id="xzToday" type="button" class="xz-chip">今天</button>
+          <button id="xzTomorrow" type="button" class="xz-chip">明天</button>
+          <button id="xzSubmit" type="button">查一查</button>
+        </div>
       </div>
-      <div class="xz-quick xz-actions">
-        <button id="xzToday" type="button" class="xz-chip">今天</button>
-        <button id="xzTomorrow" type="button" class="xz-chip">明天</button>
-        <button id="xzSubmit" type="button">查一查</button>
-      </div>
-      <div id="xzResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑个日子，看今天哪个星座当班～</div></div>
+      <div id="xzResult" style="margin-top:10px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑个日子，看今天哪个星座当班～</div></div>
 
       <!-- v2 新增：我的本命盘（生日→太阳星座+四柱+五行+日主解读） -->
       <details class="pro-drawer" id="birthDrawer" style="margin-bottom:12px;">
