@@ -7371,6 +7371,20 @@ def _run_inner() -> list[str]:
         _home_seg.index('data-view="dream"') < _home_seg.index('data-view="moodweek"') < _home_seg.index('data-view="qiming"'), \
         "R81心情周记入口：清单登记/本地图标/数量文案/分色/顺序缺一"
     ok.append("frontend.round81_moodweek_entry")
+
+    # R82：自己抽牌背扇响应式。桌面不能把 1010px 内容区机械三等分
+    # 成 330×495 巨卡；手机/平板/桌面分别用 4/6/9 列吃横向空间。
+    assert ('R82（用户反馈桌面 3×3 太大）' in _css71 and
+            '.tr-fan{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;' in _css71 and
+            '.tr-fan{grid-template-columns:repeat(6,1fr); gap:10px;}' in _css71 and
+            '.tr-fan{grid-template-columns:repeat(9,1fr);}' in _css71 and
+            'max-width:920px' in _css71 and
+            '#trPickPanel{scroll-margin-top:12px;}' in _css71 and
+            '#trPickGo{margin-top:10px;}' in _css71 and
+            'R82：牌扇在本页中后部' in _appsrc2 and
+            "panel.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });" in _appsrc2), \
+        "R82塔罗自己抽：响应式列数/居中限宽/滚动入视口/按钮密度缺一"
+    ok.append("frontend.round82_tarot_pick_fan")
     return ok
 
 

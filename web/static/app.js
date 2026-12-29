@@ -12937,6 +12937,13 @@ function _trPickOpen() {
       '" aria-label="第 ' + (i + 1) + ' 张牌背" aria-pressed="false"></button>';
   }).join('');
   _trPickHint();
+  /* R82：牌扇在本页中后部，打开时把完整选择区带进视口；
+   * 网格已压缩到一屏内，不需要打断式弹窗。 */
+  setTimeout(function () {
+    try {
+      panel.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });
+    } catch (eS) {}
+  }, 30);
 }
 function _trPickHint() {
   var hint = el('trPickHint'), go = el('trPickGo');
