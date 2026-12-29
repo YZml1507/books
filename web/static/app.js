@@ -18088,9 +18088,19 @@ function initViews() {
     if (_ds) _ds.textContent = open ? '回到常用入口' : '还有14个玩法';
     _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 14 个，点开看看');
   });
-  /* R200b（US3）：顶层返回条 → 回首页（簇页/叶页通用） */
+  /* R200b（US3）→R97：顶层返回条是真 Back，不是伪装成 Back 的
+   * Home。旧实现 showView('home') 会再推一颗首页历史，用户随后按
+   * 浏览器 Back 反而回到刚离开的叶页。深链落地已垫首页条目；这里
+   * 优先弹出当前页，只有无可用历史时才兜底回首页。 */
   var back = el('viewBack');
-  if (back) back.addEventListener('click', function () { showView('home'); });
+  if (back) back.addEventListener('click', function () {
+    var canPop = false;
+    try { canPop = !!(window.history && history.length > 1); } catch (eH) {}
+    if (canPop) {
+      try { history.back(); return; } catch (eHB) {}
+    }
+    showView('home');
+  });
   /* R7：长叶页条件回顶。NN/g 口径：>4 屏才需要；文字标签；
    * 只在用户下滚数屏后出现反向滚动意图时亮出，不常驻抢 chrome。 */
   (function _backTopBind() {

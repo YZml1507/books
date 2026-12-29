@@ -7625,6 +7625,17 @@ def _run_inner() -> list[str]:
     ), "R96桌面阅读栏：解梦640/掷筊560/账号430/媒体查询缺一"
     ok.append("frontend.round96_desktop_reading_columns")
 
+    # R97：站内返回是真 Back。旧实现把「返回」当 Home 再推一颗首页历史，
+    # 浏览器 Back 会复活刚离开的叶页；现在优先弹出当前历史项。
+    assert (
+        'aria-label="返回上一页"' in _idxsrc and
+        'R97：顶层返回条是真 Back' in _appsrc2 and
+        'canPop = !!(window.history && history.length > 1)' in _appsrc2 and
+        'try { history.back(); return; } catch (eHB) {}' in _appsrc2 and
+        "showView('home');" in _appsrc2
+    ), "R97站内返回：aria/history.back/无历史兜底缺一"
+    ok.append("frontend.round97_view_back_history")
+
     return ok
 
 

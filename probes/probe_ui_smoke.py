@@ -1143,7 +1143,9 @@ def main() -> int:
                     " if (sb) sb.classList.add('collapsed'); }")
                 page.wait_for_timeout(500)
                 if page.evaluate("() => document.getElementById('homeMain').hidden"):
-                    page.click("#viewBack")
+                    # R97 后 #viewBack 是真 Back（逆时间序），不再承担“回首页”
+                    # 的导航职责；这里只是测试用例转场，直接程序化回首页。
+                    page.evaluate("() => showView('home')")
                     page.wait_for_timeout(150)
                 drawer = page.locator("#proDrawer")
                 if drawer.count():
