@@ -7478,6 +7478,29 @@ def _run_inner() -> list[str]:
     ), "R88移动功能页首屏chrome：首卡重复margin清除规则缺失"
     ok.append("frontend.round88_mobile_view_chrome_density")
 
+    # R89：用户可见措辞信任修复。保留小满的温度，但去掉粗糙网感、
+    # 读心式判断、默认亲密称呼、性别化集合称呼和玩梗过度的奖励文案。
+    assert (
+        '>财运顺不顺</b><i>事业财运</i>' in _idxsrc and
+        '拿不定的时候，掷一次筊杯，听听另一种回答。' in _idxsrc and
+        '筊杯都点头了——顺着更踏实的方向走。' in _appsrc2 and
+        '筊杯没有阻拦——如果心里也愿意，就试试看。' in _appsrc2 and
+        '笑而不答——换个更具体的问法，明天再来。' in _appsrc2 and
+        '这件事阻力很大。先停一停，把风险想清再决定。' in _appsrc2 and
+        '接下来的变化值得认真看清。' in _appsrc2 and
+        '也许你已经有一点倾向' in _appsrc2 and
+        '状态稳一点，答案会更清楚' in _appsrc2 and
+        '低气压天适合低功耗养生' in _appsrc2 and
+        "var _who = '';" in _appsrc2 and
+        "if (_nick) _who = _nick + '，';" in _appsrc2 and
+        "'的朋友' + _dayWord" in _appsrc2 and
+        '今天全铺子的人一起敲了 ' in _appsrc2 and
+        '整一周，仪式感稳了' in _appsrc2 and
+        '一百天连签，认真得发光' in _appsrc2 and
+        '百日不间断，小满真心佩服你' in _appsrc2
+    ), "R89措辞信任：入口/掷筊/六爻/答案之书/聊天/黄历/木鱼/奖励替换缺一"
+    ok.append("frontend.round89_voice_tone")
+
     return ok
 
 
