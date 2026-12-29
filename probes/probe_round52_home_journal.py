@@ -1,7 +1,7 @@
 """probe_round52_home_journal.py — 第五十二轮首页回访与今日手账闸。
 
 用户可见口径：
-  1. 久归横幅收成一行轻承接，CTA/关闭都是 44px 级命中，不再继承全局按钮 margin。
+  1. 桌面久归横幅收成一行轻承接，CTA/关闭都是 44px 级命中，不再继承全局按钮 margin；移动端自 R87 起改由标题行零高度小注承接，不再让横幅占位。
   2. 一次性「点第一张卡」toast 退役，不再和横幅叠着盖日卡。
   3. 今日手账内部二级渐进披露：专属提醒、开运分享默认收起但 DOM/功能完整。
   4. lucky/life 动态粒真正归位到对应 section，第一段只保留今日状态主线。
@@ -104,6 +104,8 @@ def main() -> int:
                   return {
                     ret:{vis:!!(ret&&ret.checkVisibility()),rect:r(ret),txt:ret?ret.innerText:'',emoji:!!(ret&&emoji.test(ret.innerText)),
                       btns:ret?[...ret.querySelectorAll('button')].map(b=>({id:b.id,w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height,margin:getComputedStyle(b).marginTop})):[]},
+                    note:{vis:!!(q('#iaReturnNote')&&q('#iaReturnNote').checkVisibility()),rect:r(q('#iaReturnNote')),txt:q('#iaReturnNote')?.innerText||''},
+                    labelH:r(q('.ia-group[data-group="ask"]>.ia-label'))?.height||0,
                     tipToast:qa('.toast-item').some(n=>n.textContent.includes('日签每天更新')),
                     pairEmoji:!!(q('.dm-pair')&&emoji.test(q('.dm-pair').innerText)),
                     yijiEmoji:!!(yiji&&emoji.test(yiji.innerText)),
@@ -120,16 +122,27 @@ def main() -> int:
                     overflowX:document.documentElement.scrollWidth>document.documentElement.clientWidth
                   };
                 }""")
-                if not initial["ret"]["vis"]:
-                    failures.append(f"{label} 久归横幅未出现：{initial['ret']}")
-                rh = initial["ret"]["rect"]["height"] if initial["ret"]["rect"] else 999
-                if rh > 60:
-                    failures.append(f"{label} 久归横幅仍虚高 {rh}: {initial['ret']}")
-                if initial["ret"]["emoji"]:
-                    failures.append(f"{label} 久归横幅仍依赖系统 emoji：{initial['ret']['txt']}")
-                for b in initial["ret"]["btns"]:
-                    if b["w"] < 44 or b["h"] < 44 or b["margin"] != "0px":
-                        failures.append(f"{label} 久归横幅按钮触控/间距回归：{b}")
+                mobile_return_note = vp["width"] <= 560
+                if mobile_return_note:
+                    if initial["ret"]["vis"]:
+                        failures.append(f"{label} 移动端仍用全宽久归横幅占位：{initial['ret']}")
+                    if not initial["note"]["vis"] or '小满一直在' not in initial["note"]["txt"]:
+                        failures.append(f"{label} 移动端久归小注未出现：{initial['note']}")
+                    if initial["labelH"] > 24:
+                        failures.append(f"{label} 移动端久归小注撑高标题行：{initial['labelH']}")
+                else:
+                    if not initial["ret"]["vis"]:
+                        failures.append(f"{label} 久归横幅未出现：{initial['ret']}")
+                    if initial["note"]["vis"]:
+                        failures.append(f"{label} 桌面错误显示移动久归小注：{initial['note']}")
+                    rh = initial["ret"]["rect"]["height"] if initial["ret"]["rect"] else 999
+                    if rh > 60:
+                        failures.append(f"{label} 久归横幅仍虚高 {rh}: {initial['ret']}")
+                    if initial["ret"]["emoji"]:
+                        failures.append(f"{label} 久归横幅仍依赖系统 emoji：{initial['ret']['txt']}")
+                    for b in initial["ret"]["btns"]:
+                        if b["w"] < 44 or b["h"] < 44 or b["margin"] != "0px":
+                            failures.append(f"{label} 久归横幅按钮触控/间距回归：{b}")
                 if initial["tipToast"]:
                     failures.append(f"{label} 一次性日签指路 toast 仍出现")
                 if initial["pairEmoji"] or initial["yijiEmoji"]:
@@ -234,16 +247,19 @@ def main() -> int:
                 if opened["overflowX"]:
                     failures.append(f"{label} 二级展开后横向溢出")
 
-                # CTA 本身也是承接动作：点「聊聊」当日收起横幅。
-                page.evaluate("() => document.querySelector('#returnChat').click()")
-                page.wait_for_timeout(200)
-                cta = page.evaluate("""() => ({
-                  hidden:document.querySelector('#returnBanner').hidden,
-                  dismissed:localStorage.getItem('returnBannerDismissed'),
-                  chatOpen:!!document.querySelector('#recentSidebar.open')
-                })""")
-                if not cta["hidden"] or cta["dismissed"] != today or not cta["chatOpen"]:
-                    failures.append(f"{label} 久归 CTA 未承接收起并打开聊天：{cta}")
+                # 桌面 CTA 本身也是承接动作：点「聊聊」当日收起横幅。
+                # 移动端 R87 起没有这颗重复 CTA，承接路径是首屏「心里有事」。
+                if not mobile_return_note:
+                    page.evaluate("() => document.querySelector('#returnChat').click()")
+                    page.wait_for_timeout(200)
+                    cta = page.evaluate("""() => ({
+                      hidden:document.querySelector('#returnBanner').hidden,
+                      noteHidden:document.querySelector('#iaReturnNote').hidden,
+                      dismissed:localStorage.getItem('returnBannerDismissed'),
+                      chatOpen:!!document.querySelector('#recentSidebar.open')
+                    })""")
+                    if not cta["hidden"] or not cta["noteHidden"] or cta["dismissed"] != today or not cta["chatOpen"]:
+                        failures.append(f"{label} 久归 CTA 未承接收起并打开聊天：{cta}")
                 if errors:
                     failures.append(label + " 页面 JS 错误：" + " | ".join(errors[:3]))
                 ctx.close()

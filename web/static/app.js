@@ -19563,15 +19563,19 @@ function initDivination() {
   /* R3264（R40）：久归深拥——关闭横幅 / 开聊天。 */
   on('returnChat', function () {
     /* R52：点 CTA 本身就是承接动作——与 × 一样当日收起，避免聊完
-     * 回来横幅仍占着首屏。 */
+     * 回来横幅仍占着首屏。R87：移动端的小注也同步收起。 */
     var _rb1 = el('returnBanner');
     if (_rb1) _rb1.hidden = true;
+    var _rn1 = el('iaReturnNote');
+    if (_rn1) _rn1.hidden = true;
     try { localStorage.setItem('returnBannerDismissed', todayIso()); } catch (eSR) {}
     try { chatOpen(); } catch (eC) {}
   });
   on('returnDismiss', function () {
     var _rb2 = el('returnBanner');
     if (_rb2) _rb2.hidden = true;
+    var _rn2 = el('iaReturnNote');
+    if (_rn2) _rn2.hidden = true;
     try { localStorage.setItem('returnBannerDismissed', todayIso()); } catch (eS) {}
   });
   /* R3264（R38）：通知软提示——先解释价值，再请求浏览器权限。
@@ -20457,8 +20461,12 @@ function init() {
       var _diff = Math.round(
         (Date.parse(todayIso() + 'T00:00:00') - Date.parse(_last + 'T00:00:00')) / 86400000);
       if (_diff >= 3) {
+        /* R87：同一触发同时解锁两处响应式承载——CSS 让桌面只见
+         * 横幅、移动只见标题行小注。 */
         var _rb = el('returnBanner');
         if (_rb) _rb.hidden = false;
+        var _rn = el('iaReturnNote');
+        if (_rn) _rn.hidden = false;
       }
     }
   } catch (eR) {}

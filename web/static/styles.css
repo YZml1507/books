@@ -1457,6 +1457,15 @@ html[data-theme="dark"] .daily-mantra b{
   font-size:15px; font-weight:600; color:var(--secondary);
   margin:0 0 12px 2px; letter-spacing:.5px;
 }
+/* R87：久归问候在移动端只是上下文小注。它贴在选择入口的
+ * 标题行右端，不再另起 53px 横幅；桌面宽屏仍保留原 pill 横幅。 */
+#homeMain .ia-group[data-group="ask"]>.ia-label{display:flex; align-items:center; gap:8px;}
+.ia-return-note{margin-left:auto; font-size:11.5px; font-weight:400; letter-spacing:0;
+  color:var(--accent-ink); white-space:nowrap; display:inline-flex; align-items:center; gap:4px;}
+.ia-return-note>.ui-icon{width:13px; height:13px; flex:none;}
+@media (min-width:561px){
+  .ia-return-note{display:none !important;}
+}
 @media (max-width:560px){
   .ia-label{font-size:14px; margin-bottom:8px;}
   #homeMain .ia-group[data-group="ask"]{margin-top:10px;}
@@ -8137,6 +8146,11 @@ html[data-theme="dark"] .chat-jump{background:#352E33;color:#EDE1CF;border-color
   padding:4px 13px; font-size:12px;}
 .return-banner .welcome-close{margin:0 !important; flex:none;
   width:44px; height:44px; min-height:44px; padding:0;}
+@media (max-width:560px){
+  /* R87：移动小屏的久归问候由 .ia-return-note 承接；全宽 banner
+   * 的中优先级占位与这句低优先级情感 copy 不匹配。 */
+  .return-banner{display:none !important;}
+}
 @media (max-width:350px){
   .return-banner{padding-left:6px; padding-right:6px; gap:5px;}
   .return-banner>span{font-size:12px;}

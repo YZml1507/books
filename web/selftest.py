@@ -7455,6 +7455,21 @@ def _run_inner() -> list[str]:
     ), "R86场景入口触控：44px下限/首页品牌密度/旧窄屏覆盖残留缺一"
     ok.append("frontend.round86_scene_touch_density")
 
+    # R87：久归问候按优先级换承载。移动端不再用 53px 全宽
+    # banner 重复聊天 CTA，而是标题行右端的被动小注；桌面保留原横幅。
+    assert (
+        'R87：移动端久归问候降为标题行右端的被动小注' in _idxsrc and
+        'id="iaReturnNote"' in _idxsrc and
+        '<span>小满一直在</span>' in _idxsrc and
+        '.ia-return-note{margin-left:auto; font-size:11.5px;' in _css71 and
+        '.ia-return-note{display:none !important;}' in _css71 and
+        '.return-banner{display:none !important;}' in _css71 and
+        "var _rn = el('iaReturnNote');" in _appsrc2 and
+        "var _rn1 = el('iaReturnNote');" in _appsrc2 and
+        "var _rn2 = el('iaReturnNote');" in _appsrc2
+    ), "R87久归问候：移动小注/桌面横幅/触发解锁/双端同步收起缺一"
+    ok.append("frontend.round87_return_note_density")
+
     return ok
 
 
