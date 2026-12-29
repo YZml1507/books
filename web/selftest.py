@@ -7346,6 +7346,16 @@ def _run_inner() -> list[str]:
             '.home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}' not in _css71), \
         "R79首页行动优先：DOM重排/紧凑列表/渐进披露/场景条规则缺一"
     ok.append("frontend.round79_home_actions_first")
+
+    # R80：首访生日礼物窄屏表单。年月日/时辰是短逻辑字段，320px
+    # 不再退成 2×2 长表；≤279px 才保留极小屏兜底。
+    assert ('R80：年月日/时辰是 NN/g 允许同排的短逻辑字段' in _css71 and
+            '.da-row{grid-template-columns:repeat(12,minmax(0,1fr)); gap:6px;}' in _css71 and
+            '.da-cell{grid-column:span 3;}' in _css71 and
+            '.da-btn{grid-column:span 6;}' in _css71 and
+            '@media (max-width:279px){' in _css71), \
+        "R80首访礼物表单：窄屏同排/行动行/极小屏兜底规则缺一"
+    ok.append("frontend.round80_daily_gift_form")
     return ok
 
 

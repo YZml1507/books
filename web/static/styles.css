@@ -442,6 +442,15 @@ button, input, select, textarea{ font-family:var(--font-sans); }
   .auth-hello-title{font-size:20px;}
 }
 @media (max-width:359px){
+  /* R80：年月日/时辰是 NN/g 允许同排的短逻辑字段。320px 不再退成
+   * 2×2 长表；性别/历法/主行动收成同一行，完整落在底部导航前。 */
+  .da-row{grid-template-columns:repeat(12,minmax(0,1fr)); gap:6px;}
+  .da-cell{grid-column:span 3;}
+  .da-row select{grid-column:span 3;}
+  .da-btn{grid-column:span 6;}
+  .da-row input.da-in,.da-row select{padding-left:4px; padding-right:4px;}
+}
+@media (max-width:279px){
   .da-row{grid-template-columns:repeat(2,minmax(0,1fr));}
   .da-cell{grid-column:span 1;}
   .da-row select{grid-column:auto;}
