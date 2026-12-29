@@ -6004,7 +6004,7 @@ def _run_inner() -> list[str]:
         "R32我的页：历史入口/工具条 SVG 缺一"
     _cssflat32 = "".join(_csssrc2.split())
     assert '.mem-sum{flex:1;min-width:0;color:var(--secondary);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;' in _cssflat32 and \
-        '.ph-toolbar.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:0;padding:10px16px;white-space:nowrap;}' in _cssflat32 and \
+        '.ph-toolbar.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:0;padding:10px14px;white-space:nowrap;}' in _cssflat32 and \
         '#view-accounth2.card-sub,#view-historyh2.card-sub{font-size:12px;}' in _cssflat32, \
         "R32我的页：摘要两行/历史工具条/副题样式缺一"
     ok.append("frontend.round32_account_memory")
@@ -7401,6 +7401,23 @@ def _run_inner() -> list[str]:
             '#view-xingzuo h2 .card-sub{display:inline;padding-left:8px;margin-top:0;}' in _css71), \
         "R83星座首屏：快捷日期收纳/目录压缩/值宫密度/正文层级缺一"
     ok.append("frontend.round83_xingzuo_first_content")
+
+    # R84：排盘历史内容优先。数据工具全部保留可见，但移动端收成
+    # 筛选一行 + 工具 2×2；桌面记录行右置操作，不再让按钮 margin
+    # 和空摘要容器把记录撑成大空卡。
+    assert ('id="historyFilter" class="ph-filter"' in _idxsrc and
+            '.ph-fchip{margin-top:0;min-height:44px;' in _css71 and
+            '.ph-toolbar .ghost{flex:1 1 calc(50% - 4px);min-width:0;padding:8px 6px;font-size:13px;gap:4px;letter-spacing:0;}' in _css71 and
+            '.ph-toolbar .ph-fchip{padding-left:7px;padding-right:7px;}' in _css71 and
+            '.ph-head{display:flex;justify-content:flex-start;' in _css71 and
+            '.ph-ts{font-size:12px;color:var(--muted);margin-left:auto;}' in _css71 and
+            '.ph-render:empty{display:none;}' in _css71 and
+            '.ph-actions .ghost{margin-top:0;min-height:44px;padding:8px 18px;}' in _css71 and
+            '.ph-actions .ph-del:not(.ph-del-armed){color:var(--secondary);border-color:var(--border);}' in _css71 and
+            '.ph-item{display:grid;grid-template-columns:minmax(0,1fr) auto;' in _css71 and
+            '.ph-item>.ph-actions{grid-column:2;grid-row:1 / span 3;margin-top:0;align-self:center;}' in _css71), \
+        "R84排盘历史：移动工具密度/宽屏行网格/空摘要/操作层级缺一"
+    ok.append("frontend.round84_history_density")
     return ok
 
 

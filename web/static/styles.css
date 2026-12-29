@@ -4050,9 +4050,9 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .func-icon-svg{width:30px;height:30px;display:block;}
 /* R231f（R38-P2-2）：320px 下 4 钮 scrollWidth 溢出把「导入备份」推出
  * 可视区——允许换行。 */
-.ph-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px;align-items:flex-start;}
+.ph-toolbar{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px;align-items:center;}
 .ph-toolbar .ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  margin-top:0;padding:10px 16px;white-space:nowrap;}
+  margin-top:0;padding:10px 14px;white-space:nowrap;}
 /* R32：账号/历史 h2 前置 SVG 后，14px 副题在 390px 会掉出孤儿词；
  * 只在这条隐私链路略降副题，不换行截断。 */
 #view-account h2 .card-sub,#view-history h2 .card-sub{font-size:12px;}
@@ -4065,25 +4065,56 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .ph-lock-tip{font-size:12px;color:var(--muted,#8a7a68);margin-top:10px;}
 .ph-list{display:flex;flex-direction:column;gap:10px;}
 /* R3200：类型筛选 chip 行 */
-.ph-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
-.ph-fchip{padding:4px 12px;font-size:12px;border:1px solid var(--border);
+/* R84：历史页先给记录让位。筛选 chip 也是 button，必须清掉全局
+ * 20px 上外边距；否则光筛选区就被抬成 64px。 */
+.ph-filter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:0;align-items:center;}
+.ph-fchip{margin-top:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+  padding:4px 12px;font-size:12px;border:1px solid var(--border);
   border-radius:999px;background:var(--card);color:var(--secondary);
   cursor:pointer;transition:all .15s ease;}
 .ph-fchip.on{border-color:var(--accent);color:var(--accent-ink);
   background:var(--accent-soft,rgba(255,143,171,.12));}
 .ph-fchip:hover{background:var(--bg);}
+/* R84：320px 下数据工具保留可见，但不再按内容宽度自然换三行；
+ * 筛选独占一行，四个工具两列等宽，中文标签与 44px 触控都保留。 */
+@media (max-width:560px){
+  .ph-toolbar{gap:8px;align-items:stretch;}
+  .ph-toolbar .ph-filter{flex:1 1 100%;}
+  .ph-toolbar .ghost{flex:1 1 calc(50% - 4px);min-width:0;padding:8px 6px;font-size:13px;gap:4px;letter-spacing:0;}
+  .ph-toolbar .ghost .ui-icon{width:14px;height:14px;}
+}
+@media (max-width:360px){
+  /* R84：320px 四类常见筛选也要一排；只收水平留白，触控高度不变。 */
+  .ph-toolbar .ph-filter{gap:4px;}
+  .ph-toolbar .ph-fchip{padding-left:7px;padding-right:7px;}
+}
 /* R228d：ph-item 卡身点不动（点击行为只在 .ph-open 钮上）——去掉假 affordance 的
  * cursor:pointer，挪到真按钮上。 */
 .ph-item{border:1px solid var(--border);border-radius:16px;padding:12px 14px;background:var(--card);box-shadow:0 2px 8px rgba(74,58,64,.06);transition:box-shadow .15s ease,transform .15s ease;}
 .ph-item:hover{box-shadow:var(--shadow-hover);}
 .ph-open{cursor:pointer;}
-.ph-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;}
+/* R84：宽屏 space-between 会把标题甩到行中央，像三列散字；
+ * 内容仍按阅读顺序左对齐，时间只靠右。 */
+.ph-head{display:flex;justify-content:flex-start;gap:10px;align-items:baseline;flex-wrap:wrap;}
 .ph-name{font-weight:600;color:var(--text);}
-.ph-ts{font-size:12px;color:var(--muted);}
+.ph-ts{font-size:12px;color:var(--muted);margin-left:auto;}
 .ph-q{display:inline-block;margin-top:6px;font-size:13px;color:var(--primary-ink);background:rgba(201,168,106,.14);border-radius:999px;padding:2px 10px;
   max-width:100%; overflow-wrap:anywhere;}   /* R229c：历史列表提问 pill 同防撑宽 */
 .ph-render{margin-top:6px;font-size:13px;color:var(--secondary);word-break:break-all;}
-.ph-actions{display:flex;gap:8px;margin-top:10px;}
+/* 塔罗等类型暂时没有摘要时，空容器连 6px 也不占。 */
+.ph-render:empty{display:none;}
+/* R84：行内操作清掉全局 button 的 20px 上外边距；删除保留可见和
+ * 二次确认，但默认权重低于「查看」。 */
+.ph-actions{display:flex;gap:8px;margin-top:8px;}
+.ph-actions .ghost{margin-top:0;min-height:44px;padding:8px 18px;}
+.ph-actions .ph-del:not(.ph-del-armed){color:var(--secondary);border-color:var(--border);}
+/* R84：桌面宽度足够，查看/删除不再另起一整行；右侧操作列和内容列
+ * 同排，空摘要行从约 128px 收回到约 68px。窄屏仍保留下方整排触控。 */
+@media (min-width:721px){
+  .ph-item{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;row-gap:4px;align-items:center;}
+  .ph-item>.ph-head,.ph-item>.ph-q,.ph-item>.ph-render{grid-column:1;min-width:0;}
+  .ph-item>.ph-actions{grid-column:2;grid-row:1 / span 3;margin-top:0;align-self:center;}
+}
 .ph-empty{color:var(--muted);padding:18px 6px;text-align:center;}
 /* R33：历史空态不再只有一行灰字——插画、标题、解释、出口分层。 */
 .ph-empty-card{padding:22px 10px;}
