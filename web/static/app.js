@@ -19066,6 +19066,42 @@ function initReading() {
   });
 }
 
+/* R125：提醒状态的单一真相在 localStorage；底部提醒卡与手账里的
+ * 打卡提醒只是两个入口，开关后必须同步，不能一处说开一处说关。 */
+function _remindTimeValid(v) {
+  return typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) &&
+    +v.slice(0, 2) <= 23 && +v.slice(3) <= 59;
+}
+function _remindTimePref() {
+  try {
+    var v = localStorage.getItem('notify:time');
+    if (_remindTimeValid(v)) return v;
+  } catch (e) {}
+  return '21:00';
+}
+function _remindSyncToggles() {
+  var on = false;
+  try { on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
+  var nb = el('notifySoftAsk');
+  if (nb) {
+    nb.textContent = on ? '开张提醒已开' : '开张时喊我';
+    nb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    nb.title = on ? '再点一次关掉开张提醒' : '每天你打开铺子时提醒你领今日签';
+  }
+  var cr = el('checkinRemind');
+  if (cr) cr.textContent = on ? '每天来都喊你' : '每天开张喊我';
+}
+function _remindTimeSyncUi() {
+  var hm = _remindTimePref();
+  var cal = el('dailyIcs');
+  if (cal) cal.textContent = '存进日历 · ' + hm;
+  try {
+    document.querySelectorAll('.notify-time-opt').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.t === hm ? 'true' : 'false');
+    });
+  } catch (eQ) {}
+}
+
 function initDivination() {
   /* R233k（R45-§3）：铜钱起卦只发 seed，年/月/日/时辰四框填了不入参
    * ——切 coins 时收起，切回时间再展开。 */
@@ -20029,19 +20065,41 @@ function initDivination() {
     if (_rn2) _rn2.hidden = true;
     try { localStorage.setItem('returnBannerDismissed', todayIso()); } catch (eS) {}
   });
-  /* R3264（R38）：通知软提示——先解释价值，再请求浏览器权限。
-   * 本地 reminders 需要后端/VAPID 才真推，这里只做权限软询问。 */
+  /* R3264（R38）→R125：通知软提示是 in-app 开张提醒，不开
+   * Notification 权限。它是可逆 toggle；日历时间若用户已经选过，
+   * 这里绝不能又重置回 21:00。 */
+  var _nrTime = el('notifySoftRow');
+  if (_nrTime && !_nrTime.dataset.timeBound) {
+    _nrTime.dataset.timeBound = '1';
+    _nrTime.addEventListener('click', function (e) {
+      var tb = e.target && e.target.closest &&
+        e.target.closest('.notify-time-opt');
+      if (!tb || !_nrTime.contains(tb) || !_remindTimeValid(tb.dataset.t)) return;
+      try { localStorage.setItem('notify:time', tb.dataset.t); } catch (eW) {}
+      _remindTimeSyncUi();
+    });
+  }
+  _remindTimeSyncUi();
+  _remindSyncToggles();
   on('notifySoftAsk', function () {
-    /* R3314（R3309-P1）→R3420-P1-1：不再请求 Notification 权限——
-     * 提醒是纯 in-app toast，请求权限等于白要一次系统授权。
-     * notify:time 照写（.ics 导出的提醒钟点消费它）。 */
+    var _on = false;
+    try { _on = localStorage.getItem('remind:1') === '1'; } catch (eR) {}
+    if (_on) {
+      try { localStorage.removeItem('remind:1'); } catch (eOff) {}
+      _remindSyncToggles();
+      showToast('好，不喊你了', 'info');
+      return null;
+    }
     try {
-      localStorage.setItem('notify:time', '21:00');
+      if (!_remindTimeValid(localStorage.getItem('notify:time'))) {
+        localStorage.setItem('notify:time', '21:00');
+      }
       localStorage.setItem('remind:1', '1');
     } catch (eT) {}
+    _remindTimeSyncUi();
+    _remindSyncToggles();
     showToast('好啦，以后你每天打开铺子小满都喊你领签～', 'ok');
-    var _nr2 = el('notifySoftRow');
-    if (_nr2) _nr2.hidden = true;
+    return null;
   });
   /* R3264（R29）：今日护身符——基于日签响应生成 lucky 海报。 */
   on('shareLucky', function () {
@@ -20062,6 +20120,92 @@ function initDivination() {
     _wapLast = _nw;
     if (window.__lastDaily) return downloadWallpaper(window.__lastDaily);
     showToast('今日运势还没出来，等它算好再做开运图～', 'warn');
+    return null;
+  });
+  /* R3325→R125：恢复被 R76 开运图合并误删的 .ics 日历提醒。
+   * 它不是推送：用户亲手下载文件，系统日历接管。明天起每天一次、
+   * 30 天；时间来自用户刚选的 notify:time。固定 UID 让重复导入
+   * 至少有机会去重，浮动的本地时间不把用户硬绑到北京时区。 */
+  on('dailyIcs', function () {
+    var hm = _remindTimePref();
+    try { localStorage.setItem('notify:time', hm); } catch (eNT) {}
+    var _st = new Date();
+    _st.setDate(_st.getDate() + 1);
+    var _h2 = hm.split(':');
+    _st.setHours(+_h2[0], +_h2[1], 0, 0);
+    var _en = new Date(_st.getTime() + 15 * 60000);
+    var _pd = function (n) { return ('0' + n).slice(-2); };
+    var _fmtLocal = function (d) {
+      return d.getFullYear() + _pd(d.getMonth() + 1) + _pd(d.getDate()) +
+        'T' + _pd(d.getHours()) + _pd(d.getMinutes()) + '00';
+    };
+    var _nw3 = new Date();
+    var _ds = _nw3.getUTCFullYear() + _pd(_nw3.getUTCMonth() + 1) +
+      _pd(_nw3.getUTCDate()) + 'T' + _pd(_nw3.getUTCHours()) +
+      _pd(_nw3.getUTCMinutes()) + _pd(_nw3.getUTCSeconds()) + 'Z';
+    var _icsEsc = function (s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+        .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    };
+    var _byteLen = function (s) {
+      return unescape(encodeURIComponent(s)).length;
+    };
+    var _icsFold = function (line) {
+      /* RFC5545：内容行建议 ≤75 octets；中文按 UTF-8 字节数折，
+       * 后续行带一个空格续行。按字符折，不切断多字节字。 */
+      var parts = [], cur = '', n = 0;
+      Array.from(line).forEach(function (ch) {
+        var cb = _byteLen(ch), lim = parts.length ? 74 : 75;
+        if (n + cb > lim) {
+          parts.push(cur); cur = ch; n = cb;
+        } else {
+          cur += ch; n += cb;
+        }
+      });
+      parts.push(cur);
+      return parts.join('\r\n ');
+    };
+    var _summary = _icsEsc('小满喊你来领今日签');
+    var _desc = _icsEsc('今天的运势和开运色更新啦，来看看小满给你留了什么话～');
+    var _origin = '';
+    try {
+      _origin = String(window.location && window.location.origin || '');
+    } catch (eLO) {}
+    var _urlLine = /^https?:\/\//.test(_origin)
+      ? 'URL:' + _origin + '/' : '';
+    var _lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//xiaoman//books//CN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:xiaoman-daily-remind@books',
+      'DTSTAMP:' + _ds,
+      'DTSTART:' + _fmtLocal(_st),
+      'DTEND:' + _fmtLocal(_en),
+      'RRULE:FREQ=DAILY;COUNT=30',
+      _urlLine,
+      'SUMMARY:' + _summary,
+      'DESCRIPTION:' + _desc,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M',
+      'DESCRIPTION:' + _summary, 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'];
+    var _ics = _lines.filter(Boolean).map(_icsFold).join('\r\n') + '\r\n';
+    try {
+      var _bb = new Blob([_ics], { type: 'text/calendar;charset=utf-8' });
+      var _aa = document.createElement('a');
+      var _bu = URL.createObjectURL(_bb);
+      _aa.href = _bu;
+      _aa.download = 'xiaoman-remind.ics';
+      document.body.appendChild(_aa);
+      _aa.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(_bu);
+        _aa.remove();
+      }, 800);
+      showToast('日历提醒文件已生成；按提示加进日历后，30 天每天 ' + hm +
+        ' 喊你来领签', 'ok');
+    } catch (eIC) {
+      showToast('这台设备下载不了日历文件', 'warn');
+    }
     return null;
   });
 }
@@ -20887,13 +21031,11 @@ function init() {
   try { initReading(); } catch (eR) { console.warn('[init] reading', eR); }
   try { initDivination(); } catch (eD) { console.warn('[init] divination', eD); }
   _meFillAll();   /* R230y（R36-P1-4）：生日 profile 代入同人表单 */
-  /* R3264（R38）→R3420-P1-1：软提示行不再查 Notification 权限——
-   * 功能是 in-app toast，denied 用户也该有入口。已布防不再重复露。 */
+  /* R3264（R38）→R3420-P1-1→R125：提醒行不收 Notification 权限；
+   * 也不再因开张提醒已开而整行消失——日历提醒和“关闭”状态仍要可见。 */
   try {
     var _nr = el('notifySoftRow');
-    if (_nr && localStorage.getItem('remind:1') !== '1') {
-      _nr.hidden = false;
-    }
+    if (_nr) _nr.hidden = false;
   } catch (eN) {}
   /* R3207：时辰对照表——「知道子时不知道几点」的用户此前要切出去查；
    * 每个出生时辰输入框尾巴挂一张可展开的 12 时辰表。 */
@@ -21695,10 +21837,17 @@ function init() {
       try { renderCheckin(todayIso()); } catch (eWL2) {}
       return;
     }
+    /* R125：提醒是两个入口共享的一份偏好；A tab 开关/改钟点，
+     * B tab 的底部卡与手账按钮也要就地同步。 */
+    if (e.key === 'remind:1' || e.key === 'notify:time') {
+      try { _remindTimeSyncUi(); } catch (eNT1) {}
+      try { _remindSyncToggles(); } catch (eNT2) {}
+      return;
+    }
     /* R3306-P3：心情历/心情罐跨 tab——A 记了心情 B 的行原地亮。
-     * journal:/ritual:/usage:/rlast:/read:scroll:/notify:/remind:/
-     * threads_seen_v1/returnBannerDismissed 属低频或纯统计件，
-     * 有意不跟——下次自然渲染时读到新值。 */
+     * journal:/ritual:/usage:/rlast:/read:scroll:/threads_seen_v1/
+     * returnBannerDismissed 属低频或纯统计件，有意不跟——下次自然
+     * 渲染时读到新值。 */
     if (e.key.indexOf('mood:') === 0 || e.key.indexOf('moodlv:') === 0) {
       try { _renderMoodRow(); } catch (eM3) {}
       /* 心情周记视图开着就就地重渲（函数内判 active，零成本）。 */
@@ -28341,12 +28490,12 @@ function renderCheckin(dateKey) {
     try { _on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
     if (_on) {
       try { localStorage.removeItem('remind:1'); } catch (e2) {}
-      _ckr.innerHTML = '每天开张喊我';
+      _remindSyncToggles();
       showToast('好，不喊你了', 'info');
       return;
     }
     try { localStorage.setItem('remind:1', '1'); } catch (e3) {}
-    _ckr.innerHTML = '每天来都喊你';
+    _remindSyncToggles();
     showToast('好嘞，每天你打开铺子小满都喊一声', 'ok');
   });
   /* R2350f（R102-P2-13）：「安利铺子」——应用级分享出口，不挂结果件。

@@ -5640,6 +5640,27 @@ def _run_inner() -> list[str]:
         '.ck-goal-next' in _csssrc2
     ), "R124周目标：显式选择/退出偏好/接续带路/庆祝门禁/抽屉保持缺一"
     ok.append("frontend.round124_goal_choice")
+
+    # R125：日历提醒必须恢复真实 .ics 下载链，并让用户自选时间；
+    # 开张提醒两个入口可逆同步，软提醒不得把已选钟点重置回 21:00。
+    assert (
+        'function _remindTimeValid(v)' in _appsrc2 and
+        'function _remindSyncToggles()' in _appsrc2 and
+        'function _remindTimeSyncUi()' in _appsrc2 and
+        "e.key === 'remind:1' || e.key === 'notify:time'" in _appsrc2 and
+        "on('dailyIcs', function ()" in _appsrc2 and
+        'UID:xiaoman-daily-remind@books' in _appsrc2 and
+        'RRULE:FREQ=DAILY;COUNT=30' in _appsrc2 and
+        "'URL:' + _origin + '/'" in _appsrc2 and
+        'TRIGGER:PT0M' in _appsrc2 and
+        'DTEND:' in _appsrc2 and
+        'var _icsFold = function (line)' in _appsrc2 and
+        "if (!_remindTimeValid(localStorage.getItem('notify:time')))" in _appsrc2 and
+        'id="dailyIcs"' in _idxsrc and
+        'class="notify-time-opt" data-t="08:30"' in _idxsrc and
+        '.notify-time-opt[aria-pressed="true"]' in _csssrc2
+    ), "R125日历提醒：ics链路/时间选择/可逆同步/钟点保留缺一"
+    ok.append("frontend.round125_calendar_reminder")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

@@ -999,11 +999,25 @@ html[data-theme="dark"] .mb-act.mb-del:hover{color:#E8A288;
   font-size:13px; border-bottom:1px solid var(--border);}
 .return-banner span{flex:1; text-align:center;}
 .return-banner .ghost{font-size:12px; padding:4px 12px;}
-/* R3264（R38）：通知软提示 */
-.notify-soft-row{margin:12px 0 0; text-align:center; color:var(--muted);
-  font-size:11px;}
-.notify-soft-row .ghost{font-size:12px; padding:6px 14px;}
-.notify-soft-row p{margin:4px 0 0;}
+/* R3264（R38）→R125：通知软提示 + 日历提醒。底部低频区保持轻量，
+ * 但所有真实按钮都留住 44px 命中，不用 hover 才看得见状态。 */
+.notify-soft-row{margin:12px 0 0; padding:0 12px; text-align:center;
+  color:var(--muted); font-size:11px;}
+.notify-soft-actions{display:flex; flex-wrap:wrap; justify-content:center;
+  gap:8px;}
+.notify-soft-row .ghost{font-size:12px; padding:6px 14px;
+  min-height:var(--tap);}
+.notify-time-row{display:flex; flex-wrap:wrap; align-items:center;
+  justify-content:center; gap:6px; margin-top:8px;}
+.notify-time-opt{min-height:var(--tap); padding:5px 9px;
+  border:1px solid var(--border); border-radius:999px;
+  background:transparent; color:var(--muted); font-size:11.5px;
+  line-height:1.2; cursor:pointer;}
+.notify-time-opt[aria-pressed="true"]{background:var(--accent-soft);
+  border-color:var(--accent); color:var(--accent-ink); font-weight:650;}
+.notify-soft-row p{margin:5px auto 0; max-width:34em;}
+html[data-theme="dark"] .notify-time-opt[aria-pressed="true"]{
+  border-color:var(--rose); color:var(--rose);}
 /* R3264（R36）：微庆祝——飘出的 ✨ 星星 */
 .micro-star{position:fixed; font-size:20px; pointer-events:none;
   z-index:9999; animation:microStar 0.8s ease-out forwards;}

@@ -672,6 +672,11 @@ def main() -> int:
         # 同型豁免。真实链路已 Playwright 手验（点选→回复→14 色点）。
         "moodRow": "心情打卡容器委托——.mood-b 本地 on 态+localStorage"
                    "+文案池回复，零请求；手验已覆盖",
+        # R125：提醒时间 chips 是底部提醒卡容器委托——纯本地
+        # notify:time 写读+按钮文案/pressed 同步，零请求；真实链路
+        #（选时/.ics/跨 tab/深档）由 probe_round125_calendar_reminder 覆盖。
+        "notifySoftRow": "提醒时间容器委托——.notify-time-opt 纯本地"
+                         "notify:time 写读零请求；Round125 专项探针覆盖",
         # R3260（N6）：五行人格结果内「帮TA也测一型」——结果区动态
         # 生成的纯前端钮（表单还出厂值+焦点回落），零请求；与
         # dailyRetry 同型豁免。真实链路已 Playwright 手验

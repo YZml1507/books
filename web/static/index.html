@@ -867,10 +867,22 @@ try {
   <div class="install-pwa-row" id="installPwaWrap">
     <button type="button" class="ghost" id="installPwa">装到桌面</button>
   </div>
-  <!-- R3264（R38）→R3420：提醒是纯 in-app toast，未布防时常显 -->
+  <!-- R3264（R38）→R3420→R125：提醒分清两条路——开张提醒只在本机
+       回到铺子时弹；日历提醒交给系统日历，用户先选时间再下载 .ics。 -->
   <div class="notify-soft-row" id="notifySoftRow" hidden>
-    <button type="button" class="ghost" id="notifySoftAsk">让小满轻轻叫我</button>
-    <p>每天打开铺子时提醒你领今日签</p>
+    <div class="notify-soft-actions">
+      <button type="button" class="ghost" id="notifySoftAsk" aria-pressed="false">开张时喊我</button>
+      <button type="button" class="ghost" id="dailyIcs"
+              title="生成日历提醒，按提示加进日历"
+              aria-label="生成日历提醒文件">存进日历 · 21:00</button>
+    </div>
+    <div class="notify-time-row" role="group" aria-label="选日历提醒时间">
+      <span>日历时间</span>
+      <button type="button" class="notify-time-opt" data-t="08:30" aria-pressed="false">早 8:30</button>
+      <button type="button" class="notify-time-opt" data-t="12:30" aria-pressed="false">午 12:30</button>
+      <button type="button" class="notify-time-opt" data-t="21:00" aria-pressed="true">晚 21:00</button>
+    </div>
+    <p>开张提醒只在这台设备弹出；日历提醒加入系统日历后，明天起每天一次、共 30 天；不想听就在日历里删掉，也不用通知权限</p>
   </div>
   </div><!-- /home-main -->
 
