@@ -7336,7 +7336,12 @@ async function loadDaily() {
         var _pkv = 0;
         _wk2.forEach(function (w, i) {
           if (w.s > _wk2[_pkv].s) _pkv = i; });
-        if (_pkv === 0 &&
+        /* R108：峰日提醒只在还没拆礼物前出现。日卡接口比用户点击慢时，
+         * 不能等用户已经拆开后又异步压回牌面。 */
+        var _alreadyRevealed = false;
+        try { _alreadyRevealed = !!localStorage.getItem('dailyRevealed:' + _today); }
+        catch (eDR) {}
+        if (_pkv === 0 && !_alreadyRevealed &&
             localStorage.getItem('esPeakTip') !== _today) {
           localStorage.setItem('esPeakTip', _today);
           showToast('⚡ 今天是你这周电最足的一天（' +
@@ -20743,6 +20748,35 @@ function init() {
       if (_cov.parentNode) _cov.remove();
     };
     window.__dailyCoverCleanup = _cleanup;
+    /* R108：mini 拆开后只在第一张扣牌确实被底部导航/视口藏起来时
+     * 做最小位移。异步日卡可能晚到并再次撑高版面，所以未落定时
+     * 等它落定再量；已可见则不滚。 */
+    var _nudgeFirstCheckin = function () {
+      if (!_mini) return;
+      try {
+        if (document.body.dataset.view && document.body.dataset.view !== 'home') return;
+        var _ckv = el('dailyCheckin');
+        var _firstCk = _ckv && _ckv.querySelector('.checkin-opt');
+        if (!_firstCk) return;
+        var _nav = document.querySelector('.bottom-nav');
+        var _navOn = !!(_nav && getComputedStyle(_nav).display !== 'none');
+        var _limit = _navOn ? _nav.getBoundingClientRect().top
+                            : window.innerHeight;
+        var _fr = _firstCk.getBoundingClientRect();
+        if (!_fr.height) return;
+        var _delta = (_fr.bottom + 14) - _limit;
+        if (_delta > 1) {
+          if (_delta > window.innerHeight * 0.8) {
+            _ckv.scrollIntoView({ behavior: _rmBehavior(), block: 'center' });
+          } else {
+            /* 多让 20px：图片/字体/异步日卡在平滑滚动途中仍会
+             * 轻微撑高；只按当时底边算，280px 窄屏最后仍会被
+             * 底部导航咬住几像素。 */
+            window.scrollBy({ top: _delta + 20, behavior: _rmBehavior() });
+          }
+        }
+      } catch (eN) {}
+    };
     var _reveal = function () {
       try { if (window.__onDayFlip) window.__onDayFlip(); } catch (eF) {}
       /* R108：拆开也是用户主动作。被动峰日/轻提示若正压在扣牌区，
@@ -20762,33 +20796,27 @@ function init() {
         if (_dm && _dm.focus) { try { _dm.focus(); } catch (e) {} }
         /* R108：mini 缎带是回访用户的每日仪式入口。拆开后焦点落卡顶
          * 是对的，但 320×568/390×700 里第一张扣牌会完整躲在底部
-         * 导航后——动作存在却看不见。只在它确实不可用时做最小位移；
-         * 已可见则不滚，首访整卡封套也不走这条（还要先读今日卡）。 */
+         * 导航后——动作存在却看不见。日卡还在路上时等它落定再评；
+         * 已落定/超过 6s 则按当前版面兜底，避免弱网死等。 */
         if (_mini) {
-          setTimeout(function () {
+          var _dlP = null, _dlDone = true, _compensated = false;
+          try {
+            _dlP = window.__dailyLoadPromise;
+            _dlDone = window.__dailyLoadDone !== false;
+          } catch (eDL) {}
+          var _runNudge = function () {
+            if (_compensated) return;
+            _compensated = true;
+            setTimeout(_nudgeFirstCheckin, 100);
+          };
+          if (_dlP && !_dlDone) {
             try {
-              var _ckv = el('dailyCheckin');
-              var _firstCk = _ckv && _ckv.querySelector('.checkin-opt');
-              if (!_firstCk) return;
-              var _nav = document.querySelector('.bottom-nav');
-              var _navOn = !!(_nav && getComputedStyle(_nav).display !== 'none');
-              var _limit = _navOn ? _nav.getBoundingClientRect().top
-                                  : window.innerHeight;
-              var _fr = _firstCk.getBoundingClientRect();
-              if (!_fr.height) return;
-              var _delta = (_fr.bottom + 14) - _limit;
-              if (_delta > 1) {
-                if (_delta > window.innerHeight * 0.8) {
-                  _ckv.scrollIntoView({ behavior: _rmBehavior(), block: 'center' });
-                } else {
-                  /* 多让 20px：图片/字体/异步日卡在平滑滚动途中仍会
-                   * 轻微撑高；只按当时底边算，280px 窄屏最后仍会被
-                   * 底部导航咬住几像素。 */
-                  window.scrollBy({ top: _delta + 20, behavior: _rmBehavior() });
-                }
-              }
-            } catch (eN) {}
-          }, 80);
+              Promise.resolve(_dlP).then(_runNudge, _runNudge);
+              setTimeout(_runNudge, 6000);
+            } catch (eP) { _runNudge(); }
+          } else {
+            setTimeout(_runNudge, 80);
+          }
         }
       }, 500);
     };
@@ -21062,7 +21090,17 @@ function init() {
   window.__mountDailyCover = _mountDailyCover;
   /* R34：供云端拉回落地后同步重判生辰副卡显隐用 */
   window.__syncDailyAsk = _bindDailyAsk;
-  loadDaily();
+  /* R108：记录首趟日卡请求的落定状态。mini 拆封的滚动补偿要等
+   * 异步内容撑高完再量，否则生产慢网下先判“可见”、后被顶回导航后。 */
+  window.__dailyLoadDone = false;
+  window.__dailyLoadPromise = loadDaily();
+  try {
+    Promise.resolve(window.__dailyLoadPromise).then(function () {
+      window.__dailyLoadDone = true;
+    }, function () {
+      window.__dailyLoadDone = true;
+    });
+  } catch (eDLP) { window.__dailyLoadDone = true; }
   /* R2349（R65-P1-4）：iOS 不发 beforeinstallprompt——第二次来访
    * 起主动弹手动装桌面引导（首访不打扰）。延迟到 loadDaily 之后
    * 避免与拆礼物封面同时出现。 */

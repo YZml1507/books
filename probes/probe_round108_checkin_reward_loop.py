@@ -9,6 +9,7 @@
    全局 toast 叠住牌面；被动 info/ok toast 在抽签动作开始时让位。
 3. 280/320/390/桌面/深色/reduced-motion 下无横向溢出，键盘 Enter 同样生效。
 """
+import asyncio
 import http.client
 import json
 import os
@@ -92,6 +93,54 @@ def visible_above_bottom_nav(d):
     return first["b"] <= limit - 4 and first["y"] >= 0
 
 
+async def delayed_daily_case(base, failures):
+    """生产慢网竞态：用户已拆开但 /api/daily 尚未返回。
+
+    补偿必须等日卡落定后再量；峰日轻提示不得在用户拆开后异步压回牌面。
+    """
+    from playwright.async_api import async_playwright
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch()
+        ctx = await browser.new_context(
+            viewport={"width": 390, "height": 700}, service_workers="block",
+            timezone_id="Asia/Shanghai", locale="zh-CN")
+        await ctx.add_init_script(seed("", SEED_MINI))
+        page = await ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        async def delay_daily(route):
+            if route.request.method == "POST":
+                await asyncio.sleep(2.0)
+            await route.continue_()
+
+        await page.route("**/api/daily*", delay_daily)
+        await page.goto(base + "/", wait_until="domcontentloaded")
+        await page.wait_for_selector(".daily-cover.mini", timeout=10000)
+        await page.wait_for_function("!!window.__dailyCoverCleanup", timeout=10000)
+        pending = await page.evaluate(
+            "({done:window.__dailyLoadDone,hasp:!!window.__dailyLoadPromise})")
+        await page.evaluate(INSTRUMENT)
+        await page.evaluate("document.querySelector('.daily-cover.mini').click()")
+        await page.wait_for_timeout(3300)
+        d = await page.evaluate(AUDIT)
+        print("delayed-daily", json.dumps(d, ensure_ascii=False), json.dumps(pending))
+        if errors:
+            failures.append(f"delayed-daily JS错误：{errors[:2]}")
+        if not pending.get("hasp") or pending.get("done") is not False:
+            failures.append(f"delayed-daily 未覆盖慢网竞态：{pending}")
+        if not visible_above_bottom_nav(d):
+            failures.append(f"delayed-daily 日卡落定后扣牌仍未露出：{d['first']} nav={d['navTop']}")
+        if not d["sb"]:
+            failures.append(f"delayed-daily 日卡落定后缺少补偿：{d['sb']}")
+        passive = [t for t in d["toasts"]
+                   if "toast-info" in t["cls"] or "toast-ok" in t["cls"]]
+        if passive:
+            failures.append(f"delayed-daily 拆开后异步被动toast压回：{passive}")
+        await ctx.close()
+        await browser.close()
+
+
 def main() -> int:
     try:
         from playwright.sync_api import sync_playwright
@@ -140,6 +189,7 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base + "/", wait_until="domcontentloaded")
                 page.wait_for_selector(".daily-cover.mini", timeout=10000)
+                page.wait_for_function("!!window.__dailyCoverCleanup", timeout=10000)
                 page.evaluate(INSTRUMENT)
                 page.evaluate("document.querySelector('.daily-cover.mini').click()")
                 page.wait_for_timeout(2100 if motion != "reduce" else 1100)
@@ -203,6 +253,7 @@ def main() -> int:
                     p2 = ctx2.new_page()
                     p2.goto(base + "/", wait_until="domcontentloaded")
                     p2.wait_for_selector(".daily-cover.mini", timeout=10000)
+                    p2.wait_for_function("!!window.__dailyCoverCleanup", timeout=10000)
                     p2.locator(".daily-cover.mini").focus()
                     p2.keyboard.press("Enter")
                     p2.wait_for_timeout(2100)
@@ -221,6 +272,7 @@ def main() -> int:
             page = ctx.new_page()
             page.goto(base + "/", wait_until="domcontentloaded")
             page.wait_for_selector(".daily-cover:not(.mini)", timeout=10000)
+            page.wait_for_function("!!window.__dailyCoverCleanup", timeout=10000)
             page.evaluate(INSTRUMENT)
             page.evaluate("document.querySelector('.daily-cover').click()")
             page.wait_for_timeout(1700)
@@ -230,6 +282,11 @@ def main() -> int:
                 failures.append(f"首访整卡封套误用mini滚动补偿：{first['sb']}")
             ctx.close()
             browser.close()
+
+        try:
+            asyncio.run(delayed_daily_case(base, failures))
+        except Exception as e:
+            failures.append(f"delayed-daily 慢网竞态探针异常：{e}")
 
         if failures:
             print("probe_round108_checkin_reward_loop FAIL")

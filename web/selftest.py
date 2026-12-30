@@ -5420,6 +5420,8 @@ def _run_inner() -> list[str]:
         'window.scrollBy({ top: _delta + 20' in _appsrc2 and
         'var _fxDelta = (_fxr.bottom + 14) - _limitCk' in _appsrc2 and
         'toast-item:not(.toast-error):not(.toast-warn)' in _appsrc2 and
+        'window.__dailyLoadPromise = loadDaily()' in _appsrc2 and
+        '_alreadyRevealed' in _appsrc2 and
         '<span class="ck-identity">' in _appsrc2 and
         '.ck-identity{' in _csssrc2
     ), "R108抽签可见性/inline身份奖励/被动toast让位缺一"
