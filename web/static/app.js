@@ -19079,6 +19079,24 @@ function _remindTimePref() {
   } catch (e) {}
   return '21:00';
 }
+function _retentionDrawerSync() {
+  var dr = el('retentionDrawer');
+  if (!dr) return;
+  var sub = dr.querySelector('.retention-sub');
+  if (!sub) return;
+  var on = false, hm = '';
+  try {
+    on = localStorage.getItem('remind:1') === '1';
+    hm = localStorage.getItem('notify:time') || '';
+  } catch (eR) {}
+  if (!_remindTimeValid(hm)) hm = '';
+  /* R128：默认只露一行入口；已有偏好不整块撑开，状态就写在这
+   * 一行里。用户一眼知道提醒开没开/日历几点，点进去仍可关可改。 */
+  if (on && hm) sub.textContent = '已开 · 日历 ' + hm;
+  else if (on) sub.textContent = '提醒已开';
+  else if (hm) sub.textContent = '日历 ' + hm;
+  else sub.textContent = '桌面 / 提醒';
+}
 function _remindSyncToggles() {
   var on = false;
   try { on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
@@ -19090,6 +19108,7 @@ function _remindSyncToggles() {
   }
   var cr = el('checkinRemind');
   if (cr) cr.textContent = on ? '每天来都喊你' : '每天开张喊我';
+  _retentionDrawerSync();
 }
 function _remindTimeSyncUi() {
   var hm = _remindTimePref();
@@ -19100,6 +19119,9 @@ function _remindTimeSyncUi() {
       b.setAttribute('aria-pressed', b.dataset.t === hm ? 'true' : 'false');
     });
   } catch (eQ) {}
+  /* R128：日历时间本身也是折叠摘要的一部分；只改时间、没碰开
+   * 关时，摘要也要就地跟上，不必等下次进铺。 */
+  _retentionDrawerSync();
 }
 
 function initDivination() {
@@ -20090,12 +20112,7 @@ function initDivination() {
       showToast('好，不喊你了', 'info');
       return null;
     }
-    try {
-      if (!_remindTimeValid(localStorage.getItem('notify:time'))) {
-        localStorage.setItem('notify:time', '21:00');
-      }
-      localStorage.setItem('remind:1', '1');
-    } catch (eT) {}
+    try { localStorage.setItem('remind:1', '1'); } catch (eT) {}
     _remindTimeSyncUi();
     _remindSyncToggles();
     showToast('好啦，以后你每天打开铺子小满都喊你领签～', 'ok');
@@ -20129,6 +20146,9 @@ function initDivination() {
   on('dailyIcs', function () {
     var hm = _remindTimePref();
     try { localStorage.setItem('notify:time', hm); } catch (eNT) {}
+    /* R128：下载动作本身会把内存默认钟点落成用户偏好；折叠摘要
+     * 也要就地从「桌面 / 提醒」变成对应日历时间。 */
+    _retentionDrawerSync();
     var _st = new Date();
     _st.setDate(_st.getDate() + 1);
     var _h2 = hm.split(':');
@@ -29516,8 +29536,11 @@ function _authGate() {
     _gb.dataset.bound = '1';
     _gb.addEventListener('click', function () {
       try { localStorage.setItem('xmguest', '1'); } catch (eSG) {}
+      /* R128：墙收起、首页出现本身就是结果反馈；不再多弹一枚
+       * 「先进铺逛逛吧」遮住用户刚能逛的内容。视觉反馈已足够，
+       * 但读屏用户仍需一条不可见短播报知道墙已经让开。 */
       _authGate();
-      showToast('先进铺逛逛吧', 'info');
+      _srSay('已进到铺子首页');
     });
   }
   if (_gb) _gb.hidden = guest && !c;
@@ -36231,6 +36254,12 @@ function baziPersonaCard(j) {
     try {
       if (_has(/^me(:partner)?$/)) _meFillAll();
     } catch (eMF) {}
+    try {
+      if (_has(/^remind:/) || _has(/^notify:time$/)) {
+        _remindTimeSyncUi();
+        _remindSyncToggles();
+      }
+    } catch (eRS) {}
     /* 首页/账号高频面按最新键重画。导入是低频大动作，宁可多刷新
      * 几张便宜卡，也不漏掉用户眼前那张。 */
     try { _renderMeStrip(); } catch (eMS) {}

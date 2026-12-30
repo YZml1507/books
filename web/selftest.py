@@ -5642,12 +5642,14 @@ def _run_inner() -> list[str]:
     ok.append("frontend.round124_goal_choice")
 
     # R125：日历提醒必须恢复真实 .ics 下载链，并让用户自选时间；
-    # 开张提醒两个入口可逆同步，软提醒不得把已选钟点重置回 21:00。
+    # 开张提醒两个入口可逆同步，软提醒不得把已选钟点重置回 21:00，
+    # 也不得把 21:00 这个内存默认值偷写成用户已选偏好。
     assert (
         'function _remindTimeValid(v)' in _appsrc2 and
         'function _remindSyncToggles()' in _appsrc2 and
         'function _remindTimeSyncUi()' in _appsrc2 and
         "e.key === 'remind:1' || e.key === 'notify:time'" in _appsrc2 and
+        '_has(/^remind:/) || _has(/^notify:time$/)' in _appsrc2 and
         "on('dailyIcs', function ()" in _appsrc2 and
         'UID:xiaoman-daily-remind@books' in _appsrc2 and
         'RRULE:FREQ=DAILY;COUNT=30' in _appsrc2 and
@@ -5655,7 +5657,7 @@ def _run_inner() -> list[str]:
         'TRIGGER:PT0M' in _appsrc2 and
         'DTEND:' in _appsrc2 and
         'var _icsFold = function (line)' in _appsrc2 and
-        "if (!_remindTimeValid(localStorage.getItem('notify:time')))" in _appsrc2 and
+        "if (!_remindTimeValid(localStorage.getItem('notify:time')))" not in _appsrc2 and
         'id="dailyIcs"' in _idxsrc and
         'class="notify-time-opt" data-t="08:30"' in _idxsrc and
         '.notify-time-opt[aria-pressed="true"]' in _csssrc2
@@ -5706,6 +5708,27 @@ def _run_inner() -> list[str]:
         "if (cv && _v <= 1 && (_askOpen || _hasBirth127))" in _appsrc2
     ), "R127渐进式生辰披露：默认收起/封面触发/可逆收起/通版护栏缺一"
     ok.append("frontend.round127_progressive_birth_ask")
+
+    # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
+    # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
+    # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
+    # toast 遮首屏，但保留读屏不可见播报。
+    assert (
+        '<details class="retention-drawer" id="retentionDrawer">' in _idxsrc and
+        '把铺子留在手边' in _idxsrc and
+        '桌面 / 提醒' in _idxsrc and
+        _idxsrc.find('id="funcGrid"') < _idxsrc.find('id="retentionDrawer"') <
+        _idxsrc.find('id="installPwaWrap"') < _idxsrc.find('id="notifySoftRow"') and
+        '.retention-drawer' in _csssrc2 and
+        '.retention-drawer>summary' in _csssrc2 and
+        'function _retentionDrawerSync()' in _appsrc2 and
+        "sub.textContent = '已开 · 日历 ' + hm;" in _appsrc2 and
+        "sub.textContent = '日历 ' + hm;" in _appsrc2 and
+        '_retentionDrawerSync();' in _appsrc2 and
+        "_srSay('已进到铺子首页');" in _appsrc2 and
+        "showToast('先进铺逛逛吧'" not in _appsrc2
+    ), "R128回访入口渐进披露：折叠结构/功能组位置/状态摘要/冗余toast缺一"
+    ok.append("frontend.round128_retention_timing")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -7637,7 +7660,7 @@ def _run_inner() -> list[str]:
             'value="2000"' not in _hsrc and 'value="李"' not in _hsrc and
             'value="無爲"' not in _hsrc and 'value="九二"' not in _hsrc), \
         "R74出厂示例数据：生日/姓氏/研究示例值残留"
-    assert ("showToast('先进铺逛逛吧', 'info');" in _asrc and
+    assert ("showToast('先进铺逛逛吧', 'info');" not in _asrc and
             "b.title = n ? ('已登 ' + n + ' · 打开账号') :" in _asrc and
             "_status.textContent = _issue ? _issue : (c ? '已登录' : '未登录');" in _asrc and
             "if (_T) _T.textContent = '口令码至少 6 位，记牢它。';" in _asrc and

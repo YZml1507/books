@@ -103,8 +103,9 @@ def main() -> int:
             page.evaluate("document.querySelector('#acctGuest')?.click()")
             page.wait_for_timeout(300)
             toast = page.evaluate("() => [...document.querySelectorAll('.toast-item')].map(x=>x.innerText).join('|')")
-            if "换设备" in toast or "同步" in toast or "先进铺逛逛吧" not in toast:
-                failures.append(f"游客提示仍是机制话术：{toast}")
+            # R128：墙收起+首页出现已是可见反馈，不再用 toast 复述。
+            if "换设备" in toast or "同步" in toast or "先进铺逛逛吧" in toast:
+                failures.append(f"游客提示仍有机制话术/冗余反馈：{toast}")
             if errors:
                 failures.append("首屏 JS 错误：" + " | ".join(errors[:3]))
             ctx.close()

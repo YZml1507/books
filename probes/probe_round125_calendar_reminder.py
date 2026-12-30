@@ -3,8 +3,8 @@
 """R125 日历提醒恢复回归。
 
 判据：
-1. 底部提醒卡可见，开张提醒是可逆 toggle；两个入口状态同步。
-2. 用户可选 08:30/12:30/21:00；软提醒不得把已选钟点重置回 21:00。
+1. 「把铺子留在手边」展开后提醒卡可见，开张提醒是可逆 toggle；两个入口状态同步。
+2. 用户可选 08:30/12:30/21:00；软提醒不得把已选钟点重置回 21:00，也不得偷写未选择的日历时间偏好。
 3. `dailyIcs` 产出真实 xiaoman-remind.ics：CRLF、固定 UID、明天起
    每日 30 次、15 分钟事件、VALARM、UTF-8 折叠行不超过 75 octets。
 4. 320px/桌面无横向溢出，提醒相关控件命中高度不低于 44px。
@@ -91,6 +91,11 @@ def open_page(browser, base, width=320, height=568, color_scheme="light"):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(base + "/", wait_until="domcontentloaded")
+    # R128：提醒控件收进「把铺子留在手边」折叠区；像用户一样先展开，
+    # 再验证 Round125 的真实日历/软提醒能力。
+    page.wait_for_selector("#retentionDrawer", timeout=10000)
+    if not page.evaluate("() => document.getElementById('retentionDrawer')?.open"):
+        page.click("#retentionDrawer > summary")
     page.wait_for_selector("#dailyIcs", state="visible", timeout=10000)
     page.wait_for_timeout(900)
     return ctx, page, errors
@@ -145,6 +150,20 @@ def main() -> int:
                     failures.append(f"提醒控件触控高度不足：{row}")
             if "不用通知权限" not in st["note"]:
                 failures.append(f"诚实边界说明缺失：{st['note']}")
+
+            # 先验默认路径：只开「开张提醒」不该偷偷写入日历时间偏好；
+            # 21:00 只是日历按钮的内存默认值，不是一个已选的日历承诺。
+            page.click("#notifySoftAsk")
+            page.wait_for_timeout(350)
+            st = page.evaluate(AUDIT)
+            print("soft-on-default", json.dumps(st, ensure_ascii=False))
+            if st["remindKey"] != "1" or st["timeKey"] is not None or "21:00" not in st["cal"]["txt"]:
+                failures.append(f"软提醒默认开启偷写日历时间：{st}")
+            page.click("#notifySoftAsk")
+            page.wait_for_timeout(300)
+            st = page.evaluate(AUDIT)
+            if st["remindKey"] is not None or st["timeKey"] is not None:
+                failures.append(f"软提醒默认关闭后状态污染：{st}")
 
             page.click('.notify-time-opt[data-t="08:30"]')
             page.wait_for_timeout(300)
@@ -232,7 +251,10 @@ def main() -> int:
             errors2 = []
             page2.on("pageerror", lambda exc: errors2.append(str(exc)))
             page2.goto(base + "/", wait_until="domcontentloaded")
-            page2.wait_for_selector("#notifySoftRow:not([hidden])", timeout=15000)
+            page2.wait_for_selector("#retentionDrawer", timeout=15000)
+            if not page2.evaluate("() => document.getElementById('retentionDrawer')?.open"):
+                page2.click("#retentionDrawer > summary")
+            page2.wait_for_selector("#notifySoftRow:not([hidden])", state="visible", timeout=15000)
             page2.wait_for_timeout(600)
             page.click('.notify-time-opt[data-t="12:30"]')
             page2.wait_for_timeout(500)

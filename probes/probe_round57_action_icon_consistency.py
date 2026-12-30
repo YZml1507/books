@@ -131,7 +131,7 @@ def main() -> int:
 
         def open_layers(page) -> None:
             page.evaluate("""() => {
-              ['dailyJournal','djPersonalFold','djLuckyFold'].forEach(id=>{
+              ['dailyJournal','djPersonalFold','djLuckyFold','retentionDrawer'].forEach(id=>{
                 const d=document.getElementById(id); if(d) d.open=true;
               });
               const ck=document.querySelector('.ck-journal'); if(ck) ck.open=true;

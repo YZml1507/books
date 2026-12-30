@@ -860,33 +860,40 @@ try {
       <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-muyu"/></svg></span><div class="func-name">敲敲木鱼</div><div class="func-desc">敲一下 · 烦心事轻一点</div>
     </div>
     </nav>
+    <!-- R128：回访能力不进首访主决策，也不因回访长日卡被埋。
+         放进功能组尾部收成一行折叠区；用户想要桌面/日历时再展开。 -->
+    <details class="retention-drawer" id="retentionDrawer">
+      <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="retention-title">把铺子留在手边</span><span class="retention-sub">桌面 / 提醒</span></summary>
+      <div class="retention-body">
+        <!-- R3264（R28）：显式 PWA 安装按钮。R3415（用户裁决）：常驻
+             可用——能弹安装就弹，不能弹（iOS/国产浏览器阉割了 prompt）
+             给手动步骤指引。已装过自动隐藏（standalone 检测在 JS 侧）。 -->
+        <div class="install-pwa-row" id="installPwaWrap">
+          <button type="button" class="ghost" id="installPwa">装到桌面</button>
+        </div>
+        <!-- R3264（R38）→R3420→R125：提醒分清两条路——开张提醒只在本机
+             回到铺子时弹；日历提醒交给系统日历，用户先选时间再下载 .ics。 -->
+        <div class="notify-soft-row" id="notifySoftRow" hidden>
+          <div class="notify-soft-actions">
+            <button type="button" class="ghost" id="notifySoftAsk" aria-pressed="false">开张时喊我</button>
+            <button type="button" class="ghost" id="dailyIcs"
+                    title="生成日历提醒，按提示加进日历"
+                    aria-label="生成日历提醒文件">存进日历 · 21:00</button>
+          </div>
+          <div class="notify-time-row" role="group" aria-label="选日历提醒时间">
+            <span>日历时间</span>
+            <button type="button" class="notify-time-opt" data-t="08:30" aria-pressed="false">早 8:30</button>
+            <button type="button" class="notify-time-opt" data-t="12:30" aria-pressed="false">午 12:30</button>
+            <button type="button" class="notify-time-opt" data-t="21:00" aria-pressed="true">晚 21:00</button>
+          </div>
+          <p>开张提醒只在这台设备弹出；日历提醒加入系统日历后，明天起每天一次、共 30 天；不想听就在日历里删掉，也不用通知权限</p>
+        </div>
+      </div>
+    </details>
   </div>
 
   <!-- R3255（用户裁决）：「进阶玩法」抽屉整体撤除——六爻上提主格，
        研究类关键词在首页首屏的暴露规约不变（判据 a 照旧生效）。 -->
-  <!-- R3264（R28）：显式 PWA 安装按钮。R3415（用户裁决）：常驻
-       显示——能弹安装就弹，不能弹（iOS/国产浏览器阉割了 prompt）
-       给手动步骤指引。已装过自动隐藏（standalone 检测在 JS 侧）。 -->
-  <div class="install-pwa-row" id="installPwaWrap">
-    <button type="button" class="ghost" id="installPwa">装到桌面</button>
-  </div>
-  <!-- R3264（R38）→R3420→R125：提醒分清两条路——开张提醒只在本机
-       回到铺子时弹；日历提醒交给系统日历，用户先选时间再下载 .ics。 -->
-  <div class="notify-soft-row" id="notifySoftRow" hidden>
-    <div class="notify-soft-actions">
-      <button type="button" class="ghost" id="notifySoftAsk" aria-pressed="false">开张时喊我</button>
-      <button type="button" class="ghost" id="dailyIcs"
-              title="生成日历提醒，按提示加进日历"
-              aria-label="生成日历提醒文件">存进日历 · 21:00</button>
-    </div>
-    <div class="notify-time-row" role="group" aria-label="选日历提醒时间">
-      <span>日历时间</span>
-      <button type="button" class="notify-time-opt" data-t="08:30" aria-pressed="false">早 8:30</button>
-      <button type="button" class="notify-time-opt" data-t="12:30" aria-pressed="false">午 12:30</button>
-      <button type="button" class="notify-time-opt" data-t="21:00" aria-pressed="true">晚 21:00</button>
-    </div>
-    <p>开张提醒只在这台设备弹出；日历提醒加入系统日历后，明天起每天一次、共 30 天；不想听就在日历里删掉，也不用通知权限</p>
-  </div>
   </div><!-- /home-main -->
 
   <!-- 最近解读（R205b 用户反馈①：改右侧可收缩侧边栏）+ 收藏（留在文档流） -->
