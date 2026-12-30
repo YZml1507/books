@@ -5365,6 +5365,21 @@ def _run_inner() -> list[str]:
         '#thResult .th-result-card > .card-brand{' in _csssrc2
     ), "R103桃花阅读轴：横幅/warm/折叠/收尾640缺一"
     ok.append("frontend.round103_taohua_reading_axis")
+    # R104：styles.css 服务时压缩——路由先于/static mount，GET/HEAD同口径；
+    # 依赖在 runtime/CI 双清单，异常仍回落源文件。
+    _app_src104 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py"),
+                       encoding="utf-8").read()
+    _root104 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _req_rt104 = open(os.path.join(_root104, "requirements-runtime.txt"), encoding="utf-8").read()
+    _req_ci104 = open(os.path.join(_root104, "requirements-ci.txt"), encoding="utf-8").read()
+    assert (
+        'R104：styles.css 是 render-blocking 主资源' in _app_src104 and
+        'import rcssmin as _rcssmin_mod' in _app_src104 and
+        '@application.api_route("/static/styles.css", methods=["GET", "HEAD"]' in _app_src104 and
+        '@application.api_route("/static/app.js", methods=["GET", "HEAD"]' in _app_src104 and
+        'rcssmin==1.2.1' in _req_rt104 and 'rcssmin==1.2.1' in _req_ci104
+    ), "R104 CSS压缩：路由/依赖/HEAD同口径缺一"
+    ok.append("frontend.round104_css_minified_serving")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

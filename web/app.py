@@ -161,7 +161,8 @@ def create_app() -> FastAPI:
         _appjs_min_cache["etag"] = etag
         return body, etag
 
-    @application.get("/static/app.js", include_in_schema=False)
+    @application.api_route("/static/app.js", methods=["GET", "HEAD"],
+                           include_in_schema=False)
     async def _appjs_served(request: Request):
         got = _appjs_minified()
         if got is None:
@@ -172,6 +173,51 @@ def create_app() -> FastAPI:
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers={"ETag": etag})
         return Response(b, media_type="application/javascript",
+                        headers={"ETag": etag,
+                                 "Cache-Control": "no-cache"})
+
+    # R104：styles.css 是 render-blocking 主资源，却仍按 496KB 源文件
+    # 直发。与 app.js 同口径做服务时保守压缩；rcssmin 只去注释/空白/
+    # 安全简写，不跨规则合并。源文件保持可读，异常/缺库回落原文。
+    try:
+        import rcssmin as _rcssmin_mod  # noqa: F401
+    except Exception:
+        _rcssmin_mod = None
+    _styles_min_cache: dict = {"key": None, "body": None}
+
+    def _styles_minified() -> tuple[bytes, str] | None:
+        try:
+            p = os.path.join(deps.STATIC_DIR, "styles.css")
+            st = os.stat(p)
+            key = (st.st_mtime_ns, st.st_size)
+            if _styles_min_cache["key"] == key:
+                return _styles_min_cache["body"], _styles_min_cache["etag"]
+            src = open(p, "r", encoding="utf-8").read()
+        except Exception:
+            return None
+        try:
+            out = _rcssmin_mod.cssmin(src) if _rcssmin_mod else src
+        except Exception:
+            out = src
+        if not out.strip() or len(out) < len(src) * 0.4:
+            out = src
+        body = out.encode("utf-8")
+        etag = f'"{key[0]:x}-{len(body):x}"'
+        _styles_min_cache["key"] = key
+        _styles_min_cache["body"] = body
+        _styles_min_cache["etag"] = etag
+        return body, etag
+
+    @application.api_route("/static/styles.css", methods=["GET", "HEAD"],
+                           include_in_schema=False)
+    async def _styles_served(request: Request):
+        got = _styles_minified()
+        if got is None:
+            return PlainTextResponse("styles.css missing", status_code=404)
+        b, etag = got
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers={"ETag": etag})
+        return Response(b, media_type="text/css",
                         headers={"ETag": etag,
                                  "Cache-Control": "no-cache"})
 
