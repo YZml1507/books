@@ -5356,6 +5356,15 @@ def _run_inner() -> list[str]:
         'grid-template-columns:repeat(2,minmax(0,1fr))' in _csssrc2
     ), "R102八字阅读轴/窄屏四柱盘缺一"
     ok.append("frontend.round102_bazi_reading_axis")
+    # R103：桃花桌面整条阅读链收640中心轴；轻量坐标/节奏折叠
+    # 跟随主轴，移动端仍原流体。
+    assert (
+        'R103：桃花桌面结果整条阅读链曾拉满960px' in _csssrc2 and
+        '#thResult .th-result-card > .deco-banner,' in _csssrc2 and
+        '#thResult .th-result-card > .warm-pro-fold,' in _csssrc2 and
+        '#thResult .th-result-card > .card-brand{' in _csssrc2
+    ), "R103桃花阅读轴：横幅/warm/折叠/收尾640缺一"
+    ok.append("frontend.round103_taohua_reading_axis")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

@@ -2899,6 +2899,23 @@ details.warm-pro-fold > summary{
 .th-notes{display:flex;align-items:flex-start;gap:5px;}
 .th-notes .ui-icon{width:14px;height:14px;flex:none;margin-top:2px;}
 .th-notes span{flex:1;min-width:0;}
+@media (min-width:900px){
+  /* R103：桃花桌面结果整条阅读链曾拉满960px——粉色横幅右侧
+   * 只有空装饰，行动按钮也漂到远离判词的最右端。桃花坐标/节奏
+   * 数据量轻，可随正文收进640中心轴；移动端保持原流体布局。 */
+  #thResult .th-result-card > .hit-cite,
+  #thResult .th-result-card > .deco-banner,
+  #thResult .th-result-card > .warm-wrap,
+  #thResult .th-result-card > .warm-pro-fold,
+  #thResult .th-result-card > .th-rhythm-fold,
+  #thResult .th-result-card > .th-notes,
+  #thResult .th-result-card > .cross-ref,
+  #thResult .th-result-card > .tail-hook,
+  #thResult .th-result-card > .chat-entry,
+  #thResult .th-result-card > .card-brand{
+    max-width:640px;margin-left:auto;margin-right:auto;
+  }
+}
 @media (max-width:560px){
   .th-key-grid{grid-template-columns:1fr;gap:8px;}
   /* R42：桃花这两个读后动作是一对「先看画像、顺手分享」，390px 实测
