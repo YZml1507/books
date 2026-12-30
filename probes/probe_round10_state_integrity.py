@@ -98,13 +98,14 @@ def main() -> int:
             page.goto(base + "/", wait_until="load")
             page.wait_for_timeout(900)
 
-            # 游客没有 xmaccount，dailyAsk 不该等云端拉回窗口。
+            # R127：游客没有 xmaccount，dailyAsk 也不再自动占位；
+            # 它等用户点封面表达拆礼物意图后才出现。
             daily_state = page.evaluate(
                 "() => ({hidden: document.getElementById('dailyAsk').hidden,"
                 "acct: localStorage.getItem('xmaccount')})")
             print("游客生日表单：", daily_state)
-            if daily_state["hidden"] or daily_state["acct"] is not None:
-                failures.append(f"游客生日表单仍无谓等待或账号态异常：{daily_state}")
+            if not daily_state["hidden"] or daily_state["acct"] is not None:
+                failures.append(f"游客生日表单未按需收起或账号态异常：{daily_state}")
 
             suffix = str(int(time.time() * 1000))[-8:]
             nick_a = "r10a" + suffix

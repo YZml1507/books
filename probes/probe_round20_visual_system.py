@@ -114,6 +114,19 @@ def main() -> int:
             if len(icons["scene"]) < 5 or icons["submit"] != "#i-sparkle":
                 failures.append(f"场景条/主 CTA 图标引用异常：{icons}")
 
+            initial_gift = page.evaluate("""() => ({
+              hidden: document.getElementById('dailyAsk')?.hidden,
+              coverText: document.querySelector('.daily-cover-label')?.textContent || '',
+              sub: document.querySelector('.daily-cover-sub')?.textContent || ''
+            })""")
+            print("未建档礼物初始披露：", initial_gift)
+            if not initial_gift["hidden"]:
+                failures.append(f"R127 生辰表单未默认按需收起：{initial_gift}")
+            if initial_gift["coverText"] != "拆开今天的小礼物" or initial_gift["sub"] != "第一次要先写下生日":
+                failures.append(f"R127 初始封面未透明说明生日门槛：{initial_gift}")
+            page.click('#dailyCover')
+            page.wait_for_selector('#dailyAsk:not([hidden])', timeout=5000)
+            page.wait_for_timeout(250)
             gift = page.evaluate("""() => {
               const g = document.querySelector('.home-gift');
               const c = document.querySelector('.home-gift > .daily-card');
@@ -154,16 +167,29 @@ def main() -> int:
             page.wait_for_timeout(500)
             revisit = page.evaluate("""() => ({
               mini: document.querySelector('#dailyCover')?.classList.contains('mini'),
+              hidden: document.getElementById('dailyAsk')?.hidden,
+              text: document.querySelector('.daily-cover-label')?.textContent || ''
+            })""")
+            print("未建档回访礼物初始态：", revisit)
+            if revisit["mini"] or not revisit["hidden"]:
+                failures.append(f"未建档回访礼物初始披露错误：{revisit}")
+            if revisit["text"] != "拆开今天的小礼物":
+                failures.append(f"未建档回访封面被回访文案抢走：{revisit['text']}")
+            page.click('#dailyCover')
+            page.wait_for_selector('#dailyAsk:not([hidden])', timeout=5000)
+            page.wait_for_timeout(200)
+            revisit_open = page.evaluate("""() => ({
+              mini: document.querySelector('#dailyCover')?.classList.contains('mini'),
               gap: Math.abs(
                 document.querySelector('.home-gift > .daily-card').getBoundingClientRect().bottom -
                 document.getElementById('dailyAsk').getBoundingClientRect().top),
               text: document.querySelector('.daily-cover-label')?.textContent || ''
             })""")
-            print("未建档回访礼物组：", revisit)
-            if revisit["mini"] or revisit["gap"] > 2:
-                failures.append(f"未建档回访礼物组退回分裂态：{revisit}")
-            if revisit["text"] != "填好生日，拆开今天":
-                failures.append(f"未建档回访封面未导向生日：{revisit['text']}")
+            print("未建档回访礼物展开组：", revisit_open)
+            if revisit_open["mini"] or revisit_open["gap"] > 2:
+                failures.append(f"未建档回访礼物组退回分裂态：{revisit_open}")
+            if revisit_open["text"] != "填好生日，拆开今天":
+                failures.append(f"未建档回访展开封面未导向生日：{revisit_open['text']}")
 
             # 2) 塔罗空态、入口合并、三牌牌义全宽面板。
             page.evaluate("() => showView('tarot')")
@@ -231,7 +257,9 @@ def main() -> int:
             else:
                 if meaning["widthRatio"] < 0.9 or not meaning["belowGrid"]:
                     failures.append(f"牌义仍不是 grid 后全宽面板：{meaning}")
-                if "牌义" not in meaning["text"] or len(meaning["text"]) < 30:
+                # R115 后牌义更凝练；这里只验“不是空壳”，长度阈值不再
+                # 把一条完整但少于 30 字的释义误判为缺失。
+                if "牌义" not in meaning["text"] or len(meaning["text"]) < 20:
                     failures.append(f"牌义面板正文缺失：{meaning['text']}")
                 if meaning["overlap"]:
                     failures.append("牌义面板压住三牌总论")
@@ -285,6 +313,7 @@ def main() -> int:
               const tabs = document.querySelector('.acct-tabs');
               const av = document.querySelector('.auth-value');
               const go = document.querySelector('.acct-go');
+              const guest = document.querySelector('.acct-guest');
               return {
                 margin: getComputedStyle(tab).marginTop,
                 offset: tab.getBoundingClientRect().top - tabs.getBoundingClientRect().top,
@@ -292,6 +321,9 @@ def main() -> int:
                 valueBg: av ? getComputedStyle(av).backgroundColor : '',
                 valueColor: av ? getComputedStyle(av).color : '',
                 goBg: getComputedStyle(go).backgroundImage,
+                goColor: getComputedStyle(go).color,
+                guestBg: getComputedStyle(guest).backgroundImage,
+                guestColor: getComputedStyle(guest).color,
                 wallBg: getComputedStyle(document.getElementById('authWall')).backgroundImage
               };
             }""")
@@ -300,8 +332,11 @@ def main() -> int:
                 failures.append(f"登录/注册胶囊仍错位：{auth}")
             if not auth["valueGone"]:
                 failures.append(f"登录墙机制说明块应按 R74 退场：{auth}")
-            if "rgb(184, 86, 73)" not in auth["goBg"] or "rgba(34, 29, 32" not in auth["wallBg"]:
-                failures.append(f"登录墙深色主按钮/背景未修复：{auth}")
+            # R126：墙内第一优先动作是游客入口；账号提交退为清晰的
+            # 次强按钮。深色下应检查 guest 渐变可读、acctGo 不再抢层级。
+            if ("linear-gradient" not in auth["guestBg"] or auth["guestColor"] != "rgb(255, 255, 255)" or
+                    auth["goBg"] != "none" or "rgba(34, 29, 32" not in auth["wallBg"]):
+                failures.append(f"登录墙深色游客主行动/背景未修复：{auth}")
             dp.evaluate("() => localStorage.setItem('xmguest','1')")
             dp.reload(wait_until="networkidle")
             dp.wait_for_timeout(400)

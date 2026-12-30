@@ -850,7 +850,11 @@ def main() -> int:
                     "document.getElementById('authWall')).display,"
                     " inert: document.querySelector('.wrap').inert})")
                 page.click('#acctGuest')
-                page.wait_for_timeout(500)
+                page.wait_for_function(
+                    "() => { const w = document.getElementById('authWall');"
+                    " return !w || getComputedStyle(w).display === 'none'; }",
+                    timeout=6000)
+                page.wait_for_timeout(100)
                 after = page.evaluate(
                     "() => ({wall: getComputedStyle("
                     "document.getElementById('authWall')).display,"
@@ -885,7 +889,10 @@ def main() -> int:
             try:
                 if page.locator('#authWall').is_visible():
                     page.click('#acctGuest')
-                    page.wait_for_timeout(400)
+                    page.wait_for_function(
+                        "() => { const w = document.getElementById('authWall');"
+                        " return !w || !w.checkVisibility(); }",
+                        timeout=6000)
             except Exception:
                 pass
             # 当前口吻模式（R124a）：默认走产品自己的默认分支，不预设
@@ -922,8 +929,9 @@ def main() -> int:
             # 必须跑在 daily_retention_hooks（会写 me）之前。
             errors.clear()
             try:
-                # R4：冷启动 R34 wait-pull——档案未落地前 #dailyAsk
-                # 保持 hidden（最多 4×1.5s），填表前等真显。
+                # R127：生辰表单按需展开——先像用户一样点封面，
+                # 等真实表单出现后再填写。
+                page.click('#dailyCover')
                 page.wait_for_selector(
                     '#dailyAsk:not([hidden])', timeout=10000)
                 _ask0 = page.evaluate(
@@ -988,13 +996,15 @@ def main() -> int:
                     " localStorage.setItem('visits', JSON.stringify("
                     " [_iso(_y)])); }")
                 page.reload(wait_until="load")
-                # R4：同 gift——等 wait-pull 放行（副卡真显）再判态。
+                # R127：未建档回访也先保持收起；像用户一样点封面后
+                # 才验证副卡与提交链路。
+                page.click('#dailyCover')
                 try:
                     page.wait_for_selector(
                         '#dailyAsk:not([hidden])', timeout=10000)
                 except Exception:
                     pass
-                page.wait_for_timeout(500)
+                page.wait_for_timeout(300)
                 st = page.evaluate(
                     "() => { const cov=document.getElementById('dailyCover');"
                     " const ask=document.getElementById('dailyAsk');"
@@ -3137,11 +3147,11 @@ def main() -> int:
             if _need_reload:
                 page.reload(wait_until="load")
             try:
-                # R4：auth-locked 的 inert 打标要等墙收起摘除——
-                # 轮询等 #dailyMore 可点（无 inert）。
+                # auth-locked 的 inert 打标要等墙收起摘除；礼物封面造成的
+                # inert 是产品门槛，下面必须走真实拆礼路径而不是强等。
                 page.wait_for_function(
-                    "() => { const d = document.getElementById('dailyMore');"
-                    " return d && !d.hasAttribute('inert'); }", timeout=8000)
+                    "() => { const w = document.querySelector('.wrap');"
+                    " return w && !w.inert; }", timeout=8000)
             except Exception:
                 page.reload(wait_until="load")
                 page.wait_for_timeout(1500)
@@ -3150,10 +3160,20 @@ def main() -> int:
             errors.clear()
             before = page.content()
             try:
-                # R231c：每日卡有「拆礼物」封面（R36-P3-4）——真人路径就是
-                # 先点封面再点按钮，走真实 click 不强摘 DOM。
+                # R127：第一下点封面只展开按需生辰表单；未建档时像真人
+                # 一样补完表单并提交，礼物拆开后卡内按钮才脱离 inert。
                 if page.is_visible("#dailyCover"):
                     page.click("#dailyCover")
+                    page.wait_for_timeout(300)
+                    if page.is_visible("#dailyAsk"):
+                        page.fill("#dailyAsk [data-k='y']", "1990")
+                        page.fill("#dailyAsk [data-k='m']", "5")
+                        page.fill("#dailyAsk [data-k='d']", "15")
+                        page.select_option("#dailyAsk .da-gender", "女")
+                        page.click("#dailyAsk .da-btn")
+                    page.wait_for_function(
+                        "() => !document.getElementById('dailyCover')",
+                        timeout=10000)
                     page.wait_for_timeout(300)
                 page.click("#dailyMore")
                 page.wait_for_timeout(600)
@@ -4124,7 +4144,10 @@ def main() -> int:
                 try:
                     if page.locator('#authWall').is_visible():
                         page.click('#acctGuest')
-                        page.wait_for_timeout(400)
+                        page.wait_for_function(
+                            "() => { const w = document.getElementById('authWall');"
+                            " return !w || !w.checkVisibility(); }",
+                            timeout=6000)
                 except Exception:
                     pass
                 goto_view("bazi")

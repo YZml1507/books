@@ -712,8 +712,8 @@ try {
 
   <!-- R3243（用户实测·重构）：礼物表单从封套内挪出——封套内一直
        跟各档视口高度搏斗（按钮沉卡外/排版挤），改为日卡下方独立
-       副卡，任何设备永远完整可见。JS 判档：me 有生日整块隐藏；
-       填一半点封面会被拦下提示补完（手误点开不再直接出通版）。 -->
+       副卡。R127 起它按需展开：未建档游客先能逛首页，点封面表达
+       拆礼物意图后才出现；me 有生日整块隐藏。 -->
   <div class="daily-ask" id="dailyAsk" hidden>
     <div class="da-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>写下生日，小满照你的盘包</span></div>
     <div class="da-row">
@@ -737,7 +737,7 @@ try {
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
       <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
-    <div class="da-note">年月日必填，时辰可空；性别会影响大运</div>
+    <div class="da-note"><span>年月日必填，时辰可空；性别会影响大运</span><button class="da-collapse" type="button">先不填</button></div>
   </div>
   </div>
 

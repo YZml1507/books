@@ -5670,6 +5670,7 @@ def _run_inner() -> list[str]:
         'class="acct-choice-note"' in _idxsrc and
         _idxsrc.find('id="acctGuest"') < _idxsrc.find('id="acctTabLogin"') and
         '.auth-wall .acct-guest' in _csssrc2 and
+        'html[data-theme="dark"] #view-account .acct-guest' in _csssrc2 and
         '.ck-acct-care' in _csssrc2 and
         'var _acctCareHtml' in _appsrc2 and
         'id="ckAcctCareGo"' in _appsrc2 and
@@ -5685,6 +5686,26 @@ def _run_inner() -> list[str]:
         "e.key === 'mood:' + todayIso()" in _appsrc2
     ), "R126渐进式账号转化：首访层级/延迟提示/关闭偏好/数据链路缺一"
     ok.append("frontend.round126_progressive_account")
+
+    # R127：生辰表单按需展开——未建档游客先能逛，点封面才进入
+    # 真实生日表单；收起可逆，且空档案永远不得落回通版拆礼物。
+    assert (
+        'class="da-collapse" type="button">先不填</button>' in _idxsrc and
+        '.da-collapse' in _csssrc2 and
+        'function _setDailyAskOpen(open, focusFirst)' in _appsrc2 and
+        'function _syncDailyAskCover()' in _appsrc2 and
+        'function _resetCoverAfterBirth()' in _appsrc2 and
+        "_cov.setAttribute('aria-expanded', _open ? 'true' : 'false');" in _appsrc2 and
+        '拆开今天的小礼物' in _appsrc2 and
+        '第一次要先写下生日' in _appsrc2 and
+        'if (_af.hidden) { _setDailyAskOpen(true, true); return; }' in _appsrc2 and
+        'if (_hasMe) {' in _appsrc2 and
+        '      _resetCoverAfterBirth();' in _appsrc2 and
+        'if (_ask.dataset.bound) return;' in _appsrc2 and
+        '_hasBirth127' in _appsrc2 and
+        "if (cv && _v <= 1 && (_askOpen || _hasBirth127))" in _appsrc2
+    ), "R127渐进式生辰披露：默认收起/封面触发/可逆收起/通版护栏缺一"
+    ok.append("frontend.round127_progressive_birth_ask")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

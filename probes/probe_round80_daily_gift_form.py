@@ -101,13 +101,17 @@ def main() -> int:
                 errors: list[str] = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base + "/", wait_until="domcontentloaded")
-                page.wait_for_timeout(1400)
+                page.wait_for_timeout(1000)
+                # R127：表单布局仍按真实用户路径验收——先点封面展开。
+                page.click('#dailyCover')
+                page.wait_for_selector('#dailyAsk:not([hidden])', timeout=5000)
+                page.wait_for_timeout(250)
                 d = page.evaluate(audit)
                 mobile = vp["width"] <= 560
                 if d["ox"] > 0:
                     failures.append(f"{label} 横向溢出 {d['ox']}")
                 if not d["ask"]["vis"] or not d["cover"]["vis"]:
-                    failures.append(f"{label} 首访礼物封面/表单未直出：{d['ask']} {d['cover']}")
+                    failures.append(f"{label} 点封面后礼物封面/表单未正常展开：{d['ask']} {d['cover']}")
                 if d["actionsFirst"] or d["domActsBeforeGift"]:
                     failures.append(f"{label} 首访礼物优先顺序被 R79 污染：{d}")
                 ys = {x["k"]: x["y"] for x in d["inps"]}
