@@ -5402,6 +5402,17 @@ def _run_inner() -> list[str]:
         '出处都放在下面了。' in _voice106
     ), "R106自然文案：出生地/起名/六爻/桃花/失忆提示缺一"
     ok.append("frontend.round106_natural_copy")
+    # R107：二访 mini 礼物缎带必须看得见“能点”——实体拆开 CTA、
+    # 读屏动作标签与 mini-compact 轻量策略同在；浏览器细节由
+    # probe_round107_mini_cover_cta 把关。
+    assert (
+        'class="daily-cover-cta"' in _idxsrc and
+        '.daily-cover.mini .daily-cover-cta' in _csssrc2 and
+        'linear-gradient' in _csssrc2 and
+        '拆开今日礼物：' in _appsrc2 and
+        'mini-compact' in _appsrc2
+    ), "R107 mini礼物缎带CTA/aria/compact缺一"
+    ok.append("frontend.round107_mini_cover_cta")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

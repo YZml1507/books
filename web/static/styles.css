@@ -420,6 +420,10 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 .daily-cover-txt::after{content:" →";}
 .daily-cover-sub{font-size:12px; color:var(--muted); letter-spacing:.06em;
   margin-top:-6px; text-align:center;}
+/* R107（用户粘性审计）：二访 mini 缎带此前只剩虚框+承接句，
+ * 视觉上像静态通知。CTA 默认不出现在整卡封套里（封套标题本身已是
+ * 主行动按钮）；只在 mini 缎带中作为右侧实体小胶囊显形。 */
+.daily-cover-cta{display:none;}
 /* R3232（用户实测）：礼物旁输入框——封套内的生日表单。
  * 块在 .daily-cover 里随封面 remount 一起回 DOM；JS 判档后显隐。 */
 /* R3243（用户实测·重构）：表单挪出封套成日卡下方独立副卡——
@@ -5687,14 +5691,20 @@ html[data-theme="dark"] .hl-festival{color:#EAC39A;}
 /* R2349l（R73-obs1）：二访起封面降级为顶部缎带——不盖卡面，
  * 拆礼物动作保留但不再挡路。 */
 .daily-cover.mini{position:static; padding:0; height:auto;
-  flex-direction:row; gap:8px; border-radius:12px;
-  padding:8px 14px; background:var(--accent-soft,#fdf2ea);
-  border:1px dashed var(--accent); margin-top:10px;}
-.daily-cover.mini img{width:26px; animation:none; filter:none;}
+  flex-direction:row; align-items:center; gap:8px; border-radius:12px;
+  padding:8px 10px 8px 14px; background:var(--accent-soft,#fdf2ea);
+  border:1px dashed var(--accent); margin-top:10px; min-height:44px;}
+.daily-cover.mini img{width:26px; animation:none; filter:none; flex:0 0 auto;}
 .daily-cover.mini .daily-cover-txt{font-size:13px; padding:0; text-align:left;
   color:var(--secondary); font-weight:600; background:none; box-shadow:none;
-  border-radius:0;}
+  border-radius:0; flex:1 1 auto; min-width:0;}
 .daily-cover.mini .daily-cover-txt::after{content:"";}
+.daily-cover.mini .daily-cover-cta{display:inline-flex; align-items:center;
+  justify-content:center; flex:0 0 auto; min-height:30px; padding:4px 11px;
+  border-radius:999px; background:var(--cta-grad); color:#fff;
+  font-size:12px; font-weight:700; letter-spacing:.04em; white-space:nowrap;
+  box-shadow:0 4px 12px rgba(194,90,78,.18);}
+.daily-cover.mini .daily-cover-cta::after{content:" →";}
 .daily-cover.mini .daily-cover-sub{display:none;}
 
 /* R2349l（R73-obs3）：宫卡三运展开（移动端替代悬停 title） */
