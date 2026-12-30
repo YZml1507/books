@@ -5219,6 +5219,21 @@ function showView(viewId) {
         function (t2) { t2.remove(); });
     }
   } catch (eV) {}
+  /* R114：峰日提醒若在叶页迟回，只先挂起；回到首页且礼物仍未拆时才补。
+   * 被动提示不能越过上下文去遮叶页主动作。 */
+  if (isHome) {
+    try {
+      var _pendPeak = window.__esPeakPending;
+      window.__esPeakPending = null;
+      var _td0 = todayIso();
+      if (_pendPeak && _pendPeak.d === _td0 &&
+          !localStorage.getItem('dailyRevealed:' + _td0) &&
+          localStorage.getItem('esPeakTip') !== _td0) {
+        localStorage.setItem('esPeakTip', _td0);
+        showToast(_pendPeak.msg, 'info');
+      }
+    } catch (ePH) {}
+  }
   document.querySelectorAll('.view').forEach(function (v) {
     v.classList.remove('active');
   });
@@ -7346,9 +7361,16 @@ async function loadDaily() {
         catch (eDR) {}
         if (_pkv === 0 && !_alreadyRevealed &&
             localStorage.getItem('esPeakTip') !== _today) {
-          localStorage.setItem('esPeakTip', _today);
-          showToast('⚡ 今天是你这周电最足的一天（' +
-                    _wk2[0].s + ' 分）——要紧的事往前放', 'info');
+          var _peakMsg = '⚡ 今天是你这周电最足的一天（' +
+                         _wk2[0].s + ' 分）——要紧的事往前放';
+          /* R114：这条提醒的意义挂在首页日卡/礼物上下文。用户已在叶页时，
+           * /api/daily 迟回不能把被动提示弹到当前任务上；先挂起，回首页补。 */
+          if (document.body.dataset.view === 'home') {
+            localStorage.setItem('esPeakTip', _today);
+            showToast(_peakMsg, 'info');
+          } else {
+            window.__esPeakPending = { d: _today, msg: _peakMsg };
+          }
         }
       }
     } catch (ePK) {}

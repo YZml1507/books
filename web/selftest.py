@@ -5503,6 +5503,18 @@ def _run_inner() -> list[str]:
         "'/static/cream/xiaoman-mascot-wave.webp'," in _swsrc_early
     ), "R113小满mascot入口/招手/开栏陪伴位/reduced-motion/移动隐藏缺一"
     ok.append("frontend.round113_mascot_entry")
+
+    # R114：峰日提醒是首页日卡上下文，不得因 /api/daily 迟回弹进叶页。
+    # 叶页只挂起，回首页且礼物未拆才补；warn/error/主动反馈不受闸门影响。
+    assert (
+        'R114：峰日提醒若在叶页迟回，只先挂起；回到首页且礼物仍未拆时才补。' in _appsrc2 and
+        'window.__esPeakPending' in _appsrc2 and
+        "document.body.dataset.view === 'home'" in _appsrc2 and
+        "localStorage.setItem('esPeakTip', _today);" in _appsrc2 and
+        "showToast(_peakMsg, 'info');" in _appsrc2 and
+        "showToast(_pendPeak.msg, 'info');" in _appsrc2
+    ), "R114峰日提醒首页闸门/叶页挂起/回首页补出缺一"
+    ok.append("frontend.round114_passive_toast_scope")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
