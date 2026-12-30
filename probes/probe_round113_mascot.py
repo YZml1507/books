@@ -199,11 +199,14 @@ def main() -> int:
                 """() => ({
                   open: document.getElementById('recentSidebar').classList.contains('open'),
                   transform: getComputedStyle(document.querySelector('.recent-toggle-bear')).transform,
+                  x: document.getElementById('recentToggle').getBoundingClientRect().x,
                   animation: getComputedStyle(document.querySelector('.recent-toggle-bear')).animationName
                 })""")
             print(f"reduced-motion 开栏：{ropen}")
             if not ropen["open"] or ropen["transform"] != "none" or ropen["animation"] != "none":
                 failures.append(f"reduced-motion 开栏仍有姿态/动画：{ropen}")
+            if not (386 <= ropen["x"] <= 398):
+                failures.append(f"reduced-motion 开栏未移到侧栏边缘：{ropen}")
             rctx.close()
 
             mctx = browser.new_context(

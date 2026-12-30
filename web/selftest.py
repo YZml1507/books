@@ -5496,7 +5496,7 @@ def _run_inner() -> list[str]:
         'animation:xmMascotIdle 14s ease-in-out infinite;' in _csssrc2 and
         '@keyframes xmMascotWave' in _csssrc2 and
         '.recent-toggle:hover .recent-toggle-bear{animation:xmMascotWave .86s ease-in-out 2;}' in _csssrc2 and
-        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px));' in _csssrc2 and
+        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px)) !important;' in _csssrc2 and
         '.recent-toggle.is-open .recent-toggle-label,' in _csssrc2 and
         '.recent-toggle-bear{animation:none;}' in _csssrc2 and
         '.recent-toggle{display:none !important;}' in _csssrc2 and
@@ -7735,7 +7735,7 @@ def _run_inner() -> list[str]:
         'R92：移动实测 320px 屏侧栏仅 262px、输入框仅 158px' in _css71 and
         'width:min(400px, calc(100vw - 24px));' in _css71 and
         'padding:20px 12px; text-align:center;' in _css71 and
-        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px));' in _css71 and
+        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px)) !important;' in _css71 and
         'R92：系统 emoji ✨ 在部分 Linux/Android 字体栈渲染成破方框' in _css71 and
         '.chat-empty-sparkle{width:.95em; height:.95em;' in _css71 and
         '<use href="#i-sparkle"/></svg></p>' in _idxsrc and

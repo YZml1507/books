@@ -1664,7 +1664,9 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
 @media (min-width:840px){
   .recent-toggle.is-open{
     left:16px;
-    transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px));
+    /* 开栏位置是状态本身，不是装饰动效；reduced 全局 button:hover
+       transform:none!important 会压住它，这里必须保留 important。 */
+    transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px)) !important;
     opacity:.96; pointer-events:auto;}
   .recent-toggle.is-open .recent-toggle-bear{
     animation:none;
