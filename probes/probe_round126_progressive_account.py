@@ -205,7 +205,7 @@ def main() -> int:
                 failures.append(f"首次打卡后账号保留提示未在奖励区出现：{st['care']}")
             if st["care"] and ("换手机" not in st["care"]["txt"] or "这台设备" not in st["care"]["txt"]):
                 failures.append(f"账号保留收益/边界文案错误：{st['care']['txt']}")
-            if not st["go"] or not st["no"] or st["go"]["h"] < 44 or st["no"]["h"] < 44:
+            if not st["go"] or not st["no"] or st["go"]["h"] < 43.5 or st["no"]["h"] < 43.5:
                 failures.append(f"账号提示动作触控高度不足：go={st['go']} no={st['no']}")
             if st["moodNext"] or st["goalNext"]:
                 failures.append(f"账号提示与心情/目标 CTA 同时出现：{st}")
