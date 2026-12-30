@@ -5581,6 +5581,21 @@ def _run_inner() -> list[str]:
         'tr:collect:_guest 会在登录后静默隐身' in _appsrc2
     ), "R120塔罗收集账本：入账/迁移/备份忘掉链路缺一"
     ok.append("frontend.round120_tarot_collection_ledger")
+
+    # R121：本机排盘镜像是回看可靠性的底座。loc 归并门禁/一对一
+    # 最近匹配/LRU 淘汰标/持久摘碑缺一，都会回到快速连排塌陷、
+    # 淘汰详情复活或旧快照借并集复尸。
+    assert (
+        'var _PH_LOC_TAB =' in _appsrc2 and
+        "String(it.id || '').indexOf('loc:') !== 0" in _appsrc2 and
+        "var _bestK = '', _bestDiff = Infinity" in _appsrc2 and
+        'function _phMirrorEvictMark(m, key)' in _appsrc2 and
+        'function _phMirrorCapDetails(m)' in _appsrc2 and
+        "if (w === 'details' && _evict[k]) return;" in _appsrc2 and
+        'var _persistedDel =' in _appsrc2 and
+        'function _phMirrorCapTombs(m)' in _appsrc2
+    ), "R121排盘镜像：loc门禁/一对一归并/LRU淘汰标/持久摘碑缺一"
+    ok.append("frontend.round121_mirror_integrity")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

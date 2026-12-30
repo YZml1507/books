@@ -2622,7 +2622,8 @@ function rememberResult(viewKey, json, question, body) {
       }
       var _pm = _phMirrorLoad();
       var _lts = _phTsNow();
-      var _lid = 'loc:' + viewKey + ':' + _lts;
+      var _lid = 'loc:' + viewKey + ':' + _lts + ':' +
+        _PH_LOC_TAB + (++_PH_LOC_SEQ);
       var _lrec = {
         id: _lid, ts: _lts, type: viewKey,
         name: (_PH_TYPE_LABEL[viewKey] || '记录'),
@@ -16683,6 +16684,10 @@ function activateBssec(key) {
 }
 
 var _PH_OPEN_GEN = 0;   /* R233k：历史复看代际号 */
+/* R121：loc 占位 id 必须跨 tab/同秒唯一。此前只到秒，同类快速
+ * 连排会先撞键；加页签随机段+序号，云端行到达仍按 type+ts 就近归并。 */
+var _PH_LOC_TAB = Math.random().toString(36).slice(2, 8);
+var _PH_LOC_SEQ = 0;
 
 /* R2363（R116-P0-1）：部署态容器盘每次睡醒清零——排盘台账顺手镜像
  * localStorage（本机=用户设备，云清不丢）。云端正常时云端为准、
@@ -16830,8 +16835,17 @@ function _phMirrorLoad() {
           !Array.isArray(_m.details))) {
       _m = { items: {}, details: {} };
     }
-    _m.del = _phMirrorDelLoad();
+    /* R121：loc 归并墓碑也要能跨过下一次 load。此前这里直接用
+     * 独立用户删除墓碑覆盖镜像里持久化的 del，loc 摘碑只在当次
+     * 写入内存里有效，另一个 tab 晚些写旧快照仍可能让占位行复活。 */
+    var _persistedDel = (_m.del && typeof _m.del === 'object' &&
+      !Array.isArray(_m.del)) ? _m.del : {};
+    _m.del = Object.assign({}, _persistedDel, _phMirrorDelLoad());
     if (!Array.isArray(_m.dorder)) _m.dorder = [];
+    /* R121：evict 是 details 缓存淘汰标，不是用户删除墓碑。
+     * 只认对象形状；坏形状若放行，后面的并集/摘帽会静默失真。 */
+    if (!(_m.evict && typeof _m.evict === 'object' &&
+          !Array.isArray(_m.evict))) _m.evict = {};
     /* R2400（R138-P1-2）：镜像键去 rowid 化——清盘后服务端 id 从 1
      * 重排，新记录会按 id 顺序顶掉同号旧归档（无声丢档）。镜像键改
      * `id|ts` 复合；旧版裸 id 键在这里一次性换键。 */
@@ -16890,6 +16904,65 @@ function _lsUnionWrite(key, arr, idFn, cap, orFields) {
   if (cap) arr = arr.slice(0, cap);
   localStorage.setItem(key, JSON.stringify(arr));
 }
+/* R121：镜像内 del 同时承载用户删除墓碑与 loc 归并墓碑。
+ * loc 是瞬态占位，最多留 200 个；非 loc 与独立用户墓碑帽同口径，
+ * 防长年使用后元数据挤占详情配额。 */
+function _phMirrorCapTombs(m) {
+  if (!m || !m.del) return;
+  var _loc = [], _other = [];
+  Object.keys(m.del).forEach(function (k) {
+    if (k.indexOf('loc:') === 0) _loc.push(k); else _other.push(k);
+  });
+  if (_loc.length > 200) {
+    _loc.slice(0, _loc.length - 200).forEach(function (k) { delete m.del[k]; });
+  }
+  if (_other.length > 200) {
+    _other.slice(0, _other.length - 200).forEach(function (k) { delete m.del[k]; });
+  }
+}
+/* R121：details 缓存淘汰标集中记账。它只表示“本地缓存帽摘掉了
+ * 这条详情”，绝不能写进 paipan_mirror_del_v1 的用户删除墓碑；
+ * 最多留 100 个，防镜像元数据自己长胖。 */
+function _phMirrorEvictMark(m, key) {
+  if (!m || !key) return;
+  if (!(m.evict && typeof m.evict === 'object' && !Array.isArray(m.evict))) {
+    m.evict = {};
+  }
+  if (m.evict[key]) delete m.evict[key];
+  m.evict[key] = 1;
+  var _ks = Object.keys(m.evict);
+  if (_ks.length > 100) {
+    _ks.slice(0, _ks.length - 100).forEach(function (k) {
+      delete m.evict[k];
+    });
+  }
+}
+/* R121：统一执行 25 条详情帽。dorder 队尾=最近打开；没有 dorder
+ * 的旧详情视作最旧先摘。摘帽必须记账，否则 _phMirrorSave 的
+ * 并发并集会把刚摘掉的详情又从盘上副本无差别并回来。 */
+function _phMirrorCapDetails(m) {
+  if (!m || !m.details) return;
+  var _seen = {}, _known = [];
+  (m.dorder || []).forEach(function (k) {
+    if (!_seen[k] && m.details[k]) { _seen[k] = 1; _known.push(k); }
+  });
+  var _orphans = [];
+  Object.keys(m.details).forEach(function (k) {
+    if (!_seen[k]) { _seen[k] = 1; _orphans.push(k); }
+  });
+  var _ord = _orphans.concat(_known);
+  while (_ord.length > 25) {
+    var _old = _ord.shift();
+    delete m.details[_old];
+    _phMirrorEvictMark(m, _old);
+  }
+  m.dorder = _ord;
+  if (m.evict) {
+    Object.keys(m.details).forEach(function (k) {
+      delete m.evict[k];
+    });
+  }
+}
 function _phMirrorSave(m) {
   try {
     /* R3306-P2：多 tab 并发写互丢——写前重读并集合并：本 tab 没有
@@ -16898,12 +16971,21 @@ function _phMirrorSave(m) {
     var _cur = _phMirrorLoad();
     if (_cur && _cur.details) {
       var _tomb = Object.assign({}, _cur.del || {}, m.del || {});
+      /* R121：并集只能补“另一 tab 新增的详情”，不能复活本批已经
+       * 按 LRU 摘掉的缓存。evict 与用户删除 del 分账：del 压同代
+       * 记录，evict 只压 details 缓存键。当前批次里真实存在的详情
+       * 视作重新打开/新写，先摘掉对应 evict。 */
+      var _evict = Object.assign({}, _cur.evict || {}, m.evict || {});
+      Object.keys(m.details || {}).forEach(function (k) {
+        delete _evict[k];
+      });
       ['items', 'details'].forEach(function (w) {
         var _dst = m[w] || {};
         Object.keys(_cur[w] || {}).forEach(function (k) {
           /* 墓碑是「裸 id → 已删那代的 ts」，只压同代尸首——同号新代
            * （服务端 id 重排后新记录）照收，与 _phMirrorLoad 摘尸同口径。 */
           if (!(k in _dst)) {
+            if (w === 'details' && _evict[k]) return;
             var _ts = _tomb[k.split('|')[0]];
             if (!(_ts != null &&
                   String((_cur[w][k] || {}).ts || '') === String(_ts))) {
@@ -16914,11 +16996,14 @@ function _phMirrorSave(m) {
         m[w] = _dst;
       });
       m.del = _tomb;
+      m.evict = _evict;
       var _seen = {}, _ord = [];
       (m.dorder || []).concat(_cur.dorder || []).forEach(function (k) {
         if (!_seen[k] && m.details[k]) { _seen[k] = 1; _ord.push(k); }
       });
       m.dorder = _ord;
+      _phMirrorCapDetails(m);
+      _phMirrorCapTombs(m);
     }
     var _s = JSON.stringify(m);
     /* 同值不写——跨 tab storage 事件会因无变化写入互相唤起打转 */
@@ -16933,6 +17018,7 @@ function _phMirrorSave(m) {
     while (_ord.length && !_ok) {
       var _oldest = _ord.shift();
       delete m.details[_oldest];
+      _phMirrorEvictMark(m, _oldest);
       m.dorder = (m.dorder || []).filter(function (k) { return k !== _oldest; });
       try { localStorage.setItem(_phMirrorKey(), JSON.stringify(m)); _ok = true; }
       catch (e2) {}
@@ -16963,14 +17049,29 @@ function _phMirrorList(m, items) {
      * `loc:<type>:<ts>` 本机档；云端行到达时同 type + ts 邻位（150s）
      * 即同条：摘占位行、详情重键到云端 id|ts，列表不再双显。 */
     var _cts = Date.parse(String(it.ts || ''));
-    if (!isNaN(_cts)) {
+    /* R121：loc 占位归并只准在“云端行到达”时发生。rememberResult
+     * 新建的本机 loc 记录本身也走这里；若它也扫旧 loc，快速连排
+     * 同类记录会在 150s 窗口内互相顶替（实测 26 条只剩 2 条）。 */
+    if (!isNaN(_cts) && String(it.id || '').indexOf('loc:') !== 0) {
+      /* R121：一条云端行只吸收“最接近”的一个 loc 占位。此前无差别
+       * 扫掉 150s 内所有同类 loc——快速连排即使本地没互顶，第一批
+       * 云端行到达仍会塌成一条。逐条最近匹配，多个云端行才能各自
+       * 接管各自的本机占位。 */
+      var _bestK = '', _bestDiff = Infinity, _bestLo = null;
       Object.keys(m.items).forEach(function (lk) {
         var _lo = m.items[lk];
         if (!_lo || String(_lo.id || '').indexOf('loc:') !== 0) return;
         if ((_lo.type || 'bazi') !== (it.type || 'bazi')) return;
         var _lts = Date.parse(String(_lo.ts || ''));
-        if (isNaN(_lts) || Math.abs(_lts - _cts) > 150000) return;
-        delete m.items[lk];
+        if (isNaN(_lts)) return;
+        var _diff = Math.abs(_lts - _cts);
+        if (_diff <= 150000 && _diff < _bestDiff) {
+          _bestDiff = _diff; _bestK = lk; _bestLo = _lo;
+        }
+      });
+      if (_bestLo) {
+        var _lo = _bestLo;
+        delete m.items[_bestK];
         /* 摘碑抑尸：_phMirrorSave 落盘前会从盘上副本做并集——
          * 不压同代墓碑，loc 行刚摘又被合并回来。 */
         m.del = m.del || {};
@@ -16986,7 +17087,7 @@ function _phMirrorList(m, items) {
               ? String(it.id) + '|' + String(it.ts || '') : k;
           });
         }
-      });
+      }
     }
     m.items[String(it.id) + '|' + String(it.ts || '')] = it;
   });
@@ -17000,13 +17101,13 @@ function _phMirrorDetail(m, rec) {
   if (!rec || rec.id == null) return;
   var _k = String(rec.id) + '|' + String(rec.ts || '');
   m.details[_k] = rec;
-  /* 详情最重——按「最近打开」序只留 25 条（dorder 队尾=最新） */
+  /* 重新打开/新写即撤销这条缓存淘汰标。 */
+  if (m.evict) delete m.evict[_k];
+  /* 详情最重——按「最近打开」序只留 25 条（dorder 队尾=最新）；
+   * 淘汰统一走 _phMirrorCapDetails 记账，防并发并集复活。 */
   m.dorder = (m.dorder || []).filter(function (k) { return k !== _k; });
   m.dorder.push(_k);
-  while (m.dorder.length > 25) {
-    var _old = m.dorder.shift();
-    delete m.details[_old];
-  }
+  _phMirrorCapDetails(m);
 }
 function _phMirrorDrop(m, id) {
   /* R2400（R127-P1-1）：删=摘条目+盖墓碑（记原 ts 防跨代误压；
