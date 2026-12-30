@@ -5327,6 +5327,15 @@ def _run_inner() -> list[str]:
         '_muyuShared !== false' in _appsrc2
     ), "R99木鱼写闸：writable/降级文案/清队列/停重试缺一"
     ok.append("frontend.round99_muyu_write_gate")
+    # R100：桌面塔罗结果层级——三张牌是视觉主角，叙事/解读/行动
+    # 收 640px 中文阅读栏；牌阵网格不收，凯尔特/移动不误伤。
+    assert (
+        'R100：桌面塔罗结果曾是 140×210 的小牌 + 960px 的长行' in _csssrc2 and
+        '.tarot-result-card .tr-warm-r44,' in _csssrc2 and
+        'max-width:640px;margin-left:auto;margin-right:auto;' in _csssrc2 and
+        '.tarot-grid-three .tarot-card-wrap{width:180px;height:270px;}' in _csssrc2
+    ), "R100塔罗结果：640阅读栏/180×270三牌缺一"
+    ok.append("frontend.round100_tarot_result_composition")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

@@ -2827,6 +2827,25 @@ details.warm-pro-fold > summary{
 @media (min-width:720px){
   .tr-guide-list{max-width:820px;}
 }
+@media (min-width:900px){
+  /* R100：桌面塔罗结果曾是 140×210 的小牌 + 960px 的长行，
+   * 视觉主角和阅读层级倒置。牌阵横向空间不收（凯尔特等多牌
+   * 阵仍需布局自由），只把叙事/解读/行动收进中文舒适阅读栏；
+   * 三张结果牌放大到 180×270，总宽仍小于阅读栏，不回到巨卡。 */
+  .tarot-result-card .hit-cite,
+  .tarot-result-card .tarot-question-hook,
+  .tarot-result-card .tr-echo,
+  .tarot-result-card .tr-flow,
+  .tarot-result-card .tarot-synthesis,
+  .tarot-result-card .tarot-meaning-panel,
+  .tarot-result-card .tarot-deep,
+  .tarot-result-card .tr-warm-r44,
+  .tarot-result-card .tr-cross-ref,
+  .tarot-result-card .tail-hook{
+    max-width:640px;margin-left:auto;margin-right:auto;
+  }
+  .tarot-grid-three .tarot-card-wrap{width:180px;height:270px;}
+}
 
 /* L0 一句话：首屏第一眼，字大、无术语（判据 1/2/3） */
 /* R206b（US4）：共情行样式合并进上方 .chat-entry 区块（一处定义） */
