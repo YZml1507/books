@@ -24,7 +24,10 @@ from pathlib import Path
 
 KEY_FILE = Path(os.environ.get("AGNES_KEY_FILE", "")) if os.environ.get("AGNES_KEY_FILE") else None
 POLLINATIONS_BASE = "https://image.pollinations.ai/prompt/"
-AGNES_BASE = os.environ.get("AGNES_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/")
+def agnes_base() -> str:
+    # 调用时读取：离线批量脚本常在同进程内按任务切换中文站/国际站，
+    # import 时固化会让后设置的 AGNES_BASE_URL 静默失效。
+    return os.environ.get("AGNES_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/")
 
 def load_agnes_key() -> str:
     env = os.environ.get("AGNES_API_KEY")
@@ -41,11 +44,14 @@ def load_agnes_key() -> str:
 
 def gen_agnes(prompt: str, out: str, model: str = "agnes-image-2.1-flash",
               size: str = "1024x1024", ratio: str | None = None,
-              images: list[str] | None = None) -> dict:
+              images: list[str] | None = None,
+              response_format: str | None = None) -> dict:
     """agnes-image 生图（OpenAI 兼容接口，返回 url，下载到 out）。
 
     R116：中文站 2.5 文档推荐 size 档位 + ratio；图生图/多图参考走
     image 数组。两者都保持可选，旧调用行为不变。
+    R118：部分服务器能连生成端点但连不上临时图片 URL 域；此时用
+    response_format="b64_json" 让结果随 API 响应返回。
     """
     key = load_agnes_key()
     data = {
@@ -58,9 +64,12 @@ def gen_agnes(prompt: str, out: str, model: str = "agnes-image-2.1-flash",
         data["ratio"] = ratio
     if images:
         data["image"] = images
+    if response_format == "b64_json":
+        data["return_base64"] = True
+        data["extra_body"] = {"response_format": "b64_json"}
     payload = json.dumps(data).encode("utf-8")
     req = urllib.request.Request(
-        f"{AGNES_BASE}/images/generations",
+        f"{agnes_base()}/images/generations",
         data=payload,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
         method="POST",
@@ -68,7 +77,14 @@ def gen_agnes(prompt: str, out: str, model: str = "agnes-image-2.1-flash",
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=120) as resp:
         body = json.loads(resp.read().decode("utf-8"))
-    url = body["data"][0].get("url")
+    item = body["data"][0]
+    b64 = item.get("b64_json") or item.get("base64")
+    if b64:
+        import base64 as _b64
+        Path(out).write_bytes(_b64.b64decode(b64))
+        return {"ok": True, "out": out, "model": model,
+                "elapsed": round(time.time() - t0, 1), "bytes": Path(out).stat().st_size}
+    url = item.get("url")
     if not url:
         return {"ok": False, "error": "no url in response", "raw": body}
     urllib.request.urlretrieve(url, out)
