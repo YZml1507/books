@@ -1681,6 +1681,19 @@ def _run_inner() -> list[str]:
          _kw0s - set(_V._TAROT_KW_GUIDANCE),
          set(_V._TAROT_KW_GUIDANCE) - _kw0s)
     ok.append("tarot.guidance.coverage")
+    # R115（用户直报）：40 张数字小牌全部花色×rank 专用义——
+    # 权杖4/宝剑4/星币4 不再共享「稳固·休整·基础」。
+    _by_tarot_name = {d[0]: d for d in _T.DECK}
+    assert len(_T._RANK_OVERRIDE) == 40 and \
+        _by_tarot_name["权杖4"][1].startswith("庆祝") and \
+        _by_tarot_name["宝剑4"][1].startswith("休整") and \
+        _by_tarot_name["星币4"][1].startswith("守紧") and \
+        _by_tarot_name["权杖2"][1].startswith("筹划") and \
+        _by_tarot_name["宝剑2"][1].startswith("两难") and \
+        _by_tarot_name["星币10"][1].startswith("家业"), \
+        ("tarot.rank_suit_semantics", len(_T._RANK_OVERRIDE),
+         _by_tarot_name["权杖4"], _by_tarot_name["宝剑4"])
+    ok.append("tarot.rank_suit_semantics")
     # R2571（钉扎）：interpreter._TOPIC_MAP ↔ voice.TOPIC_WARM 关键词
     # 集合必须全等——两侧是同问题的专业/日常双表达，单侧加词会造成
     # 「pro 答得上、warm 落兜底」的口径分裂（R2542/R2571 两次实测

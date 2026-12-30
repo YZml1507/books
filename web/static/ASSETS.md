@@ -59,7 +59,7 @@
 | 目录 | 内容 | 来源/许可 |
 |---|---|---|
 | `fonts/` | 得意黑/霞鹜文楷/站酷快乐体子集 | SIL OFL 1.1，见 `fonts/licenses/` |
-| `tarot/` | 塔罗韦特牌面扫描 | 公版（1909 Rider-Waite，版权已过期） |
+| `tarot/` | 塔罗牌面奶油系重绘（非韦特扫描；R115 起语义按韦特/现代通用牌义校准） | AI 生图派生，同 AI 生图口径 |
 | `animotion/` | 动画库 vendored | 见 `data/catalog/external_manifest.json` |
 | `assets_src/candidates/` | 出图候选/原稿（不随静态分发） | 同 AI 生图口径 |
 | `assets_src/ink/` | 旧水墨主题资产（退役，存档） | 同 AI 生图口径 |
