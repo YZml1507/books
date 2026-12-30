@@ -3911,6 +3911,22 @@ html[data-theme="dark"] .tr-xfest-strip{
 .hh-notes{display:flex;align-items:flex-start;gap:5px;}
 .hh-notes .ui-icon{width:14px;height:14px;flex:none;margin-top:3px;}
 .hh-notes>span{flex:1;min-width:0;}
+@media (min-width:900px){
+  /* R101：合婚桌面结果曾把连续正文/行动/收尾拉成 960px 长行，
+   * 而 250px 小熊仪表盘才是视觉焦点。只收“读”的层；calc-grid、
+   * pill-row、干支坐标/排盘细节/大运折叠这些“查”的数据区保留
+   * 原宽度，避免压坏技术扫读。 */
+  #hhResult .card > .hh-tier,
+  #hhResult .card > .warm-wrap,
+  #hhResult .card > .result-actions,
+  #hhResult .card > .hh-notes,
+  #hhResult .card > .cross-ref,
+  #hhResult .card > .tail-hook,
+  #hhResult .card > .chat-entry,
+  #hhResult .card > .card-brand{
+    max-width:640px;margin-left:auto;margin-right:auto;
+  }
+}
 .cross-ref-icon .ui-icon{width:14px;height:14px;vertical-align:-2px;}
 #celebDrawer>summary{display:flex;align-items:center;gap:5px;min-height:44px;}
 #celebDrawer>summary .ui-icon{width:15px;height:15px;flex:none;}

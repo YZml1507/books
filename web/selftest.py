@@ -5336,6 +5336,15 @@ def _run_inner() -> list[str]:
         '.tarot-grid-three .tarot-card-wrap{width:180px;height:270px;}' in _csssrc2
     ), "R100塔罗结果：640阅读栏/180×270三牌缺一"
     ok.append("frontend.round100_tarot_result_composition")
+    # R101：合婚桌面结果只收连续“读”的层；干支/技术/大运这些
+    # “查”的数据区不被 640px 误压。
+    assert (
+        'R101：合婚桌面结果曾把连续正文/行动/收尾拉成 960px 长行' in _csssrc2 and
+        '#hhResult .card > .warm-wrap,' in _csssrc2 and
+        '#hhResult .card > .card-brand{' in _csssrc2 and
+        'calc-grid、' in _csssrc2
+    ), "R101合婚阅读栏：warm/action/收尾640或技术区说明缺一"
+    ok.append("frontend.round101_hehun_reading_column")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
