@@ -7595,6 +7595,40 @@ html[data-theme="dark"] .tr-liao-strip{
 /* R79：回访态不再藏 scene-bar；这些按心事直达的入口本身就是首屏导航。 */
 .home-main:has(.daily-card.mini-compact) .ia-group{margin-top:14px;}
 
+@media (max-width:560px) and (max-height:640px){
+  /* R112：320×568/280×568 这类「窄且矮」回访首屏，mini 礼物整条
+   * 被 Round79 的功能导航挤出可视区。这里不回退任务优先顺序，也不做
+   * 第二个悬浮礼物钮；只在短屏收紧非内容密度。触控底线：场景 chip/档案
+   * 行/礼物缎带仍整条 ≥44px，功能卡约 77px。规则必须放在 mini-compact
+   * 基础压缩之后，否则会被后面的缎带 padding 定义盖掉。 */
+  .home-main .daily-me-face{width:36px; height:36px; margin-right:4px; border-width:2px;}
+  .home-main .ia-label{margin-bottom:4px;}
+  .scene-bar{gap:6px; margin-bottom:4px;}
+  .func-grid{gap:8px; margin-bottom:8px;}
+  .func-grid > .func-card:not(.func-more),
+  .func-grid > .func-more-btn{min-height:72px; padding:6px 4px;}
+  .func-grid > .func-card:not(.func-more) .func-icon-badge,
+  .func-grid > .func-more-btn .fmb-icon{width:28px; height:28px;}
+  .func-grid .func-name{font-size:14px;}
+  .func-grid .func-desc{font-size:11px;}
+  .home-gift{margin-top:0;}
+  .daily-card.mini-compact{margin-top:0;}
+  .daily-card.mini-compact .daily-cover.mini{min-height:44px; padding:4px 6px; gap:6px;}
+  .daily-cover.mini .daily-cover-txt{font-size:12px;}
+  .daily-cover.mini .daily-cover-label{display:block; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;}
+  .daily-cover.mini .daily-cover-cta{min-height:28px; padding:3px 8px;}
+  /* 短屏缎带宽度只够一句承接话+动作词；去掉箭头装饰，避免把「开铺」
+   * 挤成省略号。aria-label 仍完整说明“拆开今日礼物”。 */
+  .daily-cover.mini .daily-cover-cta::after{content:"";}
+}
+@media (max-width:319px) and (max-height:640px){
+  /* R112：280px 极窄短屏若保留场景图标，五个一级场景会排成三行，
+   * 再压缩宫格也救不回礼物位。文字本身已完整表意且 aria-label 不变，
+   * 只在这个 corner case 临时省略图标，保住 3+2 两行布局。 */
+  .scene-chip .ui-icon{display:none;}
+}
+
 /* R4947：同步冲突不再是「点一个不存在的按钮」死胡同。 */
 .acct-conflict{margin:10px 0; padding:10px 12px; border-radius:14px;
   border:1px solid var(--border); background:var(--accent-soft,#fdf2ea);}

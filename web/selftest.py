@@ -5475,6 +5475,21 @@ def _run_inner() -> list[str]:
         "'/static/cream/avatar-xiaoman-cream-closeup.jpg'," in _swsrc_early
     ), "R111塔罗回看正面/manifest竞态/小满FAB/reduced-motion缺一"
     ok.append("frontend.round111_replay_mascot")
+
+    # R112：短屏回访首屏只做密度收紧，不回退 Round79 任务优先；
+    # mini 礼物缎带/CTA 必须重新完整落到底部导航上方。
+    assert (
+        '@media (max-width:560px) and (max-height:640px)' in _csssrc2 and
+        'R112：320×568/280×568 这类「窄且矮」回访首屏' in _csssrc2 and
+        '.home-main .daily-me-face{width:36px; height:36px;' in _csssrc2 and
+        '.func-grid > .func-card:not(.func-more),' in _csssrc2 and
+        'min-height:72px; padding:6px 4px;' in _csssrc2 and
+        '.daily-card.mini-compact .daily-cover.mini{min-height:44px; padding:4px 6px; gap:6px;}' in _csssrc2 and
+        '.daily-cover.mini .daily-cover-label{display:block; white-space:nowrap;' in _csssrc2 and
+        '@media (max-width:319px) and (max-height:640px)' in _csssrc2 and
+        '.scene-chip .ui-icon{display:none;}' in _csssrc2
+    ), "R112短屏密度/mini礼物露出/触控底线缺一"
+    ok.append("frontend.round112_short_mobile_density")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
