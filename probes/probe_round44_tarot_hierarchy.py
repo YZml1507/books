@@ -179,7 +179,9 @@ def main() -> int:
                 mobile_like = label in ("mobile844", "mobile667", "narrow568")
                 if mobile_like and res["actionsY"] > (1180 if label == "narrow568" else 1120):
                     failures.append(f"{label} 移动读后动作未显著前移：{res['actionsY']}")
-                if label == "desktop" and res["actionsY"] > 900:
+                # R100 桌面结果牌从 140×210 放成 180×270 后，动作合理
+                # 随牌阵略下移；闸仍防它重新沉到逐牌依据/串台文案之后。
+                if label == "desktop" and res["actionsY"] > 1020:
                     failures.append(f"{label} 桌面读后动作未显著前移：{res['actionsY']}")
                 if res["detailOpen"] or res["detailCount"] != expected_details or \
                         "牌面统计" not in res["detailText"] or question not in res["detailText"]:

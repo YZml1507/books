@@ -5528,6 +5528,24 @@ def _run_inner() -> list[str]:
         "showToast(_pendPeak.msg, 'info');" in _appsrc2
     ), "R114峰日提醒首页闸门/叶页挂起/回首页补出缺一"
     ok.append("frontend.round114_passive_toast_scope")
+
+    # R117：塔罗牌册收集闭环——新牌只在确有本机首次见到时提示；
+    # 点开的是原牌册抽屉，回看/重放不传 newNames，不伪造奖励。
+    assert (
+        'R117：牌册已有 78 格收藏面，但“获得时”没有反馈' in _appsrc2 and
+        'var _trBeforeNames = {};' in _appsrc2 and
+        '_tarotMirrorNames().forEach(function (n) { _trBeforeNames[n] = 1; });' in _appsrc2 and
+        'buildTarotResult(j, { newNames: _trNewNames })' in _appsrc2 and
+        'renderTarotWarmR44(j, _opts)' in _appsrc2 and
+        'function _trCollectHtmlR117(_opts)' in _appsrc2 and
+        'id="trCollectOpen"' in _appsrc2 and
+        "dr.scrollIntoView({ block: 'nearest', behavior: 'auto' });" in _appsrc2 and
+        '.tr-collect{display:flex;align-items:center;gap:7px;max-width:640px;' in _csssrc2 and
+        '.tarot-result-card .tr-collect,' in _csssrc2 and
+        '已点亮 <strong>' in _appsrc2 and
+        '还没点亮牌 · 抽一签，第一盏就亮了' in _appsrc2
+    ), "R117塔罗新牌点亮/请求前快照/原牌册跳转/桌面阅读轴缺一"
+    ok.append("frontend.round117_tarot_collect")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -6596,11 +6614,11 @@ def _run_inner() -> list[str]:
         '<div class="card tarot-result-card"><h2>' in _appsrc2 and \
         '<span> 塔罗占卜</span></h2>' in _appsrc2, \
         "R44塔罗：表单/结果标题本地 SVG 缺一"
-    assert 'function renderTarotWarmR44(j)' in _appsrc2 and \
+    assert 'function renderTarotWarmR44(j, _opts)' in _appsrc2 and \
         'function _trReplySplitR44(lines)' in _appsrc2 and \
         'function _trIsCardReplyLineR44(ln)' in _appsrc2 and \
-        'html += renderTarotWarmR44(j);' in _appsrc2 and \
-        'renderVoice(j, \'牌面解读\') + _trActionsHtmlR44()' in _appsrc2, \
+        'html += renderTarotWarmR44(j, _opts);' in _appsrc2 and \
+        'renderVoice(j, \'牌面解读\') + _trActionsHtmlR44() +' in _appsrc2, \
         "R44塔罗：结构化 warm 渲染/稳定拆行/无 warm 兜底缺一"
     assert '<section class="tr-answer-card" aria-label="这组牌的答案">' in _appsrc2 and \
         '<span>这组牌的答案</span></div>' in _appsrc2 and \

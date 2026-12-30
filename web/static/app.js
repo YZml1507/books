@@ -12229,7 +12229,7 @@ if (!window.__trMeaningAccordion) {
   }, true);
 }
 
-function buildTarotResult(j) {
+function buildTarotResult(j, _opts) {
   var _sf0 = safetyBlockHtml(j.safety || null);
   if (_sf0) return _sf0;
   const draws = j.draws || [];
@@ -12341,7 +12341,7 @@ function buildTarotResult(j) {
       esc(j.cross_ref.message) +
       crossDirBadge(j.cross_ref, 'card_direction', '牌面') + '</div>';
   }
-  html += renderTarotWarmR44(j);
+  html += renderTarotWarmR44(j, _opts);
   html += tarotCrossHtml;
   /* renderVoice 已统一收 AI 解读块；此处不再追加第二份（同步缓存命中时
    * 否则会出现两条一模一样的 AI 段）。 */
@@ -12395,9 +12395,21 @@ function _trGuideRowR44(ln, idx) {
     esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') +
     '</div><p>' + esc(text) + '</p></div>';
 }
-function renderTarotWarmR44(j) {
+/* R117：牌册已有 78 格收藏面，但“获得时”没有反馈——只在确有
+ * 本机首次见到的牌时点亮提醒；回看/重放不传 newNames，不伪造奖励。
+ * 放在读后动作之后，不推高 Round44 的一级聊天/分享动作。 */
+function _trCollectHtmlR117(_opts) {
+  var newNames = (_opts && Array.isArray(_opts.newNames)) ? _opts.newNames : [];
+  if (!newNames.length) return '';
+  return '<div class="tr-collect"><span class="tr-collect-ic">' +
+    _uiSvg('i-star') + '</span><span class="tr-collect-txt">新点亮 <strong>' +
+    esc(String(newNames.length)) + '</strong> 张牌，牌册给你留着了</span>' +
+    '<button class="ghost tr-collect-btn" type="button" id="trCollectOpen">看看牌册</button></div>';
+}
+function renderTarotWarmR44(j, _opts) {
   var warm = j && j.warm;
-  if (!warm) return renderVoice(j, '牌面解读') + _trActionsHtmlR44();
+  if (!warm) return renderVoice(j, '牌面解读') + _trActionsHtmlR44() +
+    _trCollectHtmlR117(_opts);
   var html = '<div class="warm-wrap tr-warm-r44">';
   html += _warmLead(warm);
   var lines = warm.reply || [];
@@ -12411,6 +12423,7 @@ function renderTarotWarmR44(j) {
     });
     html += '</section>';
     html += _trActionsHtmlR44();
+    html += _trCollectHtmlR117(_opts);
     if (split.intro) {
       html += '<div class="tr-guide-lead">' + esc(split.intro) + '</div>';
     }
@@ -12428,6 +12441,7 @@ function renderTarotWarmR44(j) {
       html += '</div>';
     }
     html += _trActionsHtmlR44();
+    html += _trCollectHtmlR117(_opts);
   }
   if (warm.badge) {
     html += '<div class="warm-badge">' + esc(warm.badge) + '</div>';
@@ -12975,11 +12989,25 @@ async function doTarot(cards, _opt) {
   const q = q0;
   if (q) body.question = q;
   body.client_date = todayIso();   /* R230m：今日值宫锚本地日 */
+  /* R117：收集反馈只能和“抽之前”的牌册比；rememberResult 会在本抽
+   * 成功后立刻写镜像，所以必须在请求前快照本机已见牌名。 */
+  var _trBeforeNames = {};
+  try {
+    _tarotMirrorNames().forEach(function (n) { _trBeforeNames[n] = 1; });
+  } catch (eBN) {}
   try {
     // /api/tarot 支持多张牌阵（含 position）；/api/tarot/draw 只给单张。
     const j = await postJSON('/api/tarot', body);
     if (_gen !== _TR_GEN) return;   /* R2502 */
-    paint('trResult', buildTarotResult(j));
+    var _trNewNames = [], _trNewSeen = {};
+    (j.draws || []).forEach(function (d) {
+      var _nm = d && d.name;
+      if (_nm && !_trBeforeNames[_nm] && !_trNewSeen[_nm]) {
+        _trNewSeen[_nm] = 1;
+        _trNewNames.push(_nm);
+      }
+    });
+    paint('trResult', buildTarotResult(j, { newNames: _trNewNames }));
     /* R3447：上一抽的当值签随本抽清场——非限定路径不留残渣。 */
     window.__trLiao = null;
     /* R3449（审-P1）：危机/敏感问句下节日条不压顶——「我不想活了」
@@ -13021,6 +13049,14 @@ async function doTarot(cards, _opt) {
      * 绑定收进 rebind 登记。 */
     var _rbTr = function () {
       on('shareTarot', function () { return downloadPoster(j, 'tarot'); });
+      on('trCollectOpen', function () {
+        var dr = el('tarotAlbumDrawer');
+        if (!dr) return;
+        dr.open = true;
+        dr.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        var sm = dr.querySelector('summary');
+        if (sm) sm.focus({ preventScroll: true });
+      });
     };
     _rbTr();
     rememberResult('tarot', j, q || '');   /* R219b（P0-2）：牌名+正逆位进第一句 */
@@ -19345,15 +19381,13 @@ function initDivination() {
            * 但抽过的牌其实躺在排盘镜像详情里（result.draws[].name）。
            * 云端 0 + 镜像有 = 聚合镜像牌名照常渲染，文案说真话。 */
           var _mNames = _tarotMirrorNames();
-          var _mirrorOnly = !cnt && _mNames.length;
           _mNames.forEach(function (n) { got[n] = 1; });
-          if (_mirrorOnly) cnt = Object.keys(got).length;
+          cnt = Object.keys(got).length;
           box.innerHTML = '<div class="tarot-album-count">' +
-            (_mirrorOnly
-              ? '账号里的牌册没取回来；这台设备上还亮着 <strong>' +
-                cnt + '</strong> / ' + esc(String(cj.total)) + ' 张'
-              : '已收集 <strong>' + cnt + '</strong> / ' +
-                esc(String(cj.total)) + ' 张：多抽几签，把牌册点亮 ✨') +
+            (cnt
+              ? '已点亮 <strong>' + cnt + '</strong> / ' +
+                esc(String(cj.total)) + ' 张 · 多抽几签，把牌册慢慢集齐'
+              : '还没点亮牌 · 抽一签，第一盏就亮了') +
             '</div>' +
             '<div class="tarot-album-grid">' +
             cj.deck.map(function (n) {
