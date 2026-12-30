@@ -27030,10 +27030,19 @@ function renderCheckin(dateKey) {
         (_cStreak >= 2 ? ' · 连击 ' + _cStreak : '');
     }
   } catch (eCS) {}
-  /* R3264（R48）：周目标可视化——可选 3/5/7 天，显示还差/已达。 */
-  var _weekGoal = 5;
-  try { _weekGoal = parseInt(localStorage.getItem('checkin:goal') || '5', 10); } catch (eG) {}
-  if (isNaN(_weekGoal) || [3, 5, 7].indexOf(_weekGoal) < 0) _weekGoal = 5;
+  /* R3264（R48）→R124：周目标必须是用户亲口选的小承诺。
+   * 没选过时不再静默默认 5 天；无键/脏值一律视为未选，庆祝也只认
+   * 显式目标。目标只是帮记，不是惩罚机制，随时可退出。 */
+  var _weekGoal = 0, _hasGoal = false, _goalOff = false;
+  try {
+    var _goalV = parseInt(localStorage.getItem('checkin:goal') || '', 10);
+    if (_goalV === 0) {
+      _goalOff = true;
+    } else if (!isNaN(_goalV) && [3, 5, 7].indexOf(_goalV) >= 0) {
+      _weekGoal = _goalV;
+      _hasGoal = true;
+    }
+  } catch (eG) {}
   var _weekHits = 0;
   try {
     for (var _wi = -6; _wi <= 0; _wi++) {
@@ -27041,19 +27050,24 @@ function renderCheckin(dateKey) {
       if (_ckAll[_wk]) _weekHits++;
     }
   } catch (eW) {}
-  var _goalGap = _weekGoal - _weekHits;
-  var _goalTxt = _goalGap <= 0
-    ? '本周目标 ' + _weekGoal + ' 天已达成，给自己放个假 🌱'
-    : '本周目标 ' + _weekGoal + ' 天 · 已完成 ' + _weekHits + ' · 还差 ' + _goalGap;
+  var _goalGap = _hasGoal ? _weekGoal - _weekHits : 0;
+  var _goalTxt = !_hasGoal
+    ? '选一个，小满帮你记着；不定也没关系'
+    : (_goalGap <= 0
+      ? '本周目标 ' + _weekGoal + ' 天已达成，给自己放个假 🌱'
+      : '本周目标 ' + _weekGoal + ' 天 · 已完成 ' + _weekHits + ' · 还差 ' + _goalGap);
   var _goalHtml = '<div class="ck-goal" role="group" aria-label="本周打卡目标">' +
-    '<span>目标</span>' +
+    '<span>' + (_hasGoal ? '目标' : '轻目标') + '</span>' +
     [3, 5, 7].map(function (g) {
       /* R3321-P2：周目标选中态补 aria-pressed。 */
+      var _on = _hasGoal && g === _weekGoal;
       return '<button type="button" class="ck-goal-opt' +
-        (g === _weekGoal ? ' active' : '') + '" data-g="' + g +
-        '" aria-pressed="' + (g === _weekGoal) + '">' + g + '天</button>';
+        (_on ? ' active' : '') + '" data-g="' + g +
+        '" aria-pressed="' + _on + '">' + g + '天</button>';
     }).join('') +
-    '<span class="ck-goal-txt">' + esc(_goalTxt) + '</span></div>';
+    '<span class="ck-goal-txt">' + esc(_goalTxt) + '</span>' +
+    (_hasGoal ? '<button type="button" class="ck-goal-clear">先不定</button>' : '') +
+    '</div>';
   /* R3497 本周小功课（Lunary weekly challenge 同构周更仪式件）：
    * 周更一件够得着的小事——周一换题、凭「做到了」盖戳。
    * wq:<周一ISO>='1' 日期后缀键（周更件不逐日攒，52键/年），
@@ -27692,6 +27706,21 @@ function renderCheckin(dateKey) {
       'aria-label="打开手账，顺手记个心情">' +
       _uiSvg('i-feat-mood') + '<span>顺手记个心情 →</span></button>'
     : '';
+  /* R124：周目标是 investment，不该和“一记心情”同时抢注意力。
+   * 第 2 次及以后打卡、心情这一步已落下、且尚未亲口选目标时，
+   * 才在奖励上下文里给一颗带路钮；点击只带路，不替用户选。 */
+  var _goalNextHtml = (saved && _moodDoneToday && !_hasGoal && !_goalOff && _stars >= 2)
+    ? '<button type="button" class="ck-goal-next" id="ckGoalNext" ' +
+      'aria-label="打开目标设置，给本周定个轻目标">' +
+      _uiSvg('i-calendar') + '<span>给本周定个轻目标 →</span></button>'
+    : '';
+  /* R124：在目标抽屉里点选项会引发整卡重渲；用户已亲手摊开的状态
+   * 必须跟过去，否则刚选完抽屉当场合上，退出钮也被埋回去。 */
+  var _ckJournalOpen = false;
+  try {
+    var _oldCj = box.querySelector('.ck-journal');
+    _ckJournalOpen = !!(_oldCj && _oldCj.open);
+  } catch (eCJ) {}
   box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
     /* R2349g（R68-P1-1）：打卡问句 3→6。 */
@@ -27719,9 +27748,10 @@ function renderCheckin(dateKey) {
        * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
        * 在动作附近有对应表达。 */
       '<span class="ck-identity">' + esc(_identityPhrase()) + '</span>' +
-      _moodNextHtml
+      _moodNextHtml + _goalNextHtml
       : '') + '</div>' +
-    '<details class="ck-journal"><summary>' + _uiSvg('i-scroll', 'disclosure-icon') +
+    '<details class="ck-journal"' + (_ckJournalOpen ? ' open' : '') + '><summary>' +
+    _uiSvg('i-scroll', 'disclosure-icon') +
     '<span>目标、签册与分享' +
     '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
     '</span></summary><div class="ck-journal-body">' +
@@ -28131,9 +28161,9 @@ function renderCheckin(dateKey) {
       if (act) _shredAction(act.dataset.shred, dateKey);
     });
   }
-  /* R3264（R49）：周目标达成庆祝——本周目标达成时飘一颗 ✨ 星星
-   * 并 toast，只做一次（按当天 key）。 */
-  if (_goalGap <= 0) {
+  /* R3264（R49）→R124：庆祝只认用户亲口选过的目标；没有
+   * checkin:goal 时绝不能替静默默认的 5 天庆功。 */
+  if (_hasGoal && _goalGap <= 0) {
     var _gck = 'checkin:goal-celebrated:' + dateKey;
     var _gcd = false;
     try { _gcd = window.localStorage.getItem(_gck) === '1'; } catch (eG) {}
@@ -28348,6 +28378,44 @@ function renderCheckin(dateKey) {
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
     box.addEventListener('click', function (e) {
+      /* R124：轻目标接续钮只负责带路。真实选择仍必须是用户亲手点
+       * 3/5/7；这里不写入 checkin:goal。 */
+      var _goalNext = e.target.closest && e.target.closest('#ckGoalNext');
+      if (_goalNext) {
+        var _cj124 = box.querySelector('.ck-journal');
+        if (_cj124) _cj124.open = true;
+        var _gr124 = box.querySelector('.ck-goal');
+        if (_gr124) {
+          var _gb124 = _gr124.querySelector('.ck-goal-opt');
+          try {
+            if (_gb124) {
+              var _br124 = _gb124.getBoundingClientRect();
+              var _nav124 = document.querySelector('.bottom-nav');
+              var _limit124 = (_nav124 &&
+                getComputedStyle(_nav124).display !== 'none')
+                ? _nav124.getBoundingClientRect().top - 10
+                : window.innerHeight - 10;
+              var _dy124 = 0;
+              if (_br124.bottom > _limit124) {
+                _dy124 = _br124.bottom - _limit124 + 4;
+              } else if (_br124.top < 8) {
+                _dy124 = _br124.top - 8;
+              }
+              if (Math.abs(_dy124) > 1) {
+                window.scrollBy({
+                  top: _dy124, behavior: _rmBehavior()
+                });
+              }
+            }
+          } catch (eS124) {}
+          setTimeout(function () {
+            try {
+              if (_gb124) _gb124.focus({ preventScroll: true });
+            } catch (eF124) {}
+          }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
       /* R110：心情记录不复制第二套控件。接续钮只负责把用户带到
        * 手账里的真实四档心情行；输入、写键、回执、周复盘仍全走
        * 既有 moodRow 逻辑。 */
@@ -28391,7 +28459,18 @@ function renderCheckin(dateKey) {
         }
         return;
       }
-      /* R3264（R48）：周目标设置——点 3/5/7 直接存 goal 并重渲。 */
+      /* R124：退出目标也是一等控制。只改偏好，绝不动打卡历史。 */
+      var _goalClear = e.target.closest('.ck-goal-clear');
+      if (_goalClear) {
+        /* 退出不是删除事实，而是明确写下“先不定”——否则奖励区会
+         * 在同一屏立刻重新催一次，变成变相纠缠。0 只表示退出偏好，
+         * 打卡历史一星不动；以后亲手点 3/5/7 仍可随时改回来。 */
+        try { localStorage.setItem('checkin:goal', '0'); } catch (eGC) {}
+        renderCheckin(dateKey);
+        showToast('好，先不定；想定了随时来', 'info');
+        return;
+      }
+      /* R3264（R48）→R124：周目标设置——点 3/5/7 才算亲口选定。 */
       var _goalBtn = e.target.closest('.ck-goal-opt');
       if (_goalBtn && _goalBtn.dataset.g) {
         try { localStorage.setItem('checkin:goal', _goalBtn.dataset.g); } catch (eG) {}
@@ -28400,6 +28479,7 @@ function renderCheckin(dateKey) {
           x.setAttribute('aria-pressed', x === _goalBtn ? 'true' : 'false');
         });
         renderCheckin(dateKey);
+        showToast('好，本周就按 ' + _goalBtn.dataset.g + ' 天帮你记着', 'ok');
         return;
       }
       /* R2350j：收编到打卡选项组内——许愿瓶等复用 .checkin-opt
@@ -35999,11 +36079,12 @@ function baziPersonaCard(j) {
             /* R3328（审-低）：mood:dream 值只限长——形状已由
              * 键尾日期校验担。 */
             if (k.indexOf('mood:dream:') === 0 && _v.length > 500) return;
-            /* R3328（审-中）：checkin:goal（周目标数）与
-             * checkin:goal-celebrated:<date>（里程碑已弹标）在导出
-             * 白名单里却被日期尾段+词表校验误杀——单独形态放行。 */
+            /* R3328（审-中）：checkin:goal（周目标数；R124 起 0 是
+             * 明确退出偏好）与 checkin:goal-celebrated:<date>（里程碑
+             * 已弹标）在导出白名单里却被日期尾段+词表校验误杀——
+             * 单独形态放行。 */
             if (k === 'checkin:goal' &&
-                !(/^\d{1,2}$/.test(_v) && +_v >= 1 && +_v <= 30)) return;
+                !(/^\d{1,2}$/.test(_v) && +_v >= 0 && +_v <= 30)) return;
             if (k.indexOf('checkin:goal-celebrated:') === 0 &&
                 (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(24)) ||
                  _v !== '1')) return;

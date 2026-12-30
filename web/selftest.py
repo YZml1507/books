@@ -5622,6 +5622,24 @@ def _run_inner() -> list[str]:
         "return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;" in _appsrc2
     ), "R123视觉资产：壁纸/日运场景缓存版本或统一 URL helper 缺一"
     ok.append("frontend.round123_visual_asset_versions")
+
+    # R124：周目标必须由用户亲口选择。无键不再默认 5 天；明确退出用
+    # goal=0 记住偏好，接续钮只带路不代选，抽屉展开态随重渲保留。
+    assert (
+        'var _weekGoal = 0, _hasGoal = false, _goalOff = false;' in _appsrc2 and
+        '_goalV === 0' in _appsrc2 and
+        '选一个，小满帮你记着；不定也没关系' in _appsrc2 and
+        '_hasGoal && g === _weekGoal' in _appsrc2 and
+        'if (_hasGoal && _goalGap <= 0)' in _appsrc2 and
+        '_goalNextHtml' in _appsrc2 and
+        '!_hasGoal && !_goalOff && _stars >= 2' in _appsrc2 and
+        "localStorage.setItem('checkin:goal', '0')" in _appsrc2 and
+        '+_v >= 0 && +_v <= 30' in _appsrc2 and
+        "_ckJournalOpen ? ' open' : ''" in _appsrc2 and
+        '.ck-goal-clear' in _csssrc2 and
+        '.ck-goal-next' in _csssrc2
+    ), "R124周目标：显式选择/退出偏好/接续带路/庆祝门禁/抽屉保持缺一"
+    ok.append("frontend.round124_goal_choice")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
