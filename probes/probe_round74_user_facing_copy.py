@@ -93,7 +93,7 @@ def main() -> int:
               tip:document.querySelector('#acctTip')?.textContent||'',
               guest:document.querySelector('#acctGuest')?.textContent||'',
               hasValue:!!document.querySelector('.auth-value')})""")
-            if auth["sub"] != "今天也给你留着灯" or auth["hasValue"]:
+            if auth["sub"] != "先逛逛也可以，灯给你留着" or auth["hasValue"]:
                 failures.append(f"登录墙暖文案/解释块残留：{auth}")
             if auth["status"] != "未登录" or auth["tip"] != "口令码至少 6 位，记牢它。" or auth["guest"] != "先进铺逛逛":
                 failures.append(f"登录墙状态/口令/游客文案回归：{auth}")

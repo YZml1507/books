@@ -267,7 +267,7 @@ def main() -> int:
             other = ctx.new_page()
             other.goto(base + "/", wait_until="domcontentloaded")
             other.evaluate("(k) => localStorage.setItem('mood:'+k,'2')", iso)
-            if not poll(page, "!!document.getElementById('ckMoodNext')&&document.getElementById('ckMoodNext').hidden", 3000):
+            if not poll(page, "!document.getElementById('ckMoodNext')||document.getElementById('ckMoodNext').hidden", 3000):
                 failures.append("跨 tab 记入心情后接续钮未就地退场")
             ctx.close()
             browser.close()

@@ -21850,6 +21850,11 @@ function init() {
      * 渲染时读到新值。 */
     if (e.key.indexOf('mood:') === 0 || e.key.indexOf('moodlv:') === 0) {
       try { _renderMoodRow(); } catch (eM3) {}
+      /* R126：A tab 记下今日心情后，B tab 的奖励区也要从“记心情”
+       * 顺位切换到下一步（首次打卡时可能是账号保留提示）。 */
+      try {
+        if (e.key === 'mood:' + todayIso()) renderCheckin(todayIso());
+      } catch (eM5) {}
       /* 心情周记视图开着就就地重渲（函数内判 active，零成本）。 */
       try { _renderMoodWeek(); } catch (eM6) {}
       return;
@@ -21903,6 +21908,12 @@ function init() {
     }
     if (e.key === 'installTipDismissed' && e.newValue) {
       var _it = el('installTip'); if (_it) _it.remove();
+      return;
+    }
+    /* R126：账号保留提示的“先不了/去看看”在任一标签生效后，
+     * 其它已打开标签的同一条提示也即时退场。 */
+    if (e.key === 'acctCareDismissed' && e.newValue) {
+      var _ac = el('ckAcctCare'); if (_ac) _ac.remove();
       return;
     }
     /* R3265（R3250-P2）：voiceMode 键已无写入方——口吻跨 tab 死
@@ -26474,6 +26485,10 @@ function _renderMoodRow(lv) {
       try { lvNow = localStorage.getItem('mood:lv') || 'l'; } catch (eL) {}
       _moodShowAnswer(+m, lvNow);
       _renderMoodRow(lvNow);   /* 心情历跟着刷 */
+      /* R126：首次打卡的真实顺序多半是“先打卡→再按接续钮记心情”。
+       * 心情刚落下的这一帧就重算奖励区，账号保留提示才不会等到
+       * 下次刷新才出现；renderCheckin 会保留手账抽屉开合态。 */
+      try { renderCheckin(todayIso()); } catch (eRC126) {}
     });
   }
 }
@@ -27863,6 +27878,27 @@ function renderCheckin(dateKey) {
       'aria-label="打开目标设置，给本周定个轻目标">' +
       _uiSvg('i-calendar') + '<span>给本周定个轻目标 →</span></button>'
     : '';
+  /* R126：账号转化放在第一次真实投资之后，而不是首访门槛前。
+   * 只在游客第一次打卡且心情这一步已落下时出现；心情接续/轻目标
+   * 的触发条件都与它互斥，奖励区不同时摆多个 investment CTA。 */
+  var _acctCareHtml = '';
+  try {
+    var _cj126 = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+    var _hasAcct126 = !!(_cj126 && _cj126.n && _cj126.p);
+    var _guest126 = localStorage.getItem('xmguest') === '1';
+    var _careOff126 = localStorage.getItem('acctCareDismissed') === '1';
+    if (saved && _moodDoneToday && _stars === 1 && _guest126 &&
+        !_hasAcct126 && !_careOff126) {
+      _acctCareHtml = '<span class="ck-acct-care" id="ckAcctCare">' +
+        _uiSvg('i-user') +
+        '<span class="ck-acct-care-text">今天的签先留在这台设备；' +
+        '开个账号，换手机也能找回来</span>' +
+        '<span class="ck-acct-care-actions">' +
+        '<button type="button" id="ckAcctCareGo">留住这份手账 →</button>' +
+        '<button type="button" id="ckAcctCareNo">先不了</button>' +
+        '</span></span>';
+    }
+  } catch (eAC126) {}
   /* R124：在目标抽屉里点选项会引发整卡重渲；用户已亲手摊开的状态
    * 必须跟过去，否则刚选完抽屉当场合上，退出钮也被埋回去。 */
   var _ckJournalOpen = false;
@@ -27897,7 +27933,7 @@ function renderCheckin(dateKey) {
        * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
        * 在动作附近有对应表达。 */
       '<span class="ck-identity">' + esc(_identityPhrase()) + '</span>' +
-      _moodNextHtml + _goalNextHtml
+      _moodNextHtml + _goalNextHtml + _acctCareHtml
       : '') + '</div>' +
     '<details class="ck-journal"' + (_ckJournalOpen ? ' open' : '') + '><summary>' +
     _uiSvg('i-scroll', 'disclosure-icon') +
@@ -28527,6 +28563,31 @@ function renderCheckin(dateKey) {
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
     box.addEventListener('click', function (e) {
+      /* R126：账号保留提示只带路到真实账号控件。点击“留住”不等于
+       * 注册/登录，只把注册分段选好并聚焦；“先不了”与点击正向钮都
+       * 记同一份关闭偏好，避免游客每天被同一句追问。 */
+      var _careNo = e.target.closest && e.target.closest('#ckAcctCareNo');
+      var _careGo = e.target.closest && e.target.closest('#ckAcctCareGo');
+      if (_careNo || _careGo) {
+        try { localStorage.setItem('acctCareDismissed', '1'); } catch (eCD126) {}
+        var _careBox = el('ckAcctCare');
+        if (_careBox) _careBox.remove();
+        if (_careGo) {
+          try {
+            if (typeof showView === 'function') showView('account');
+          } catch (eSV126) {}
+          setTimeout(function () {
+            try {
+              var _rt126 = el('acctTabReg');
+              if (_rt126) {
+                _rt126.click();
+                _rt126.focus({ preventScroll: true });
+              }
+            } catch (eRF126) {}
+          }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
       /* R124：轻目标接续钮只负责带路。真实选择仍必须是用户亲手点
        * 3/5/7；这里不写入 checkin:goal。 */
       var _goalNext = e.target.closest && e.target.closest('#ckGoalNext');
@@ -33414,7 +33475,7 @@ function baziPersonaCard(j) {
      * 凭据/口令锁/主题/UI 偏好不在此列（非个人足迹，各有
      * 本家开关）。 */
     { id: 'trk', icon: '#i-footsteps', label: '来过的足迹',
-      re: /^(rlast:|usage:|remind:|visits$|visit:first$|udY:|welcomed$|notify:time$|returnBannerDismissed$)/,
+      re: /^(rlast:|usage:|remind:|visits$|visit:first$|udY:|welcomed$|notify:time$|returnBannerDismissed$|acctCareDismissed$)/,
       sum: function () {
         var b = [];
         var v = 0;
@@ -33637,6 +33698,9 @@ function baziPersonaCard(j) {
         });
         var nt = localStorage.getItem('notify:time') || '';
         if (nt) L.push('通知时间：' + nt);
+        if (localStorage.getItem('acctCareDismissed') === '1') {
+          L.push('留住手账的提醒：已关闭');
+        }
       } catch (eN) {}
       return L;
     }
@@ -34373,7 +34437,7 @@ function baziPersonaCard(j) {
    * R3420-P0-4：提层到 IIFE——原在 phBind 内 var，同层函数
    * _importBackupText 引用即 ReferenceError，备份文件导入与
    * 云端拉回整链静默全断（catch 出「导到一半」假错）。 */
-  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|draft:|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|tr:collect:|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
+  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|draft:|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|acctCareDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|tr:collect:|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
   var _NO_BACKUP_RE = /^(voiceMode$|chatSessionId$|draft:)/;
   /* sessionStorage 侧同口径（wipe 与换主清扫共用）——邀请态/
    * 分享归因/聊天会话锚/结果缓存都是跟「这个人」绑的。 */
@@ -34664,7 +34728,7 @@ function baziPersonaCard(j) {
            * 可被旧备份导回）此前游离在清除清单外——实测 wipe 后残留。 */
           /* R3350：mantraFav（咒语册句子）也是个人化数据，「忘掉我的
            * 数据」一起收——与 wishfulfilled 同族口径。 */
-          if (k && (/^(me(:partner)?|hlask|visits|visit:first|welcomed|wishbottle|wishfulfilled|mantraFav|chatSessionId|chat:topics|chat:cards|chat:events|mood:lv|notify:time|returnBannerDismissed|paipan_mirror_v1|paipan_mirror_del_v1|favorites_mirror_v1|threads_seen_v1|threads_mirror_v1|installTipDismissed|ret_tip|voiceMode)$/
+          if (k && (/^(me(:partner)?|hlask|visits|visit:first|welcomed|wishbottle|wishfulfilled|mantraFav|chatSessionId|chat:topics|chat:cards|chat:events|mood:lv|notify:time|returnBannerDismissed|paipan_mirror_v1|paipan_mirror_del_v1|favorites_mirror_v1|threads_seen_v1|threads_mirror_v1|installTipDismissed|ret_tip|voiceMode|acctCareDismissed)$/
                 .test(k) || k.indexOf('paipan_mirror_v1:') === 0 ||
                 k.indexOf('paipan_mirror_del_v1:') === 0 ||
                 k.indexOf('remind:') === 0 ||
@@ -35751,8 +35815,38 @@ function baziPersonaCard(j) {
       }
       /* R28-b：登录/注册分模式。_acctMode 'login' | 'reg'。 */
       var _acctMode = 'login';
+      /* R126：游客已经在本机填过小档案时，注册表单不该让人重抄一遍。
+       * 只补空字段/未选性别；用户已经亲手改过的输入不被覆盖。 */
+      function _prefillRegFromMe() {
+        try {
+          var _pm = _meGet('me');
+          if (!_pm) return;
+          var _nickEl = document.getElementById('acctNick');
+          if (_nickEl && !_nickEl.value && _pm.n) _nickEl.value = String(_pm.n);
+          [['y', 'acctY'], ['m', 'acctM'], ['d', 'acctD'], ['h', 'acctH']]
+            .forEach(function (pair) {
+              var _pe = document.getElementById(pair[1]);
+              if (_pe && !_pe.value && _pm[pair[0]] != null && _pm[pair[0]] !== '') {
+                _pe.value = String(_pm[pair[0]]);
+              }
+            });
+          var _pg = _genderCode(_pm.g);
+          if (_pg && !document.querySelector('.acct-gender-btn.is-on')) {
+            var _pb = document.querySelector('.acct-gender-btn[data-g="' + _pg + '"]');
+            if (_pb) {
+              document.querySelectorAll('.acct-gender-btn').forEach(function (x) {
+                x.classList.remove('is-on');
+                x.setAttribute('aria-pressed', 'false');
+              });
+              _pb.classList.add('is-on');
+              _pb.setAttribute('aria-pressed', 'true');
+            }
+          }
+        } catch (ePR126) {}
+      }
       function _acctSetMode(m) {
         _acctMode = m;
+        if (m === 'reg') _prefillRegFromMe();
         var _L = document.getElementById('acctTabLogin');
         var _R = document.getElementById('acctTabReg');
         var _B = document.getElementById('acctBirthBox');
@@ -36407,6 +36501,9 @@ function baziPersonaCard(j) {
             }
             if (k === 'returnBannerDismissed' &&
                 !/^\d{4}-\d{2}-\d{2}$/.test(_v)) return;
+            /* R126：账号保留提示关闭态只是一次性布尔偏好；
+             * 脏值不得借备份复活成永久关闭或反复弹出。 */
+            if (k === 'acctCareDismissed' && _v !== '1') return;
             if (k === 'chat:events') {
               try { if (!Array.isArray(JSON.parse(_v))) return; }
               catch (eCE) { return; }

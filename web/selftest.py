@@ -5661,6 +5661,30 @@ def _run_inner() -> list[str]:
         '.notify-time-opt[aria-pressed="true"]' in _csssrc2
     ), "R125日历提醒：ics链路/时间选择/可逆同步/钟点保留缺一"
     ok.append("frontend.round125_calendar_reminder")
+
+    # R126：首访墙把游客路径摆回正当首选；账号转化延迟到第一次
+    # 真实手账投资之后，并且关闭偏好纳入备份/导入/清除/数据查看链。
+    assert (
+        '<div class="auth-hello-title">欢迎来到小满</div>' in _idxsrc and
+        '先逛逛也可以，灯给你留着' in _idxsrc and
+        'class="acct-choice-note"' in _idxsrc and
+        _idxsrc.find('id="acctGuest"') < _idxsrc.find('id="acctTabLogin"') and
+        '.auth-wall .acct-guest' in _csssrc2 and
+        '.ck-acct-care' in _csssrc2 and
+        'var _acctCareHtml' in _appsrc2 and
+        'id="ckAcctCareGo"' in _appsrc2 and
+        'id="ckAcctCareNo"' in _appsrc2 and
+        'localStorage.setItem(\'acctCareDismissed\', \'1\')' in _appsrc2 and
+        "e.key === 'acctCareDismissed'" in _appsrc2 and
+        "showView('account')" in _appsrc2 and
+        'acctCareDismissed$|futureLetters' in _appsrc2 and
+        'voiceMode|acctCareDismissed)$/' in _appsrc2 and
+        "if (k === 'acctCareDismissed' && _v !== '1') return;" in _appsrc2 and
+        'eRC126' in _appsrc2 and
+        'function _prefillRegFromMe()' in _appsrc2 and
+        "e.key === 'mood:' + todayIso()" in _appsrc2
+    ), "R126渐进式账号转化：首访层级/延迟提示/关闭偏好/数据链路缺一"
+    ok.append("frontend.round126_progressive_account")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -7564,7 +7588,7 @@ def _run_inner() -> list[str]:
 
     # R74：默认界面只说用户需要知道的话。登录/游客/备份功能保留，
     # 但服务器/云端/同步机制解释、示例生日和出厂假数据不再首屏外露。
-    assert ('<div class="auth-hello-sub">今天也给你留着灯</div>' in _hsrc and
+    assert ('<div class="auth-hello-sub">先逛逛也可以，灯给你留着</div>' in _hsrc and
             'class="auth-value"' not in _hsrc and
             '<span class="acct-sub" id="acctStatus">未登录</span>' in _hsrc and
             '<span class="acct-birth-lab">生辰 · 时辰可空</span>' in _hsrc and

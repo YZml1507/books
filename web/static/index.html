@@ -325,8 +325,8 @@ try {
         <div class="auth-hello">
           <img class="auth-hello-bear" src="/static/cream/gate-bear.jpg" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="this.remove()">
           <div>
-            <div class="auth-hello-title">欢迎回铺子</div>
-            <div class="auth-hello-sub">今天也给你留着灯</div>
+            <div class="auth-hello-title">欢迎来到小满</div>
+            <div class="auth-hello-sub">先逛逛也可以，灯给你留着</div>
           </div>
         </div>
         <div class="acct-head">
@@ -334,6 +334,10 @@ try {
           <span class="acct-sub" id="acctStatus">未登录</span>
         </div>
         <div class="acct-form" id="acctForm">
+          <!-- R126：首次进店不该先过账号理解题。游客本来就是正式入口，
+               提到账号表单之前；想跨设备留住手账的人再往下看登录/注册。 -->
+          <button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>
+          <div class="acct-choice-note">想换手机也找得回手账，再开个小满账号</div>
           <!-- R28-b（用户直报「登录和注册应该点击不同的按钮显示要填的东西
                应该不一样才对呀，你这个怎么一样」）：改成显式分段控件——
                登录只要昵称+口令码，注册才收生辰和性别。原先两套字段
@@ -377,7 +381,6 @@ try {
           <!-- 主操作唯一化：原先「注册」「登录」两颗并排，用户每次都要先
                猜哪颗是干什么的。现在一颗，文案跟着模式走。 -->
           <button id="acctGo" type="button" class="acct-go">登录</button>
-          <button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>
           <div class="acct-tip" id="acctTip">口令码至少 6 位，记牢它。</div>
           <!-- 原两颗按钮保留在 DOM 里（隐藏）——app.js 的既有绑定不动，
                #acctGo 只负责按当前模式去点对应那颗。 -->

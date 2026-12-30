@@ -4134,6 +4134,23 @@ html[data-theme="dark"] .ck-mood-next{border-color:var(--rose); color:var(--rose
 .ck-goal-next:hover{background:var(--accent-soft); transform:none; box-shadow:none;}
 .ck-goal-next .ui-icon{width:15px; height:15px; flex:none;}
 html[data-theme="dark"] .ck-goal-next{border-color:var(--rose); color:var(--rose);}
+/* R126：账号保留提示是第一次手账落地后的安静承接，不做弹窗。
+ * 说明+两个动作保持在同一奖励上下文，窄屏自然换行。 */
+.ck-acct-care{display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px;
+  margin-top:8px; padding:7px 9px; border:1px dashed var(--border);
+  border-radius:14px; background:color-mix(in srgb,var(--card) 78%,transparent);
+  color:var(--secondary); font-size:12px; line-height:1.45;}
+.ck-acct-care>.ui-icon{width:15px; height:15px; flex:none; color:var(--accent-ink);}
+.ck-acct-care-text{flex:1 1 170px; min-width:0;}
+.ck-acct-care-actions{display:inline-flex; align-items:center; gap:6px; flex:none;}
+.ck-acct-care-actions button{min-height:44px; border-radius:999px; cursor:pointer;
+  font-size:12px; font-weight:650; line-height:1.2; padding:5px 10px;}
+#ckAcctCareGo{border:1px solid var(--accent); background:var(--accent-soft);
+  color:var(--accent-ink);}
+#ckAcctCareNo{border:0; background:transparent; color:var(--muted);}
+#ckAcctCareNo:hover{color:var(--accent-ink); background:var(--accent-soft);}
+html[data-theme="dark"] .ck-acct-care{background:rgba(255,255,255,.03);}
+html[data-theme="dark"] #ckAcctCareGo{border-color:var(--rose); color:var(--rose);}
 /* R21：拆礼后信息收口——主仪式（问句/四签/反馈）直接可见，
  * 目标、功课、分享、签册等次要手账件统一进一个轻展开。 */
 .ck-journal{margin-top:12px; border-top:1px dashed var(--border); padding-top:8px;}
@@ -6689,6 +6706,23 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   border-radius:14px; cursor:pointer;
 }
 .acct-guest:hover{ background:rgba(226,167,111,.10); }
+/* R126：首访墙上的游客路径不是“跳过登录”的逃生口，而是推荐的
+ * 第一步；只有墙内给它主行动重量，账号卡回到「我的」后仍保持次要态。 */
+.auth-wall .acct-guest{
+  min-height:48px; margin-top:2px; font-size:16px; font-weight:700;
+  color:#fff; border:0; border-radius:16px;
+  background:linear-gradient(135deg,var(--accent-ink),var(--accent,#e2a76f));
+  box-shadow:0 4px 14px rgba(160,110,60,.3);
+}
+.auth-wall .acct-guest:hover{ filter:brightness(1.05); background:linear-gradient(135deg,var(--accent-ink),var(--accent,#e2a76f)); }
+/* 墙内只允许一个第一优先动作；账号提交保持清楚但退成次强，
+ * 不和“先进铺逛逛”在同一首屏互相抢决策。 */
+.auth-wall .acct-go{min-height:44px; font-size:15px; color:var(--accent-ink);
+  background:var(--accent-soft); border:1px solid var(--accent); box-shadow:none;}
+.auth-wall .acct-go:hover{filter:none; box-shadow:none; background:color-mix(in srgb,var(--accent-soft) 78%,var(--accent) 22%);}
+.acct-choice-note{margin:10px 0 7px; padding-top:9px;
+  border-top:1px dashed var(--border); color:var(--secondary);
+  font-size:12px; line-height:1.45; text-align:center;}
 .acct-history-entry{margin-top:14px;}
 .acct-history-entry button{width:100%; display:grid;
   grid-template-columns:auto minmax(0,1fr); align-items:center;
@@ -8009,6 +8043,8 @@ html[data-theme="dark"] .acct-tab{color:var(--secondary);}
 html[data-theme="dark"] .acct-tab.is-on{background:var(--cta-grad);color:#fff;}
 html[data-theme="dark"] .acct-go{background:var(--cta-grad);
   box-shadow:0 4px 14px rgba(0,0,0,.32);}
+html[data-theme="dark"] .auth-wall .acct-go{background:var(--accent-soft);
+  color:var(--rose); border-color:var(--rose); box-shadow:none;}
 html[data-theme="dark"] .acct-guest{color:var(--accent-ink);border-color:#6A5360;}
 html[data-theme="dark"] .ink-hero{background:#352E33;border-color:#4E4348;}
 
