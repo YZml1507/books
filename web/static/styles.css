@@ -505,6 +505,16 @@ button, input, select, textarea{ font-family:var(--font-sans); }
 @keyframes giftBob{0%,100%{transform:translateY(0) rotate(-2deg);}
   50%{transform:translateY(-8px) rotate(2deg);}}
 @media (prefers-reduced-motion:reduce){ .daily-cover img{animation:none;} }
+/* R109：首屏壳先可见、app.js 后绑定时，queued 点击必须有即时反馈；
+ * 只降透明脉动，不移动布局。应用就绪/重放后 JS 立即移除该类。 */
+@keyframes earlyTapPulse{
+  0%,100%{opacity:1;}
+  50%{opacity:.66;}
+}
+.early-tap{animation:earlyTapPulse 1.1s ease-in-out infinite; cursor:progress;}
+@media (prefers-reduced-motion:reduce){
+  .early-tap{animation:none; opacity:.78;}
+}
 /* R230x（P2-9）：四色彩虹顶条收敛为手帐胶带感两色。 */
 .daily-card::before{
   content:""; position:absolute; top:0; left:0; right:0; height:5px;

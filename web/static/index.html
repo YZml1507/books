@@ -236,6 +236,74 @@ try {
   })();
 } catch (eFF) {}
 </script>
+<script>
+/* R109：click-ahead——首屏壳比 app.js 先可见，slow4G 下「拆开」/宫格/
+ * 底部导航/登录墙按钮会有数秒死点击窗口。这里只捕获这些静态主动作，
+ * 给即时 queued 反馈并记最后一次；真正动作仍等 app.js 的既有绑定
+ * 就绪后重放。 */
+try {
+  (function () {
+    var _deep109 = function () {
+      try {
+        return location.pathname !== '/' || /[?&]view=/.test(location.search);
+      } catch (e) { return false; }
+    };
+    var _pick109 = function (t) {
+      if (!t || !t.closest) return null;
+      var cov = t.closest('#dailyCover');
+      if (cov) return { kind: 'cover', key: 'cover', node: cov };
+      var au = t.closest('#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM');
+      if (au) return { kind: 'auth', key: au.id || '', node: au };
+      var fn = t.closest('.func-card[data-view]');
+      if (fn) {
+        return { kind: 'view', key: fn.getAttribute('data-view') || '', node: fn };
+      }
+      var bn = t.closest('.bottom-nav-btn[data-bnav]');
+      if (bn) {
+        return { kind: 'bnav', key: bn.getAttribute('data-bnav') || '', node: bn };
+      }
+      return null;
+    };
+    var _ready109 = function (q) {
+      if (!q) return true;
+      if (q.kind === 'cover') return !!window.__dailyCoverReady;
+      if (q.kind === 'auth') return !!window.__acctReady;
+      if (q.kind === 'view') return !!window.__funcCardsReady;
+      if (q.kind === 'bnav') return !!window.__bottomNavReady;
+      return true;
+    };
+    var _queue109 = function (e, keyboard) {
+      if (_deep109()) return;
+      var q = _pick109(e.target);
+      if (!q || !q.key || _ready109(q)) return;
+      window.__earlyTap = { kind: q.kind, key: q.key, ts: Date.now() };
+      try {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.early-tap'),
+          function (n) { n.classList.remove('early-tap'); });
+      } catch (eC) {}
+      q.node.classList.add('early-tap');
+      if (keyboard) e.preventDefault();
+    };
+    var _click109 = function (e) { _queue109(e, false); };
+    var _key109 = function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target && e.target.closest
+        ? e.target.closest('#dailyCover,.func-card[data-view]') : null;
+      if (t) _queue109(e, true);
+    };
+    document.addEventListener('click', _click109, true);
+    document.addEventListener('keydown', _key109, true);
+    /* 捕获器只服务绑定前窗口；init 末尾摘下，不给后续每次点击
+     * 增加常驻 closest 检查成本。 */
+    window.__earlyTapOff = function () {
+      document.removeEventListener('click', _click109, true);
+      document.removeEventListener('keydown', _key109, true);
+      window.__earlyTapOff = null;
+    };
+  })();
+} catch (eET) {}
+</script>
 </head>
 <body>
 <script>document.body.dataset.view = 'home';</script>
@@ -344,6 +412,25 @@ try {
         </div>
       </div>
 </div>
+<script>
+/* R109：老客/游客的进入资格本来就由 localStorage 决定，不该等 1MB
+ * app.js 下载执行完才收墙；否则 slow4G 回访用户会先对着全屏登录墙
+ * 空白数秒。资格判断与 _authGate 同键同形；未登录/无游客态时墙保持。 */
+try {
+  (function () {
+    var ok = false;
+    try {
+      var cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+      ok = !!(cj && cj.n && cj.p);
+    } catch (eC) {}
+    try { ok = ok || localStorage.getItem('xmguest') === '1'; } catch (eG) {}
+    if (ok) {
+      var w = document.getElementById('authWall');
+      if (w) w.hidden = true;
+    }
+  })();
+} catch (eAW) {}
+</script>
 
   <!-- R2348（R67-P1）：新人条静态进 DOM（原 JS DOMContentLoaded 才插，
        把整页下压成 CLS 0.075）。文案默认版；?from=share 变体由 app.js 改。 -->

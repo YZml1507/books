@@ -5145,7 +5145,8 @@ window.bottomNavSync = bottomNavSync;
 
 function initBottomNav() {
   var nav = el('bottomNav');
-  if (!nav || nav.dataset.bound) return;
+  if (!nav) return;
+  if (nav.dataset.bound) { window.__bottomNavReady = true; return; }
   nav.dataset.bound = '1';
   nav.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('.bottom-nav-btn') : null;
@@ -5167,6 +5168,8 @@ function initBottomNav() {
     bottomNavSync();
   });
   bottomNavSync();
+  /* R109：底部导航真实委托已挂上；click-ahead 捕获器自此让位。 */
+  window.__bottomNavReady = true;
 }
 
 /* ── 视图切换 ──────────────────────────────────────────────── */
@@ -18314,6 +18317,9 @@ function initViews() {
   on('moodWeekShare', function () { return _shareMoodWeek(); });
   /* R3255：侧栏绑定搬去 initChatSidebar()（initViews 之前独立执行）；
    * 「我的解读」折叠段与计数刷新随历史记录功能删除。 */
+  /* R109：宫格/入口卡的真实处理器已挂上。head click-ahead 捕获器
+   * 读到这个标记后就不再接管后续点击，避免重放重复。 */
+  window.__funcCardsReady = true;
 }
 
 function initBazi() {
@@ -20864,6 +20870,8 @@ function init() {
         e.preventDefault(); _tryReveal();
       }
     });
+    /* R109：封面真实处理器已挂上；head click-ahead 捕获器自此让位。 */
+    window.__dailyCoverReady = true;
   }
   /* R3243：独立副卡绑定——判档显隐（me 有完整生日才藏）、历法
    * 联动闰月、按钮/Enter 提交。表单不在封套里，任何视口都完整
@@ -22156,6 +22164,53 @@ function init() {
       }
     }
   } catch (e) {}
+  /* R109：click-ahead 重放。head 捕获器只记绑定前的最后一次首屏
+   * 主动作；这里不复制业务语义，直接对真实节点补发一次 click，
+   * 因此 cover/宫格/底部导航仍走各自原有处理器。目标级 ready 标记
+   * 缺失时放弃重放，避免半初始化状态制造第二故障。 */
+  try {
+    var _etq = window.__earlyTap;
+    window.__earlyTap = null;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.early-tap'),
+      function (n) { n.classList.remove('early-tap'); });
+    if (_etq && Date.now() - Number(_etq.ts || 0) < 12000) {
+      var _ett = null;
+      if (_etq.kind === 'cover') {
+        _ett = el('dailyCover');
+      } else if (_etq.kind === 'auth') {
+        _ett = el(_etq.key);
+      } else if (_etq.kind === 'view') {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.func-card[data-view]'),
+          function (n) {
+            if (!_ett && n.getAttribute('data-view') === _etq.key) _ett = n;
+          });
+      } else if (_etq.kind === 'bnav') {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.bottom-nav-btn[data-bnav]'),
+          function (n) {
+            if (!_ett && n.getAttribute('data-bnav') === _etq.key) _ett = n;
+          });
+      }
+      if (_ett) {
+        setTimeout(function () {
+          try {
+            /* 账号模块在 init() 之后的脚本尾段才同步绑定；ready
+             * 必须放到整脚本跑完后的这一拍再判。 */
+            var _ok = (_etq.kind === 'cover' && !!window.__dailyCoverReady) ||
+              (_etq.kind === 'auth' && !!window.__acctReady) ||
+              (_etq.kind === 'view' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'bnav' && !!window.__bottomNavReady);
+            if (_ok) _ett.click();
+          } catch (eRC) {}
+        }, 0);
+      }
+    }
+    /* R109：就绪后捕获器本身也摘下——它是 boot 设施，不应成为
+     * 后续每次点击的常驻输入成本。 */
+    if (typeof window.__earlyTapOff === 'function') window.__earlyTapOff();
+  } catch (eETR) {}
 }
 
 /* R3259（UX-STRATEGY-NEXT N3）：心情回路——74% 用户为缓解焦虑而来，
@@ -35279,6 +35334,10 @@ function baziPersonaCard(j) {
         _acctRender();
       }).catch(function () { _acctRender(); });
       _acctRender();
+      /* R109：登录/注册分段、性别钮、主操作与退出等账号控件处理器
+       * 已在上方同步挂完。head click-ahead 捕获器读到这个标记后，
+       * 后续点击直接交给真实处理器。 */
+      window.__acctReady = true;
       /* R3372-P0-1b：pending 真消费——上次后台 keepalive 推被
        * 跳过时留下标记；开页有凭据就补推一份全量，不让云端
        * 停在旧包（此前 pending 只写不读=死代码，云端永远补不回）。 */

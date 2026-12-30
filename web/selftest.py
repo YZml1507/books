@@ -5426,6 +5426,24 @@ def _run_inner() -> list[str]:
         '.ck-identity{' in _csssrc2
     ), "R108抽签可见性/inline身份奖励/被动toast让位缺一"
     ok.append("frontend.round108_checkin_reward_loop")
+    # R109：首屏交互就绪——老客/游客墙在 HTML 解析阶段即按同一
+    # localStorage 资格收起；绑定前点击封面/宫格/底部导航/登录墙关键
+    # 按钮必须有 queued 反馈并在脚本就绪后重放。浏览器慢网/深链/双击
+    # 细节由 probe_round109_click_ahead 把关。
+    assert (
+        'R109：老客/游客的进入资格' in _idxsrc and
+        '#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM' in _idxsrc and
+        'window.__earlyTap = { kind: q.kind' in _idxsrc and
+        'window.__funcCardsReady = true' in _appsrc2 and
+        'window.__bottomNavReady = true' in _appsrc2 and
+        'window.__dailyCoverReady = true' in _appsrc2 and
+        'window.__acctReady = true' in _appsrc2 and
+        'var _etq = window.__earlyTap' in _appsrc2 and
+        'window.__earlyTapOff = function ()' in _idxsrc and
+        'if (typeof window.__earlyTapOff === \'function\') window.__earlyTapOff();' in _appsrc2 and
+        '.early-tap{' in _csssrc2
+    ), "R109click-ahead/提前收墙/ready标记/重放缺一"
+    ok.append("frontend.round109_click_ahead")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

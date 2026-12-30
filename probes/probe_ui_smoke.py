@@ -2499,12 +2499,18 @@ def main() -> int:
             try:
                 page.goto(f"http://127.0.0.1:{port}/?view=hehun&ay=1998"
                           "&am=7&ad=20&ag=%E5%A5%B3")
-                page.wait_for_timeout(2000)
-                _pre = page.evaluate(
-                    "var g=function(i){var e=document.getElementById(i);"
-                    "return e?e.value:''};"
-                    "[g('hh_a_year'),g('hh_a_month'),g('hh_a_day'),"
-                    "g('hh_a_gender')].join('|')")
+                # 慢机/并行冒烟下 app.js 可能超过旧固定 2s 才完成深链预填；
+                # 这本身是加载时序，不是产品失败。轮询到值出现或 5s 截止。
+                _pre = '|||'
+                for _try_pre in range(25):
+                    _pre = page.evaluate(
+                        "var g=function(i){var e=document.getElementById(i);"
+                        "return e?e.value:''};"
+                        "[g('hh_a_year'),g('hh_a_month'),g('hh_a_day'),"
+                        "g('hh_a_gender')].join('|')")
+                    if _pre == '1998|7|20|女':
+                        break
+                    page.wait_for_timeout(200)
                 results.append({
                     "name": "ui:deeplink.hehun_invite",
                     "ok": _pre == '1998|7|20|女',
