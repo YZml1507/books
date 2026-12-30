@@ -293,7 +293,7 @@ def bazi(req) -> dict:
     if _place_unresolved:
         _st_meta = {"mode": "none", "unresolved": True,
                     "place_label": req.location,
-                    "note": "出生地未识别为候选地名，本次仅随盘记录，未参与真太阳时校正"}
+                    "note": "这个地名暂时认不出，先按你填的时间直接排。"}
     if _st_meta and _bp and _bp.get("precision"):
         _st_meta["precision"] = _bp.get("precision")
     if _st_meta and _bp and (_bp.get("province") == "新疆"):
@@ -2053,15 +2053,15 @@ def huangli(date_str: str | None = None, affair: str | None = None,
             _ln_year = _lunar_gz.replace("年", "")
             if dt.date() == _lc.date() and _b0.year != _b23.year:
                 _ynote["year_note"] = (
-                    f"干支年双口径：民俗黄历按正月初一换年（{_lunar_gz}）；"
+                    f"两种看法都成立：民俗黄历按正月初一换年（{_lunar_gz}）；"
                     f"排盘按立春换年，今天{_lc:%H:%M}（北京时间）前为"
                     f"{_b0.year}年、后为{_b23.year}年")
             else:
                 _bz_year = _b23.year or ""
                 if _bz_year and _ln_year and _bz_year != _ln_year:
                     _ynote["year_note"] = (
-                        f"干支年双口径：民俗黄历按正月初一换年（{_lunar_gz}），"
-                        f"排盘按立春换年（{_bz_year}年），都正常，看哪个口径")
+                        f"两种看法都成立：民俗黄历按正月初一换年（{_lunar_gz}），"
+                        f"排盘按立春换年（{_bz_year}年）")
         except Exception:
             pass
     _out = {"date": q["date"], "yi": q["yi"], "ji": q["ji"],
@@ -7709,7 +7709,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
         if any(k in _n for k in ("算哪天", "算次日", "算明天", "算当天")) and \
                 any(k in _n for k in ("点", "时辰", "凌晨", "半夜", "晚上")):
             out.append(
-                "老路口径晚 11 点（子时头）后算次日——铺子里称骨、"
+                "老规矩是晚 11 点（子时头）后算次日——铺子里称骨、"
                 "排盘都照这个数")
         # R4291：时间坐标族——ISO 周数/下周日期段/当月天数/闰年/
         # 任意日星期反查（M月D日星期几）。
@@ -8251,7 +8251,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                         out.append(
                             "近60天凶日榜："
                             + "、".join(_hb9)
-                            + "（大事勿用口径）")
+                            + "（大事尽量避开）")
             except Exception:
                 pass
         # R4261：本命年/犯太岁个人判定——流年支 × 生年支真算
@@ -10543,7 +10543,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                  # 宫盘看紫微表，如实说。
                  "孤鸾": "孤鸾煞——老话讲的孤星说（别当真，旧说）",
                  "童子": "童子命——民间说法讲前世仙童",
-                 "童子命": "民间说法讲前世仙童（还替身是法事口径，"
+                 "童子命": "民间说法讲前世仙童（还替身是法事的说法，"
                            "铺子没这门）",
                  "魁罡": "庚辰/庚戌/壬辰/戊戌四日主，"
                          "老话主聪明刚烈",
@@ -10617,7 +10617,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                  "葭月": "农历十一月雅称（葭苇月）",
                  "辜月": "农历十一月雅称（辜=故，吐故纳新）",
                  # R4566j：年龄法定词。
-                 "法定婚龄": "男22周岁、女20周岁（现行口径）",
+                 "法定婚龄": "男22周岁、女20周岁（现行规定）",
                  "试用期": "最长6个月（合同期越短试用期越短）",
                  "五险一金": "养老+医疗+失业+工伤+生育保险，加公积金",
                  "违约金": "劳动合同一般不讹违约金（培训/竞业例外）",
@@ -14511,7 +14511,7 @@ def chat_profile_facts(facts: list[str]) -> list[str]:
                         _sx_bazi = "鼠牛虎兔龙蛇马羊猴鸡狗猪"[
                             "子丑寅卯辰巳午未申酉戌亥".index(_nb9.year[1])]
                         out.append(
-                            "口径说明：生肖按正月初一换年，年命按八字立春换年"
+                            "为什么会不一样：生肖按正月初一换年，年命按八字立春换年"
                             f"——按八字立春界属{_sx_bazi}。")
             except Exception:
                 pass

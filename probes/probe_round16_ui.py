@@ -98,7 +98,7 @@ def main() -> int:
             page.fill("#location", "成都")
             page.wait_for_timeout(200)
             hint = page.locator("#locationHint").inner_text()
-            if "已识别" not in hint or "成都" not in hint:
+            if "已认出" not in hint or "成都" not in hint:
                 failures.append(f"候选地名提示未识别：{hint}")
             with page.expect_response(lambda r: r.request.method == "POST" and r.url.rstrip("/").endswith("/api/bazi"), timeout=15000) as resp_info:
                 page.click("#submit")
@@ -108,14 +108,14 @@ def main() -> int:
                 failures.append("真太阳时收据未渲染")
             else:
                 receipt = page.locator("#result .solar-receipt-ok").inner_text()
-                if "校正真太阳时" not in receipt or "时辰已翻转" not in receipt:
+                if "细算时辰" not in receipt or "时辰变了" not in receipt:
                     failures.append(f"收据摘要不完整：{receipt[:160]}")
                 page.locator("#result .solar-receipt-ok summary").click()
                 detail = page.locator("#result .solar-receipt-ok").inner_text()
-                if "排盘用" not in detail or "经度" not in detail or "均时差" not in detail or "行政区中心近似" not in detail:
+                if "细算后" not in detail or "经度" not in detail or "均时差" not in detail or "行政区中心近似" not in detail:
                     failures.append(f"收据明细不完整：{detail[:220]}")
                 body = page.locator("#result").inner_text()
-                if "时辰已翻转" not in detail or "己巳" not in body and "巳时" not in body:
+                if "时辰变了" not in detail or "己巳" not in body and "巳时" not in body:
                     failures.append("结果页未体现成都午时翻巳时")
 
             # 未识别地名：不挡排盘，但明示未参与校正。
@@ -126,7 +126,7 @@ def main() -> int:
                 failures.append("未识别出生地收据未渲染")
             else:
                 txt = page.locator("#result .solar-receipt").inner_text()
-                if "未参与校正" not in txt:
+                if "暂时认不出" not in txt or "直接排" not in txt:
                     failures.append(f"未识别收据文案不对：{txt}")
 
             # 非法自定义经度：前端就地拦截，不发 API。

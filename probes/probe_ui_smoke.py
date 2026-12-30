@@ -3658,7 +3658,7 @@ def main() -> int:
                     "  warm:{reply:['判词直说：缘分信号偏弱','入口预判：熟人局']}},"
                     "  question:'', body:{}});"
                     " put('liuyao', {json:{ben:{gua_name:'恒', gua_number:32,"
-                    "  moving_lines:[2]}, warm:{reply:['x','这一卦照传统口径看："
+                    "  moving_lines:[2]}, warm:{reply:['x','卦面更像在说："
                     "  主动权在你手里']}}, question:'能成吗', body:{}});"
                     " _CHAT_CTX_REF='';"
                     " return ["
@@ -3672,7 +3672,7 @@ def main() -> int:
                       and "判词" in cases[0]
                       and "缘分信号偏弱" in cases[1]
                       and "入口" in cases[1]
-                      and "照传统口径看" in cases[2]
+                      and "卦面更像在说" in cases[2]
                       and cases[3] == "ref-test-1"
                       and not errors)
                 detail = "chatfacts=" + "|".join(

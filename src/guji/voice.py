@@ -912,19 +912,19 @@ def _ly_lean_line(user_wx: str, other_wx: str, other_label: str) -> str:
     if not user_wx or not other_wx:
         return ""
     if other_wx == user_wx:
-        return (f"这一卦照传统口径看：{other_label}跟你同气。"
+        return (f"卦面更像在说：{other_label}跟你同气。"
                 "不急不缓，按自己的节奏来就是。")
     if ELEMENT_GENERATES.get(other_wx) == user_wx:
-        return (f"这一卦照传统口径看：{other_label}是朝你这边来的。"
+        return (f"卦面更像在说：{other_label}是朝你这边来的。"
                 "顺势接住比使劲推更划算。")
     if ELEMENT_GENERATES.get(user_wx) == other_wx:
-        return ("这一卦照传统口径看：这事要你持续供着劲。"
+        return ("卦面更像在说：这事要你持续供着劲。"
                 "先有付出才有回响，掂量好值不值。")
     if _WX_KE_LY.get(other_wx) == user_wx:
-        return (f"这一卦照传统口径看：{other_label}压着你走。"
+        return (f"卦面更像在说：{other_label}压着你走。"
                 "先想清楚接不接得住，别硬扛。")
     if _WX_KE_LY.get(user_wx) == other_wx:
-        return ("这一卦照传统口径看：主动权在你手里。"
+        return ("卦面更像在说：主动权在你手里。"
                 "成不成看你抓不抓，卦不管怂。")
     return ""
 
@@ -1010,7 +1010,7 @@ def _reply_temporal(question: str, calc: dict,
                     _lc = _ttc(_ly_y, "立春")
                     if _today_cn() < _lc.date():
                         _note = ("（立春前其实还在上一年的气场里，"
-                                 "这是个传统口径提示）")
+                                 "这是按传统排法的提醒）")
                 except Exception:
                     pass
             lines.append(
@@ -1298,7 +1298,7 @@ def reply_liuyao(ben: dict, bian: dict, moving_lines: list,
                         break
                 if _d_val and _d_chg:
                     lines.append(
-                        f"应期参考（传统口径）：代表这事的那爻带{_zb}。"
+                        f"什么时候容易有动静：代表这事的那爻带{_zb}。"
                         f"{_d_val.month}月{_d_val.day}日逢值、"
                         f"{_d_chg.month}月{_d_chg.day}日逢冲，"
                         "事情容易在这两个日子前后有动静"
@@ -1485,13 +1485,13 @@ def reply_liuyao(ben: dict, bian: dict, moving_lines: list,
         _lh_v = ((_pp.get("bian_gua") or {}).get("liuhe_chong") or "")
         if _lh_b and _lh_v and _lh_b != _lh_v:
             lines.append(
-                f"卦象格局上，这卦{_lh_b}变{_lh_v}，传统口径里这是"
+                f"卦象格局上，这卦{_lh_b}变{_lh_v}，老说法里这是"
                 f"「先{'合着' if _lh_b == '六合' else '散着'}后"
                 f"{'散' if _lh_v == '六冲' else '合'}」的走向，"
                 "眼下与长远不是一回事，别拿当下一刻当结局。")
         elif _lh_b:
             lines.append(
-                f"卦象格局上，这卦是{_lh_b}卦，传统口径里"
+                f"卦象格局上，这卦是{_lh_b}卦，老说法里"
                 + ("合主缠、主聚：这事黏糊，不会一拍两散，"
                    "宜慢解不宜快刀。" if _lh_b == "六合" else
                    "冲主散、主快：这事容易一阵风就过，"
@@ -1699,7 +1699,7 @@ def warm_bazi(paipan: dict, calc: dict, interpretation: dict,
                     f"（{ZHI_HOURS.get(_hz, '')}）")
             if _hw:
                 _seg += f"，这一柱带的是「{_hw[0]}」（{_hgod}），{_hw[1]}"
-            _seg += "。传统口径里时柱看后劲和晚段，越往后越显。"
+            _seg += "。时柱在老说法里看后劲和晚段，越往后越显。"
             reply.append(_seg)
     if _cta:
         reply.append(_cta)
@@ -2207,7 +2207,7 @@ def warm_taohua(t: dict) -> dict:
         _hits = [_PILLAR_WARM.get(p, p) for p in _hit_keys]
         if _band == "强":
             _v = (f"判词直说：缘分信号偏强，桃花落在"
-                  f"{'、'.join(_hits)}——传统口径里这叫缘分底子厚，"
+                  f"{'、'.join(_hits)}——老说法里这叫缘分底子厚，"
                   "意思是属于你的机缘本来就不缺")
         elif _band == "中":
             _v = (f"判词直说：有信号不算旺，桃花落在{_hits[0]}——"
@@ -2219,13 +2219,13 @@ def warm_taohua(t: dict) -> dict:
         # 入口预判：落柱→具体圈层（年=老同学同乡、月=同事同龄、
         # 日=身边近圈、时=晚熟/线上）；无落柱→介绍人渠道。
         _PILLAR_SCENE = {
-            "year": "年柱管早年根基，传统口径里信号偏「旧相识、家里牵线」这条线",
+            "year": "年柱管早年根基，按老说法，信号偏「旧相识、家里牵线」这条线",
             "month": "月柱管成长环境，信号偏「同龄人、一起做事的圈子」",
             "day": "日柱管贴身圈，信号不在远方，就在你天天见得着的人里",
-            "hour": "时柱管晚段，信号偏晚来，传统口径里也可能来自比你小的一圈",
+            "hour": "时柱管晚段，信号偏晚来，按老说法，也可能来自比你小的一圈",
         }
         if _hit_keys:
-            lines.append("入口预判（传统口径）：" + "；".join(
+            lines.append("缘分更可能从哪来：" + "；".join(
                 _PILLAR_SCENE.get(p, "") for p in _hit_keys
                 if p in _PILLAR_SCENE) + "。")
         else:
@@ -2239,7 +2239,7 @@ def warm_taohua(t: dict) -> dict:
             _pz = ZHI_ZODIAC.get(peach, "")
             _pd = ZHI_DIR.get(peach, "")
             _pt = f"{peach}（{_pz}·{_pd}）" if _pz and _pd else peach
-            lines.append(f"传统口径把桃花位挂在「{_pt}」，图个开心记着玩就行。")
+            lines.append(f"老说法把桃花位放在「{_pt}」，图个开心记着玩就行。")
         # R230a-7（R13-P2-4）：copy_bank 分支此前丢了坐标事实行
         # （落柱/红鸾/天喜）——与 fallback 分支对齐，保住可核验性。
         # R3089：落柱/无落柱已由判词行+入口预判承担，此段并入不再复述。
@@ -2325,7 +2325,7 @@ def warm_taohua(t: dict) -> dict:
     hits = [_PILLAR_WARM.get(p, p) for p in _hit_keys]
     if "偏快" in strength:
         _v = (f"判词直说：缘分信号偏强，桃花落在{'、'.join(hits)}——"
-              "传统口径里这叫缘分底子厚，意思是属于你的机缘本来就不缺")
+              "老说法里这叫缘分底子厚，意思是属于你的机缘本来就不缺")
     elif "慢热" in strength:
         _v = ("判词直说：缘分信号偏弱，四柱都没临桃花：不是没有，"
               "是入口不在自己身上")
@@ -2334,13 +2334,13 @@ def warm_taohua(t: dict) -> dict:
               "缘分入口主要走这根柱")
     lines: list[str] = [_v]
     _PILLAR_SCENE = {
-        "year": "年柱管早年根基，传统口径里信号偏「旧相识、家里牵线」这条线",
+        "year": "年柱管早年根基，按老说法，信号偏「旧相识、家里牵线」这条线",
         "month": "月柱管成长环境，信号偏「同龄人、一起做事的圈子」",
         "day": "日柱管贴身圈，信号不在远方，就在你天天见得着的人里",
-        "hour": "时柱管晚段，信号偏晚来，传统口径里也可能来自比你小的一圈",
+        "hour": "时柱管晚段，信号偏晚来，按老说法，也可能来自比你小的一圈",
     }
     if _hit_keys:
-        lines.append("入口预判（传统口径）：" + "；".join(
+        lines.append("缘分更可能从哪来：" + "；".join(
             _PILLAR_SCENE.get(p, "") for p in _hit_keys
             if p in _PILLAR_SCENE) + "。")
     else:
@@ -2350,7 +2350,7 @@ def warm_taohua(t: dict) -> dict:
     yz = t.get("year_zhi") or ""
     if peach:
         # R2509（审-P2-13）：「年支」译成属相——用户对自己的属相有概念。
-        lines.append(f"你的属相是{yz}，传统口径把桃花位挂在「{peach}」，"
+        lines.append(f"你的属相是{yz}，老说法把桃花位放在「{peach}」，"
                      f"图个开心记着玩就行。")
     hl_p = "、".join(_PILLAR_WARM.get(p, p) for p in (t.get("hongluan_pillar") or []))
     tx_p = "、".join(_PILLAR_WARM.get(p, p) for p in (t.get("tianxi_pillar") or []))
@@ -2616,27 +2616,27 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
         _band = 1
     _neg = "、".join(_hard[:2])
     if _band == 3:
-        rel = (f"判词直说：偏不合适，{_neg or '盘面负信号重叠'}，"
-               "这套判定里能叠的负信号叠了大半。"
+        rel = (f"判词直说：偏不合适，{_neg or '几处磕绊叠在一起'}，"
+               "磕绊叠了不少。"
                "不是说不能走，是下面这几条成本先看完再定")
     elif _band == 2:
-        rel = (f"判词直说：磕绊偏多，{_neg or '盘面助力薄'}，"
+        rel = (f"判词直说：磕绊偏多，{_neg or '能借力的地方不多'}，"
                "这组要花的力气比一般组合多。值不值，看完下面"
                "的具体问题再算")
     elif _band == 0:
         _pa = _hehun_pos_anchor(h)
-        rel = (f"判词直说：上等合拍，{_pa}，这套判定里算底子顺的组合"
+        rel = (f"判词直说：上等合拍，{_pa}，算是底子顺的组合"
                if _pa else
-               "判词直说：上等合拍，盘面正信号叠得多，底子是顺的")
+               "判词直说：上等合拍，合拍的支点不少，底子是顺的")
     else:
         _pa = _hehun_pos_anchor(h)
         if _hard:
             rel = (f"中上磨合，{_pa or '底子能处'}，"
-                   f"但{_neg}这类磕绊在判定里是明确负信号，下面直说磨在哪")
+                   f"但{_neg}这类磕绊很明确，下面直说磨在哪")
         elif _pa:
             rel = f"中上磨合：{_pa}，底子合得来，日子怎么过看怎么走法"
         else:
-            rel = ("中上磨合：盘面没大冲也没大合，判定口径里算平淡局："
+            rel = ("中上磨合：盘面没大冲也没大合，算平淡局："
                    "说不上天定好也不算坏，路怎么走全看怎么处")
     l0 = ("磨合型组合" if h.get("clash")
           else "相合型组合" if h.get("combine")
@@ -2712,10 +2712,10 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
                      f"合拍来得快，顶起来也镜像，各留半步就顺。")
     elif _wx_ke:
         lines.append(f"两人本命五行相克（{h.get('day_wx_a', '')}与"
-                     f"{h.get('day_wx_b', '')}），相克就是相克，判定上"
+                     f"{h.get('day_wx_b', '')}），相克就是相克，这事儿"
                      f"不绕弯：这组磨在「{_wx_ke[0]}」上，{_wx_ke[1]}")
     if h.get("clash"):
-        lines.append("年支六冲·传统口径管这种叫根基相冲：矛盾容易长在"
+        lines.append("年支六冲·老说法叫根基相冲：矛盾容易长在"
                      "两个家庭的衔接处，双方父母、买房养老、孩子教育、"
                      "回谁家过年，是这组盘最常爆的点。")
     elif h.get("combine"):
@@ -2745,7 +2745,7 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
     elif h.get("nayin_rel") == "相克":
         lines.append(f"年命纳音相克（{h.get('nayin_a','')}与"
                      f"{h.get('nayin_b','')}），命底小名也对冲，"
-                     f"这一项在判定里权重轻，记个底色提示就行。")
+                     f"这一项影响不重，记个底色提示就行。")
     if h.get("peach_same"):
         lines.append(f"两人桃花位相同（都是{h.get('peach_a', '')}）"
                      f"对感情的期待容易同频。")
@@ -2825,7 +2825,7 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
         # R3133：顺风盘同给功课——「顺」的具体成本是懒出来的惯性：
         # 合拍到不吵架的伴侣，最容易一起温水煮到没话聊。
         lines.append(
-            "底子顺别浪费，传统口径里上等婚也要人事配，顺不是躺赢的"
+            "底子顺别浪费，老话说上等婚也要人事配，顺不是躺赢的"
             "许可。顺风局的具体功课：每隔一阵主动做一件你们俩没做过"
             "的小事：合拍的关系最怕处成惯性，甜味要自己续。"
             "这张表是地图，路是你们俩走的。")
@@ -2836,7 +2836,7 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
             "命理给地图，路是你们俩走的。")
     else:
         lines.append(
-            "这组没有判定点名的硬伤，剩下的功课是具体的：把上面会磨"
+            "这组没有特别扎眼的硬伤，剩下的功课是具体的：把上面会磨"
             "的地方提前说清楚，比出了问题再补省事。"
             "命理给地图，路是你们俩走的。")
     # R2349s（R84-P1-4）：收口免责句此前 append 后被 lines[:5] 裁掉——
@@ -2873,11 +2873,11 @@ def warm_qiming(out: dict, surname: str = "", gender: str = "") -> dict:
     if not names:
         lines = ["这回没挑到合适的名字，换个条件再试试？"]
     elif sn:
-        lines = [f"给{sn}家{kid}挑了 {len(names)} 个名字：都从古籍里来，"
-                 f"不是凭空造的。"]
+        lines = [f"给{sn}家{kid}挑了 {len(names)} 个名字，"
+                 f"出处都放在下面了。"]
     else:
-        lines = [f"给{kid}挑了 {len(names)} 个名字：都从古籍里来，"
-                 f"不是凭空造的。"]
+        lines = [f"给{kid}挑了 {len(names)} 个名字，"
+                 f"出处都放在下面了。"]
     if miss:
         # R2349s（R84-P2-13）：量词随个数变——两行说「这一行」语法别扭。
         _mq = "这一行" if len(miss) == 1 else "这几行"

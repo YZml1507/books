@@ -572,7 +572,7 @@ def _run_inner() -> list[str]:
     # 可复验坐标；seed 固定 → 卦面固定 → 该带用神支的应期行必在产。
     check("liuyao.yingqi", client.post("/api/liuyao", json={"method": "coins",
           "seed": 42, "question": "我和他要不要分手"}),
-          lambda j: any("应期参考" in l and "逢值" in l and "逢冲" in l
+          lambda j: any("什么时候容易有动静" in l and "逢值" in l and "逢冲" in l
                         for l in (j.get("warm", {}).get("reply") or [])))
     # R3168：月建/日辰旺衰锚——paipan 带坐标、warm 出底气行
     # （「月令」「压着/生着/同气/泄着/耗着」之一）。
@@ -5063,13 +5063,13 @@ def _run_inner() -> list[str]:
               "wuxing": "火", "liuqin": "官鬼", "is_shi": True},
              {"position": 5, "stem": "壬", "branch": "申",
               "wuxing": "金", "liuqin": "兄弟", "is_ying": True}]}}},
-        {"reply": ["应期参考（传统口径）：午支逢值 10/5",
+        {"reply": ["什么时候容易有动静：午支逢值 10/5",
                    "能做的最实一步：拆三步走"]},
         "感情")
     assert any("本卦：復" in f for f in _fly)
     assert any("变卦：蒙" in f for f in _fly)
     assert any("世爻" in f and "官鬼" in f for f in _fly), _fly
-    assert any("判词：应期参考" in f for f in _fly), _fly
+    assert any("判词：什么时候容易有动静" in f for f in _fly), _fly
     _fxz = _LC.facts_xzmatch({"a": "双鱼", "b": "天蝎", "elem_a": "水",
                               "elem_b": "水", "score": 88, "label": "同象",
                               "lines": ["水象自家人", "处方：轮流提反对意见",
@@ -5389,6 +5389,19 @@ def _run_inner() -> list[str]:
         'if "v=" in request.url.query else "no-cache"' in _app_src104
     ), "R105版本化主资源immutable缓存缺一"
     ok.append("frontend.round105_versioned_asset_cache")
+    # R106：用户实测 AI 感文案自然化——主表单不再解释机制，
+    # 起名/六爻/桃花用直接人话；禁词细则由 probe_banned_copy 把关。
+    _voice106 = open(os.path.join(_root104, "src/guji/voice.py"), encoding="utf-8").read()
+    assert (
+        '填了出生地，会帮你细算时辰。' in _idxsrc and
+        '按出生地细算时辰' in _idxsrc and
+        '想继续的话，把重点再带我一下' in _appsrc2 and
+        '细看桃花坐标' in _appsrc2 and
+        '卦面更像在说：' in _voice106 and
+        '缘分更可能从哪来：' in _voice106 and
+        '出处都放在下面了。' in _voice106
+    ), "R106自然文案：出生地/起名/六爻/桃花/失忆提示缺一"
+    ok.append("frontend.round106_natural_copy")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -6421,7 +6434,7 @@ def _run_inner() -> list[str]:
         "label: '变与不动'" in _appsrc2 and \
         "label: '走向'" in _appsrc2 and \
         "t.indexOf('卦里代表你的') === 0" in _appsrc2 and \
-        "t.indexOf('应期参考') === 0" in _appsrc2, \
+        "t.indexOf('什么时候容易有动静') === 0" in _appsrc2, \
         "R43六爻：信号行分类/稳定句首缺一"
     _ly_act = _appsrc2.find('html += _lyActionHtml;')
     _ly_sig = _appsrc2.find('if (_lySignals.length) {')
@@ -6727,20 +6740,20 @@ def _run_inner() -> list[str]:
     ok.append("warm.liuyao.answers_not_refuse")
     # R3100（specs/010 判词层）：六爻倾向行——用神/应爻×世爻五行
     # 生克报「那股劲的方向」。固定卦（time 2026-09-27 10时 已实测
-    # 世克用神/应）须有「照传统口径看」行，且随问题场景分化。
+    # 世克用神/应）须有「卦面更像在说」行，且随问题场景分化。
     _ly1 = client.post("/api/liuyao", json={"method": "time",
         "year": 2026, "month": 9, "day": 27, "hour": 10,
         "question": "今年考研能上岸吗"}).json()
     _lr1 = "".join((_ly1.get("warm") or {}).get("reply") or [])
-    assert "照传统口径看" in _lr1, ("liuyao.lean", _lr1[:220])
+    assert "卦面更像在说" in _lr1, ("liuyao.lean", _lr1[:220])
     _ly2 = client.post("/api/liuyao", json={"method": "time",
         "year": 2026, "month": 9, "day": 27, "hour": 10,
         "question": "这个offer该接吗"}).json()
     _lr2 = "".join((_ly2.get("warm") or {}).get("reply") or [])
     _lean1 = [l for l in (_ly1.get("warm") or {}).get("reply") or []
-              if "照传统口径看" in l]
+              if "卦面更像在说" in l]
     _lean2 = [l for l in (_ly2.get("warm") or {}).get("reply") or []
-              if "照传统口径看" in l]
+              if "卦面更像在说" in l]
     # 考研（用神=父母）与 offer（用神=官鬼）的用神不同，倾向应分化。
     assert _lean1 and _lean2, ("liuyao.lean.both", _lr1[:150], _lr2[:150])
     ok.append("liuyao.lean_line")

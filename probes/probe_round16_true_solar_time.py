@@ -127,7 +127,7 @@ def main() -> None:
     old = services.bazi(old_req)
     ust = old["paipan"]["solar_time"]
     assert ust["mode"] == "none" and ust["unresolved"] is True, ust
-    assert "未参与真太阳时校正" in ust["note"], ust
+    assert "暂时认不出" in ust["note"] and "直接排" in ust["note"], ust
     assert "壬午时" in old["paipan"]["render"], old["paipan"]["render"]
 
     # 地名解析边界：唯一地名可解，重名必须带省份消歧。

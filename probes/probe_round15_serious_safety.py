@@ -153,7 +153,7 @@ def main() -> int:
                 failures.append(f"前端同源锚缺失：{needle}")
         if "多数正位，是往前走的信号" not in services_src or "_ratio > 0.6" not in services_src:
             failures.append("星座联动未使用 0.6/0.4 方向阈值")
-        if "选中候选地名后默认按真太阳时校正；未识别只随盘记录" not in idx:
+        if "填了出生地，会帮你细算时辰。" not in idx:
             failures.append("出生地校正/未识别可见说明缺失")
         print("静态同源锚: ok")
     except Exception as exc:

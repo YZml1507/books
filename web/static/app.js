@@ -1003,7 +1003,7 @@ function buildTaohuaResult(j) {
     function _thStripLead(s) {
       return String(s || '')
         .replace(/^判词直说：/, '')
-        .replace(/^入口预判（传统口径）：/, '')
+        .replace(/^缘分更可能从哪来：/, '')
         .replace(/^入口预判：/, '');
     }
     var _thr = (j.warm.reply || []).filter(function (ln) { return ln; });
@@ -1077,7 +1077,7 @@ function buildTaohuaResult(j) {
   }
   if (j.warm) {
     html += '<details class="warm-basis warm-pro-fold"><summary>' + _uiSvg('i-search') +
-      '<span>想看桃花坐标？（展开看专业数据）</span></summary>';
+      '<span>细看桃花坐标</span></summary>';
   }
   html += '<div class="pill-row">';
   ['year', 'month', 'day', 'hour'].forEach(function (k, i) {
@@ -1764,8 +1764,8 @@ function _chatBootNote(st, ty) {
       d.style.fontSize = '.9em';
       /* R3208：如实说明 + 给两条出路——屏幕上的记录还在（下一句
        * 会照尾巴捡回大概），或者干脆开新话题翻篇。 */
-      d.textContent = '（小满刚重启过脑子，细节可能记不全。' +
-        '你屏幕上的记录还在，下一句会照着捡回大概）';
+      d.textContent = '（小满刚重启过，细节可能记不全。' +
+        '想继续的话，把重点再带我一下）';
       _CHAT_NEED_RECAP = true;
       d.appendChild(_chatResetBtn('记不全？开个新话题'));
       ty.parentNode.insertBefore(d, ty);
@@ -1791,7 +1791,7 @@ function _chatFreshNote(st, ty) {
   /* R3208：如实说明 + 回收语境——下一条消息会把 transcript
    * 尾巴当「前文回放」喂回去，大概能接上；也可一键翻篇。 */
   d.textContent = '（隔得有点久，细节小满可能记不全。' +
-    '你屏幕上的记录还在，下一句会照着捡回大概）';
+    '想继续的话，把重点再带我一下）';
   _CHAT_NEED_RECAP = true;
   d.appendChild(_chatResetBtn('记不全？开个新话题'));
   ty.parentNode.insertBefore(d, ty);
@@ -2885,14 +2885,14 @@ function buildChatContext(viewKey) {
     /* R3114：用神坐标+倾向行进上下文——此前小满手里只有卦名动爻，
      * 问「能成吗」没有判词层手里的生克口径。 */
     ((j.warm || {}).reply || []).forEach(function (l) {
-      if (l.indexOf('照传统口径看') !== -1 ||
+      if (l.indexOf('卦面更像在说') !== -1 ||
           l.indexOf('传统上先看') !== -1 ||
           /* R3136：三段式处方行进上下文（先做→看信号→若则） */
           l.indexOf('观察信号') !== -1 ||
           l.indexOf('能做的最实一步') !== -1 ||
           /* R3144：应期行进上下文——聊「什么时候有动静」时小满手里
            * 要有卡面刚给过的逢值/逢冲窗口，不然两口径打架。 */
-          l.indexOf('应期参考') !== -1) {
+          l.indexOf('什么时候容易有动静') !== -1) {
         facts.push(l.slice(0, 90));
       }
     });
@@ -9204,7 +9204,7 @@ function updateLocationHint() {
   if (!hint) return;
   var loc = val('location');
   if (!loc) {
-    hint.textContent = '选中候选地名后默认按真太阳时校正；未识别只随盘记录。';
+    hint.textContent = '填了出生地，会帮你细算时辰。';
     return;
   }
   var cbp = customBirthPlace(loc);
@@ -9214,10 +9214,9 @@ function updateLocationHint() {
   }
   var bp = cbp || findPlaceCandidate(loc);
   if (bp) {
-    hint.textContent = '已识别：' + bp.label + '，' + (bp.lon >= 0 ? '东经' : '西经') +
-      Math.abs(bp.lon) + '°，将按真太阳时校正。';
+    hint.textContent = '已认出：' + bp.label + '，会帮你细算时辰。';
   } else {
-    hint.textContent = '这个地名还没认出准确位置，本次只随盘记录，不参与校正。';
+    hint.textContent = '这个地名暂时认不出，先按你填的时间直接排。';
   }
 }
 try {
@@ -9311,8 +9310,8 @@ function baziBody() {
 function solarReceiptHtml(st) {
   if (!st) return '';
   if (st.unresolved) {
-    return '<div class="warn solar-receipt"><strong>出生地未参与校正</strong> ' +
-      esc(st.note || '这个地名还没认出准确位置，本次仅随盘记录。') + '</div>';
+    return '<div class="warn solar-receipt"><strong>这个地名暂时认不出</strong> ' +
+      esc(st.note || '先按你填的时间直接排。') + '</div>';
   }
   if (!st.mode || st.mode === 'none') return '';
   var parts = [];
@@ -9324,14 +9323,14 @@ function solarReceiptHtml(st) {
   }
   if (st.dst_adjust_minutes) parts.push('夏令时回拨 -' + st.dst_adjust_minutes + ' 分');
   var changed = [];
-  if (st.changed_shichen) changed.push('时辰已翻转');
-  if (st.crossed_midnight) changed.push('日期已跨午夜');
+  if (st.changed_shichen) changed.push('时辰变了');
+  if (st.crossed_midnight) changed.push('日期跨了午夜');
   return '<details class="solar-receipt solar-receipt-ok"><summary>已按' +
-    esc(st.place_label || '出生地') + '校正' + (st.mode === 'true_solar' ? '真太阳时' : '地方平太阳时') +
+    esc(st.place_label || '出生地') + '细算时辰' +
     (changed.length ? ' · ' + esc(changed.join('、')) : '') + '</summary>' +
-    '<p>钟表 ' + esc(st.input || '') + ' → 排盘用 ' + esc(st.work || '') +
+    '<p>你填的 ' + esc(st.input || '') + ' → 细算后 ' + esc(st.work || '') +
     '（' + esc(parts.join('，')) + '，共 ' + (st.total_minutes >= 0 ? '+' : '') + esc(String(st.total_minutes)) + ' 分）。</p>' +
-    '<p class="solar-note">真太阳时是流派口径，不是唯一标准；年柱、月柱和起运仍按全球同一交节物理时刻判定。' +
+    '<p class="solar-note">真太阳时是传统排法之一；节气时刻不因出生地改变。' +
     (st.precision === 'county-or-city' ? '地名经度按行政区中心近似。' : '') + '</p></details>';
 }
 
@@ -10407,11 +10406,11 @@ function buildLiuyaoResult(j) {
           pred: function (t) { return t.indexOf('卦里代表你的') === 0; },
           strip: function (t) { return t; } },
         { key: 'lean', label: '劲往哪走', icon: 'i-bolt',
-          pred: function (t) { return t.indexOf('这一卦照传统口径看：') === 0; },
-          strip: function (t) { return t.replace(/^这一卦照传统口径看：/, ''); } },
+          pred: function (t) { return t.indexOf('卦面更像在说：') === 0; },
+          strip: function (t) { return t.replace(/^卦面更像在说：/, ''); } },
         { key: 'timing', label: '时间窗口', icon: 'i-calendar',
-          pred: function (t) { return t.indexOf('应期参考') === 0; },
-          strip: function (t) { return t.replace(/^应期参考（传统口径）：/, '').replace(/^应期参考：/, ''); } },
+          pred: function (t) { return t.indexOf('什么时候容易有动静') === 0; },
+          strip: function (t) { return t.replace(/^什么时候容易有动静：/, ''); } },
         { key: 'movement', label: '变与不动', icon: 'i-refresh',
           pred: function (t) { return t.indexOf('动的是') === 0 || t.indexOf('没有动爻') === 0; },
           strip: function (t) { return t; } },
@@ -19648,8 +19647,8 @@ function initDivination() {
      * 安卓先给快捷方式，并说清真安装+离线要等 https。 */
     var _how = !window.isSecureContext
       ? (_ios
-        ? '点底部分享→「添加到主屏幕」，现在打开就是全屏 App（离线要等 https）'
-        : '一键安装需要 https（当前是 http 打开）。先浏览器菜单→「添加到主屏幕」用着；开 https 后才能真安装+离线')
+        ? '点底部分享→「添加到主屏幕」，以后就能像 App 一样打开'
+        : '现在还不能一键安装。先点浏览器菜单→「添加到主屏幕」')
       : _wx ? '点右上「···」→「在 Safari 打开」，再点分享→「添加到主屏幕」'
         : (_xhs ? '点右上「···」→「在浏览器打开」，再点分享→「添加到主屏幕」'
         : (_ios ? '点底部分享按钮→「添加到主屏幕」'

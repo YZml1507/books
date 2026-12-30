@@ -820,10 +820,10 @@ try {
              藏抽屉里没人填。R16 起候选地名可参与真太阳时校正。R65 起时辰/问句
              这两个可选项进下方选填抽屉，不再把主按钮压出窄屏首屏。 -->
         <div class="row compact-mixed">
-          <div class="field"><label for="location" title="选中候选地名后可按真太阳时校正">出生地（可选）</label>
+          <div class="field"><label for="location" title="填了出生地，会帮你细算时辰">出生地（可选）</label>
             <input id="location" type="text" maxlength="100" placeholder="例如：成都" list="placeOptions" autocomplete="off">
             <datalist id="placeOptions"></datalist>
-            <small class="field-hint" id="locationHint">选中候选地名后默认按真太阳时校正；未识别只随盘记录。</small></div>
+            <small class="field-hint" id="locationHint">填了出生地，会帮你细算时辰。</small></div>
         </div>
         <details class="pro-drawer" id="baziAdvanced">
           <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/问题 · 更多设置</summary>
@@ -855,8 +855,8 @@ try {
           </div>
           <div class="row" style="margin-top:6px;">
             <div class="field check-field"><label for="true_solar_mode" class="check-label">
-              <input id="true_solar_mode" type="checkbox" checked> 按出生地校正真太阳时（经度+均时差）</label>
-              <small class="field-hint">这是流派口径；结果会显示完整换算收据。</small></div>
+              <input id="true_solar_mode" type="checkbox" checked> 按出生地细算时辰</label>
+              <small class="field-hint">结果里会附换算明细。</small></div>
             <div class="field check-field"><label for="dst_adjust" class="check-label">
               <input id="dst_adjust" type="checkbox"> 出生时间是当年夏令时钟面，先回拨 1 小时</label>
               <small class="field-hint">只在 1986–1991 大陆夏令时或你确认当地夏令时的时候勾。</small></div>
