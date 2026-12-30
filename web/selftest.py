@@ -5413,6 +5413,17 @@ def _run_inner() -> list[str]:
         'mini-compact' in _appsrc2
     ), "R107 mini礼物缎带CTA/aria/compact缺一"
     ok.append("frontend.round107_mini_cover_cta")
+    # R108：拆开后第一张扣牌不能被底部导航完整藏起来；遮挡时只做
+    # 最小滚动补偿。抽中后的身份奖励必须在卡内 inline，不再靠全局
+    # toast 叠住签面；浏览器几何/遮挡细节由 probe_round108 把关。
+    assert (
+        'window.scrollBy({ top: _delta + 20' in _appsrc2 and
+        'var _fxDelta = (_fxr.bottom + 14) - _limitCk' in _appsrc2 and
+        'toast-item:not(.toast-error):not(.toast-warn)' in _appsrc2 and
+        '<span class="ck-identity">' in _appsrc2 and
+        '.ck-identity{' in _csssrc2
+    ), "R108抽签可见性/inline身份奖励/被动toast让位缺一"
+    ok.append("frontend.round108_checkin_reward_loop")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

@@ -4020,6 +4020,10 @@ html[data-theme="dark"] .daily-dims .dim-bar{background:#352E33;}
 html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
 .checkin-fx{min-height:20px; margin-top:8px; font-size:13px; /* R228n：#D4547E→--accent-ink（白底 3.9→4.87） */
   color:var(--accent-ink); animation:fxCardIn .4s ease;}
+/* R108：身份奖励是抽签反馈的第二层，不再借全局 toast 遮牌面；
+ * 小一号、贴近主回执，刷新后仍能在同一上下文读到。 */
+.ck-identity{display:block; margin-top:3px; font-size:12px; line-height:1.45;
+  color:var(--secondary); font-weight:600;}
 /* R21：拆礼后信息收口——主仪式（问句/四签/反馈）直接可见，
  * 目标、功课、分享、签册等次要手账件统一进一个轻展开。 */
 .ck-journal{margin-top:12px; border-top:1px dashed var(--border); padding-top:8px;}

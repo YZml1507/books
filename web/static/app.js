@@ -1605,6 +1605,14 @@ function _toastCleanText(s) {
     .trim();
   return _out || _raw.trim();
 }
+/* R108：被动 info/ok 轻提示可以给位，不能压住用户正在进行的
+ * 主动作。warn/error 是当前纠错/失败状态，仍保留。 */
+function _clearPassiveToasts() {
+  try {
+    document.querySelectorAll('#toastStack .toast-item:not(.toast-error):not(.toast-warn)')
+      .forEach(function (_t) { _t.remove(); });
+  } catch (eT) {}
+}
 function showToast(msg, kind) {
   msg = _toastCleanText(_humanizeErr(msg));   /* R229z续17+：phFetch 等裸 fetch 的英文错误尾 */
   /* R4944：聊天侧栏打开时，被动 info/成功类提示不再压上屏——异步
@@ -20737,6 +20745,9 @@ function init() {
     window.__dailyCoverCleanup = _cleanup;
     var _reveal = function () {
       try { if (window.__onDayFlip) window.__onDayFlip(); } catch (eF) {}
+      /* R108：拆开也是用户主动作。被动峰日/轻提示若正压在扣牌区，
+       * 先给仪式让位；warn/error 仍保留。 */
+      _clearPassiveToasts();
       _cov.classList.add('open');
       /* R41-P3-2：隔夜未拆次日再拆——key 按点击时刻的今天写，
        * 不能复用绑定时算好的昨天。 */
@@ -20749,6 +20760,36 @@ function init() {
          * 浏览器为聚焦它会直接跳过今日结论和四签仪式。 */
         var _dm = el('dailyCard');
         if (_dm && _dm.focus) { try { _dm.focus(); } catch (e) {} }
+        /* R108：mini 缎带是回访用户的每日仪式入口。拆开后焦点落卡顶
+         * 是对的，但 320×568/390×700 里第一张扣牌会完整躲在底部
+         * 导航后——动作存在却看不见。只在它确实不可用时做最小位移；
+         * 已可见则不滚，首访整卡封套也不走这条（还要先读今日卡）。 */
+        if (_mini) {
+          setTimeout(function () {
+            try {
+              var _ckv = el('dailyCheckin');
+              var _firstCk = _ckv && _ckv.querySelector('.checkin-opt');
+              if (!_firstCk) return;
+              var _nav = document.querySelector('.bottom-nav');
+              var _navOn = !!(_nav && getComputedStyle(_nav).display !== 'none');
+              var _limit = _navOn ? _nav.getBoundingClientRect().top
+                                  : window.innerHeight;
+              var _fr = _firstCk.getBoundingClientRect();
+              if (!_fr.height) return;
+              var _delta = (_fr.bottom + 14) - _limit;
+              if (_delta > 1) {
+                if (_delta > window.innerHeight * 0.8) {
+                  _ckv.scrollIntoView({ behavior: _rmBehavior(), block: 'center' });
+                } else {
+                  /* 多让 20px：图片/字体/异步日卡在平滑滚动途中仍会
+                   * 轻微撑高；只按当时底边算，280px 窄屏最后仍会被
+                   * 底部导航咬住几像素。 */
+                  window.scrollBy({ top: _delta + 20, behavior: _rmBehavior() });
+                }
+              }
+            } catch (eN) {}
+          }, 80);
+        }
       }, 500);
     };
     /* R3243（用户实测）：封套点开前的表单门——
@@ -27221,7 +27262,12 @@ function renderCheckin(dateKey) {
      * 首页不再把目标、功课、倒数、节日、七八枚分享钮和签册一次性
      * 垂成五千像素的信息瀑布。 */
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
-    (saved ? pickCheckinFeedback(saved, dateKey) : '') + '</div>' +
+    (saved ? pickCheckinFeedback(saved, dateKey) +
+      /* R108：身份奖励 inline。它是抽签动作的即时反馈，不是系统通知；
+       * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
+       * 在动作附近有对应表达。 */
+      '<span class="ck-identity">' + esc(_identityPhrase()) + '</span>'
+      : '') + '</div>' +
     '<details class="ck-journal"><summary>' + _uiSvg('i-scroll', 'disclosure-icon') +
     '<span>目标、签册与分享' +
     '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
@@ -27869,6 +27915,10 @@ function renderCheckin(dateKey) {
        * 点击时重算今天：变了就先整卡重渲成今天，再接着写今日键。
        * 注意：重渲后原按钮已脱离 DOM，picked 态按 opt 在新按钮上重标。 */
       const opt = btn.dataset.opt;
+      /* R108：抽牌是用户主动作；被动 info/ok 轻提示（峰日提醒、
+       * 上一动作回声）不能再叠住签面和卡内反馈。只清低优先级
+       * toast，warn/error 仍保留。 */
+      _clearPassiveToasts();
       /* R2350g（R106-F6）：点打卡顺手翻日——隔夜 tab 的卡面先换新天
        * 再写今日键。 */
       try { if (window.__onDayFlip) window.__onDayFlip(); } catch (eF) {}
@@ -28015,12 +28065,33 @@ function renderCheckin(dateKey) {
       /* R3343：打完卡立刻同步合拍集合（force 破 6h 节流）——
        * 对方今天若也打了，下一秒就能看见合拍+1。 */
       try { _coupleSync(true); } catch (eCP) {}
-      /* R3264（R46）：签到身份反馈——抽完卡给一句「正在成为」。 */
-      try { showToast(_identityPhrase(), 'ok'); } catch (eI) {}
+      /* R108：签到身份反馈不再走全局 toast——renderCheckin 已把它
+       * 放进 #checkinFx 的 .ck-identity，紧贴抽中的签。 */
       /* R233f（R43-P2-3）：整卡重渲销毁了聚焦钮，焦点丢 BODY 从头爬
        * ——落回新渲出的 picked 钮。 */
       var _pk = box.querySelector('.checkin-opt.picked');
       if (_pk) { try { _pk.focus(); } catch (ef) {} }
+      /* R108：抽中后签面会展开，反馈行可能被挤到底部导航外。
+       * 必须先让 picked 焦点滚动落定再补偿，否则 focus 的自动滚动
+       * 会截断 smooth scroll，反馈看似已滚其实仍压在导航后。 */
+      try {
+        var _fxNow = box.querySelector('#checkinFx');
+        if (_fxNow) {
+          var _navCk = document.querySelector('.bottom-nav');
+          var _navCkOn = !!(_navCk && getComputedStyle(_navCk).display !== 'none');
+          var _limitCk = _navCkOn ? _navCk.getBoundingClientRect().top
+                                  : window.innerHeight;
+          var _fxr = _fxNow.getBoundingClientRect();
+          var _fxDelta = (_fxr.bottom + 14) - _limitCk;
+          if (_fxDelta > 1) {
+            if (_fxDelta > window.innerHeight * 0.6) {
+              _fxNow.scrollIntoView({ behavior: _rmBehavior(), block: 'center' });
+            } else {
+              window.scrollBy({ top: _fxDelta + 10, behavior: _rmBehavior() });
+            }
+          }
+        }
+      } catch (eFX) {}
       /* R231h（R39-P3-2）：已装为 PWA 时把连签数打到 app 角标——
        * 未安装/不支持的浏览器静默跳过。 */
       try {
