@@ -66,3 +66,4 @@
 | `assets_src/cream-full/` | cream 系列全尺寸原稿 | 同 AI 生图口径 |
 S4.2 批次（StepFun Studio 自主优化·周期一 R3，agnes-image-2.5-flash）：`bear-scene-{good,sml,mid,bad}.jpg` 日签场景主视觉提质——沿 R3257 同 prompt 同裁剪逻辑 drop-in 替换（cozy/lantern 两张无脚本溯源未动），480×360 q84 → **960×720 q85**（3x 视网膜覆盖 ×2 冗余），57–135KB。批次脚本 `scripts/gen_opt_r3_scenes.py`。
 S4.3 批次（StepFun Studio 自主优化·周期一 R4，agnes-image-2.5-flash）：`gate-curious.jpg` 门页错误态好奇熊——与 gate-bear 同角色（头巾/围裙/腮红），歪头+执 brass 钥匙+问号，288×288 12KB。挂两处：服务端门页错匙提示上方（app.py _GATE_HINT）、壳内 401 浮层错误态（app.js #gateCurious）。
+R116 批次（2026-12-30，`scripts/gen_round116_tarot.py`，agnes-image-2.5-flash，中文站 `1K`+`9:16`）：15 张数字小牌高置信语义错配重绘——`minor-wand-{04,05,06,09,10}.jpg`、`minor-cup-{03,05}.jpg`、`minor-sword-{03,05,06,08,10}.jpg`、`minor-coin-{03,04,08}.jpg`。画面保留奶油小动物重绘口径，但补齐花色核心物件/动作/关系；统一缩压为 380×677 JPEG，27–56KB。杯5/币8/剑8 经图生图二次修正物件数量；临时密钥不入库、不入档。

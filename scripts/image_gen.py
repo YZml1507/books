@@ -24,7 +24,7 @@ from pathlib import Path
 
 KEY_FILE = Path(os.environ.get("AGNES_KEY_FILE", "")) if os.environ.get("AGNES_KEY_FILE") else None
 POLLINATIONS_BASE = "https://image.pollinations.ai/prompt/"
-AGNES_BASE = "https://apihub.agnes-ai.com/v1"
+AGNES_BASE = os.environ.get("AGNES_BASE_URL", "https://apihub.agnes-ai.com/v1").rstrip("/")
 
 def load_agnes_key() -> str:
     env = os.environ.get("AGNES_API_KEY")
@@ -39,15 +39,26 @@ def load_agnes_key() -> str:
     return m.group(1).strip()
 
 
-def gen_agnes(prompt: str, out: str, model: str = "agnes-image-2.1-flash", size: str = "1024x1024") -> dict:
-    """agnes-image 生图（OpenAI 兼容接口，返回 url，下载到 out）"""
+def gen_agnes(prompt: str, out: str, model: str = "agnes-image-2.1-flash",
+              size: str = "1024x1024", ratio: str | None = None,
+              images: list[str] | None = None) -> dict:
+    """agnes-image 生图（OpenAI 兼容接口，返回 url，下载到 out）。
+
+    R116：中文站 2.5 文档推荐 size 档位 + ratio；图生图/多图参考走
+    image 数组。两者都保持可选，旧调用行为不变。
+    """
     key = load_agnes_key()
-    payload = json.dumps({
+    data = {
         "model": model,
         "prompt": prompt,
         "n": 1,
         "size": size,
-    }).encode("utf-8")
+    }
+    if ratio:
+        data["ratio"] = ratio
+    if images:
+        data["image"] = images
+    payload = json.dumps(data).encode("utf-8")
     req = urllib.request.Request(
         f"{AGNES_BASE}/images/generations",
         data=payload,
@@ -94,12 +105,14 @@ def main():
     ap.add_argument("--backend", choices=["agnes", "pollinations", "auto"], default="auto")
     ap.add_argument("--out", required=True)
     ap.add_argument("--size", default="1024x1024")
+    ap.add_argument("--ratio", default=None)
     ap.add_argument("--model", default="agnes-image-2.1-flash")
     args = ap.parse_args()
 
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     if args.backend == "agnes":
-        r = gen_agnes(args.prompt, args.out, model=args.model, size=args.size)
+        r = gen_agnes(args.prompt, args.out, model=args.model, size=args.size,
+                      ratio=args.ratio)
     elif args.backend == "pollinations":
         r = gen_pollinations(args.prompt, args.out)
     else:
