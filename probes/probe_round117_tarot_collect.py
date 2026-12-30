@@ -101,8 +101,8 @@ def main() -> int:
             print(f"首抽点亮行：{first}")
             if not first["has"] or "新点亮1张牌" not in first["txt"] or "看看牌册" not in first["txt"]:
                 failures.append(f"首抽未出现一次性新牌点亮反馈：{first}")
-            if first["btnH"] < 44 or first["btnW"] < 44:
-                failures.append(f"看看牌册触控目标不足44px：{first}")
+            if first["btnH"] < 43.5 or first["btnW"] < 43.5:
+                failures.append(f"看看牌册触控目标明显不足44px（含亚像素容差）：{first}")
 
             if first["has"]:
                 page.evaluate("() => document.getElementById('trCollectOpen').click()")

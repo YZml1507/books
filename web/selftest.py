@@ -5596,6 +5596,21 @@ def _run_inner() -> list[str]:
         'function _phMirrorCapTombs(m)' in _appsrc2
     ), "R121排盘镜像：loc门禁/一对一归并/LRU淘汰标/持久摘碑缺一"
     ok.append("frontend.round121_mirror_integrity")
+
+    # R122：服务端禁用历史时，本机回看必须诚实透明且动作闭环。
+    # 列表行不落完整 result 副本；镜像行查看/删除不碰云端 id；
+    # 删空后回到明确“只在这台设备”的空态。
+    assert (
+        'function _phMirrorRows(m)' in _appsrc2 and
+        'function _phRenderMirrorList(listEl, m, opt)' in _appsrc2 and
+        '这些回看只在你这台设备上，不会收进铺子的档案；删除也只影响这台设备' in _appsrc2 and
+        '铺子不替你存档案。你在这台设备上测过的，会留在这里给你回看；想清掉可以随时删。' in _appsrc2 and
+        'delete _sumIt.result;' in _appsrc2 and
+        '完整内容已经不在这台设备上了' in _appsrc2 and
+        '镜像行只本地摘除，不碰云端。' in _appsrc2 and
+        'loadPaipanHistory();' in _appsrc2
+    ), "R122本机回看：禁用态透明文案/摘要减负/本地动作闭环缺一"
+    ok.append("frontend.round122_local_history")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -6308,7 +6323,7 @@ def _run_inner() -> list[str]:
     assert "function _phSkeletonHtml()" in _appsrc2 and \
         "listEl.setAttribute('aria-busy', 'true');" in _appsrc2 and \
         "listEl.removeAttribute('aria-busy');" in _appsrc2 and \
-        '这台铺子不替你留档' in _appsrc2 and \
+        '还没有本机回看' in _appsrc2 and \
         'cream-icon-history.jpg' in _appsrc2 and \
         "_phEmptyBtn('home', 'i-sparkle', '去抽今日一签')" in _appsrc2 and \
         '✨ 去抽今日一签' not in _appsrc2, \

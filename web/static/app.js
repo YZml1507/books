@@ -16857,6 +16857,17 @@ function _phMirrorLoad() {
         _m[w][k + '|' + String((_it && _it.ts) || '')] = _it;
       });
     });
+    /* R122：items 只许是摘要。R3316 让 loc 新建即镜像时把完整
+     * result 也塞进了 items，详情 LRU 等于被这份隐形副本架空；
+     * 老镜像读入即剥掉，完整内容只走 details 的 25 条帽。 */
+    Object.keys(_m.items || {}).forEach(function (k) {
+      var _it0 = _m.items[k];
+      if (_it0 && _it0.result) {
+        var _sum0 = Object.assign({}, _it0);
+        delete _sum0.result;
+        _m.items[k] = _sum0;
+      }
+    });
     /* R2400（R139-P1-1）：墓碑从「挡写」升级为「摘尸」——跨 tab 删除
      * 与在途响应竞态后，已删条目会借镜像回写复活成幽灵「本机留档」。
      * 读时先按 ts 摘掉与墓碑同代的尸首（同号新记录 ts 不同不殃及）。 */
@@ -17089,7 +17100,11 @@ function _phMirrorList(m, items) {
         }
       }
     }
-    m.items[String(it.id) + '|' + String(it.ts || '')] = it;
+    /* R122：列表摘要不携带完整 result。详情归 details/LRU；
+     * 否则同一份排盘在 items+details 双份存放，缓存帽形同虚设。 */
+    var _sumIt = Object.assign({}, it);
+    delete _sumIt.result;
+    m.items[String(it.id) + '|' + String(it.ts || '')] = _sumIt;
   });
   /* 只留最近 60 条列表摘要 */
   var _ks = Object.keys(m.items).sort(function (a, b) {
@@ -17276,42 +17291,19 @@ function _phMirrorDetailFor(m, id) {
   return _det;
 }
 
-/* R2400（R127-P1-3）：本机留档列表渲染——云端空、断网/5xx 两处
- * 共用；渲染了返回 true，空镜像返回 false 走原错误/空态。 */
-function _phRenderMirrorList(listEl, m) {
-  var _localItems = Object.keys(m.items || {}).map(function (k) {
+/* R2400（R127-P1-3）：本机留档列表行规范化——云端空、断网/5xx、
+ * 服务端禁用三处共用。只整理摘要行；分组/筛选/动作语义统一交给
+ * 历史模块的现代列表，不再另养一套容易失控的 flat 模板。 */
+function _phMirrorRows(m) {
+  return Object.keys((m && m.items) || {}).map(function (k) {
     return m.items[k];
   }).sort(function (a, b) {
     return String(b.ts || '').localeCompare(String(a.ts || ''));
+  }).map(function (it) {
+    return { id: it.id, ts: it.ts, name: it.name, type: it.type,
+             question: it.question,
+             result_summary: it.result_summary };
   });
-  if (!_localItems.length) return false;
-  /* R3306-P3：断网回落本机留档时别说「清盘」——把普通断网说成
-   * 服务重启清掉是谎报，用户会误判数据丢了。 */
-  var _phFbTitle = (navigator && navigator.onLine === false)
-    ? '离线中，先看这台设备留下的备份（没打开过的只有摘要）'
-    : '账号里的记录取不回来了，先看这台设备留下的备份' +
-      '（没打开过的只有摘要）';
-  listEl.innerHTML = '<div class="ph-empty" style="margin-bottom:10px;">' +
-    _phFbTitle + '</div>' +
-    _localItems.map(function (it) {
-      var _t = _fmtWhen(it.ts);
-      var _tL = _PH_TYPE_LABEL[it.type] || '记录';
-      var _r = _pillarsHonest(
-        (it.result_summary && it.result_summary.paipan_render) || '',
-        it.result && it.result.hour_known);
-      /* R3200：类型筛选——镜像行同带 data-type。 */
-      return '<div class="ph-item" data-id="' + esc(String(it.id)) + '"' +
-        ' data-type="' + esc(it.type || 'bazi') + '">' +
-        '<div class="ph-head"><span class="ph-type ph-t-' +
-        esc(it.type || 'bazi') + '">' + esc(_tL) + '</span>' +
-        '<span class="ph-name">' + esc(it.name || ('记录 #' + it.id)) + '</span>' +
-        '<span class="ph-ts">' + esc(_t) + '</span>' +
-        '<span class="ph-type" style="opacity:.7;">这台设备</span></div>' +
-        '<div class="ph-render">' + esc(_r) + '</div>' +
-        '<div class="ph-actions"><button type="button" class="ghost ph-open">查看</button>' +
-        '<button type="button" class="ghost ph-del">删除</button></div></div>';
-    }).join('');
-  return true;
 }
 
 /* R3249i（UX-AUDIT D·轻测试前门）：五行人格——只填年月日，出
@@ -33775,6 +33767,27 @@ function baziPersonaCard(j) {
       '<svg class="ui-icon" aria-hidden="true"><use href="#' + icon + '"/></svg>' +
       '<span>' + esc(text) + '</span></button>';
   }
+  /* R122：纯本机留档列表也走 S6 现代列表——日期分组、类型筛选、
+   * data-mirror 行语义与混排路径一致。此前旧 flat 模板没有
+   * data-mirror，查看会先撞云端 id、删除也可能误走云端路径。 */
+  function _phRenderMirrorList(listEl, m, opt) {
+    var rows = _phMirrorRows(m);
+    if (!rows.length) return false;
+    _phPgCloud = [];
+    _phPgTotal = 0;
+    _phPgLocal = rows;
+    _phPaintList(listEl, false);
+    var _title = (opt && opt.title) ||
+      ((navigator && navigator.onLine === false)
+        ? '离线中，先看这台设备留下的备份（没打开过的只有摘要）'
+        : '账号里的记录取不回来了，先看这台设备留下的备份' +
+          '（没打开过的只有摘要）');
+    listEl.insertAdjacentHTML('afterbegin',
+      '<div class="ph-empty" style="margin-bottom:10px;">' +
+      esc(_title) + '</div>');
+    return true;
+  }
+
   function _phBindEmptyActions(listEl) {
     listEl.querySelectorAll('[data-view]').forEach(function (_b) {
       _b.addEventListener('click', function () {
@@ -33826,9 +33839,18 @@ function baziPersonaCard(j) {
        * 「都会收在这里」与永不写的事实矛盾；台账关闭时说真话。 */
       if (j.disabled) {
         listEl.removeAttribute('aria-busy');
+        /* R122：服务端不写不查时，CSV 必然 404；不再留死入口。
+         * 「备份我的数据」仍保留——它会降级带走浏览器侧数据。 */
+        var _heDis = document.getElementById('historyExport');
+        if (_heDis) _heDis.hidden = true;
+        /* R122：镜像不是“看过就散”的反证，而是用户设备上的合法
+         * 本机回看。透明标明位置与控制边界，然后让它真正可用。 */
+        if (_phRenderMirrorList(listEl, _phMirrorLoad(), {
+          title: '这些回看只在你这台设备上，不会收进铺子的档案；删除也只影响这台设备'
+        })) return;
         listEl.innerHTML = _phEmptyHtml(
-          '这台铺子不替你留档',
-          '命盘照算，只是看过就散；想留可以点上方备份，或直接回去测一张。',
+          '还没有本机回看',
+          '铺子不替你存档案。你在这台设备上测过的，会留在这里给你回看；想清掉可以随时删。',
           _phEmptyBtn('home', 'i-sparkle', '去抽今日一签') +
           _phEmptyBtn('taohua', 'i-heart', '测测桃花'));
         _phBindEmptyActions(listEl);
@@ -33930,6 +33952,9 @@ function baziPersonaCard(j) {
         if (item.isConnected) item.remove();
         showToast('这台设备上的留档已删掉', 'info');
         tg.dataset.inflight = '';
+        /* R122：纯本机列表里删到最后一行时，不能只剩说明条和
+         * 过期筛选计数；走统一刷新回到诚实空态。 */
+        loadPaipanHistory();
         return;
       }
       try {
@@ -33975,7 +34000,20 @@ function baziPersonaCard(j) {
       var _origLabel = tg.textContent;
       tg.textContent = '翻开中…';
       tg.disabled = true;
-      try {
+      if (item.dataset.mirror === '1') {
+        /* R122：本机留档行直接读本机详情。此前无论是否镜像行都先按
+         * 裸 id 打云端：禁用态必 404/422 白等一次；更糟的是云端 id
+         * 重排后同号可能是无关新记录，存在串档风险。 */
+        var _mm0 = _phMirrorLoad();
+        rec = _phMirrorDetailFor(_mm0, id);
+        if (rec) { _phMirrorDetail(_mm0, rec); }
+        _phMirrorSave(_mm0);
+        if (!rec) {
+          if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
+          showToast('这条只留下摘要，完整内容已经不在这台设备上了', 'warn');
+          return;
+        }
+      } else try {
         rec = await phFetch('/api/paipan/history/' + id);
         /* R2363：能拿到就推进镜像——打开过的记录清盘后仍可复看。 */
         var _mo = _phMirrorLoad(); _phMirrorDetail(_mo, rec); _phMirrorSave(_mo);
