@@ -1602,61 +1602,83 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
    * 关了又开，观感就是「时灵时不灵/点了没反应」。抬到遮罩与侧栏之上
    * （190，仍低于海报 200 / toast 300 / 连签 310 那些模态层）。 */
   z-index:190;
-  width:52px; height:52px; border-radius:50%;
-  /* R230x（V-3）：白字浅紫底仅 ~1.7:1——换深紫底，白字 ≥5.6 */
-  background:var(--primary-bg);
+  /* R113：不再用圆形 FAB 装头像。透明全身小满本身就是入口；
+   * 外层命中域仍保持大尺寸，透明边角落上去也能点。 */
+  width:76px; height:86px; border-radius:18px;
+  background:transparent;
   border:none; cursor:pointer; padding:0;
-  box-shadow:0 4px 16px rgba(0,0,0,.22);
-  transition:transform .15s ease, box-shadow .15s ease;
+  box-shadow:none;
+  transition:transform .22s ease, opacity .15s ease;
 }
-/* R216b 续3（U-013）：悬浮钮加可见文字标识——原仅图形，含义不明。 */
+/* R216b 续3（U-013）：悬浮钮保留可见文字标识——原仅图形，含义不明。
+ * R113 改成 mascot 后，小「聊聊」气泡仍负责说明这不是纯装饰。 */
 .recent-toggle-txt{
+  position:absolute; inset:0; display:block;
   color:#fff; font-size:11px; line-height:1.15; font-weight:600;
-  display:flex; flex-direction:column; align-items:center; justify-content:center;
-  gap:1px;
 }
-/* R111：聊天入口让小满本人露脸。沿用侧栏/登录墙同一支奶油头巾
- * 绿围裙熊，不引入第二套 mascot；只动 transform，命中域不变。 */
+/* R113：聊天入口让小满本人站到店里。沿用 gate-bear 同一支奶油头巾
+ * 绿围裙全身熊抠图派生，不引入第二套 mascot；动画只动 transform。 */
 .recent-toggle-bear{
-  width:26px; height:26px; border-radius:50%; object-fit:cover;
-  border:1px solid rgba(255,255,255,.72); box-sizing:border-box;
-  transform-origin:50% 82%;
-  animation:xmFabNod 8s ease-in-out infinite;
+  position:absolute; left:1px; bottom:2px;
+  width:60px; height:80px; object-fit:contain;
+  transform-origin:54% 88%;
+  filter:drop-shadow(0 3px 6px rgba(48,34,38,.24));
+  animation:xmMascotIdle 14s ease-in-out infinite;
 }
-/* 大部分时间静止，只在周期末尾轻轻点头：给小满一点“在店里”的
- * 生气，但不把 FAB 变成持续抢注意力的广告。 */
-@keyframes xmFabNod{
-  0%,86%,100%{transform:none;}
-  89%{transform:translateY(-1px) rotate(-3deg);}
-  93%{transform:translateY(0) rotate(2deg);}
-  96%{transform:none;}
+.recent-toggle-label{
+  position:absolute; right:0; bottom:10px;
+  min-width:32px; height:24px; padding:0 8px; box-sizing:border-box;
+  border-radius:999px; background:var(--primary-bg); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px; font-weight:700; letter-spacing:.02em;
+  box-shadow:0 2px 8px rgba(48,34,38,.22);
+  pointer-events:none;
 }
-.recent-toggle:hover{transform:scale(1.06); box-shadow:0 6px 20px rgba(0,0,0,.28);}
+/* 大部分时间静止，只在很长周期末尾轻轻点头：给小满一点“在店里”的
+ * 生气，但不把入口变成持续抢注意力的广告。 */
+@keyframes xmMascotIdle{
+  0%,90%,100%{transform:none;}
+  93%{transform:translateY(-1px) rotate(-1.6deg);}
+  96%{transform:translateY(0) rotate(1.1deg);}
+  98%{transform:none;}
+}
+/* hover 才招手。小满原图右爪已经抬起，小幅左右回转即可读作挥手；
+ * 这是用户触发的微交互，不做常驻睡觉/游走动画。 */
+@keyframes xmMascotWave{
+  0%,100%{transform:none;}
+  24%{transform:translateY(-2px) rotate(-4deg);}
+  52%{transform:translateY(0) rotate(3deg);}
+  76%{transform:translateY(-1px) rotate(-2deg);}
+}
+.recent-toggle:hover{transform:none; box-shadow:none;}
+.recent-toggle:hover .recent-toggle-bear{animation:xmMascotWave .86s ease-in-out 2;}
+.recent-toggle:focus-visible .recent-toggle-bear{animation:xmMascotWave .86s ease-in-out 2;}
 /* R231a（R35-P2-10）：首页滚动中 FAB 缩小半透明，不再压 daily-meta 文字 */
 /* R233y（R55-P2）：mini 态 37px 低于 44px 触控下限。
    R3355：此前 transform 缩的是整个钮（命中域跟着缩到 37px）——
    改缩内部文字层，外层命中域保持原尺寸。 */
 .recent-toggle.is-mini{opacity:.6;}
-/* R74：桌面端侧栏在左侧，FAB（left:16）本来就压在输入行上——开栏即
- * 淡出让位，✕/遮罩/ Esc 都能关。移动端 ≤600px FAB 在右下、侧栏在左，
- 本来不叠，保持可见可点（点了就是关）。 */
-@media (min-width:601px){
-  /* R76（用户直报「左下角小圆圈点不开」·实测定根因）：不是层级问题——
-   * 关栏态三视口实测 pointer-events:auto、点击正常开栏。坑在开栏之后：
-   * 原规则 opacity:0 + pointer-events:none 把 FAB 整个撤出交互层，
-   * 用户点原位只会命中侧栏 .chatFlow，什么都没发生。R74 把 z-index 从
-   * 60 抬到 190 治的是「被遮罩压住」，这条治的是「主动放弃可点」——
-   * 两件事都做了才闭合。改为：开栏时 FAB 右移到抽屉外侧（侧栏宽
-   * R92 起 min(400px,calc(100vw - 24px))，保持可见可点并变 ✕，点它=关栏。 */
+/* R74/R76：开栏后入口移到抽屉外侧，保持可见可点并变 ✕。
+ * R113：不再把小满藏起来，只让他随侧栏边缘进入陪伴位；✕ 缩成
+ * 右上角关闭徽标，关闭动作仍然明确。位移用 transform，不用 left 动画。 */
+@media (min-width:840px){
   .recent-toggle.is-open{
-    left:calc(min(400px, calc(100vw - 24px)) + 16px);
-    opacity:.94; pointer-events:auto; transform:none;}
-  .recent-toggle.is-open:hover{transform:scale(1.06);}
-  .recent-toggle.is-open .recent-toggle-txt{visibility:hidden;}
+    left:16px;
+    transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px));
+    opacity:.96; pointer-events:auto;}
+  .recent-toggle.is-open .recent-toggle-bear{
+    animation:none;
+    transform:translateY(4px) rotate(-10deg);
+  }
+  .recent-toggle.is-open .recent-toggle-label,
+  .recent-toggle.is-open .recent-toggle-tip{display:none;}
   .recent-toggle.is-open::after{
-    content:"✕"; position:absolute; inset:0;
+    content:"✕"; position:absolute; right:0; top:4px;
+    width:26px; height:26px; border-radius:50%;
     display:flex; align-items:center; justify-content:center;
-    font-size:20px; line-height:1; color:#fff;}
+    background:var(--primary-bg); color:#fff;
+    font-size:15px; line-height:1; font-weight:700;
+    box-shadow:0 2px 8px rgba(48,34,38,.24);}
 }
 .recent-toggle.is-mini .recent-toggle-txt{transform:scale(.85);}
 .recent-toggle.is-mini:hover{opacity:.9;}
@@ -1665,6 +1687,7 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
 @media (prefers-reduced-motion: reduce){
   .recent-toggle{transition:none;}
   .recent-toggle-bear{animation:none;}
+  .recent-toggle.is-open .recent-toggle-bear{transform:none;}
 }
 /* R2345（R62-P1-4）：FAB 在窄屏盖住内容左缘（打卡星/历史条目）——
  * 缩到 44px 挪右下（右下是分享/返回惯例位）。
@@ -3372,11 +3395,7 @@ details.warm-pro-fold > summary{
  * 保留 hover 轻微放大做「能看」的信号。 */
 .daily-level:hover{transform:scale(1.04);}
 button:active{transform:scale(.96);}
-.recent-toggle:hover{animation:togglePulse 1s ease-in-out infinite;}
-@keyframes togglePulse{
-  0%,100%{box-shadow:0 2px 10px rgba(0,0,0,.18);}
-  50%{box-shadow:0 4px 22px rgba(232,106,138,.45);}
-}
+/* R113：mascot 入口不再用矩形盒阴影脉冲；招手反馈见 xmMascotWave。 */
 @media (prefers-reduced-motion: reduce){
   .func-card:hover .func-icon,
   .func-card:hover .func-icon-img,
@@ -4600,7 +4619,7 @@ html[data-theme="dark"] .ck-mood-next{border-color:var(--rose); color:var(--rose
 .daily-full-body{margin-top:6px;}
 /* ③ 聊天悬浮钮常驻小标签：一眼看懂这个圆钮是「和小满聊聊」 */
 .recent-toggle-tip{
-  position:absolute; left:62px; top:50%; transform:translateY(-50%);
+  position:absolute; left:calc(100% + 8px); top:50%; transform:translateY(-50%);
   background:var(--card); color:var(--text);
   border:1px solid var(--border); border-radius:999px;
   padding:6px 12px; font-size:12px; font-weight:600; white-space:nowrap;

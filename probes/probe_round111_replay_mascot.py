@@ -3,7 +3,7 @@
 用户可见口径：
   1. 冷启后点塔罗「展开回看」，牌直接亮真实正面，不停在牌背或 emoji 兜底。
   2. 回看是查证据，不重演抽牌翻转动画；正常首次抽牌仍保留翻面。
-  3. 桌面聊天入口露出统一的小满熊，触控尺寸/开关语义不变。
+  3. 桌面聊天入口露出统一的小满 mascot，触控尺寸/开关语义不变（R113 升级为全身形态）。
   4. 小熊微动效只动 transform；prefers-reduced-motion 下完全静止。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -200,12 +200,12 @@ def main() -> int:
             print(f"桌面小满入口：{fab}")
             if not fab["visible"] or fab["w"] < 51.5 or fab["h"] < 51.5:
                 failures.append(f"桌面聊天 FAB 触控盒/可见性异常：{fab}")
-            if fab["src"] != "/static/cream/avatar-xiaoman-cream-closeup.jpg" or not fab["complete"]:
+            if fab["src"] != "/static/cream/xiaoman-mascot-wave.webp" or not fab["complete"]:
                 failures.append(f"聊天入口未露出已加载的统一小满熊：{fab}")
             if "聊" not in fab["text"] or fab["aria"] != "打开小满聊天":
                 failures.append(f"聊天入口文字/读屏语义异常：{fab}")
-            if fab["animation"] != "xmFabNod" or fab["duration"] != "8s":
-                failures.append(f"小熊微动效异常：{fab}")
+            if fab["animation"] != "xmMascotIdle" or fab["duration"] != "14s":
+                failures.append(f"小满 mascot 微动效异常：{fab}")
 
             page.evaluate("() => document.getElementById('recentToggle').click()")
             page.wait_for_timeout(450)

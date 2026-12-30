@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import html as _html
+import mimetypes as _mimetypes
 import os
 import re
 import time
@@ -34,6 +35,10 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                PlainTextResponse, Response)
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
+
+# R113：部分 Linux 发行版的 /etc/mime.types 不带 .webp，StaticFiles 会把
+# mascot 发成 application/octet-stream；显式登记，图片语义/缓存治理不变。
+_mimetypes.add_type("image/webp", ".webp")
 
 # 双导入形态支持（R179b，D-233b）：本模块必须在两种导入方式下都能工作。
 #   * `web.app:app`   —— 包导入（web/selftest.py、web_launcher.py 用）

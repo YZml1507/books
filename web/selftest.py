@@ -5467,14 +5467,9 @@ def _run_inner() -> list[str]:
         'document.body.dataset.view === \'tarot\'' in _appsrc2 and
         'R111：正常抽牌的翻牌 timer 只住在 doTarot 流程里' in _appsrc2 and
         "n.classList.add('flipped');" in _appsrc2 and
-        '.is-replay .tarot-card-inner{transition:none;}' in _csssrc2 and
-        'class="recent-toggle-bear" src="/static/cream/avatar-xiaoman-cream-closeup.jpg"' in _idxsrc and
-        '@keyframes xmFabNod' in _csssrc2 and
-        'animation:xmFabNod 8s ease-in-out infinite;' in _csssrc2 and
-        '.recent-toggle-bear{animation:none;}' in _csssrc2 and
-        "'/static/cream/avatar-xiaoman-cream-closeup.jpg'," in _swsrc_early
-    ), "R111塔罗回看正面/manifest竞态/小满FAB/reduced-motion缺一"
-    ok.append("frontend.round111_replay_mascot")
+        '.is-replay .tarot-card-inner{transition:none;}' in _csssrc2
+    ), "R111塔罗回看正面/manifest竞态缺一"
+    ok.append("frontend.round111_replay")
 
     # R112：短屏回访首屏只做密度收紧，不回退 Round79 任务优先；
     # mini 礼物缎带/CTA 必须重新完整落到底部导航上方。
@@ -5490,6 +5485,24 @@ def _run_inner() -> list[str]:
         '.scene-chip .ui-icon{display:none;}' in _csssrc2
     ), "R112短屏密度/mini礼物露出/触控底线缺一"
     ok.append("frontend.round112_short_mobile_density")
+
+    # R113：桌面聊天入口从圆形 FAB 升级为透明全身小满 mascot。
+    # 招手/开栏位移只动 transform；reduced-motion 完全静止，移动端仍交给底部导航。
+    assert (
+        'class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp"' in _idxsrc and
+        '<span class="recent-toggle-label">聊聊</span>' in _idxsrc and
+        'width:76px; height:86px; border-radius:18px;' in _csssrc2 and
+        '@keyframes xmMascotIdle' in _csssrc2 and
+        'animation:xmMascotIdle 14s ease-in-out infinite;' in _csssrc2 and
+        '@keyframes xmMascotWave' in _csssrc2 and
+        '.recent-toggle:hover .recent-toggle-bear{animation:xmMascotWave .86s ease-in-out 2;}' in _csssrc2 and
+        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px));' in _csssrc2 and
+        '.recent-toggle.is-open .recent-toggle-label,' in _csssrc2 and
+        '.recent-toggle-bear{animation:none;}' in _csssrc2 and
+        '.recent-toggle{display:none !important;}' in _csssrc2 and
+        "'/static/cream/xiaoman-mascot-wave.webp'," in _swsrc_early
+    ), "R113小满mascot入口/招手/开栏陪伴位/reduced-motion/移动隐藏缺一"
+    ok.append("frontend.round113_mascot_entry")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -7722,7 +7735,7 @@ def _run_inner() -> list[str]:
         'R92：移动实测 320px 屏侧栏仅 262px、输入框仅 158px' in _css71 and
         'width:min(400px, calc(100vw - 24px));' in _css71 and
         'padding:20px 12px; text-align:center;' in _css71 and
-        'left:calc(min(400px, calc(100vw - 24px)) + 16px);' in _css71 and
+        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px));' in _css71 and
         'R92：系统 emoji ✨ 在部分 Linux/Android 字体栈渲染成破方框' in _css71 and
         '.chat-empty-sparkle{width:.95em; height:.95em;' in _css71 and
         '<use href="#i-sparkle"/></svg></p>' in _idxsrc and
