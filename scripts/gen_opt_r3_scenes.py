@@ -6,6 +6,8 @@ agnes-image-2.5-flash + 2 倍分辨率（480×360 → 960×720，覆盖 3x 视�
 
 密钥：AGNES_KEY_FILE 指向含「apikey: xxx」一行的文件（chmod 600）。
 """
+
+# R123 SUPERSEDED: use scripts/gen_round123_visual_unify.py for the current unified soft cream picture-book scenes; this file is kept only as asset-generation history.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))

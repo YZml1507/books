@@ -5611,6 +5611,17 @@ def _run_inner() -> list[str]:
         'loadPaipanHistory();' in _appsrc2
     ), "R122本机回看：禁用态透明文案/摘要减负/本地动作闭环缺一"
     ok.append("frontend.round122_local_history")
+
+    # R123：首页陪伴/开运插画统一后，同名静态图必须靠版本参数防旧缓存；
+    # 日运档位图与 mood/bandaid 复用图都只能走同一个版本化 helper。
+    assert (
+        "var _WAP_IMG_V = 'r123';" in _appsrc2 and
+        "var _BEAR_SCENE_V = 'r123';" in _appsrc2 and
+        'function _bearSceneUrl(nm)' in _appsrc2 and
+        '_bearSceneUrl(_lvImg)' in _appsrc2 and
+        "return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;" in _appsrc2
+    ), "R123视觉资产：壁纸/日运场景缓存版本或统一 URL helper 缺一"
+    ok.append("frontend.round123_visual_asset_versions")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

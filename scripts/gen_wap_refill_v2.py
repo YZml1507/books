@@ -1,3 +1,4 @@
+# R123 SUPERSEDED: use scripts/gen_round123_visual_unify.py for the current soft cream picture-book visual family; this file is kept only as asset-generation history.
 """补拍 9 张开运壁纸 v2——扁平贴纸绘本风（修正 v1 的 3D 毛绒跑偏）。
 用法：/opt/books/venv/bin/python gen_wap_refill_v2.py [wap-30 ...]
 """

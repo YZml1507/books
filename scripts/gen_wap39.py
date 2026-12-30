@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# R123 SUPERSEDED: use scripts/gen_round123_visual_unify.py for the current soft cream picture-book visual family; this file is kept only as asset-generation history.
 """wap-39：替换下架的 wap-37。原主题热气球没画出来，换「山坡看日出」，
 与 wap-37 同样的 hopeful rising mood 但构图可靠（不依赖模型画热气球气球囊）。
 """

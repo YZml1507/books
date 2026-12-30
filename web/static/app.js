@@ -6278,9 +6278,16 @@ function _wapTheme(j) {
 /* R8y（用户直报续）：wap-16..23 图生图重绘后就地换文件——壁纸 URL 此前
  * 无版本号，静态图 max-age=86400 下老客会无限期看旧图（与塔罗图同病）。
  * 全部壁纸 URL 收口到 _wapUrl：换图只改 _WAP_IMG_V。 */
-var _WAP_IMG_V = 'r9g';
+var _WAP_IMG_V = 'r123';
 function _wapUrl(nm) {
   return '/static/wallpapers/' + nm + '.jpg?v=' + _WAP_IMG_V;
+}
+
+/* R123：日运场景图与壁纸同规则——同名换图必须带版本，否则静态图
+ * 一天缓存会让老客继续看旧风格。 */
+var _BEAR_SCENE_V = 'r123';
+function _bearSceneUrl(nm) {
+  return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;
 }
 
 /* R76：底图池——当日限定主题排最前（节日/节气那天它就该是默认），
@@ -7447,8 +7454,8 @@ async function loadDaily() {
       levelEl.innerHTML = '<span class="lv-t">' + esc(_badge) + '</span>' +
         /* R3257：圆盘贴熊头→横幅场景图——晴山坡/暖灯茶/灰窗/雨毯，
          * 图本身就是判词，环境即档位。 */
-        '<img class="lv-b" src="/static/cream/bear-scene-' + _lvImg +
-        '.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+        '<img class="lv-b" src="' + _bearSceneUrl(_lvImg) +
+        '" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
       levelEl.setAttribute('role', 'img');
       levelEl.setAttribute('aria-label',
         '今日运势' + (_hMine ? '（对你）' : '') + '：' + _badge);
@@ -11174,7 +11181,7 @@ async function doDream() {
       /* R3260 R11：深夜创可贴钮绑定（重画幂等，on() 自带判重） */
       on('dmBandaid', function () {
         var _im2 = new Image();
-        _im2.src = '/static/cream/bear-scene-bad.jpg';
+        _im2.src = _bearSceneUrl('bad');
         _im2.onload = function () {
           downloadPoster({ _art: _im2, _artCap: '今夜小夜灯' },
             'bandaid');
@@ -22571,14 +22578,14 @@ function _moodBtnFace(i) {
  * 不惩罚断签，只讲「收下了多少」。场景表长即封顶（现 6 张），
  * 缺图时静默不展示。 */
 var _MOOD_JAR_SCENES = [
-  { k: '窗边茶', url: '/static/cream/bear-scene-good.jpg' },
-  { k: '雨毯堡', url: '/static/cream/bear-scene-mid.jpg' },
-  { k: '小夜灯', url: '/static/cream/bear-scene-sml.jpg' },
-  { k: '坏天气', url: '/static/cream/bear-scene-bad.jpg' },
+  { k: '晴山坡', url: _bearSceneUrl('good') },
+  { k: '灰窗台', url: _bearSceneUrl('mid') },
+  { k: '暖茶窗', url: _bearSceneUrl('sml') },
+  { k: '坏天气', url: _bearSceneUrl('bad') },
   /* R3315（R3310-P2）：场景深度扩到 6——4 张封顶后色点还在涨
    * 却没有下一站，长期用户失钩。两张新图同风格补齐。 */
-  { k: '暖被窝', url: '/static/cream/bear-scene-cozy.jpg' },
-  { k: '雨灯路', url: '/static/cream/bear-scene-lantern.jpg' }];
+  { k: '暖被窝', url: _bearSceneUrl('cozy') },
+  { k: '雨灯路', url: _bearSceneUrl('lantern') }];
 var _MOOD_REPLY = {
   '0g': '累就别硬撑——今天盘面有暗劲帮你，事可以缓一缓，人先歇口气。',
   '0l': '累的时候更要对自己松一点——盘面不硬的日子，少排一件事、早点收工就是赚。',
@@ -22948,8 +22955,8 @@ if (document.readyState === 'loading') {
             var _nh = new Date().getHours();
             var _night = (_nh >= 23 || _nh < 5);
             var _im = new Image();
-            _im.src = _night ? '/static/cream/bear-scene-bad.jpg'
-                             : '/static/cream/bear-scene-mid.jpg';
+            _im.src = _night ? _bearSceneUrl('bad')
+                             : _bearSceneUrl('mid');
             _im.onload = function () {
               downloadPoster({ _art: _im,
                 _artCap: _night ? '今夜小夜灯' : '慢慢来的日子' },
@@ -25852,8 +25859,7 @@ function _shareMoodWeek() {
   /* 生成周记卡——走 downloadPoster 懒链；小满插画按主情绪挑罐子
    * 同款场景图，拉不到也照出卡（右下角吉祥物贴纸兜底）。 */
   var data = _moodWeekData();
-  var _artMap = { 0: 'bear-scene-cozy.jpg', 1: 'bear-scene-mid.jpg',
-    2: 'bear-scene-good.jpg', 3: 'bear-scene-lantern.jpg' };
+  var _artMap = { 0: 'cozy', 1: 'mid', 2: 'good', 3: 'lantern' };
   if (data.main >= 0) {
     var _im = new Image();
     _im.onload = function () {
@@ -25861,7 +25867,7 @@ function _shareMoodWeek() {
       downloadPoster(data, 'moodweek');
     };
     _im.onerror = function () { downloadPoster(data, 'moodweek'); };
-    _im.src = '/static/cream/' + _artMap[data.main];
+    _im.src = _bearSceneUrl(_artMap[data.main]);
   } else {
     downloadPoster(data, 'moodweek');
   }
@@ -29706,8 +29712,8 @@ function _chatChipsPersonalize() {
         var _nh = new Date().getHours();
         var _night = (_nh >= 23 || _nh < 5);
         var _im = new Image();
-        _im.src = _night ? '/static/cream/bear-scene-bad.jpg'
-                         : '/static/cream/bear-scene-mid.jpg';
+        _im.src = _night ? _bearSceneUrl('bad')
+                         : _bearSceneUrl('mid');
         _im.onload = function () {
           downloadPoster({ _art: _im,
             _artCap: _night ? '今夜小夜灯' : '慢慢来的日子' },

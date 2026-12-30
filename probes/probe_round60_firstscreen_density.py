@@ -134,8 +134,14 @@ def main() -> int:
                     failures.append(f"{label} 场景入口回归：{d['chips']} {d['scene']}")
                 mobile = vp["width"] <= 560
                 if mobile:
-                    if d["grid"]["gap"] != "10px" or d["first"]["padTop"] != "9px" or not (78 <= d["first"]["h"] <= 94):
-                        failures.append(f"{label} R90 服务宫格样式未生效：grid={d['grid']} first={d['first']}")
+                    # R112：窄且矮（≤640px 高）的回访首屏有意的密度覆盖——
+                    # 迷你礼物优先露出，宫格收为 8px gap / 6px padding。
+                    short_mobile = vp["height"] <= 640
+                    want_gap = "8px" if short_mobile else "10px"
+                    want_pad = "6px" if short_mobile else "9px"
+                    min_h = 72 if short_mobile else 78
+                    if d["grid"]["gap"] != want_gap or d["first"]["padTop"] != want_pad or not (min_h <= d["first"]["h"] <= 94):
+                        failures.append(f"{label} R90/R112 服务宫格样式未生效：grid={d['grid']} first={d['first']}")
                 elif d["grid"]["gap"] != "12px" or d["first"]["padTop"] != "16px":
                     failures.append(f"{label} 桌面密度样式回退：grid={d['grid']} first={d['first']}")
                 b = d["btn"]
