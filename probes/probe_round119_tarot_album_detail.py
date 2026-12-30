@@ -101,9 +101,7 @@ def main() -> int:
             page.fill("#tr_question", "工作")
             page.evaluate("() => document.getElementById('trQ1').click()")
             page.wait_for_selector("#trResult .tarot-card-inner.flipped", timeout=15000)
-            page.evaluate(
-                "() => {const d=document.getElementById('tarotAlbumDrawer');"
-                "d.open=true;d.dispatchEvent(new Event('toggle'))}")
+            page.click("#tarotAlbumDrawer summary")
             page.wait_for_selector("#tarotAlbum button.tarot-cell.got", timeout=10000)
 
             structure = page.evaluate(
