@@ -5380,6 +5380,15 @@ def _run_inner() -> list[str]:
         'rcssmin==1.2.1' in _req_rt104 and 'rcssmin==1.2.1' in _req_ci104
     ), "R104 CSS压缩：路由/依赖/HEAD同口径缺一"
     ok.append("frontend.round104_css_minified_serving")
+    # R105：带 shell-hash 的主资源走 immutable；裸URL仍 no-cache 校验，
+    # 避免回访在裸HTTP无SW形态下白付两次公网304往返。
+    assert (
+        'R105：HTML 注入的 ?v=<shell-hash> 已是内容版本' in _app_src104 and
+        'R105：与 app.js 同口径——版本化 URL 长缓存' in _app_src104 and
+        _app_src104.count('public, max-age=31536000, immutable') >= 2 and
+        'if "v=" in request.url.query else "no-cache"' in _app_src104
+    ), "R105版本化主资源immutable缓存缺一"
+    ok.append("frontend.round105_versioned_asset_cache")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

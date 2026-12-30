@@ -168,13 +168,17 @@ def create_app() -> FastAPI:
         if got is None:
             return PlainTextResponse("app.js missing", status_code=404)
         b, etag = got
-        # R3341（审-低）：ETag 协商缓存——页面每刷新重拉 464KB 靠
-        # max-age 盲信，SW 之外的老客粘旧版；内容变了 etag 才变。
+        # R3341（审-低）：ETag 协商缓存——裸 URL 每次 revalidate；
+        # 内容变了 etag 才变。R105 起带 shell-hash 的 URL 走 immutable。
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers={"ETag": etag})
+        # R105：HTML 注入的 ?v=<shell-hash> 已是内容版本——同一 URL
+        # 字节不应变化，可长缓存免刷新回源；裸 URL 仍 no-cache+ETag。
+        _cc = ("public, max-age=31536000, immutable"
+               if "v=" in request.url.query else "no-cache")
         return Response(b, media_type="application/javascript",
                         headers={"ETag": etag,
-                                 "Cache-Control": "no-cache"})
+                                 "Cache-Control": _cc})
 
     # R104：styles.css 是 render-blocking 主资源，却仍按 496KB 源文件
     # 直发。与 app.js 同口径做服务时保守压缩；rcssmin 只去注释/空白/
@@ -217,9 +221,12 @@ def create_app() -> FastAPI:
         b, etag = got
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers={"ETag": etag})
+        # R105：与 app.js 同口径——版本化 URL 长缓存，裸 URL 校验。
+        _cc = ("public, max-age=31536000, immutable"
+               if "v=" in request.url.query else "no-cache")
         return Response(b, media_type="text/css",
                         headers={"ETag": etag,
-                                 "Cache-Control": "no-cache"})
+                                 "Cache-Control": _cc})
 
     # 静态资源：/static 指向 index.html 所在目录（开发期 ROOT/web/static，
     # frozen 期 _MEIPASS/web/static，与 INDEX 同源）。
