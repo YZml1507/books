@@ -5562,6 +5562,25 @@ def _run_inner() -> list[str]:
         '.tarot-album-grid > .tarot-album-detail{grid-column:1/-1;' in _csssrc2
     ), "R119牌册详情：真按钮/网格内详情/键盘焦点/样式缺一"
     ok.append("frontend.round119_tarot_album_detail")
+
+    # R120：78 格牌册是长期所有权，不应寄存在会 LRU/清删的排盘镜像里。
+    # 新抽入账、旧镜像迁移、备份/忘掉/换主清扫任一缺失，都会变成
+    # 收集倒退、跨 owner 隐身或隐私破洞。
+    assert (
+        'function _tarotCollectionKey()' in _appsrc2 and
+        "return 'tr:collect:' + _phOwnerTag();" in _appsrc2 and
+        "if (viewKey === 'tarot' && json && Array.isArray(json.draws)) {" in _appsrc2 and
+        'Object.keys(_tarotCollectionLoad()).forEach' in _appsrc2 and
+        '_tarotCollectionAdd(_mirror, _mirrorDates);' in _appsrc2 and
+        "_lsRemoveKeyFamily('tr:collect');" in _appsrc2 and
+        'tr:hist|tr:collect:|dday:' in _appsrc2 and
+        'tr:hist$|tr:collect:|dday:' in _appsrc2 and
+        "k.indexOf('tr:collect:') === 0 ||" in _appsrc2 and
+        'function _tarotCollectionMergeInto(c)' in _appsrc2 and
+        'R120：牌册账本导入做并集' in _appsrc2 and
+        'tr:collect:_guest 会在登录后静默隐身' in _appsrc2
+    ), "R120塔罗收集账本：入账/迁移/备份忘掉链路缺一"
+    ok.append("frontend.round120_tarot_collection_ledger")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

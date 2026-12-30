@@ -2612,6 +2612,14 @@ function rememberResult(viewKey, json, question, body) {
    * 同 type+ts 邻位归并顶替，不占双行。 */
   try {
     if (!_safetyBlocked && viewKey && _PH_BUILDERS[viewKey]) {
+      /* R120：收集事实不能寄存在可淘汰/可清删的排盘镜像里。
+       * 新塔罗结果落地时，把牌名写进按账户隔离的小账本；
+       * 回看/重渲染不走 rememberResult，自然不会伪造点亮。 */
+      if (viewKey === 'tarot' && json && Array.isArray(json.draws)) {
+        _tarotCollectionAdd(json.draws.map(function (d) {
+          return d && d.name;
+        }));
+      }
       var _pm = _phMirrorLoad();
       var _lts = _phTsNow();
       var _lid = 'loc:' + viewKey + ':' + _lts;
@@ -17040,23 +17048,107 @@ function _lsRemoveKeyFamily(base) {
 function _phMirrorClear() {
   _lsRemoveKeyFamily('paipan_mirror_v1');
   _lsRemoveKeyFamily('paipan_mirror_del_v1');
+  /* R120：收集账本与排盘镜像同生命周期——换主/忘掉不得跨号残留。 */
+  _lsRemoveKeyFamily('tr:collect');
   try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
 }
+/* R120：塔罗收集小账本——牌名 → 首次点亮日期。排盘镜像只是
+ * 可淘汰/可清删的证据缓存，不能承担 78 格图鉴的永久所有权；
+ * 这个键最多几十张牌名，按账户隔离且随备份/忘掉链路走。 */
+function _tarotCollectionKey() { return 'tr:collect:' + _phOwnerTag(); }
+function _tarotCollectionClean(c) {
+  var out = {};
+  if (!(c && typeof c === 'object' && !Array.isArray(c))) return out;
+  Object.keys(c).slice(0, 120).forEach(function (n) {
+    var d = c[n];
+    if (n && n.length <= 32 && typeof d === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(d)) out[n] = d;
+  });
+  return out;
+}
+function _tarotCollectionLoad() {
+  try {
+    return _tarotCollectionClean(
+      JSON.parse(localStorage.getItem(_tarotCollectionKey()) || '{}'));
+  } catch (e) { return {}; }
+}
+function _tarotCollectionAdd(names, firstDates) {
+  var list = [], seen = {};
+  (names || []).forEach(function (n) {
+    if (typeof n !== 'string' || !n || n.length > 32 || seen[n]) return;
+    seen[n] = 1; list.push(n);
+  });
+  if (!list.length) return [];
+  try {
+    var cur = _tarotCollectionLoad();
+    var added = [], iso = todayIso();
+    list.forEach(function (n) {
+      var _fd = firstDates && firstDates[n];
+      if (!cur[n]) {
+        cur[n] = (/^\d{4}-\d{2}-\d{2}$/.test(_fd || '') ? _fd : iso);
+        added.push(n);
+      }
+    });
+    if (added.length) {
+      localStorage.setItem(_tarotCollectionKey(), JSON.stringify(cur));
+    }
+    return added;
+  } catch (e) {
+    _mirrorWriteWarn();
+    return [];
+  }
+}
+/* 并集合入当前 owner 的账本；同牌保留更早的首次点亮日。
+ * 备份/游客转账号只管把收集事实交给“现在的人”，不把旧 owner
+ * 后缀原样种回去造成静默不可见。 */
+function _tarotCollectionMergeInto(c) {
+  var inc = _tarotCollectionClean(c);
+  var names = Object.keys(inc);
+  if (!names.length) return 0;
+  try {
+    var cur = _tarotCollectionLoad(), changed = false;
+    names.forEach(function (n) {
+      if (!cur[n] || String(inc[n]) < String(cur[n])) {
+        cur[n] = inc[n];
+        changed = true;
+      }
+    });
+    if (changed) {
+      localStorage.setItem(_tarotCollectionKey(), JSON.stringify(cur));
+    }
+    return names.length;
+  } catch (e) {
+    _mirrorWriteWarn();
+    return 0;
+  }
+}
 /* R2400（R138-P0-1）：从排盘镜像聚合抽过的塔罗牌名——清盘后图鉴
- * 不再谎称 0/78。 */
+ * 不再谎称 0/78。R120 起先并永久小账本，再把仍在镜像里的旧牌
+ * 顺势迁移进账本，避免镜像淘汰/清删后收集倒退。 */
 function _tarotMirrorNames() {
   var _out = {};
+  Object.keys(_tarotCollectionLoad()).forEach(function (n) { _out[n] = 1; });
+  var _mirror = [], _mirrorDates = {};
   try {
     var _m = _phMirrorLoad();
     Object.keys(_m.details || {}).forEach(function (k) {
       var _r = _m.details[k];
       if (!_r || _r.type !== 'tarot') return;
+      var _rd = String(_r.ts || '').slice(0, 10);
       var _j = _r.result || {};
       ((_j.draws) || []).forEach(function (d) {
-        if (d && d.name) _out[d.name] = 1;
+        if (d && d.name) {
+          _out[d.name] = 1;
+          _mirror.push(d.name);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(_rd) &&
+              (!_mirrorDates[d.name] || _rd < _mirrorDates[d.name])) {
+            _mirrorDates[d.name] = _rd;
+          }
+        }
       });
     });
   } catch (e) {}
+  if (_mirror.length) _tarotCollectionAdd(_mirror, _mirrorDates);
   return Object.keys(_out);
 }
 /* R2400（R127-P1-2）：清盘后 id 重排——同号详情若不是同一条
@@ -32929,7 +33021,7 @@ function baziPersonaCard(j) {
     { id: 'rit', icon: '#i-sparkle', label: '打卡与仪式',
       /* R3558（审）：pattern:seen 小规律已读标属仪式族——漏收
        * 时「忘掉打卡仪式」后规律弹标幸存复弹。 */
-      re: /^(checkin:|checkinBuff:|checkinCeleb:|dailyRevealed:|ritual:|qian:|ansb:|manifest:|muyu:|pilePick:|weeklyLetter:|monthlyLetter:|wq:|ckms:seen|pattern:seen|anniv:seen:|hugin|hugout|hugseen|tr:hist|dday:|es:|esPeakTip|hwCloseTip|tqCloseTip|cyCloseTip|st:cur|st:last|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:)/,
+      re: /^(checkin:|checkinBuff:|checkinCeleb:|dailyRevealed:|ritual:|qian:|ansb:|manifest:|muyu:|pilePick:|weeklyLetter:|monthlyLetter:|wq:|ckms:seen|pattern:seen|anniv:seen:|hugin|hugout|hugseen|tr:hist|tr:collect:|dday:|es:|esPeakTip|hwCloseTip|tqCloseTip|cyCloseTip|st:cur|st:last|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:)/,
       sum: function () {
         var cd = 0, qn = 0, mf = 0, my = 0;
         _xmKeys().forEach(function (k) {
@@ -32958,6 +33050,10 @@ function baziPersonaCard(j) {
         try { hgo = parseInt(localStorage.getItem('hugout') || '0', 10) || 0; }
         catch (eHO3) {}
         if (hgo) b.push('递出好运 ' + hgo + ' 次');
+        /* R120：牌册收集也是仪式族 personal data——给看再给删。 */
+        var _tcN = 0;
+        try { _tcN = Object.keys(_tarotCollectionLoad()).length; } catch (eTCN) {}
+        if (_tcN) b.push('牌册 ' + _tcN + ' 张');
         return b.join(' · ') || '还没有';
       } },
     { id: 'chat', icon: '#i-chat', label: '聊过的天',
@@ -33903,7 +33999,7 @@ function baziPersonaCard(j) {
    * R3420-P0-4：提层到 IIFE——原在 phBind 内 var，同层函数
    * _importBackupText 引用即 ReferenceError，备份文件导入与
    * 云端拉回整链静默全断（catch 出「导到一半」假错）。 */
-  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|draft:|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
+  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|draft:|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|tr:collect:|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
   var _NO_BACKUP_RE = /^(voiceMode$|chatSessionId$|draft:)/;
   /* sessionStorage 侧同口径（wipe 与换主清扫共用）——邀请态/
    * 分享归因/聊天会话锚/结果缓存都是跟「这个人」绑的。 */
@@ -34264,6 +34360,8 @@ function baziPersonaCard(j) {
                 k === 'hugseen' ||
                 /* R3606：牌的记性日志同收（足迹件）。 */
                 k === 'tr:hist' ||
+                /* R120：塔罗永久收集账本同收（足迹/收藏件）。 */
+                k.indexOf('tr:collect:') === 0 ||
                 /* R3612：相识纪念已贺标同收（足迹件）。 */
                 k.indexOf('anniv:seen:') === 0 ||
                 /* R3618：目标日名/日两键同收（足迹件）。 */
@@ -34750,7 +34848,7 @@ function baziPersonaCard(j) {
       /* R4947：游客转登录前的本机数据快照。云端导入只写它带来的键，
        * 天然能合进本地独有记录；同名键冲突时由用户明确选谁优先，
        * 不再静默覆盖。 */
-      var _GUEST_DATA_RE = /^(me$|me:partner$|hlask$|checkin:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|wishbottle$|wishfulfilled$|futureLetters|chatTranscript|chat:topics$|chat:cards$|chat:events$|tr:hist$|qian:|ansb:|muyu:|manifest:|mochi:|shred:|couple:|dday:|es:)/;
+      var _GUEST_DATA_RE = /^(me$|me:partner$|hlask$|checkin:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|wishbottle$|wishfulfilled$|futureLetters|chatTranscript|chat:topics$|chat:cards$|chat:events$|tr:hist$|tr:collect:|qian:|ansb:|muyu:|manifest:|mochi:|shred:|couple:|dday:|es:)/;
       function _guestDataSnapshot() {
         var out = {};
         try {
@@ -34765,9 +34863,19 @@ function baziPersonaCard(j) {
       }
       function _restoreGuestSnapshot(snap) {
         var keys = Object.keys(snap || {});
+        var _tcMoved = false;
         keys.forEach(function (k) {
+          /* R120：游客牌册转账号要写到当前 owner；原样恢复
+           * tr:collect:_guest 会在登录后静默隐身。 */
+          if (k.indexOf('tr:collect:') === 0) {
+            try {
+              if (_tarotCollectionMergeInto(JSON.parse(snap[k]))) _tcMoved = true;
+            } catch (eTCR) {}
+            return;
+          }
           try { localStorage.setItem(k, snap[k]); } catch (e) {}
         });
+        if (_tcMoved) keys.push(_tarotCollectionKey());
         try { _refreshImportedViews(keys); } catch (eR) {}
       }
       var _syncBusy = false, _pullBusy = false;
@@ -35777,6 +35885,20 @@ function baziPersonaCard(j) {
             /* R3329：新族形状校验——信：数组+id≤32/text≤1024/双日期
              * ISO/opened bool；堆：键尾日期+{i∈0-2,d.name≤64,r≤500}；
              * 周/月信已弹标：键尾 YYYY-MM 或 YYYY-MM(-DD)+值 '1'。 */
+            /* R120：tr:collect:<owner> 是永久牌册账本——对象最多
+             * 78 张，牌名限长，值必须是首次点亮日期；脏备份不得种卡。 */
+            if (k.indexOf('tr:collect:') === 0) {
+              try {
+                var _tcImp = _tarotCollectionClean(JSON.parse(_v));
+                var _tcRaw = JSON.parse(_v);
+                if (!( _tcRaw && typeof _tcRaw === 'object' &&
+                       !Array.isArray(_tcRaw)) ||
+                    Object.keys(_tcRaw).length > 78 ||
+                    Object.keys(_tcImp).length !== Object.keys(_tcRaw).length) {
+                  return;
+                }
+              } catch (eTCI) { return; }
+            }
             if (k === 'futureLetters') {
               try {
                 var _fa = JSON.parse(_v);
@@ -36044,6 +36166,16 @@ function baziPersonaCard(j) {
                 }
               } catch (eD) {}
             }
+            /* R120：牌册账本导入做并集——旧备份整表覆盖会把
+             * 本机后来点亮的牌抹掉；同牌保留更早的首次点亮日。
+             * 键尾的旧 owner 不原样落地，统一并入当前 owner。 */
+            if (k.indexOf('tr:collect:') === 0) {
+              try {
+                _tarotCollectionMergeInto(JSON.parse(local[k]));
+                _writtenKeys.push(_tarotCollectionKey());
+              } catch (eTCM) {}
+              return;
+            }
             /* R3363-P2-15：visits 导入做集合并集——整表覆盖会丢
              * 本机独有的来访日、「第 N 次开铺」计数可倒退。 */
             if (k === 'visits') {
@@ -36083,7 +36215,8 @@ function baziPersonaCard(j) {
             if (!_DATA_RE.test(k) || _NO_BACKUP_RE.test(k) ||
                 k.length > 64 || typeof local[k] !== 'string' ||
                 local[k].length >= _cap2) return;
-            if (k === 'visits' || _kept.indexOf(k) >= 0) return;
+            if (k === 'visits' || k.indexOf('tr:collect:') === 0 ||
+                _kept.indexOf(k) >= 0) return;
             try {
               if (window.localStorage.getItem(k) !== local[k]) _dropN++;
             } catch (eDK) {}
