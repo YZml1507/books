@@ -83,13 +83,32 @@ def main() -> int:
 
             # 1) hero 换图钮：实际布局尺寸到 44，且主 CTA 中心不被串抢。
             page.evaluate("""() => {
-                  /* 封套要求先填生辰；本轮只测 hero 触控几何，直接走
-                   * 产品自己的 cleanup 路径解除封面/inert。 */
+                  /* 封套要求先填生辰；本轮只测 hero 触控几何，走产品
+                   * cleanup 路径前必须补上真实点击会先写的 revealed
+                   * 状态——R129 后未拆图片靠这个状态补水。 */
+                  var _d = new Date();
+                  var _iso = _d.getFullYear() + '-' +
+                    String(_d.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(_d.getDate()).padStart(2, '0');
+                  localStorage.setItem('dailyRevealed:' + _iso, '1');
                   if (window.__dailyCoverCleanup) window.__dailyCoverCleanup();
                   /* R21：开运图 hero 收在「今日手账小卡」抽屉里，先按用户路径展开。 */
                   var _j = document.querySelector('#dailyJournal');
                   if (_j) _j.open = true;
-                  document.querySelector('#wapBanner').scrollIntoView({block:'center'});
+                  /* 开运图还在第二层「开运小物与分享」折页里；真实用户
+                   * 会先展开它。只开外层就量横幅，闭折页不占文档高度，
+                   * 命中点会假叠到后面的功能标题上。 */
+                  var _lf = document.querySelector('#djLuckyFold');
+                  if (_lf) _lf.open = true;
+                  /* details 刚展开的同帧里子树几何还没提交；先强制
+                   * 一次布局，再量位置。 */
+                  try { void _j.offsetHeight; } catch (eL) {}
+                  /* 本用例测的是展开后的触控几何，不测浏览器对 details
+                   * 同帧 scrollIntoView 的时序；直接滚到横幅中心。 */
+                  var _wb = document.querySelector('#wapBanner');
+                  var _wr = _wb.getBoundingClientRect();
+                  window.scrollTo(0, Math.max(0,
+                    _wr.top + window.scrollY - (window.innerHeight - _wr.height) / 2));
                 }""")
             page.wait_for_timeout(120)
             hero = page.evaluate(

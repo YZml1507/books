@@ -6290,6 +6290,31 @@ function _bearSceneUrl(nm) {
   return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;
 }
 
+/* R129：礼物卡仍盖着时，塔罗牌/档位场景/开运预览都不是首屏
+ * 关键资源。未拆前只把地址放在 data 属性里，拆开（含另一标签页
+ * 拆开）走统一 cleanup 时再补水；已拆回访照常直出 src。 */
+function _dailyRevealedNow() {
+  try { return !!localStorage.getItem('dailyRevealed:' + todayIso()); }
+  catch (eDRN) { return false; }
+}
+function _dailyImgSrcAttr(src) {
+  var _u = esc(src || '');
+  return (_dailyRevealedNow() ? 'src="' : 'data-daily-lazy-src="') + _u + '"';
+}
+function _hydrateDailyLazyMedia() {
+  try {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#dailyCard img[data-daily-lazy-src]'),
+      function (im) {
+        im.src = im.getAttribute('data-daily-lazy-src') || '';
+        im.removeAttribute('data-daily-lazy-src');
+      });
+  } catch (eDH) {}
+  try {
+    if (window._wapPickNm) _wapBannerPaint(window._wapPickNm);
+  } catch (eDHW) {}
+}
+
 /* R76：底图池——当日限定主题排最前（节日/节气那天它就该是默认），
  * 其后 10 张日轮换。横幅预览与成品生成共用这一份。 */
 function _wapPool(j) {
@@ -6374,7 +6399,7 @@ function _wapBannerBind(j) {
       _wapBannerPaint(window._wapPickNm);
     });
   }
-  _wapBannerPaint(window._wapPickNm);
+  if (_dailyRevealedNow()) _wapBannerPaint(window._wapPickNm);
 }
 /* R218a-巡2（N-02）：海报浮层——背景遮罩 + 中央海报图 + 关闭按钮 +
  * 长按保存提示。点遮罩/ESC 关闭，多次调用只重建内容。 */
@@ -7454,8 +7479,8 @@ async function loadDaily() {
       levelEl.innerHTML = '<span class="lv-t">' + esc(_badge) + '</span>' +
         /* R3257：圆盘贴熊头→横幅场景图——晴山坡/暖灯茶/灰窗/雨毯，
          * 图本身就是判词，环境即档位。 */
-        '<img class="lv-b" src="' + _bearSceneUrl(_lvImg) +
-        '" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+        '<img class="lv-b" ' + _dailyImgSrcAttr(_bearSceneUrl(_lvImg)) +
+        ' alt="" loading="lazy" decoding="async" onerror="this.remove()">';
       levelEl.setAttribute('role', 'img');
       levelEl.setAttribute('aria-label',
         '今日运势' + (_hMine ? '（对你）' : '') + '：' + _badge);
@@ -7663,7 +7688,8 @@ async function loadDaily() {
               ' aria-expanded="false" aria-controls="tarotCard"' +
               ' title="点开看牌面">' +
               '<img class="dc-thumb' + (_dc.upright ? '' : ' is-reversed') +
-              '" src="' + _dcImg + '" alt="今日牌「' + esc(_dc.name) + '」"></button>'
+              '" ' + _dailyImgSrcAttr(_dcImg) +
+              ' alt="今日牌「' + esc(_dc.name) + '」"></button>'
             : '') +
           /* R3368（审-P1-1）：文字全包进单个 span——裸文本段各自
            * 成 flex 项，窄屏被挤到 min-content（CJK 一字）逐字
@@ -7697,7 +7723,7 @@ async function loadDaily() {
           _tc.innerHTML = _dc.meaning
             ? (_dcImg
                 ? '<img class="tc-img' + (_dc.upright ? '' : ' is-reversed') +
-                  '" src="' + _dcImg + '" alt="">'
+                  '" ' + _dailyImgSrcAttr(_dcImg) + ' alt="">'
                 : '') +
               '<strong>' + esc(_dc.name) +
               ' · ' + (_dc.upright ? '正位' : '逆位') + '</strong>' +
@@ -9274,9 +9300,28 @@ function updateLocationHint() {
   }
 }
 try {
-  ensurePlaceOptions();
+  /* R129：20KB 地名库只服务出生地候选，不该在首访登录墙后
+   * 无条件抢带。用户打开高级抽屉或碰出生地/经度输入时再拉；
+   * 加载完成后 ensurePlaceOptions 仍会补 datalist 并刷新提示。 */
+  var _kickPlaces = function () {
+    try { ensurePlaceOptions(); } catch (eKP) {}
+  };
+  ['location', 'custom_lon'].forEach(function (id) {
+    var _plNode = el(id);
+    if (_plNode) {
+      _plNode.addEventListener('focus', _kickPlaces);
+      _plNode.addEventListener('click', _kickPlaces);
+    }
+  });
+  var _advP = el('baziAdvanced');
+  if (_advP) _advP.addEventListener('toggle', function () {
+    if (_advP.open) _kickPlaces();
+  });
   document.addEventListener('input', function (e) {
-    if (e && e.target && ['location', 'custom_lon'].indexOf(e.target.id) >= 0) updateLocationHint();
+    if (e && e.target && ['location', 'custom_lon'].indexOf(e.target.id) >= 0) {
+      _kickPlaces();
+      updateLocationHint();
+    }
   });
 } catch (ePlaces) {}
 
@@ -21307,6 +21352,9 @@ function init() {
      * inert 会留下，MO 还会在下次变异时打回去）。 */
     var _cleanup = function () {
       if (_mo) { _mo.disconnect(); _mo = null; }
+      /* R129：本页点击和跨标签页拆开都走这里；此刻才把礼物内
+       * 非首屏图片补回真实 src。 */
+      try { _hydrateDailyLazyMedia(); } catch (eHD) {}
       if (_card0) {
         Array.prototype.forEach.call(_card0.children, function (c) {
           c.removeAttribute('inert');
@@ -21681,12 +21729,21 @@ function init() {
     var _warm = function () {
       try { warmPoster(); } catch (eWP) {}
     };
+    var _warmLater = function () {
+      setTimeout(function () {
+        if (window.requestIdleCallback) {
+          window.requestIdleCallback(_warm, { timeout: 9000 });
+        } else {
+          setTimeout(_warm, 3500);
+        }
+      }, 2500);
+    };
+    /* R129：requestIdleCallback 也可能在 load 前、关键资源仍在
+     * 争带时空闲。海报 chunk 只服务分享/存图，等 load 后再进空闲窗；
+     * 用户若先点分享，downloadPoster 仍会即时按需加载。 */
     if (_netOk) {
-      if (window.requestIdleCallback) {
-        window.requestIdleCallback(_warm, { timeout: 6000 });
-      } else {
-        setTimeout(_warm, 3500);
-      }
+      if (document.readyState === 'complete') _warmLater();
+      else window.addEventListener('load', _warmLater, { once: true });
     }
   } catch (eWC) {}
 

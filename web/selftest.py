@@ -5729,6 +5729,22 @@ def _run_inner() -> list[str]:
         "showToast('先进铺逛逛吧'" not in _appsrc2
     ), "R128回访入口渐进披露：折叠结构/功能组位置/状态摘要/冗余toast缺一"
     ok.append("frontend.round128_retention_timing")
+    # R129：首载减负——登录墙/未拆礼物阶段不为海报、地名库、牌面、
+    # 档位场景和开运预览付网络成本；但拆开后统一补水，分享海报和
+    # 出生地候选能力不删。海报 chunk 只在 load 后空闲窗预热。
+    assert (
+        'function _dailyRevealedNow()' in _appsrc2 and
+        'function _dailyImgSrcAttr(src)' in _appsrc2 and
+        'data-daily-lazy-src' in _appsrc2 and
+        'function _hydrateDailyLazyMedia()' in _appsrc2 and
+        'if (_dailyRevealedNow()) _wapBannerPaint(window._wapPickNm);' in _appsrc2 and
+        'try { _hydrateDailyLazyMedia(); } catch (eHD) {}' in _appsrc2 and
+        "window.addEventListener('load', _warmLater, { once: true });" in _appsrc2 and
+        'var _kickPlaces = function ()' in _appsrc2 and
+        "_advP.addEventListener('toggle'" in _appsrc2 and
+        'try {\n  ensurePlaceOptions();' not in _appsrc2
+    ), "R129首载减负：礼物媒体/海报/地名库按需加载缺一"
+    ok.append("frontend.round129_firstload_budget")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
