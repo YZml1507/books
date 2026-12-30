@@ -12082,7 +12082,7 @@ var TAROT_ART = {
  * 路径（结果卡/牌堆/牌册/日卡）的唯一收口，URL 挂版本号=换 URL，
  * SW/HTTP 磁盘缓存/webview 任何一层都绕不开。下次再换塔罗图，
  * 只改 _TAROT_IMG_V。 */
-var _TAROT_IMG_V = 'r9c';
+var _TAROT_IMG_V = 'r116';
 function tarotImg(name) {
   if (TAROT_MANIFEST) {
     var f = TAROT_MANIFEST[name];
