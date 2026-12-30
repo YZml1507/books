@@ -5144,6 +5144,8 @@ def _run_inner() -> list[str]:
     # 静态钉扎：抽日词函数存在、判定卡收到日词参数（不写死「今天」）。
     _appsrc2 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                "static", "app.js"), encoding="utf-8").read()
+    _swsrc_early = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "static", "sw.js"), encoding="utf-8").read()
     assert "_hlDayOffset(q)" in _appsrc2 and "_HL.dayWord" in _appsrc2, \
         "问一嘴日期词偏移：_hlDayOffset/_HL.dayWord 必须在 app.js 里"
     assert ", _dayWord" in _appsrc2, \
@@ -5457,6 +5459,22 @@ def _run_inner() -> list[str]:
         '.ck-mood-next[hidden]{display:none;}' in _csssrc2
     ), "R110抽卡后心情接续钮/真实心情行带路/退场缺一"
     ok.append("frontend.round110_mood_next")
+
+    # R111：塔罗回看是查证据，不是重新抽签。冷启先等 manifest，
+    # 重画后直接亮正面；聊天 FAB 复用统一小满熊并只做 transform 微动效。
+    assert (
+        'R111：回看塔罗必须带真牌面' in _appsrc2 and
+        'document.body.dataset.view === \'tarot\'' in _appsrc2 and
+        'R111：正常抽牌的翻牌 timer 只住在 doTarot 流程里' in _appsrc2 and
+        "n.classList.add('flipped');" in _appsrc2 and
+        '.is-replay .tarot-card-inner{transition:none;}' in _csssrc2 and
+        'class="recent-toggle-bear" src="/static/cream/avatar-xiaoman-cream-closeup.jpg"' in _idxsrc and
+        '@keyframes xmFabNod' in _csssrc2 and
+        'animation:xmFabNod 8s ease-in-out infinite;' in _csssrc2 and
+        '.recent-toggle-bear{animation:none;}' in _csssrc2 and
+        "'/static/cream/avatar-xiaoman-cream-closeup.jpg'," in _swsrc_early
+    ), "R111塔罗回看正面/manifest竞态/小满FAB/reduced-motion缺一"
+    ok.append("frontend.round111_replay_mascot")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

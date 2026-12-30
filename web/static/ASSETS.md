@@ -11,6 +11,9 @@
 - 生成脚本：`scripts/image_gen.py`（AGNES_API_KEY/AGNES_KEY_FILE 驱动）
 - 生成时间：2026-08 前后（见 .hermes 台账记录）
 - 口径：AI 生成图无第三方版权负担；页内展示均带「仅供娱乐」语境。
+- R111 派生资产：`avatar-xiaoman-cream-closeup.jpg` 是
+  `avatar-xiaoman-cream.jpg` 的本地裁剪/缩放派生（非新增模型生成），
+  只裁掉外圈留白，供 26px 桌面聊天入口辨认小满表情；原头像仍供侧栏使用。
 - R3251 批次（scripts/gen_r3250_assets.py，agnes-image-2.1-flash）：
   - `persona-{wood,fire,earth,metal,water}.jpg` 五行人格拟人熊——
     木=抱树苗/火=举星火/土=坐山丘/金=托星钻/水=乘水滴；

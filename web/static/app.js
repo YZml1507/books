@@ -20363,6 +20363,26 @@ function _rvOpen(type) {
   var host = el(cid);
   var builder = _PH_BUILDERS[type];
   if (!host || !builder) return;
+  /* R111：回看塔罗必须带真牌面。manifest 是进功能视图后异步惰性拉
+   * 的；跨天冷启直接点「展开回看」时，若立刻 build，tarotImg 还拿
+   * 不到文件名，翻面后也只能落 emoji 兜底。等同一条 ensure 就绪再
+   * 重进本函数；ensure 失败也会落定 {}，不会递归死等。 */
+  if (type === 'tarot' && !TAROT_MANIFEST &&
+      typeof _ensureTarotManifest === 'function') {
+    var _rvWasEmpty111 = !!host.querySelector('.ph-empty');
+    try {
+      _ensureTarotManifest().then(function () {
+        /* 等图档目录时用户可能已离开塔罗，或已经重新抽了一张；迟到的
+         * 回看不能替新页面/新结果重画并滚动。只在仍处于塔罗且空态未
+         * 被新结果替换时补开。 */
+        if (document.body && document.body.dataset.view === 'tarot' &&
+            (!_rvWasEmpty111 || !!host.querySelector('.ph-empty'))) {
+          _rvOpen(type);
+        }
+      });
+      return;
+    } catch (eTM) {}
+  }
   try {
     _rvRemember(type, rec);
     var label = _PH_TYPE_LABEL[type] || '记录';
@@ -20372,6 +20392,14 @@ function _rvOpen(type) {
       builder(rec.result || {});
     paint(cid, html);
     host.classList.add('is-replay');
+    /* R111：正常抽牌的翻牌 timer 只住在 doTarot 流程里；回看重建结果
+     * 后若不补 flipped，用户看到的就是牌背。回看是查证据，不是重新
+     * 抽签，直接亮正面（.is-replay 里 transition 关闭）。 */
+    if (type === 'tarot') {
+      host.querySelectorAll('.tarot-card-inner').forEach(function (n) {
+        n.classList.add('flipped');
+      });
+    }
     var share = host.querySelector('.replay-share');
     if (share) share.addEventListener('click', function () {
       try {

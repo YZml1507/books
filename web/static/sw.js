@@ -8,7 +8,7 @@
 /* R229z续14++：CACHE 名直接派生自 app.js 内容哈希（scripts/bump_sw.py
  * 重写下一行）。selftest 闸「sw.shell_hash」比对标记与文件现状——
  * 改了 app.js 忘跑 bump_sw.py 会直接红，杜绝老客粘旧壳。 */
-var CACHE = 'books-shell-2a2d4feb2b8e';   // shell-hash: 2a2d4feb2b8e
+var CACHE = 'books-shell-ab26c19a12e7';   // shell-hash: ab26c19a12e7
 /* R2348（R67-P1）：运行时缓存独立桶（随版本号自动换名，activate 阶段
  * 连旧 RT 一起清），上限 60 条在 fetch 回写处维护。 */
 var RT = CACHE + '-rt';
@@ -55,6 +55,8 @@ var SHELL = ['/', '/static/index.html', '/static/app.js', '/static/app_poster.js
                 断网时墙也不能破回裸色。 */
              '/static/cream/auth-wall-bg.jpg',
              '/static/cream/avatar-xiaoman-cream.jpg',
+             /* R111：桌面聊天 FAB 的小满近景 7.5KB——装壳后离线不返回紫底空钮。 */
+             '/static/cream/avatar-xiaoman-cream-closeup.jpg',
              '/static/cream/icon-180.png',
              /* R2510（审-SW-P2）：manifest maskable 图标此前不在 SHELL——
               * 装完即离线时启动图标破图。 */
