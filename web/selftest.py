@@ -5444,6 +5444,19 @@ def _run_inner() -> list[str]:
         '.early-tap{' in _csssrc2
     ), "R109click-ahead/提前收墙/ready标记/重放缺一"
     ok.append("frontend.round109_click_ahead")
+    # R110：抽卡后的 investment 接续——心情记录仍收在手账抽屉，
+    # 但奖励区必须给明确下一步；点击只带路到真实 moodRow，不复制控件。
+    assert (
+        'var _moodNextHtml = (saved && !_moodDoneToday)' in _appsrc2 and
+        '顺手记个心情 →' in _appsrc2 and
+        '#ckMoodNext' in _appsrc2 and
+        'var _dy110 = 0;' in _appsrc2 and
+        '_mb110.focus({ preventScroll: true })' in _appsrc2 and
+        '_mn110.hidden' in _appsrc2 and
+        '.ck-mood-next{' in _csssrc2 and
+        '.ck-mood-next[hidden]{display:none;}' in _csssrc2
+    ), "R110抽卡后心情接续钮/真实心情行带路/退场缺一"
+    ok.append("frontend.round110_mood_next")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \

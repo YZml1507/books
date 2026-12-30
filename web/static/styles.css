@@ -4034,6 +4034,18 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
  * 小一号、贴近主回执，刷新后仍能在同一上下文读到。 */
 .ck-identity{display:block; margin-top:3px; font-size:12px; line-height:1.45;
   color:var(--secondary); font-weight:600;}
+/* R110：抽卡后的“一记心情”是接续动作，不是又一张卡。胶囊钮
+ * 保持在奖励上下文里，44px 触控下限；真实输入仍在手账心情行。 */
+.ck-mood-next{display:inline-flex; align-items:center; justify-content:center;
+  gap:5px; min-height:var(--tap); margin-top:7px; padding:6px 12px;
+  border:1px solid var(--accent); border-radius:999px;
+  background:var(--accent-soft); color:var(--accent-ink);
+  font-size:12.5px; font-weight:700; line-height:1.2; cursor:pointer;}
+.ck-mood-next:hover{background:color-mix(in srgb,var(--accent-soft) 78%,var(--accent) 22%);
+  transform:none; box-shadow:none;}
+.ck-mood-next .ui-icon{width:15px; height:15px; flex:none;}
+.ck-mood-next[hidden]{display:none;}
+html[data-theme="dark"] .ck-mood-next{border-color:var(--rose); color:var(--rose);}
 /* R21：拆礼后信息收口——主仪式（问句/四签/反馈）直接可见，
  * 目标、功课、分享、签册等次要手账件统一进一个轻展开。 */
 .ck-journal{margin-top:12px; border-top:1px dashed var(--border); padding-top:8px;}

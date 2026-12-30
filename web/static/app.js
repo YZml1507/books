@@ -25931,6 +25931,14 @@ function _renderMoodRow(lv) {
     if (_linkHtml) (el('moodAns') || mc).insertAdjacentHTML('beforebegin', _linkHtml);
   }
   if (picked !== '') _moodShowAnswer(+picked, lv);
+  /* R110：今日心情一旦有效落档，抽签奖励区里的接续钮即时退场；
+   * 首页心情行、心情周记就地记录与跨 tab 同步都走这同一判断。 */
+  try {
+    var _mn110 = el('ckMoodNext');
+    if (_mn110) {
+      _mn110.hidden = ['0', '1', '2', '3'].indexOf(picked) >= 0;
+    }
+  } catch (eMN110) {}
   if (!row.dataset.bound) {
     row.dataset.bound = '1';
     row.addEventListener('click', function (ev) {
@@ -27333,6 +27341,19 @@ function renderCheckin(dateKey) {
       (_ddLine ? '<button type="button" class="dday-clear">抹掉</button>'
                : '') + '</span></div>';
   } catch (eDD) {}
+  /* R110：抽完签后的下一步必须长在用户注意力所在的位置。心情
+   * 记录仍收在手账抽屉里（首屏不重新摊开），但今天已抽卡且还没
+   * 记心情时，奖励区给一颗明确的接续钮；点它再去真实心情行。 */
+  var _moodDoneToday = false;
+  try {
+    var _mdv110 = localStorage.getItem('mood:' + dateKey);
+    _moodDoneToday = ['0', '1', '2', '3'].indexOf(_mdv110) >= 0;
+  } catch (eMD110) {}
+  var _moodNextHtml = (saved && !_moodDoneToday)
+    ? '<button type="button" class="ck-mood-next" id="ckMoodNext" ' +
+      'aria-label="打开手账，顺手记个心情">' +
+      _uiSvg('i-feat-mood') + '<span>顺手记个心情 →</span></button>'
+    : '';
   box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
     /* R2349g（R68-P1-1）：打卡问句 3→6。 */
@@ -27359,7 +27380,8 @@ function renderCheckin(dateKey) {
       /* R108：身份奖励 inline。它是抽签动作的即时反馈，不是系统通知；
        * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
        * 在动作附近有对应表达。 */
-      '<span class="ck-identity">' + esc(_identityPhrase()) + '</span>'
+      '<span class="ck-identity">' + esc(_identityPhrase()) + '</span>' +
+      _moodNextHtml
       : '') + '</div>' +
     '<details class="ck-journal"><summary>' + _uiSvg('i-scroll', 'disclosure-icon') +
     '<span>目标、签册与分享' +
@@ -27988,6 +28010,49 @@ function renderCheckin(dateKey) {
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
     box.addEventListener('click', function (e) {
+      /* R110：心情记录不复制第二套控件。接续钮只负责把用户带到
+       * 手账里的真实四档心情行；输入、写键、回执、周复盘仍全走
+       * 既有 moodRow 逻辑。 */
+      var _moodNext = e.target.closest && e.target.closest('#ckMoodNext');
+      if (_moodNext) {
+        try { _renderMoodRow(); } catch (eMR110) {}
+        var _dj110 = el('dailyJournal');
+        if (_dj110) _dj110.open = true;
+        var _mr110 = el('moodRow');
+        if (_mr110) {
+          var _mb110 = _mr110.querySelector('.mood-b');
+          try {
+            if (_mb110) {
+              /* R110：用户已明确点“去记心情”，滚动有资格发生；但只补
+               * 到第一枚心情按钮露出为止，不用 center 把反馈上下文整段
+               * 甩出屏。固定底部导航必须计入可见下限。 */
+              var _br110 = _mb110.getBoundingClientRect();
+              var _nav110 = document.querySelector('.bottom-nav');
+              var _limit110 = (_nav110 &&
+                getComputedStyle(_nav110).display !== 'none')
+                ? _nav110.getBoundingClientRect().top - 10
+                : window.innerHeight - 10;
+              var _dy110 = 0;
+              if (_br110.bottom > _limit110) {
+                _dy110 = _br110.bottom - _limit110 + 4;
+              } else if (_br110.top < 8) {
+                _dy110 = _br110.top - 8;
+              }
+              if (Math.abs(_dy110) > 1) {
+                window.scrollBy({
+                  top: _dy110, behavior: _rmBehavior()
+                });
+              }
+            }
+          } catch (eS110) {}
+          setTimeout(function () {
+            try {
+              if (_mb110) _mb110.focus({ preventScroll: true });
+            } catch (eF110) {}
+          }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
       /* R3264（R48）：周目标设置——点 3/5/7 直接存 goal 并重渲。 */
       var _goalBtn = e.target.closest('.ck-goal-opt');
       if (_goalBtn && _goalBtn.dataset.g) {
