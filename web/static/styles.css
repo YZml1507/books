@@ -5771,6 +5771,31 @@ html[data-theme="dark"] .hl-festival{color:#EAC39A;}
  * 78 格全「？」文本收藏感弱。 */
 .tarot-cell-img{width:34px;height:54px;object-fit:cover;border-radius:6px;
   display:block;margin:0 auto 3px;box-shadow:0 2px 6px rgba(0,0,0,.18);}
+/* R119：已点亮牌不是死格子——真 button 回看牌意，未点亮格仍不伪装可点。 */
+button.tarot-cell{appearance:none;-webkit-appearance:none;font:inherit;
+  width:100%;margin:0;cursor:pointer;}
+button.tarot-cell:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.tarot-cell.got.sel{border-color:var(--accent-ink);box-shadow:0 0 0 2px var(--accent-soft,#fdf2ea),0 0 0 3px var(--accent);}
+.tarot-cell-name{display:block;margin-top:2px;}
+.tarot-album-detail{margin:0 0 10px;outline:none;}
+.tarot-album-detail:empty{display:none;}
+.tarot-album-grid > .tarot-album-detail{grid-column:1/-1;margin:0;}
+.ta-detail{display:flex;align-items:flex-start;gap:10px;padding:10px;
+  border:1px solid var(--accent);border-radius:14px;
+  background:var(--accent-soft,#fdf2ea);}
+.ta-detail-img{width:72px;height:128px;object-fit:cover;border-radius:8px;
+  flex:none;box-shadow:0 3px 10px rgba(0,0,0,.18);}
+.ta-detail-main{flex:1;min-width:0;}
+.ta-detail-top{display:flex;align-items:center;justify-content:space-between;
+  gap:8px;margin-bottom:6px;}
+.ta-detail-top strong{font-size:15px;color:var(--primary-ink);}
+.ta-detail-close{margin:0;min-height:32px;padding:4px 10px;font-size:12px;}
+.ta-kws{display:grid;gap:4px;font-size:12.5px;color:var(--secondary);}
+.ta-kws span{display:block;line-height:1.45;}
+.ta-kws em{display:inline-block;font-style:normal;font-weight:700;
+  color:var(--accent-ink);margin-right:5px;}
+.ta-detail p{margin:6px 0 0;font-size:12.5px;line-height:1.55;
+  color:var(--secondary);}
 
 /* R2349l（R73-obs1）：二访起封面降级为顶部缎带——不盖卡面，
  * 拆礼物动作保留但不再挡路。 */

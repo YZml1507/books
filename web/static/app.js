@@ -19369,11 +19369,69 @@ function initDivination() {
     var dr = el('tarotAlbumDrawer');
     if (dr && !dr.dataset.bound) {
       dr.dataset.bound = '1';
+      var _albumMeta = {};
+      var _taClearSel = function (box) {
+        box.querySelectorAll('.tarot-cell.got').forEach(function (b) {
+          b.classList.remove('sel');
+          b.setAttribute('aria-pressed', 'false');
+        });
+      };
+      var _taClose = function (box) {
+        var detail = el('tarotAlbumDetail');
+        if (detail) detail.innerHTML = '';
+        _taClearSel(box);
+      };
+      var _taOpen = function (box, btn) {
+        var detail = el('tarotAlbumDetail');
+        if (!detail) return;
+        if (btn.classList.contains('sel')) {
+          _taClose(box);
+          return;
+        }
+        var name = btn.getAttribute('data-tcard') || '';
+        var meta = _albumMeta[name] || {};
+        var img = tarotImg(name);
+        _taClearSel(box);
+        btn.classList.add('sel');
+        btn.setAttribute('aria-pressed', 'true');
+        detail.innerHTML = '<div class="ta-detail">' +
+          (img ? '<img class="ta-detail-img" src="' + esc(img) + '" alt="' + esc(name) + '牌面" loading="lazy" decoding="async">' : '') +
+          '<div class="ta-detail-main"><div class="ta-detail-top">' +
+          '<strong>' + esc(name) + '</strong>' +
+          '<button class="ghost ta-detail-close" type="button" data-tclose="1">收起</button></div>' +
+          '<div class="ta-kws"><span><em>正位</em>' + esc(meta.up || '这张牌的注解暂时翻不到') + '</span>' +
+          '<span><em>逆位</em>' + esc(meta.rev || '这张牌的注解暂时翻不到') + '</span></div>' +
+          (meta.meaning ? '<p>' + esc(meta.meaning) + '</p>' : '') +
+          '</div></div>';
+        /* 详情跟在被点的那张牌后面，并占满网格一行；若插在网格顶部，
+         * 用户点到底部牌时详情会发生在视口外。 */
+        btn.after(detail);
+        detail.focus({ preventScroll: true });
+        detail.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      };
       dr.addEventListener('toggle', function () {
         if (!dr.open) return;
         api('/api/paipan/tarot_collection', { silent: true }).then(function (cj) {
           var box = el('tarotAlbum');
           if (!box || !cj || !Array.isArray(cj.deck)) return;
+          _albumMeta = cj.meta || {};
+          if (!box.dataset.albumBound) {
+            box.dataset.albumBound = '1';
+            box.addEventListener('click', function (e) {
+              var closer = e.target.closest('[data-tclose]');
+              if (closer && box.contains(closer)) {
+                var _selBeforeClose = box.querySelector('.tarot-cell.got.sel');
+                _taClose(box);
+                if (_selBeforeClose) {
+                  _selBeforeClose.focus({ preventScroll: true });
+                  _selBeforeClose.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+                }
+                return;
+              }
+              var btn = e.target.closest('.tarot-cell.got[data-tcard]');
+              if (btn && box.contains(btn)) _taOpen(box, btn);
+            });
+          }
           var got = {};
           (cj.collected || []).forEach(function (n) { got[n] = 1; });
           var cnt = (cj.collected || []).length;
@@ -19389,16 +19447,21 @@ function initDivination() {
                 esc(String(cj.total)) + ' 张 · 多抽几签，把牌册慢慢集齐'
               : '还没点亮牌 · 抽一签，第一盏就亮了') +
             '</div>' +
+            '<div class="tarot-album-detail" id="tarotAlbumDetail" tabindex="-1" aria-live="polite"></div>' +
             '<div class="tarot-album-grid">' +
             cj.deck.map(function (n) {
               /* R2500（R144-P2-3）：已收集格换 mini 牌面缩略图——
                * 78 格全「？」文本收藏感弱，牌册是小红书晒图面。 */
               var _ti = got[n] ? tarotImg(n) : null;
-              return '<div class="tarot-cell' + (got[n] ? ' got' : '') +
-                '">' +
-                (_ti ? '<img class="tarot-cell-img" src="' + esc(_ti) +
+              var _inner = (_ti ? '<img class="tarot-cell-img" src="' + esc(_ti) +
                        '" alt="" loading="lazy">' : '') +
-                esc(got[n] ? n : '？') + '</div>';
+                '<span class="tarot-cell-name">' + esc(got[n] ? n : '？') + '</span>';
+              /* R119：收藏不是终点——已点亮牌必须能回看牌意。用真 button
+               * 保住键盘/读屏路径；未点亮格仍只是图鉴占位，不假装修可点。 */
+              return got[n]
+                ? '<button type="button" class="tarot-cell got" data-tcard="' + esc(n) +
+                  '" aria-pressed="false" aria-label="查看' + esc(n) + '牌意">' + _inner + '</button>'
+                : '<div class="tarot-cell">' + _inner + '</div>';
             }).join('') + '</div>';
         }).catch(function () {
           /* R2400（R124-P1-2）：静默 catch 此前抽屉停在

@@ -3138,7 +3138,9 @@ def _run_inner() -> list[str]:
           lambda j: (j.get("total") == 78
                      and isinstance(j.get("deck"), list)
                      and len(j["deck"]) == 78
-                     and isinstance(j.get("collected"), list)))
+                     and isinstance(j.get("collected"), list)
+                     and len(j.get("meta") or {}) == 78
+                     and (j.get("meta") or {}).get("权杖4", {}).get("up", "").startswith("庆祝")))
     try:
         from web import deps as _depsm
         with _depsm.knowledge() as _kbc:
@@ -5546,6 +5548,20 @@ def _run_inner() -> list[str]:
         '还没点亮牌 · 抽一签，第一盏就亮了' in _appsrc2
     ), "R117塔罗新牌点亮/请求前快照/原牌册跳转/桌面阅读轴缺一"
     ok.append("frontend.round117_tarot_collect")
+
+    # R119：牌册收藏可回看。已点亮格必须是真 button；详情紧跟被点牌
+    # 在网格内占满一行，不跳到用户看不见的网格顶部；收起焦点回原牌。
+    assert (
+        '<button type="button" class="tarot-cell got" data-tcard="' in _appsrc2 and
+        '" aria-pressed="false" aria-label="查看' in _appsrc2 and
+        'btn.after(detail);' in _appsrc2 and
+        "detail.scrollIntoView({ block: 'nearest', behavior: 'auto' });" in _appsrc2 and
+        '_selBeforeClose.focus({ preventScroll: true });' in _appsrc2 and
+        "_selBeforeClose.scrollIntoView({ block: 'nearest', behavior: 'auto' });" in _appsrc2 and
+        'button.tarot-cell:focus-visible' in _csssrc2 and
+        '.tarot-album-grid > .tarot-album-detail{grid-column:1/-1;' in _csssrc2
+    ), "R119牌册详情：真按钮/网格内详情/键盘焦点/样式缺一"
+    ok.append("frontend.round119_tarot_album_detail")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
