@@ -5965,10 +5965,15 @@ html[data-theme="dark"] .dm-chip-fold>summary::after{color:#A99DBD;}
   display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;}
 .bp-title em{font-style:normal;font-size:10.5px;font-weight:400;
   color:var(--muted);}
-.bp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+.bp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
   margin-top:10px;}
-.bp-cell{background:var(--bg);border:1px solid var(--border);
+.bp-cell{min-width:0;background:var(--bg);border:1px solid var(--border);
   border-radius:12px;padding:8px 4px;text-align:center;}
+@media (max-width:380px){
+  /* R102：320px 技术折叠里四柱硬挤一行会把时柱顶出命盘卡；
+   * 两列 2×2 保住每柱完整可读，390px 起仍维持四列原扫读。 */
+  .bp-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 .bp-cell.bp-day{background:#FDF3EE;border-color:var(--rose);
   box-shadow:0 0 0 1px var(--rose) inset;}
 .bp-cell > i{display:block;font-style:normal;font-size:10px;
@@ -8063,6 +8068,25 @@ html[data-theme="dark"] .result-detail-zone{background:#2E282C;border-color:#453
 .bazi-persona-hi{font-size:12.5px;line-height:1.55;color:var(--secondary);margin:3px 0 6px;}
 @media (min-width:760px){
   .bazi-result-card .warm-wrap > *{max-width:68ch;}
+}
+@media (min-width:900px){
+  /* R102：排盘桌面结果不是单行文字问题，而是阅读轴不齐——
+   * warm 内容局部限宽却贴左，人格卡/四柱条/行动区又拉满960px。
+   * 连续阅读与行动收进640px中心轴；saZone/小惊喜卡槽/细看这张盘/
+   * 生辰小卡/流年排盘技术折叠保留宽数据区，不被正文栏误压。 */
+  .bazi-result-card > .warm-empathy,
+  .bazi-result-card > .warm-l0,
+  .bazi-result-card > .bazi-birthday,
+  .bazi-result-card > .hit-cite,
+  .bazi-result-card > .bazi-persona,
+  .bazi-result-card > .bazi-pillar-strip,
+  .bazi-result-card > .warm-wrap,
+  .bazi-result-card > .cross-ref,
+  .bazi-result-card > .bz-action-panel,
+  .bazi-result-card > .tail-hook,
+  .bazi-result-card > .card-brand{
+    max-width:640px;margin-left:auto;margin-right:auto;
+  }
 }
 
 /* ── R25（第二十五轮）：手账抽屉 mini-IA、嵌套边界与分享墙收口 ── */

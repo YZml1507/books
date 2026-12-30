@@ -5345,6 +5345,17 @@ def _run_inner() -> list[str]:
         'calc-grid、' in _csssrc2
     ), "R101合婚阅读栏：warm/action/收尾640或技术区说明缺一"
     ok.append("frontend.round101_hehun_reading_column")
+    # R102：八字桌面结果统一640阅读轴；技术区保留宽扫读，320px
+    # 四柱盘改2×2，避免时柱被挤出技术折叠。
+    assert (
+        'R102：排盘桌面结果不是单行文字问题，而是阅读轴不齐' in _csssrc2 and
+        '.bazi-result-card > .bazi-persona,' in _csssrc2 and
+        '.bazi-result-card > .card-brand{' in _csssrc2 and
+        'grid-template-columns:repeat(4,minmax(0,1fr))' in _csssrc2 and
+        'R102：320px 技术折叠里四柱硬挤一行会把时柱顶出命盘卡' in _csssrc2 and
+        'grid-template-columns:repeat(2,minmax(0,1fr))' in _csssrc2
+    ), "R102八字阅读轴/窄屏四柱盘缺一"
+    ok.append("frontend.round102_bazi_reading_axis")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
