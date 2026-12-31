@@ -8,3 +8,4 @@ httpx==0.28.1             # 仅 LLM 润色链路懒加载用到（不配 LLM 也
 feedparser==6.0.12        # /api/external/* RSS 解析懒加载用到
 jsmin==3.0.1             # R3338：/static/app.js 服务时压缩缓存（缺库自动回落原文）
 rcssmin==1.2.1           # R104：/static/styles.css 服务时压缩缓存（缺库自动回落原文）
+Brotli==1.2.1            # R131：/static/app.js+/styles.css Brotli 内容协商（1.2.1 修 CVE-2026-111497）

@@ -5792,6 +5792,22 @@ def _run_inner() -> list[str]:
                        set(_zinv))
     assert not _zmissing, ("R130 ZCOOL 字符库存漏标题字", "".join(_zmissing))
     ok.append("frontend.round130_zcool_font_budget")
+
+    # R131：主 JS/CSS 在既有 jsmin/rcssmin 之上做 Brotli 内容协商。
+    # 只钉住可回退契约：显式 q 值解析、双端点 br 缓存、Vary 和依赖
+    # 双清单缺一不可；真实字节/浏览器传输由 probe_round131 把关。
+    assert (
+        'import brotli as _brotli_mod' in _app_src104 and
+        'def _encoding_accepted(header: str, token: str)' in _app_src104 and
+        'def _brotli_compress(body: bytes)' in _app_src104 and
+        '_brotli_mod.compress(body, quality=9)' in _app_src104 and
+        '_appjs_min_cache: dict = {"key": None, "body": None, "br": None}' in _app_src104 and
+        '_styles_min_cache: dict = {"key": None, "body": None, "br": None}' in _app_src104 and
+        _app_src104.count('_h["Content-Encoding"] = "br"') == 2 and
+        _app_src104.count('_h["Vary"] = "Accept-Encoding"') >= 2 and
+        'Brotli==1.2.1' in _req_rt104 and 'Brotli==1.2.1' in _req_ci104
+    ), "R131 Brotli：协商解析/双端点缓存/Vary/依赖清单缺一"
+    ok.append("frontend.round131_brotli_negotiation")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
