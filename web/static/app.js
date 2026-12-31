@@ -8127,8 +8127,9 @@ async function loadDaily() {
     }
     if (_fv) {
       if (j.festival && j.festival.length) {
-        /* R3314（R3311-高1）：节日名后带一句「怎么过」 */
-        var _ft1 = _festTip(j.festival[0]);
+        /* R3314（R3311-高1）/R147：节日名后带一个短动作；
+         * 完整解释不进首层胶囊。 */
+        var _ft1 = _festCompactTip(j.festival[0]);
         _fv.innerHTML = '🎉 今天是<strong>' +
           esc(j.festival.join('、')) + '</strong>' +
           (_ft1 ? ' · ' + esc(_ft1) : '');
@@ -23565,12 +23566,82 @@ var _FEST_TIP = [
   ['中元', '追思的日子：心里记挂着的人，今天点一盏灯']
 ];
 
+/* R147：首层节日胶囊专用短动作。这里不是把完整 tip 机械截断：
+ * 机械截断会把「可以鬼混，但别熬夜」切成有歧义的「可以鬼混」。
+ * 每条都保留原 tip 的行动方向，完整解释仍在主动阅读层。 */
+var _FEST_COMPACT_TIP = [
+  ['春节', '给家人发个消息'],
+  ['大年初一', '给家人发个消息'],
+  ['除夕', '把旧心事留在旧年'],
+  ['中秋', '给想你的人回个消息'],
+  ['七夕', '想见的人就去见'],
+  ['情人节', '先对自己好一点'],
+  ['女神节', '把自己放在第一顺位'],
+  ['妇女节', '把自己放在第一顺位'],
+  ['女生节', '把自己放在第一顺位'],
+  ['跨年', '零点前给今年收个尾'],
+  ['元旦', '立个小一点的愿望'],
+  ['元宵', '和家人朋友聚一聚'],
+  ['端午', '吃个粽子讨个平安'],
+  ['母亲节', '给妈妈发条消息'],
+  ['父亲节', '给爸爸发条消息'],
+  ['教师节', '给老师捎句话'],
+  ['国庆', '出去走走或好好躺着'],
+  ['圣诞', '给在乎的人挑个小礼物'],
+  ['平安夜', '吃颗苹果讨个平安'],
+  ['万圣', '可以鬼混，别熬夜'],
+  ['感恩', '把谢谢说出口'],
+  ['双十一', '买不买都对自己好一点'],
+  ['双十二', '囤点让自己开心的'],
+  ['521', '喜欢就说出来'],
+  ['儿童', '允许自己幼稚一回'],
+  ['愚人', '别人的话留三分'],
+  ['植树', '种点什么吧'],
+  ['劳动', '允许自己躺平'],
+  ['青年', '去做想了很久的事'],
+  ['破五', '迎一迎财神'],
+  ['人日', '今天对自己好一点'],
+  ['填仓', '收拾钱包和冰箱'],
+  ['数九', '裹暖和再出门'],
+  ['寒食', '让肠胃轻一天'],
+  ['入伏', '清淡饮食早点睡'],
+  ['腊八', '喝碗热粥'],
+  ['小年', '收拾出干净角落'],
+  ['重阳', '给老人打个电话'],
+  ['龙抬头', '剪个头发换心情'],
+  ['花朝', '给自己带一枝花'],
+  ['上巳', '出去走走沾春气'],
+  ['寒衣', '添衣，也记挂故人'],
+  ['下元', '心里的结松一松'],
+  ['中元', '给记挂的人点盏灯']
+];
+
 function _festTip(festName) {
   var _n = String(festName || '');
   for (var _ti = 0; _ti < _FEST_TIP.length; _ti++) {
     if (_n.indexOf(_FEST_TIP[_ti][0]) >= 0) return _FEST_TIP[_ti][1];
   }
   return '';
+}
+
+/* R147：首页首层节日胶囊只保留一个可扫读动作；完整节日解释仍
+ * 留给结果页/黄历/明日预告等主动阅读层。优先用手写短句表，
+ * 避免跨年夜这类双节日把胶囊挤到第二行。 */
+function _festCompactTip(festName) {
+  var _n = String(festName || '');
+  for (var _ci0 = 0; _ci0 < _FEST_COMPACT_TIP.length; _ci0++) {
+    if (_n.indexOf(_FEST_COMPACT_TIP[_ci0][0]) >= 0) {
+      return _FEST_COMPACT_TIP[_ci0][1];
+    }
+  }
+  /* 新节日忘了补短句时的兜底：只取第一小句；正式节日都应进
+   * `_FEST_COMPACT_TIP`，避免机械截断出歧义。 */
+  var _s = String(_festTip(festName) || '');
+  if (!_s) return '';
+  var _ci = _s.search(/[：:]/);
+  if (_ci >= 0 && _ci <= 12) _s = _s.slice(_ci + 1);
+  _s = _s.split(/[，,。；;]/)[0].replace(/这一年/g, '今年').trim();
+  return _s;
 }
 
 /* R2349t（R88-2b）：节日/节气带——结果页与黄历页同一句时令。
@@ -26576,12 +26647,6 @@ function _renderMoodRow(lv) {
     '<span class="mood-history-sub" id="moodHistorySub">先点一个心情，开始攒这周</span></span>' +
     '</summary><span class="mood-cal" id="moodCal"></span></details>';
   row.innerHTML = html;
-  /* R25：窄屏默认收起心情历；宽屏空间够，沿用原样展开免得为
-   * 「整齐」反而多出一条摘要行。 */
-  var _mh0 = el('moodHistory');
-  if (_mh0 && window.matchMedia && window.matchMedia('(min-width: 900px)').matches) {
-    _mh0.open = true;
-  }
   /* 心情历：近 14 天由远到近色点 */
   var cal = '', has = false;
   var _wk = [0, 0, 0, 0], _wkN = 0, _wkTiredLowLv = 0, _hit14 = 0;
@@ -26618,6 +26683,13 @@ function _renderMoodRow(lv) {
         ' ' + _mv.t + '"></i>'
       : '<i class="mood-dot mood-dot-empty" title="' +
         (dd.getMonth() + 1) + '/' + dd.getDate() + ' 未打卡"></i>';
+  }
+  /* R25/R147：桌面有真实色点时仍展开预览；零记录时展开层只会
+   * 复述摘要行里的教学句，不再白白吃掉手账首层高度。窄屏始终收起。 */
+  var _mh0 = el('moodHistory');
+  if (_mh0 && has && window.matchMedia &&
+      window.matchMedia('(min-width: 900px)').matches) {
+    _mh0.open = true;
   }
   var mc = el('moodCal');
   var _mh = el('moodHistory');

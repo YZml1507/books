@@ -8418,6 +8418,22 @@ def _run_inner() -> list[str]:
     ), "R146账号/备份文案：危险动作同词、自然备份恢复、旧系统腔清理缺一"
     ok.append("frontend.round146_account_copy_voice")
 
+    # R147：跨年季手账密度——首层节日胶囊只带短动作，完整解释仍由
+    # `_festTip` 服务主动阅读层；零记录心情历不自动展开，有真实色点的
+    # 桌面预览保留。二者都不删内容，只修空态/长句吃掉首层空间。
+    assert (
+        'function _festCompactTip(festName)' in _appsrc2 and
+        'var _FEST_COMPACT_TIP = [' in _appsrc2 and
+        "['跨年', '零点前给今年收个尾']" in _appsrc2 and
+        "['万圣', '可以鬼混，别熬夜']" in _appsrc2 and
+        'var _ft1 = _festCompactTip(j.festival[0]);' in _appsrc2 and
+        'replace(/这一年/g, \'今年\')' in _appsrc2 and
+        'var _tip = _pStr(_d.term && _d.term.tip) || _festTip(_f);' in _appsrc2 and
+        'if (_mh0 && has && window.matchMedia &&' in _appsrc2 and
+        "window.matchMedia('(min-width: 900px)').matches" in _appsrc2
+    ), "R147跨年季密度：节日短提示/完整解释分层/零记录心情历收口缺一"
+    ok.append("frontend.round147_seasonal_density")
+
     return ok
 
 
