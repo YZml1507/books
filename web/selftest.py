@@ -3374,7 +3374,7 @@ def _run_inner() -> list[str]:
                       "anchor": "checkin"}, _ck150
     _bd150 = _svc_dm.chat_action_view("怎么存生日")
     assert _bd150 == {"view": "bazi", "label": "🎂 去填生日",
-                      "anchor": None}, _bd150
+                      "anchor": "birth"}, _bd150
     _md150 = _svc_dm.chat_action_view("我心情不好")
     assert _md150 == {"view": "home", "label": "🗑️ 去碎掉它",
                       "anchor": "shred"}, _md150

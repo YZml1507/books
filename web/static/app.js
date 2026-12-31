@@ -3355,6 +3355,27 @@ var _CHAT_ACT_ANCHORS = {
   trQX: '#trQX',
   /* R3418-P2-1：人生K线折叠卡锚——details 展开+滚到门口。 */
   kline: '.kline-fold' };
+/* R151a：生日表单聚焦共用——只滚到并聚焦第一个空格，绝不代填/代交。 */
+function _chatActFocusDailyAsk(_ask) {
+  if (!_ask) return;
+  setTimeout(function () {
+    try {
+      _ask.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      var _first = ['y', 'm', 'd'].map(function (k) {
+        return _ask.querySelector('[data-k="' + k + '"]');
+      }).filter(function (f) {
+        return f && !String(f.value || '').trim();
+      })[0] || _ask.querySelector('[data-k="y"]') ||
+        _ask.querySelector('.da-btn');
+      if (_first) {
+        setTimeout(function () {
+          try { _first.focus({ preventScroll: true }); }
+          catch (eF151) {}
+        }, 180);
+      }
+    } catch (eS151) {}
+  }, 120);
+}
 function _chatActChip(bubble, action) {
   if (!bubble || !action || !action.view || !action.label) return;
   /* R3368（积压-动作chip去重）：重试/打烊/任务落地多条链路
@@ -3374,7 +3395,17 @@ function _chatActChip(bubble, action) {
     /* R93：动作路标是主动跳功能页；先消化 chat modal 历史项再
      * showView，避免把陈旧聊天层埋进目标页历史。 */
     try { chatClose({ navigate: true }); } catch (e0) {}
-    try { showView(action.view); } catch (e3) {}
+    /* R151a：生日路标按本机档案分流。没建档时最短路径是首页
+     * 拆礼物生日表单；已有档案才进八字排盘修改/重排。后端只知
+     * 意图、不知本机档案，所以分流必须发生在点击当下。 */
+    var _actView = action.view;
+    if (action.anchor === 'birth') {
+      var _meAct = null;
+      try { _meAct = _meGet('me'); } catch (eM151) {}
+      var _hasMeAct = !!(_meAct && _meAct.y && _meAct.m && _meAct.d);
+      _actView = _hasMeAct ? 'bazi' : 'home';
+    }
+    try { showView(_actView); } catch (e3) {}
     /* R3352：锚点落位——路标不再只到页顶：目标 details 展开 +
      * 滚到门口。年报钮没达标时是 disabled 无 id 变体，回落打卡区。 */
     try {
@@ -3386,6 +3417,69 @@ function _chatActChip(bubble, action) {
         }
         return;
       }
+      if (action.anchor === 'birth') {
+        if (_actView === 'home') {
+          var _askOpened = false;
+          try {
+            _askOpened = !!(window.__openDailyAsk &&
+                            window.__openDailyAsk(false));
+          } catch (eOA151) {}
+          var _ask151 = el('dailyAsk');
+          if (!_askOpened && _ask151) {
+            /* 初始化异常时的保守回退：仍只展开表单，绝不代填/代交。 */
+            _ask151.hidden = false;
+          }
+          if (_ask151 && !_ask151.hidden) {
+            _chatActFocusDailyAsk(_ask151);
+            return;
+          }
+          try { showView('bazi'); } catch (eB151) {}
+        }
+        var _birthForm = el('form');
+        if (_birthForm) {
+          setTimeout(function () {
+            try {
+              _birthForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              var _bf = ['year', 'month', 'day'].map(el).filter(function (f) {
+                return f && !String(f.value || '').trim();
+              })[0] || el('year');
+              if (_bf) {
+                setTimeout(function () {
+                  try { _bf.focus({ preventScroll: true }); }
+                  catch (eBF151) {}
+                }, 180);
+              }
+            } catch (eBS151) {}
+          }, 120);
+        }
+        return;
+      }
+      /* R151a：打卡区三件套在每日礼物门内。封面未拆时只滚过去
+       * 会落到不可见/inert 内容——先走同一真实礼物门；未建档时
+       * 聚焦生日表单，已建档拆开后稍等再落目标。 */
+      var _gateWait151 = 0;
+      if (['checkin', 'shred', 'wish', 'annual'].indexOf(action.anchor) >= 0) {
+        var _gate151 = '';
+        try {
+          _gate151 = window.__openDailyForAction
+            ? window.__openDailyForAction() : '';
+        } catch (eG151) {}
+        if (!_gate151) {
+          try {
+            var _cov151 = el('dailyCover');
+            if (_cov151) {
+              _cov151.click();
+              _gate151 = 'reveal';
+            }
+          } catch (eCV151) {}
+        }
+        var _askGate = el('dailyAsk');
+        if (_gate151 === 'birth' || (_askGate && !_askGate.hidden)) {
+          _chatActFocusDailyAsk(_askGate);
+          return;
+        }
+        if (_gate151 === 'reveal') _gateWait151 = 520;
+      }
       var _sel = _CHAT_ACT_ANCHORS[action.anchor];
       var _tgt = _sel ? document.querySelector(_sel) : null;
       if (!_tgt && action.anchor === 'annual')
@@ -3396,7 +3490,19 @@ function _chatActChip(bubble, action) {
         if (_det) _det.open = true;
         setTimeout(function () {
           _tgt.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
+          /* R151a：打卡路标的最后一寸——不替用户抽，只把焦点交到
+           * 第一张还能点的签/按钮上，键盘与读屏不用重新找。 */
+          if (action.anchor === 'checkin') {
+            setTimeout(function () {
+              try {
+                var _ckf = document.querySelector(
+                  '#dailyCheckin .checkin-opt:not([disabled])') ||
+                  document.querySelector('#dailyCheckin button:not([disabled])');
+                if (_ckf) _ckf.focus({ preventScroll: true });
+              } catch (eCF151) {}
+            }, 180);
+          }
+        }, 120 + _gateWait151);
       }
     } catch (eA) {}
   });
@@ -21358,6 +21464,13 @@ function init() {
       }, _rmBehavior() === 'auto' ? 0 : 120);
     }
   }
+  /* R151a：聊天路标受控打开生日表单。只展开/聚焦，绝不代填或
+   * 代交；档案已完整时返回 false，让调用方改走排盘修改路径。 */
+  window.__openDailyAsk = function (focusFirst) {
+    if (_hasBirthProfile()) return false;
+    _setDailyAskOpen(true, focusFirst !== false);
+    return true;
+  };
   /* 云端档案晚到时，封面不能再继续说“第一次要先写生日”。 */
   function _resetCoverAfterBirth() {
     var _cov = el('dailyCover');
@@ -21498,6 +21611,23 @@ function init() {
       if (_cov.parentNode) _cov.remove();
     };
     window.__dailyCoverCleanup = _cleanup;
+    /* R151a：聊天路标进打卡区/许愿瓶/粉碎机前，先过同一个真实
+     * 礼物门。未建档只打开生日表单（绝不代填代交）；已建档则走
+     * 封面自己的点击路径拆开。返回态供调用方决定等待或改聚焦。 */
+    window.__openDailyForAction = function () {
+      var _meGate = null;
+      try { _meGate = _meGet('me'); } catch (eMG151) {}
+      if (!(_meGate && _meGate.y && _meGate.m && _meGate.d)) {
+        _setDailyAskOpen(true, false);
+        return 'birth';
+      }
+      var _covGate = el('dailyCover');
+      if (_covGate && !_covGate.classList.contains('open')) {
+        _covGate.click();
+        return 'reveal';
+      }
+      return 'open';
+    };
     /* R108：mini 拆开后只在第一张扣牌确实被底部导航/视口藏起来时
      * 做最小位移。异步日卡可能晚到并再次撑高版面，所以未落定时
      * 等它落定再量；已可见则不滚。 */
