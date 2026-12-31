@@ -5496,6 +5496,15 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
 .ck-album-miss b{color:var(--muted);font-weight:400;}
 .ck-album-prog{font-size:11px;color:var(--muted);margin-top:6px;}
 .ck-album-empty{font-size:12px;color:var(--secondary);padding:6px 0;}
+/* R159：寄语册卡片——已开页像一张短签，未开页只保留真实距离，
+ * 不做灰奖杯/假进度。 */
+.ck-xmword-list{display:grid;gap:7px;}
+.ck-xmword{border:1px solid var(--border);border-radius:12px;
+  padding:9px 11px;background:var(--card);}
+.ck-xmword b{display:block;font-size:11px;font-weight:500;color:var(--muted);}
+.ck-xmword p{margin:4px 0 0;font-size:13px;line-height:1.55;color:var(--primary-ink);}
+.ck-xmword span{display:block;margin-top:4px;font-size:12px;color:var(--secondary);}
+.ck-xmword.is-lock{border-style:dashed;background:transparent;}
 /* 打卡抽中弹出反馈（翻签仪式感轻量版） */
 @keyframes ckPop{0%{transform:scale(.92)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
 .checkin-opt.picked{animation:ckPop .35s ease;}

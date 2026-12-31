@@ -1592,6 +1592,13 @@ def main() -> int:
                 _first_promise = page.evaluate(
                     "((document.querySelector('#dailyCheckin .ck-hint') || {})"
                     ".textContent || '').includes('挑一张，攒下第一颗小星星')")
+                _xw_zero = page.evaluate("""(() => {
+                    const sum = (document.querySelector('#dailyCheckin .ck-xmwords summary') || {}).textContent || '';
+                    const need = (document.querySelector('#dailyCheckin .ck-xmword.is-lock span') || {}).textContent || '';
+                    return sum.replace(/\\s+/g, '').includes('小满寄语册：再攒7颗开第一页') &&
+                      need.trim() === '再攒 7 颗' &&
+                      !document.querySelector('#dailyCheckin .ck-xmword.is-open');
+                })()""")
                 try:
                     if page.is_visible('#dailyCover'):
                         page.click('#dailyCover'); page.wait_for_timeout(700)
@@ -1622,16 +1629,18 @@ def main() -> int:
                       noEarly: !txt.includes('小满寄语：'),
                       noLegacy: !txt.includes('小满的话'),
                       identity: !!ident.trim() &&
-                        !ident.includes('小满的话') && !ident.includes('小满寄语')
+                        !ident.includes('小满的话') && !ident.includes('小满寄语'),
+                      xwNeed: (((ck && ck.querySelector('.ck-xmword.is-lock span') || {}).textContent || '').trim() === '再攒 6 颗'),
+                      xwLockedOnly: !(ck && ck.querySelector('.ck-xmword.is-open'))
                     };
                 })()""")
                 ok = (_picked and len(_ckkeys) >= 1 and _locked and _bear and
-                      _first_promise and all(_reward.values()))
+                      _first_promise and _xw_zero and all(_reward.values()))
                 results.append({
                     "name": "ui:checkin.click", "ok": ok,
                     "detail": (f"picked={_picked} 落键={_ckkeys} "
                                f"锁死={_locked} 心情熊={_bear} "
-                               f"首星预告={_first_promise} 奖励={_reward}")})
+                               f"首星预告={_first_promise} 寄语册0星={_xw_zero} 奖励={_reward}")})
             except Exception as exc:
                 results.append({"name": "ui:checkin.click", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})

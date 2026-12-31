@@ -25255,6 +25255,43 @@ const CHECKIN_ART = {
   '上岸运': 'sign-ashore', '顺顺签': 'sign-lucky',
   '生日签': 'sign-birthday'
 };
+/* R159：小满寄语册——7 星奖励不能只在达成当天闪现。
+ * 页文案按页码固定（不按当天轮换），同一页刷新后仍是同一句；
+ * 池子故意写成像店主留下的短话，不写抽象哲理。 */
+var _XMWORD_POOL = [
+  '你来这么多天，我都记住啦',
+  '坚持拆开每一天的人，运气不会太差',
+  '你在认真过日子，星星都看得见',
+  '这七天你都在，我记得',
+  '一天一天来，你真的做到了',
+  '这一周的认真，先替你收在这里',
+  '能每天留一点时间给自己，已经很好'
+];
+function _xmwordText(page) {
+  var p = Math.max(1, parseInt(page, 10) || 1);
+  return _XMWORD_POOL[(p - 1) % _XMWORD_POOL.length];
+}
+function _xmwordBookHtml(stars) {
+  var n = Math.max(0, parseInt(stars, 10) || 0);
+  var open = Math.floor(n / 7);
+  var need = 7 - (n % 7);
+  var cards = '';
+  for (var page = 1; page <= open + 1; page++) {
+    if (page <= open) {
+      cards += '<div class="ck-xmword is-open"><b>第 ' + page + ' 页</b>' +
+        '<p>' + esc(_xmwordText(page)) + '</p></div>';
+    } else {
+      cards += '<div class="ck-xmword is-lock"><b>第 ' + page + ' 页</b>' +
+        '<span>再攒 ' + need + ' 颗</span></div>';
+    }
+  }
+  var sum = open ? '小满寄语册（' + open + ' 页）'
+    : '小满寄语册：再攒 ' + need + ' 颗开第一页';
+  return '<details class="ck-album ck-xmwords"><summary>' +
+    _uiSvg('i-book', 'subfeature-icon') + '<span>' + sum + '</span></summary>' +
+    '<div class="ck-album-body"><div class="ck-xmword-list">' + cards +
+    '</div></div></details>';
+}
 /* R230y（R36-P1-3）：打卡沉淀——checkin:* 键保留最近 90 天，
  * 渲染连续天数 + 近 7 天点阵 + 「昨天你选了X」召回。 */
 function _checkinAll() {
@@ -27758,11 +27795,10 @@ function renderCheckin(dateKey) {
   if (_stars > 0) {
     var _cycle = _stars % 7;
     if (_cycle === 0) {
+      /* R159：达成页和寄语册共用同一页文案；不再按日期轮换，
+       * 否则“收到的这句话”第二天就变成另一句。 */
       _meta += ' ⭐ 攒了 ' + _stars + ' 颗小星星｜' +
-        esc(_dayPick(['小满寄语：你来这么多天，我都记住啦',
-                      '小满寄语：坚持拆开每一天的人，运气不会太差',
-                      '小满寄语：你在认真过日子，星星都看得见'],
-                     'xmword'));
+        esc('小满寄语：' + _xmwordText(_stars / 7));
     } else {
       _meta += ' ⭐ 已攒 ' + _stars + ' 颗 · 再攒 ' + (7 - _cycle) +
                ' 颗解锁「小满寄语」';
@@ -28626,6 +28662,9 @@ function renderCheckin(dateKey) {
         : '小满的签册：打一次卡开第一张') +
       '</span></summary>' +
       '<div class="ck-album-body" id="checkinAlbum"></div></details>' +
+      /* R159：寄语册紧跟签册——签册收集“每天挑了什么”，
+       * 寄语册收集“每 7 颗小星星换来的话”。仍放渐进披露层。 */
+      _xmwordBookHtml(_stars) +
       /* R2350j（R107-Top5-4）：许愿瓶 lite——写个愿望丢进去，
        * localStorage 封存，几天后回来认领。和签册同构的 details
        * 懒渲染卡，零后端依赖。 */

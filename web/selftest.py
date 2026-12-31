@@ -5694,6 +5694,19 @@ def _run_inner() -> list[str]:
         '.ck-identity{' in _csssrc2
     ), "R108抽签可见性/inline身份奖励/被动toast让位缺一"
     ok.append("frontend.round108_checkin_reward_loop")
+    # R159：7 星「小满寄语」必须稳定可回访；静态闸只钉结构，
+    # 浏览器级 0/1/6/7/8/14 星行为由 probe_round159_xmword_book 把关。
+    assert (
+        'var _XMWORD_POOL' in _appsrc2 and
+        'function _xmwordText(page)' in _appsrc2 and
+        'function _xmwordBookHtml(stars)' in _appsrc2 and
+        '小满寄语册：再攒 ' in _appsrc2 and
+        "esc('小满寄语：' + _xmwordText(_stars / 7))" in _appsrc2 and
+        '_xmwordBookHtml(_stars)' in _appsrc2 and
+        '.ck-xmword-list{' in _csssrc2 and
+        '.ck-xmword.is-lock' in _csssrc2
+    ), "R159小满寄语册/稳定页文案/渐进披露样式缺一"
+    ok.append("frontend.round159_xmword_book")
     # R109：首屏交互就绪——老客/游客墙在 HTML 解析阶段即按同一
     # localStorage 资格收起；绑定前点击封面/宫格/底部导航/桌面聊天 FAB/
     # 登录墙关键按钮必须有 queued 反馈并在脚本就绪后重放。浏览器慢网/深链/双击
