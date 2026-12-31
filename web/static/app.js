@@ -8880,45 +8880,11 @@ async function loadDaily() {
         _metaBox.parentNode.insertBefore(_tmrEl, _metaBox.nextSibling);
       }
     }
-    /* R143：到这里主卡已经同步填完，慢提示只盯关键主数据；
+    /* R143/R144：到这里主卡已经同步填完，慢提示只盯关键主数据；
      * 辅助接口再慢也不该在内容已上屏后弹「刷新试试」。预告行
      * 先藏起来，避免空胶囊在补水前露一截。 */
     _slowDone();
     if (_tmrEl) _tmrEl.hidden = true;
-    var _tmrOldRow = el('dailyTomorrowRow');
-    if (_tmrOldRow) _tmrOldRow.hidden = true;
-    /* 明天预告若还没回来，await 会把事件循环让给浏览器先画主卡；
-     * 回来后再原位补这一行。 */
-    var tm = await _tmp;
-    if (_gen !== DAILY_GEN) return;
-    if (_tmrEl) {
-      if (tm && (tm.level || tm.do)) {
-        /* R3220：do 两态——「宜：x、y」或裸「x、y」，此前恒加「宜 」
-         * 前缀态渲成「宜 宜：」叠词。剥掉后端自带前缀再拼。 */
-        var _tdo = String(tm.do || '平常心').replace(/^宜[:：]?\s*/, '');
-        /* R3314（R3311-低）：明天是节日时预告先报节——「明天七夕」
-         * 比「明天小吉」更能把人钩回来。 */
-        var _tmFest = (tm.festival && tm.festival[0])
-          ? ' 明天' + tm.festival[0] +
-            (_festTip(tm.festival[0]) ? '·' + _festTip(tm.festival[0]) : '') + '｜'
-          : '';
-        /* R3384：幸运色钩——「明天穿什么色」是穿搭场景的最短回访
-         * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
-        var _tmc = (tm.lucky && tm.lucky.color)
-          ? ' · 穿' + tm.lucky.color : '';
-        _tmrEl.textContent = '明天「' +
-          (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」' + _tmFest +
-          _tmc + ' · 宜 ' + _tdo + ' ' +
-          /* R2349g（R68-P1-1）：明天预告导引 3→6。 */
-          _dayPick(['点我看明天', '记得来拆明天的礼物', '明天再来找我玩',
-                    '明天的运先睹为快', '明天也请多关照', '提前看看明天'], 'tmr') + ' →';
-        _tmrEl.hidden = false;
-      } else { _tmrEl.hidden = true; }
-    }
-    /* R3481（调研）：「明日幸运色」日更件——小红书穿搭玄学号的
-     * 引流节奏是前一晚发「明天穿什么」，预告行挂一颗晒图钮：
-     * 今晚晒出明天的五行穿搭，朋友看到回来查自己的（日更内容
-     * 矩阵钩的晚间档）。无 tm.outfit 静默缺席。 */
     var _tmrRow = el('dailyTomorrowRow');
     if (!_tmrRow && _tmrEl && _tmrEl.parentNode) {
       _tmrRow = document.createElement('div');
@@ -8927,39 +8893,76 @@ async function loadDaily() {
       _tmrEl.parentNode.insertBefore(_tmrRow, _tmrEl);
       _tmrRow.appendChild(_tmrEl);
     }
-    var _tmsEl = el('dailyTomorrowShare');
-    if (!_tmsEl && _tmrEl) {
-      _tmsEl = document.createElement('button');
-      _tmsEl.type = 'button';
-      _tmsEl.id = 'dailyTomorrowShare';
-      _tmsEl.className = 'daily-tomorrow-share';
-      _tmsEl.innerHTML = _uiSvg('i-camera') + '<span>晒明天的穿搭</span>';
-      _tmsEl.addEventListener('click', function () {
-        var _tmD = _tmsEl._tm;
-        if (_tmD && typeof downloadPoster === 'function') {
-          downloadPoster(Object.assign({}, _tmD, { _tmPoster: true }),
-                         'daily-outfit');
-        }
-      });
-      if (_tmrRow) _tmrRow.appendChild(_tmsEl);
-      else _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
-    }
-    if (_tmsEl) {
-      var _tmOk = !!(tm && tm.outfit && tm.outfit.tiers &&
-                     tm.outfit.tiers.length);
-      _tmsEl.hidden = !_tmOk;
-      _tmsEl._tm = _tmOk ? tm : null;
-    }
-    if (_tmrRow) {
-      _tmrRow.hidden = !!(_tmrEl && _tmrEl.hidden) &&
-        (!_tmsEl || _tmsEl.hidden);
-    }
-    /* R20（用户直报）：dailyTomorrow/dailyTomorrowShare 也在
-     * metaRow.nextSibling 落座且晚于收纳钮创建——实测 390 档把
-     * 「+N 条」挤到「明天」块之后，跟它管的那排药丸隔了 112px。
-     * 补一次收口：_dailyMetaCap 的 else 分支会把钮重排回药丸流
-     * 正后方，控制钮与受控粒恒相邻。 */
+    if (_tmrRow) _tmrRow.hidden = true;
     if (typeof _dailyMetaCap === 'function') _dailyMetaCap();
+    /* R144：明天预告是独立补水任务。它慢时只影响自己这一行，
+     * 不再反拖十二宫、昨天接续或日卡聊天入口。 */
+    _tmp.then(function (tm) {
+      if (_gen !== DAILY_GEN) return;
+      try {
+        if (_tmrEl) {
+          if (tm && (tm.level || tm.do)) {
+            /* R3220：do 两态——「宜：x、y」或裸「x、y」，此前恒加「宜 」
+             * 前缀态渲成「宜 宜：」叠词。剥掉后端自带前缀再拼。 */
+            var _tdo = String(tm.do || '平常心').replace(/^宜[:：]?\s*/, '');
+            /* R3314（R3311-低）：明天是节日时预告先报节——「明天七夕」
+             * 比「明天小吉」更能把人钩回来。 */
+            var _tmFest = (tm.festival && tm.festival[0])
+              ? ' 明天' + tm.festival[0] +
+                (_festTip(tm.festival[0]) ? '·' + _festTip(tm.festival[0]) : '') + '｜'
+              : '';
+            /* R3384：幸运色钩——「明天穿什么色」是穿搭场景的最短回访
+             * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
+            var _tmc = (tm.lucky && tm.lucky.color)
+              ? ' · 穿' + tm.lucky.color : '';
+            _tmrEl.textContent = '明天「' +
+              (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」' + _tmFest +
+              _tmc + ' · 宜 ' + _tdo + ' ' +
+              /* R2349g（R68-P1-1）：明天预告导引 3→6。 */
+              _dayPick(['点我看明天', '记得来拆明天的礼物', '明天再来找我玩',
+                        '明天的运先睹为快', '明天也请多关照', '提前看看明天'], 'tmr') + ' →';
+            _tmrEl.hidden = false;
+          } else { _tmrEl.hidden = true; }
+        }
+        /* R3481（调研）：「明日幸运色」日更件——小红书穿搭玄学号的
+         * 引流节奏是前一晚发「明天穿什么」，预告行挂一颗晒图钮：
+         * 今晚晒出明天的五行穿搭，朋友看到回来查自己的（日更内容
+         * 矩阵钩的晚间档）。无 tm.outfit 静默缺席。 */
+        var _tmsEl = el('dailyTomorrowShare');
+        if (!_tmsEl && _tmrEl) {
+          _tmsEl = document.createElement('button');
+          _tmsEl.type = 'button';
+          _tmsEl.id = 'dailyTomorrowShare';
+          _tmsEl.className = 'daily-tomorrow-share';
+          _tmsEl.innerHTML = _uiSvg('i-camera') + '<span>晒明天的穿搭</span>';
+          _tmsEl.addEventListener('click', function () {
+            var _tmD = _tmsEl._tm;
+            if (_tmD && typeof downloadPoster === 'function') {
+              downloadPoster(Object.assign({}, _tmD, { _tmPoster: true }),
+                             'daily-outfit');
+            }
+          });
+          if (_tmrRow) _tmrRow.appendChild(_tmsEl);
+          else _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
+        }
+        if (_tmsEl) {
+          var _tmOk = !!(tm && tm.outfit && tm.outfit.tiers &&
+                         tm.outfit.tiers.length);
+          _tmsEl.hidden = !_tmOk;
+          _tmsEl._tm = _tmOk ? tm : null;
+        }
+        if (_tmrRow) {
+          _tmrRow.hidden = !!(_tmrEl && _tmrEl.hidden) &&
+            (!_tmsEl || _tmsEl.hidden);
+        }
+        /* R20（用户直报）：dailyTomorrow/dailyTomorrowShare 也在
+         * metaRow.nextSibling 落座且晚于收纳钮创建——实测 390 档把
+         * 「+N 条」挤到「明天」块之后，跟它管的那排药丸隔了 112px。
+         * 补一次收口：_dailyMetaCap 的 else 分支会把钮重排回药丸流
+         * 正后方，控制钮与受控粒恒相邻。 */
+        if (typeof _dailyMetaCap === 'function') _dailyMetaCap();
+      } catch (eTM) { /* 明天预告不可用时主卡已完成 */ }
+    });
     /* R39-P1-1：昨天问过的事接续条——hlask 足迹出黄历页，上首页。 */
     var _recEl = el('dailyRecall');
     if (!_recEl) {
@@ -9003,22 +9006,24 @@ async function loadDaily() {
       } else { _recEl.hidden = true; }
     }
     // 004 M2 T2.4：今日值宫（十二宫日运）。失败静默——入口卡保持 hidden。
-    /* R143：十二宫只在落到这个辅助模块时兑现，不再反拖主日卡。 */
-    var x = await _xp;
-    if (_gen !== DAILY_GEN) return;
-    try {
-      const box = el('dailyXingzuo');
-      if (box && x && x.today_sign) {
-        /* R216b 续3（U-010）：「值官/龙首星」术语腔 → 人话。 */
-        var _dxl = el('dxLabel');
-        if (_dxl) {
-          _dxl.innerHTML = _uiSvg('i-star') + '<span>今天轮到' +
-            esc(x.today_sign || '—') + '座当班</span>';
+    /* R144：十二宫也是独立补水任务；它准备好就先出现，
+     * 不等明天预告。 */
+    _xp.then(function (x) {
+      if (_gen !== DAILY_GEN) return;
+      try {
+        const box = el('dailyXingzuo');
+        if (box && x && (x.today_sign || '')) {
+          /* R216b 续3（U-010）：「值官/龙首星」术语腔 → 人话。 */
+          var _dxl = el('dxLabel');
+          if (_dxl) {
+            _dxl.innerHTML = _uiSvg('i-star') + '<span>今天轮到' +
+              esc(x.today_sign || '—') + '座当班</span>';
+          }
+          setText('dxNote', x.today_note || '');
+          box.hidden = false;
         }
-        setText('dxNote', x.today_note || '');
-        box.hidden = false;
-      }
-    } catch (e2) { /* 十二宫不可用不阻塞今日运势 */ }
+      } catch (e2) { /* 十二宫不可用不阻塞今日运势 */ }
+    });
     /* R3244（用户实测「不是任何页面都能聊」）：首页日签卡此前没有
      * 「聊聊这件事」入口——天天看的卡反而聊不了。挂进卡尾（封面
      * 未拆时盖在封套下，拆开自然露出；rememberResult('daily') 已
