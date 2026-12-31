@@ -7977,7 +7977,10 @@ async function loadDaily() {
            * 竖排不可读。 */
           '<span class="dc-text">今日牌 <b>' + esc(_dc.name) +
           '</b> · ' + (_dc.upright ? '正位' : '逆位') +
-          ' <i>' + esc(_dc.keywords || '') + '</i></span>' +
+          /* R160：首屏一行没有牌意上下文，不再裸端压缩关键词；
+           * 逆位不是坏牌，更不是对用户的人格批评。hint 是后端按
+           * 牌名×位向下发的今日提示；旧接口/旧缓存缺字段时才回退。 */
+          ' <i>' + esc(_dc.hint || _dc.keywords || '') + '</i></span>' +
           /* R12：两枚动作钮包 .dc-acts——窄屏整组换行，不再剩
            * 一枚孤儿钮独占第二行右侧（详见 styles.css 注释）。 */
           '<span class="dc-acts">' +

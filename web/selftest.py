@@ -3112,9 +3112,22 @@ def _run_inner() -> list[str]:
         ca, cb = a.get("daily_card") or {}, b.get("daily_card") or {}
         return (ca == cb and isinstance(ca.get("name"), str) and
                 ca["name"] and isinstance(ca.get("upright"), bool) and
-                isinstance(ca.get("keywords"), str) and "·" in ca["keywords"])
+                isinstance(ca.get("keywords"), str) and "·" in ca["keywords"] and
+                isinstance(ca.get("hint"), str) and 8 <= len(ca["hint"]) <= 16 and
+                "·" not in ca["hint"])
     assert _dcard_ok(), "daily_card not deterministic or malformed"
     ok.append("daily.daily_card")
+    # R160：首页今日牌首屏提示——22 大牌正/逆位共 44 条完整映射；
+    # 裸压缩关键词只作深层/兼容字段，不再直接端上首页一行。
+    try:
+        from guji import tarot as _tarot_r160
+        _names160 = {row[0] for row in _tarot_r160.MAJOR_ARCANA}
+        _want160 = {(n, u) for n in _names160 for u in (True, False)}
+        _mapok160 = set(_tarot_r160.MAJOR_DAILY_HINTS) == _want160
+    except Exception:
+        _mapok160 = False
+    assert _mapok160, "R160 大阿卡纳今日提示 44 条映射不完整"
+    ok.append("daily.daily_card.hint_map")
     # R3318（审-P1-2）：lunar 串不得出现「月月」重字——month_cn 自带月。
     _dlx = client.get("/api/daily",
                       params={"date": "2026-10-03"}).json()
@@ -5707,6 +5720,13 @@ def _run_inner() -> list[str]:
         '.ck-xmword.is-lock' in _csssrc2
     ), "R159小满寄语册/稳定页文案/渐进披露样式缺一"
     ok.append("frontend.round159_xmword_book")
+    # R160：今日牌首屏不再裸端压缩关键词——浏览器级完整行为由
+    # probe_round160_daily_card_hint 把关；这里钉住前端取值顺序。
+    assert (
+        'esc(_dc.hint || _dc.keywords || ' in _appsrc2 and
+        'R160：首屏一行没有牌意上下文' in _appsrc2
+    ), "R160今日牌 hint 前端回退链缺失"
+    ok.append("frontend.round160_daily_card_hint")
     # R109：首屏交互就绪——老客/游客墙在 HTML 解析阶段即按同一
     # localStorage 资格收起；绑定前点击封面/宫格/底部导航/桌面聊天 FAB/
     # 登录墙关键按钮必须有 queued 反馈并在脚本就绪后重放。浏览器慢网/深链/双击

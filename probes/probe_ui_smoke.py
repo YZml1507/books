@@ -961,13 +961,23 @@ def main() -> int:
                     "        per: per.includes('你的日主') }; }")
                 _meok = bool(st["me"] and '"m":2' in st["me"]
                              and '"d":5' in st["me"] and "农历2000年1月1日" in st["me"])
+                # R160：同一真实日卡链路上，首页「今日牌」首屏必须吃
+                # daily_card.hint 行动提示，不回潮裸压缩关键词。先等
+                # 今日牌槽真实填充——负载高峰时 2.5s 只保证判词出现。
+                page.wait_for_selector('#dailyTarot .dc-text', timeout=10000)
+                _dc160 = page.evaluate(
+                    "async () => { const _t=new Date(); const iso=_t.getFullYear()+'-'+String(_t.getMonth()+1).padStart(2,'0')+'-'+String(_t.getDate()).padStart(2,'0');"
+                    " const j = await fetch('/api/daily?date='+iso).then(r=>r.json());"
+                    " const dc=j.daily_card||{}; const t=((document.querySelector('#dailyTarot .dc-text')||{}).textContent||'');"
+                    " return {hint:dc.hint||'',kw:dc.keywords||'',text:t,"
+                    " ok:!!dc.hint && t.includes(dc.hint) && !(dc.keywords && dc.keywords!==dc.hint && t.includes(dc.keywords))}; }")
                 ok = (_meok and _leapv and st["rev"] and st["per"]
-                      and not errors)
+                      and _dc160["ok"] and not errors)
                 results.append({"name": "ui:daily_ask_gift", "ok": ok,
                                 "detail": ("表单=%s 闰月显=%s 农历换算落档=%s "
-                                           "礼物自开=%s 专属判词=%s"
+                                           "礼物自开=%s 专属判词=%s 今日牌提示=%s"
                                            % (_ask0, _leapv, _meok,
-                                              st["rev"], st["per"]))})
+                                              st["rev"], st["per"], _dc160["ok"]))})
             except Exception as exc:
                 results.append({"name": "ui:daily_ask_gift", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})

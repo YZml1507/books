@@ -117,9 +117,14 @@ ck("sensitive_copy.natural",
        "src/guji/llm_polish.py", encoding="utf-8").read())
 
 # 10. 日卡按日期缓存；文案改写不抬 cv 会让用户继续吃旧句。
+# Round160 因 daily_card.hint 抬到 cv=9；这里钉的是“至少 cv8 且读写同代”，
+# 不是永远锁死 8。
 _svc_src = open("web/services.py", encoding="utf-8").read()
+_cv_read = re.search(r'if _c\.get\("cv"\) == (\d+)', _svc_src)
+_cv_write = re.search(r'"cv": (\d+),\s*#', _svc_src)
 ck("daily_cache.copy_version_bumped",
-   'if _c.get("cv") == 8' in _svc_src and '"cv": 8' in _svc_src)
+   bool(_cv_read and _cv_write and
+        int(_cv_read.group(1)) == int(_cv_write.group(1)) >= 8))
 
 print(f"\n{len(PASS)} checks, {len(FAIL)} failed: {FAIL}")
 sys.exit(1 if FAIL else 0)

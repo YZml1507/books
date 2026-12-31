@@ -4609,6 +4609,9 @@ def _daily_card_for(d: date) -> dict:
         # 牌，且按同 id 覆写把「抽三张」入口抹掉）。
         return {"name": name, "upright": upright,
                 "keywords": up_kw if upright else rev_kw,
+                # R160：首屏今日提示——压缩关键词保留给深层/兼容路径，
+                # 首页一行改用行动化人话，避免逆位被读成坏牌或人格批评。
+                "hint": tarot_mod.major_daily_hint(name, upright),
                 "meaning": _desc}
     except Exception:
         return {}
@@ -15923,7 +15926,8 @@ def daily(date_str: str | None = None,
             # R3304：cv=7——cv=6 行 do/dont 含「宜：/忌：」内嵌前缀。
             # R152：cv=8——日卡 summary/personal 讲解文案成批改写，
             # cv≤7 的旧句缓存一律重算覆盖。
-            if _c.get("cv") == 8 and (not _want or _c.get("noble") == _want):
+            # R160：cv=9——daily_card 新增首屏 hint；cv≤8 缓存只有裸关键词。
+            if _c.get("cv") == 9 and (not _want or _c.get("noble") == _want):
                 # R2349k（R72-A2）：festival 是派生字段不入缓存语义——
                 # 现算随包回（旧缓存行也能拿到节日行）。
                 _r = {"date": date_str, **_c, "cached": True,
@@ -16060,7 +16064,7 @@ def daily(date_str: str | None = None,
         _lunar_str = _daily_lunar_str(d)
         result = {
             "date": date_str,
-            "cv": 8,                     # R152：日卡讲解文案口径重算
+            "cv": 9,                     # R160：今日牌首屏 hint 入缓存口径
             "level": level,
             "lunar": _lunar_str,
             "summary": summary,
