@@ -2779,6 +2779,9 @@ def main() -> int:
                     "   _p.then(r => window.__regPushes.push(r.status));"
                     " return _p; }; }")
                 page.wait_for_timeout(1500)
+                # R142：首访墙账号表单按需披露；真人路径先打开
+                # 「登录 / 注册」details，再选注册分段。
+                page.click('#acctEntry summary')
                 page.click('#acctTabReg')
                 page.wait_for_timeout(300)
                 # R4：昵称加毫秒+进程随机——时间戳 5 位 27h 循环，

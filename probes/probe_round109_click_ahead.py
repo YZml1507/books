@@ -49,7 +49,7 @@ async def poll_eval(page, expr, timeout_ms=5000):
 
 
 async def run_case(pw, base, name, seed, selector, url, checker, failures,
-                   expect_kind=None, expect_key=None):
+                   expect_kind=None, expect_key=None, pre_selector=None):
     browser = await pw.chromium.launch()
     ctx = await browser.new_context(
         viewport={"width": 390, "height": 700}, service_workers="block",
@@ -66,6 +66,10 @@ async def run_case(pw, base, name, seed, selector, url, checker, failures,
     await page.route("**/static/app.js*", delay_app)
     await page.goto(base + url, wait_until="commit")
     try:
+        if pre_selector:
+            await page.wait_for_selector(pre_selector, state="visible", timeout=8000)
+            await page.locator(pre_selector).click()
+            await page.wait_for_timeout(60)
         await page.wait_for_selector(selector, state="visible", timeout=8000)
     except Exception as exc:
         failures.append(f"{name} 首屏目标未按静态壳出现：{exc}")
@@ -227,7 +231,8 @@ async def browser_checks(base, failures):
             return out
 
         await run_case(pw, base, "new-register-tab", SEED_NEW, "#acctTabReg", "/",
-                       reg_check, failures, "auth", "acctTabReg")
+                       reg_check, failures, "auth", "acctTabReg",
+                       pre_selector="#acctEntry summary")
 
         async def go_check(page):
             ok = await poll_eval(
@@ -239,7 +244,8 @@ async def browser_checks(base, failures):
             return out
 
         await run_case(pw, base, "new-login-action", SEED_NEW, "#acctGo", "/",
-                       go_check, failures, "auth", "acctGo")
+                       go_check, failures, "auth", "acctGo",
+                       pre_selector="#acctEntry summary")
 
         # 深链：view=tarot 时首页壳短暂可见，封面误触点不得抢深链。
         browser = await pw.chromium.launch()
@@ -257,11 +263,18 @@ async def browser_checks(base, failures):
 
         await page.route("**/static/app.js*", delay_app2)
         await page.goto(base + "/?view=tarot", wait_until="commit")
-        await page.wait_for_selector("#dailyCover", state="visible", timeout=8000)
-        await page.locator("#dailyCover").click()
+        # R139 后深链初始化前不再错露首页壳：封面对用户不可见。
+        # 这里用 DOM click 代表脚本/测试误触，验证它依旧不进队列、不抢深链。
+        await page.wait_for_selector("#dailyCover", state="attached", timeout=8000)
+        boot = await page.evaluate(
+            "({coverVisible:document.getElementById('dailyCover').checkVisibility(),"
+            "deep:document.documentElement.classList.contains('deep-boot'),"
+            "panel:!!document.querySelector('.deep-boot-panel')})")
+        await page.evaluate("document.getElementById('dailyCover').click()")
         preq = await page.evaluate(
             "({q:window.__earlyTap||null,"
-            "cls:document.querySelector('.early-tap')!=null})")
+            "cls:document.querySelector('.early-tap')!=null,boot:null})")
+        preq["boot"] = boot
         if not await poll_eval(page, "document.body.dataset.view==='tarot'", 10000):
             failures.append("deeplink 未落到塔罗")
         out = await page.evaluate(
@@ -271,6 +284,9 @@ async def browser_checks(base, failures):
         print("deeplink-skip", json.dumps({"preq": preq, "out": out}, ensure_ascii=False))
         if preq.get("q") or preq.get("cls"):
             failures.append(f"deeplink 误把首屏壳点击入队：{preq}")
+        boot0 = preq.get("boot") or {}
+        if boot0.get("coverVisible") or not boot0.get("deep"):
+            failures.append(f"deeplink 初始化前仍错露首页封面：{boot0}")
         if out.get("view") != "tarot" or not out.get("cover"):
             failures.append(f"deeplink 被早点击抢走或封面被误拆：{out}")
         if errors:

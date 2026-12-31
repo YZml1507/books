@@ -29707,6 +29707,10 @@ function _authGate() {
     /* 游客模式也把账号卡放回「我的」：墙收了以后，登录表单不能跟着
      * 隐藏墙一起消失——用户点右上角账号时仍应能登录/注册。 */
     if (slot && card.parentNode !== slot) slot.appendChild(card);
+    /* R142：表单折叠只服务首访墙。账号卡回到「我的」说明用户已经
+     * 越过了首访决策；真正点账号的人不该再撞一层 details。 */
+    var _entry = el('acctEntry');
+    if (_entry) _entry.open = true;
     wall.hidden = true;
     document.body.classList.remove('auth-locked');
     if (_ae) _ae.hidden = true;
@@ -29797,6 +29801,8 @@ function _dailyAcctText() {
       if (typeof showView === 'function') showView('account');
       var _c = el('accountCard');
       if (!_c) return;
+      var _ae142 = el('acctEntry');
+      if (_ae142) _ae142.open = true;
       try {
         _c.scrollIntoView({ block: 'center', behavior: 'smooth' });
       } catch (eS) {}

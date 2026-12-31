@@ -76,7 +76,8 @@ def main() -> int:
           return {ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
             navY:q('.bottom-nav')?Math.round(q('.bottom-nav').getBoundingClientRect().top):0,
             card:rr(card),pad:cs&&cs.paddingLeft,border:cs&&cs.borderTopWidth,bg:cs&&cs.backgroundColor,
-            hello:rr(q('.auth-hello')),tabs:rr(q('.acct-tabs')),nick:rr(q('#acctNick')),
+            hello:rr(q('.auth-hello')),entry:rr(q('#acctEntry summary')),entryOpen:!!(q('#acctEntry')&&q('#acctEntry').open),
+            tabs:rr(q('.acct-tabs')),nick:rr(q('#acctNick')),
             pass:rr(q('#acctPass')),birth:rr(q('#acctBirthBox')),gender:rr(q('#acctGenderBox')),
             go:rr(q('#acctGo')),guest:rr(q('#acctGuest')),tip:rr(q('#acctTip')),
             birthInputs:[...document.querySelectorAll('.acct-birth-row input')].map(e=>({
@@ -157,8 +158,23 @@ def main() -> int:
                 failures.append(f"首登登录墙未展示：{wall}")
             if not st["hello"] or not st["hello"]["vis"]:
                 failures.append(f"首登登录墙迎宾门面被误伤：{st['hello']}")
-            if not st["go"] or st["go"]["b"] > 430 or not st["guest"] or not st["guest"]["vis"] or st["guest"]["b"] > 485 or not st["tip"] or st["tip"]["b"] > 505:
-                failures.append(f"首登登录墙行动区回归：{st}")
+            # R142：首登墙默认只露游客主行动 + 账号 details 入口；
+            # 表单在用户主动展开后仍完整落在 320×568 墙内。
+            if not st["entry"] or not st["entry"]["vis"] or st["entryOpen"]:
+                failures.append(f"首登登录墙账号入口未按渐进披露收起：{st}")
+            if not st["guest"] or not st["guest"]["vis"] or st["guest"]["b"] > 350 or not st["entry"] or st["entry"]["b"] > 430:
+                failures.append(f"首登登录墙首层行动区回归：{st}")
+            if st["go"] and st["go"]["vis"]:
+                failures.append(f"首登登录墙默认误露账号提交钮：{st['go']}")
+            if st["tip"] and st["tip"]["vis"]:
+                failures.append(f"首登登录墙默认误露口令提示：{st['tip']}")
+            page.click('#acctEntry summary')
+            page.wait_for_timeout(180)
+            open_st = page.evaluate(measure_js)
+            if not open_st["entryOpen"] or not open_st["go"] or not open_st["go"]["vis"] or not open_st["tip"] or not open_st["tip"]["vis"]:
+                failures.append(f"首登登录墙展开后表单不完整：{open_st}")
+            elif open_st["tip"]["b"] > 560:
+                failures.append(f"首登登录墙展开表单超出 320×568 可视区：{open_st}")
             if st["pad"] == "0px" or st["border"] == "0px":
                 failures.append(f"首登登录墙卡片边界被误伤：pad={st['pad']} border={st['border']}")
             if errors:

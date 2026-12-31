@@ -871,6 +871,13 @@ button, input, select, textarea{ font-family:var(--font-sans); }
   .auth-wall-sign{font-size:26px;}
   .auth-wall-sub{font-size:10px; letter-spacing:.2em; text-indent:.2em;}
 }
+@media (max-height:640px){
+  /* R142：矮屏用户主动展开表单后，装饰店招让位。否则 538px 的卡
+   * 被 flex 居中到顶缘，「小满的解忧铺」会和欢迎语叠字。details
+   * 原生状态用 :has 直接表达，app.js 未加载前同样生效。 */
+  .auth-wall:has(#acctEntry[open]){align-items:flex-start;}
+  .auth-wall:has(#acctEntry[open]) .auth-wall-art{display:none;}
+}
 .auth-wall #accountCard{width:100%; max-width:430px; margin:0 auto;
   box-shadow:0 12px 40px rgba(0,0,0,.10);}
 body.auth-locked{overflow:hidden;}
@@ -6732,7 +6739,11 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
   margin-top:8px; padding:0; border:0; border-radius:0; background:transparent;
 }
 #view-account .auth-hello{display:none;}
+/* 用户已经主动来到账号页，不再重复解释“为什么要登录”；
+ * 这行收益说明只服务首访墙的决策场景。 */
+#view-account .acct-choice-note{display:none;}
 #view-account .acct-form{margin-top:8px; gap:7px;}
+#view-account .acct-entry-body{gap:7px;}
 #view-account .acct-gender{margin:6px 0 0; display:grid;
   grid-template-columns:auto minmax(0,1fr); column-gap:6px;}
 #view-account .acct-gender .acct-birth-lab{grid-column:1; grid-row:1;}
@@ -6833,6 +6844,31 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 .acct-choice-note{margin:10px 0 7px; padding-top:9px;
   border-top:1px dashed var(--border); color:var(--secondary);
   font-size:12px; line-height:1.45; text-align:center;}
+/* R142：首访墙的账号表单是按需披露，不是默认铺开的一张表。
+ * 用原生 details 保留键盘/读屏语义；墙外进「我的」时由 JS 打开。 */
+.acct-entry{margin:0;}
+.acct-entry-body{display:flex; flex-direction:column; gap:8px;}
+.acct-entry summary{
+  min-height:42px; margin:0 0 8px; padding:9px 38px 9px 14px;
+  display:flex; align-items:center; justify-content:center; position:relative;
+  border:1px solid rgba(180,140,90,.3); border-radius:14px;
+  background:color-mix(in srgb,var(--accent-soft) 42%,transparent);
+  color:var(--accent-ink); font-size:13px; font-weight:650;
+  cursor:pointer; list-style:none; user-select:none;
+}
+.acct-entry summary::-webkit-details-marker{display:none;}
+.acct-entry summary::after{
+  content:'⌄'; position:absolute; right:14px; top:50%;
+  transform:translateY(-52%); font-size:16px; line-height:1;
+  transition:transform .18s ease;
+}
+.acct-entry[open] summary::after{transform:translateY(-52%) rotate(180deg);}
+.acct-entry summary:focus-visible{
+  outline:2px solid var(--accent-ink); outline-offset:2px;
+}
+/* 账号页本身就是用户主动来的登录/注册目的地：details 只承担首访墙
+ * 渐进披露，回到「我的」后自动展开且不再多占一行收纳柄。 */
+#view-account .acct-entry summary{display:none;}
 .acct-history-entry{margin-top:14px;}
 .acct-history-entry button{width:100%; display:grid;
   grid-template-columns:auto minmax(0,1fr); align-items:center;

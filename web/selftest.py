@@ -5798,6 +5798,24 @@ def _run_inner() -> list[str]:
     ), "R126渐进式账号转化：首访层级/延迟提示/关闭偏好/数据链路缺一"
     ok.append("frontend.round126_progressive_account")
 
+    # R142：首访墙只先给账号选择，不把昵称/口令表单默认摊开。
+    # details 原生可键盘/读屏操作；卡回「我的」后自动展开。
+    assert (
+        '<details class="acct-entry" id="acctEntry">' in _idxsrc and
+        '<summary>登录 / 注册，找回手账</summary>' in _idxsrc and
+        '想换手机也能找回手账时，再登录或注册' in _idxsrc and
+        _idxsrc.find('id="acctEntry"') < _idxsrc.find('id="acctTabLogin"') and
+        '.acct-entry summary{' in _csssrc2 and
+        '.acct-entry[open] summary::after' in _csssrc2 and
+        '#view-account .acct-entry summary{display:none;}' in _csssrc2 and
+        '#view-account .acct-choice-note{display:none;}' in _csssrc2 and
+        '.auth-wall:has(#acctEntry[open]) .auth-wall-art{display:none;}' in _csssrc2 and
+        "var _entry = el('acctEntry');" in _appsrc2 and
+        'if (_entry) _entry.open = true;' in _appsrc2 and
+        "var _ae142 = el('acctEntry');" in _appsrc2
+    ), "R142首访账号表单渐进披露：details/自动展开/样式/文案缺一"
+    ok.append("frontend.round142_auth_progressive_disclosure")
+
     # R127：生辰表单按需展开——未建档游客先能逛，点封面才进入
     # 真实生日表单；收起可逆，且空档案永远不得落回通版拆礼物。
     assert (

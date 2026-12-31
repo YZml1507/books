@@ -410,7 +410,12 @@ try {
           <!-- R126：首次进店不该先过账号理解题。游客本来就是正式入口，
                提到账号表单之前；想跨设备留住手账的人再往下看登录/注册。 -->
           <button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>
-          <div class="acct-choice-note">想换手机也找得回手账，再开个小满账号</div>
+          <div class="acct-choice-note">想换手机也能找回手账时，再登录或注册</div>
+          <!-- R142：首访墙先给选择再亮表单。details 原生可键盘/读屏操作；
+               账号卡离开墙进「我的」后 app.js 会置 open，不影响真想登录的人。 -->
+          <details class="acct-entry" id="acctEntry">
+          <summary>登录 / 注册，找回手账</summary>
+          <div class="acct-entry-body">
           <!-- R28-b（用户直报「登录和注册应该点击不同的按钮显示要填的东西
                应该不一样才对呀，你这个怎么一样」）：改成显式分段控件——
                登录只要昵称+口令码，注册才收生辰和性别。原先两套字段
@@ -452,6 +457,8 @@ try {
                猜哪颗是干什么的。现在一颗，文案跟着模式走。 -->
           <button id="acctGo" type="button" class="acct-go">登录</button>
           <div class="acct-tip" id="acctTip">口令码至少 6 位，记牢它。</div>
+          </div>
+          </details>
           <!-- 原两颗按钮保留在 DOM 里（隐藏）——app.js 的既有绑定不动，
                #acctGo 只负责按当前模式去点对应那颗。 -->
           <div id="acctLegacyBtns" hidden>
