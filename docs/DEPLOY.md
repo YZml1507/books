@@ -110,9 +110,14 @@ BOOKS_LLM_DISABLE=1              # 没配 LLM 凭据/不想给访客烧额度时
   "timeout_s": 24,
   "max_tokens": 1600,
   "fallbacks": [ { "base_url": "…", "api_key": "…", "model": "…",
-                   "timeout_s": 20, "max_tokens": 1600 } ]
+                   "timeout_s": 20, "max_tokens": 1600,
+                   "session_header": "X-Session-Id" } ]
 }
 ```
+
+`session_header` 只给明确支持会话路由头的 provider 配置（例如需要
+`X-Session-Id` 的 OpenAI 兼容路由）；后端发送稳定散列分组值，不透传
+前端原始会话号。
 
 实测经验（本仓库就是按它调的）：
 

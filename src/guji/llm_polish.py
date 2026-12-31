@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -1582,7 +1583,8 @@ def _hist_keep_count(msgs: list[dict]) -> int:
 
 
 def _summary_fold_call(old: str, turns: list[dict], cfg: dict,
-                       _transport=None) -> str | None:
+                       _transport=None,
+                       session_id: str | None = None) -> str | None:
     """旧摘要 + 新轮次 → 新摘要。失败返回 None（调用方保留旧摘要）。
 
     max_tokens 压到 400：提要是 1200 字符级的东西，给 2000 是白烧这
@@ -1611,7 +1613,8 @@ def _summary_fold_call(old: str, turns: list[dict], cfg: dict,
         _txt = _chat_call(
             [{"role": "system", "content": _SUMMARY_SYSTEM},
              {"role": "user", "content": _u}],
-            _scfg, _transport, deadline=time.monotonic() + _POLL_BUDGET_S)
+            _scfg, _transport, deadline=time.monotonic() + _POLL_BUDGET_S,
+            session_id=session_id)
     except Exception:
         return None
     if not _txt:
@@ -1672,7 +1675,8 @@ def _summary_fold_worker(session_id: str, cfg: dict, _transport=None) -> None:
                 if not _todo or sum(len(m.get("content") or "")
                                     for m in _todo) < _CHAT_SUMMARY_FOLD_MIN:
                     return
-            _new = _summary_fold_call(_old, _todo, cfg, _transport)
+            _new = _summary_fold_call(_old, _todo, cfg, _transport,
+                                      session_id=session_id)
             with _chat_lock:
                 _sess = _chat_sessions.get(session_id)
                 if _sess is not _sess_obj:
@@ -2022,7 +2026,8 @@ def chat(session_id: str, user_msg: str,
         _dl0 = min(_dl, time.monotonic() + float(
             cfg.get("timeout_s") or _DEFAULTS["timeout_s"]) + 2)
         text = _chat_call(payload_msgs, cfg, _transport, deadline=_dl0,
-                          banned_seen=_banned_seen, on_delta=on_delta)
+                          banned_seen=_banned_seen, on_delta=on_delta,
+                          session_id=session_id)
         _used_cfg = cfg
         if not text:
             # R213b→R3223：备选大脑升级为兜底链——主模型失败按配置顺序
@@ -2036,7 +2041,8 @@ def chat(session_id: str, user_msg: str,
                 _llm_log(f"chat 兜底切 {(_fcfg.get('base_url') or '')[:40]}"
                          f"/{_fcfg.get('model') or '?'}")
                 text = _chat_call(payload_msgs, _fcfg, _transport,
-                                  deadline=_dl, banned_seen=_banned_seen)
+                                  deadline=_dl, banned_seen=_banned_seen,
+                                  session_id=session_id)
                 if text:
                     _used_cfg = _fcfg
                     break
@@ -2071,7 +2077,8 @@ def chat(session_id: str, user_msg: str,
                 # R3227：纠偏重试投给出稿的那条链节——兜底节出的稿
                 # 回主链纠会撞上主链已挂的事实（白烧预算拿锚句）。
                 _t2 = _chat_call(_fix_msgs, _used_cfg, _transport,
-                                 deadline=_dl, banned_seen=_banned_seen)
+                                 deadline=_dl, banned_seen=_banned_seen,
+                                 session_id=session_id)
                 if _t2 and not _chat_verdict_contra(_t2, _rverdicts) \
                         and not _CHAT_BANNED_PAT.search(_scan_flat(_t2)):
                     text = _t2
@@ -2102,6 +2109,23 @@ def chat(session_id: str, user_msg: str,
         return text
 
 
+def _provider_session_header(
+        cfg: dict, session_id: str | None) -> tuple[str | None, str | None]:
+    """provider 级会话路由头：仅在配置显式声明时注入。
+
+    vllm-sr/auto 用 X-Session-Id 让 router 识别同一会话；直接透传前端
+    session_id 没必要也不该做——它本质只是分组键。稳定散列足够让 router
+    把多轮归到一起，同时把用户可控字符串挡在 HTTP header 之外。"""
+    h = cfg.get("session_header")
+    if not (isinstance(h, str) and 1 <= len(h) <= 64):
+        return None, None
+    if not re.fullmatch(r"[A-Za-z0-9-]+", h) or not session_id:
+        return None, None
+    _dig = hashlib.sha256(str(session_id).encode("utf-8")).hexdigest()
+    v = "books-" + _dig[:24]
+    return h, v
+
+
 def _llm_log(msg: str) -> None:
     """LLM 失败归因一行日志——R3222：此前三次重试全静默，
     「走神了」无从区分超时/4xx/截断。只记状态码与异常类型，
@@ -2114,7 +2138,8 @@ def _llm_log(msg: str) -> None:
 
 def _chat_call_stream(payload_msgs: list[dict], cfg: dict,
                       timeout_s: float, on_delta,
-                      deadline: float | None = None) -> str | None:
+                      deadline: float | None = None,
+                      session_id: str | None = None) -> str | None:
     """R74（用户原话：「amd 往外冒一个字，我这边就显示一个字，而不是
     我们故意等 amd 把消息发全，再像流逝一样一个字一个字往外冒」）：
     chat 的真流式单次调用——SSE 逐 delta 立刻吐给 on_delta(piece)，
@@ -2129,6 +2154,9 @@ def _chat_call_stream(payload_msgs: list[dict], cfg: dict,
     url = cfg["base_url"].rstrip("/") + "/chat/completions"
     headers = {"Authorization": "Bearer " + cfg["api_key"],
                "Content-Type": "application/json"}
+    _sh, _sv = _provider_session_header(cfg, session_id)
+    if _sh:
+        headers[_sh] = _sv
     payload = {
         "model": cfg.get("model") or _DEFAULTS["model"],
         "messages": list(payload_msgs),
@@ -2207,7 +2235,8 @@ def _chat_call(payload_msgs: list[dict], cfg: dict,
                _transport=None, keep_citations: bool = False,
                deadline: float | None = None,
                banned_seen: list[bool] | None = None,
-               on_delta=None) -> str | None:
+               on_delta=None,
+               session_id: str | None = None) -> str | None:
     """单次对话调用：复用 polish 的传输细节与重试语义。失败 None。
 
     keep_citations=True 时输出保留《书名》引文（起名点评专用）。
@@ -2218,6 +2247,9 @@ def _chat_call(payload_msgs: list[dict], cfg: dict,
     url = cfg["base_url"].rstrip("/") + "/chat/completions"
     headers = {"Authorization": "Bearer " + cfg["api_key"],
                "Content-Type": "application/json"}
+    _sh, _sv = _provider_session_header(cfg, session_id)
+    if _sh:
+        headers[_sh] = _sv
     timeout = float(cfg.get("timeout_s") or _DEFAULTS["timeout_s"])
     if deadline is None:
         deadline = time.monotonic() + _POLL_BUDGET_S
@@ -2227,7 +2259,7 @@ def _chat_call(payload_msgs: list[dict], cfg: dict,
         _to0 = min(timeout, max(0.5, deadline - time.monotonic()))
         if _to0 > 0.5:
             _raw = _chat_call_stream(payload_msgs, cfg, _to0, on_delta,
-                                     deadline=deadline)
+                                     deadline=deadline, session_id=session_id)
             if _raw:
                 _out = _sanitize(_raw, keep_citations=keep_citations)
                 if _out:

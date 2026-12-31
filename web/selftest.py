@@ -4201,6 +4201,30 @@ def _run_inner() -> list[str]:
         assert _good.status_code == 200, (_ep, _good.status_code, _good.text[:120])
     ok.append("client_date.validate")
     _ccfg = {"base_url": "http://127.0.0.1:1", "api_key": "x", "model": "m"}
+    # R3338（R136-P1）：provider 会话路由头——vllm-sr/auto 用
+    # X-Session-Id 维持同会话模型阶梯；只在该 provider 配置显式声明
+    # session_header 时注入，值用稳定散列，不透传前端原始 session_id。
+    import hashlib as _hl136
+    _hh136 = []
+
+    def _tp_sess(payload, headers, url, timeout):
+        _hh136.append(dict(headers))
+        return {"choices": [{"message": {"content":
+                "嗯，我在听，你慢慢说，不着急，我都在。"},
+                "finish_reason": "stop"}]}
+
+    _sid136 = "st-vllm-session"
+    _cfg136 = dict(_ccfg, session_header="X-Session-Id")
+    assert _LC.chat(_sid136, "今天心里有点乱", config=_cfg136,
+                    _transport=_tp_sess)
+    assert _LC.chat(_sid136, "还是有点放不下", config=_cfg136,
+                    _transport=_tp_sess)
+    _exp136 = "books-" + _hl136.sha256(_sid136.encode("utf-8")).hexdigest()[:24]
+    assert len(_hh136) == 2, ("chat.provider_session_header.count", len(_hh136))
+    assert all(h.get("X-Session-Id") == _exp136 for h in _hh136), _hh136
+    assert all(_sid136 not in h.get("X-Session-Id", "") for h in _hh136)
+    _LC._chat_sessions.pop(_sid136, None)
+    ok.append("chat.provider_session_header")
     _crisis = _LC.chat("st-crisis", "不想活了", config=_ccfg)
     # R233r（R49-Top5-1）：转介文案带 12356 全国心理援助热线。
     assert _crisis and "12356" in _crisis, _crisis
