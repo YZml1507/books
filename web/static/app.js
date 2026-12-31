@@ -12099,14 +12099,16 @@ function _shareText(view) {
 }
 
 /* R2350f（R102-P1-1）：分享链 seed 重放——接收方落地先看到分享者
- * 抽到的同一副牌/同一卦（seed 确定性），再邀她抽自己的。
+ * 抽到的同一副牌/同一卦（seed 确定性），再邀她来一局自己的。
  * 复用正式结果渲染器，零新接口、不写台账诉求由后端既有逻辑管。 */
 async function _replaySharedDraw(ssd) {
   if (!ssd || typeof postJSON !== 'function') return;
   var _who = (typeof _shareByName === 'function' && _shareByName()) || 'TA';
+  var _again = ssd.view === 'liuyao' ? '再摇属于你自己的一卦' :
+    '再抽属于你自己的那张';
   var _banner = function (t) {
     return '<div class="hl-csmsg" style="margin-bottom:8px">🎁 ' +
-      esc(_who) + ' ' + esc(t) + '，下面换成你的问题，再抽你自己的～</div>';
+      esc(_who) + ' ' + esc(t) + '，下面换成你的问题，' + _again + '～</div>';
   };
   var _post = function (path, payload) {
     return api(path, { method: 'POST', silent: true,

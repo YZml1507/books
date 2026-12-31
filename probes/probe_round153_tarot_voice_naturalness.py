@@ -105,6 +105,9 @@ def main() -> int:
     for needed in ("负担过重", "带伤坚持", "手头拮据"):
         if needed not in app_src:
             failures.append(f"前端硬牌镜像漏新词：{needed}")
+    if "抽你自己的" in app_src:
+        failures.append("塔罗/分享重放 CTA 仍有残缺句「抽你自己的」")
+
     voice_src = (ROOT_PATH / "src" / "guji" / "voice.py").read_text(encoding="utf-8")
     if "这事归「" in voice_src:
         failures.append("问题梳理仍用内部归线腔「这事归」")
