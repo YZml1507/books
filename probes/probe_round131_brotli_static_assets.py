@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R131 主 JS/CSS Brotli 内容协商回归。
+"""R131 主 JS/CSS Brotli/zopfli-gzip 内容协商回归。
 
 判据：
-1. 支持 br 的请求拿到 Content-Encoding: br，且解压后与本地 jsmin/rcssmin
-   产物逐字节一致；gzip/identity/br;q=0 全部保留原回退。
+1. 支持 br 的请求拿到 Content-Encoding: br，gzip 主路径使用 zopfli 预压缩；
+   两者解压后都与本地 jsmin/rcssmin 产物逐字节一致，identity/br;q=0 保留回退。
 2. Vary/Cache-Control/HEAD 语义不被破坏。
 3. 真实 Chromium 冷首访中 app.js/styles.css 传输体积进入 Brotli 档，
    不再按 gzip 档传输。
@@ -29,6 +29,7 @@ except Exception:
 import brotli  # noqa: E402
 import jsmin  # noqa: E402
 import rcssmin  # noqa: E402
+from zopfli.gzip import compress as zopfli_compress  # noqa: E402
 from probes.probe_round27_chat_hierarchy import free_port  # noqa: E402
 
 
@@ -92,6 +93,7 @@ def main():
         for key, path in paths.items():
             want = expected[key]
             br_len = len(brotli.compress(want, quality=9))
+            gz_len = len(zopfli_compress(want, numiterations=2))
             rows = []
             cases = [
                 ("browser", "gzip, deflate, br, zstd", "br"),
@@ -101,6 +103,8 @@ def main():
                 ("gzip-br-disabled", "gzip, br;q=0", "gzip"),
                 ("wildcard", "*", "br"),
                 ("uppercase", "BR", "br"),
+                ("gzip-preferred", "gzip;q=1, br;q=0.1", "gzip"),
+                ("br-preferred", "gzip;q=0.1, br;q=1", "br"),
             ]
             for label, ae, expected_enc in cases:
                 status, headers, body = fetch(port, path, ae)
@@ -119,6 +123,8 @@ def main():
                     failures.append(f"{key}/{label} 编码错：{enc!r} != {expected_enc!r}")
                 if not same:
                     failures.append(f"{key}/{label} 解压字节与本地压缩源不一致")
+                if expected_enc == "gzip" and len(body) != gz_len:
+                    failures.append(f"{key}/{label} gzip 长度错：{len(body)} != {gz_len}")
                 if "accept-encoding" not in headers.get("vary", "").lower():
                     failures.append(f"{key}/{label} 缺 Vary: Accept-Encoding")
                 if "immutable" not in headers.get("cache-control", ""):
@@ -131,7 +137,14 @@ def main():
             if headers.get("content-length") != str(br_len):
                 failures.append(
                     f"{key}/HEAD content-length 错：{headers.get('content-length')} != {br_len}")
-            report["assets"][key] = {"brLen": br_len, "rawLen": len(want), "cases": rows}
+            status, headers, body = fetch(port, path, "gzip", method="HEAD")
+            if status != 200 or body or headers.get("content-encoding") != "gzip":
+                failures.append(f"{key}/gzip HEAD 协商异常：{status}/{len(body)}/{headers.get('content-encoding')}")
+            if headers.get("content-length") != str(gz_len):
+                failures.append(
+                    f"{key}/gzip HEAD content-length 错：{headers.get('content-length')} != {gz_len}")
+            report["assets"][key] = {"brLen": br_len, "gzLen": gz_len,
+                                      "rawLen": len(want), "cases": rows}
 
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
@@ -163,7 +176,7 @@ def main():
         except Exception:
             srv.kill()
     print("round131-report", json.dumps({
-        "assets": {k: {"brLen": v["brLen"], "rawLen": v["rawLen"]}
+        "assets": {k: {"brLen": v["brLen"], "gzLen": v["gzLen"], "rawLen": v["rawLen"]}
                    for k, v in report["assets"].items()},
     }, ensure_ascii=False))
     if failures:

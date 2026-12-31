@@ -23,6 +23,7 @@
 """
 from __future__ import annotations
 
+import gzip as _gzip_stdlib
 import html as _html
 import mimetypes as _mimetypes
 import os
@@ -133,16 +134,21 @@ def create_app() -> FastAPI:
     # 按 (mtime,size) 缓存 jsmin 产物（实测 464KB），源文件保持可读；
     # minify 异常回落原文（降级为旧行为）。路由注册在 mount 前遮蔽生效，
     # URL 不变 → index.html/SW/探针（读盘文件）全部无感。
-    # R131：gzip 之上再加 Brotli 内容协商。压缩产物仍按同一
-    # (mtime,size) 缓存；缺依赖/压缩异常只回落原 gzip/identity 路径。
+    # R131：gzip 之上再加 Brotli 内容协商，同时用 zopfli 预压缩
+    # gzip 主路径。压缩产物仍按同一 (mtime,size) 缓存；缺依赖/压缩
+    # 异常只回落普通 gzip/identity 路径。
     try:
         import brotli as _brotli_mod  # noqa: F401
     except Exception:
         _brotli_mod = None
+    try:
+        from zopfli.gzip import compress as _zopfli_compress  # noqa: F401
+    except Exception:
+        _zopfli_compress = None
 
-    def _encoding_accepted(header: str, token: str) -> bool:
-        # RFC 9110 q 值最小解析：显式 br 优先于 *；br;q=0 必须硬回退，
-        # 不能只看 substring，否则客户端会收到不可解码的字节。
+    def _encoding_qvalue(header: str, token: str) -> float:
+        # RFC 9110 q 值最小解析：显式 token 优先于 *；token;q=0 必须硬
+        # 回退，不能只看 substring，否则客户端会收到不可解码的字节。
         token = token.lower()
         explicit = None
         wildcard = None
@@ -164,7 +170,7 @@ def create_app() -> FastAPI:
             else:
                 wildcard = q
         qv = explicit if explicit is not None else wildcard
-        return qv is not None and qv > 0
+        return qv if qv is not None else 0.0
 
     def _brotli_compress(body: bytes) -> bytes | None:
         if _brotli_mod is None:
@@ -174,13 +180,24 @@ def create_app() -> FastAPI:
         except Exception:
             return None
 
+    def _gzip_compress(body: bytes) -> bytes | None:
+        # zopfli 是为“压缩一次、长期下发”的静态文本场景设计；2 轮已拿到
+        # 几乎全部收益且首轮 CPU 成本可控。缺库时用同等级 zlib gzip 兜底，
+        # 语义不变、只是少省约 21KB。
+        try:
+            if _zopfli_compress is not None:
+                return _zopfli_compress(body, numiterations=2)
+            return _gzip_stdlib.compress(body, compresslevel=9)
+        except Exception:
+            return None
+
     try:
         import jsmin as _jsmin_mod  # noqa: F401
     except Exception:
         _jsmin_mod = None
-    _appjs_min_cache: dict = {"key": None, "body": None, "br": None}
+    _appjs_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}
 
-    def _appjs_minified() -> tuple[bytes, str, bytes | None] | None:
+    def _appjs_minified() -> tuple[bytes, str, bytes | None, bytes | None] | None:
         # R3341（审-低）：try 缩窄——读盘/stat 错才返 404；jsmin 炸
         # 只回落原文（此前整段兜底把 minify 故障和文件缺失混为一谈，
         # minify 悄悄不生效）。返回 (body, etag)。
@@ -190,7 +207,7 @@ def create_app() -> FastAPI:
             key = (st.st_mtime_ns, st.st_size)
             if _appjs_min_cache["key"] == key:
                 return (_appjs_min_cache["body"], _appjs_min_cache["etag"],
-                        _appjs_min_cache["br"])
+                        _appjs_min_cache["br"], _appjs_min_cache["gz"])
             src = open(p, "r", encoding="utf-8").read()
         except Exception:
             return None
@@ -204,11 +221,13 @@ def create_app() -> FastAPI:
         body = out.encode("utf-8")
         etag = f'"{key[0]:x}-{len(body):x}"'
         br_body = _brotli_compress(body)
+        gz_body = _gzip_compress(body)
         _appjs_min_cache["key"] = key
         _appjs_min_cache["body"] = body
         _appjs_min_cache["br"] = br_body
+        _appjs_min_cache["gz"] = gz_body
         _appjs_min_cache["etag"] = etag
-        return body, etag, br_body
+        return body, etag, br_body, gz_body
 
     @application.api_route("/static/app.js", methods=["GET", "HEAD"],
                            include_in_schema=False)
@@ -216,7 +235,7 @@ def create_app() -> FastAPI:
         got = _appjs_minified()
         if got is None:
             return PlainTextResponse("app.js missing", status_code=404)
-        b, etag, br_body = got
+        b, etag, br_body, gz_body = got
         # R3341（审-低）：ETag 协商缓存——裸 URL 每次 revalidate；
         # 内容变了 etag 才变。R105 起带 shell-hash 的 URL 走 immutable。
         if request.headers.get("if-none-match") == etag:
@@ -227,13 +246,20 @@ def create_app() -> FastAPI:
         _cc = ("public, max-age=31536000, immutable"
                if "v=" in request.url.query else "no-cache")
         _h = {"ETag": etag, "Cache-Control": _cc}
-        if br_body is not None and _encoding_accepted(
-                request.headers.get("accept-encoding", ""), "br"):
-            # gzip/identity 路径由 GZipMiddleware 补 Vary；br 路径因已带
-            # Content-Encoding 会被 middleware 原样放行，必须在这里补。
+        _ae = request.headers.get("accept-encoding", "")
+        _br_q = _encoding_qvalue(_ae, "br")
+        _gz_q = _encoding_qvalue(_ae, "gzip")
+        if br_body is not None and _br_q > 0 and _br_q >= _gz_q:
+            # br/gzip 手动压缩路径因已带 Content-Encoding 会被 middleware
+            # 原样放行，必须在这里补 Vary；identity 仍由 middleware 补。
             _h["Vary"] = "Accept-Encoding"
             _h["Content-Encoding"] = "br"
             return Response(br_body, media_type="application/javascript",
+                            headers=_h)
+        if gz_body is not None and _gz_q > 0:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "gzip"
+            return Response(gz_body, media_type="application/javascript",
                             headers=_h)
         return Response(b, media_type="application/javascript",
                         headers=_h)
@@ -245,16 +271,16 @@ def create_app() -> FastAPI:
         import rcssmin as _rcssmin_mod  # noqa: F401
     except Exception:
         _rcssmin_mod = None
-    _styles_min_cache: dict = {"key": None, "body": None, "br": None}
+    _styles_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}
 
-    def _styles_minified() -> tuple[bytes, str, bytes | None] | None:
+    def _styles_minified() -> tuple[bytes, str, bytes | None, bytes | None] | None:
         try:
             p = os.path.join(deps.STATIC_DIR, "styles.css")
             st = os.stat(p)
             key = (st.st_mtime_ns, st.st_size)
             if _styles_min_cache["key"] == key:
                 return (_styles_min_cache["body"], _styles_min_cache["etag"],
-                        _styles_min_cache["br"])
+                        _styles_min_cache["br"], _styles_min_cache["gz"])
             src = open(p, "r", encoding="utf-8").read()
         except Exception:
             return None
@@ -267,11 +293,13 @@ def create_app() -> FastAPI:
         body = out.encode("utf-8")
         etag = f'"{key[0]:x}-{len(body):x}"'
         br_body = _brotli_compress(body)
+        gz_body = _gzip_compress(body)
         _styles_min_cache["key"] = key
         _styles_min_cache["body"] = body
         _styles_min_cache["br"] = br_body
+        _styles_min_cache["gz"] = gz_body
         _styles_min_cache["etag"] = etag
-        return body, etag, br_body
+        return body, etag, br_body, gz_body
 
     @application.api_route("/static/styles.css", methods=["GET", "HEAD"],
                            include_in_schema=False)
@@ -279,7 +307,7 @@ def create_app() -> FastAPI:
         got = _styles_minified()
         if got is None:
             return PlainTextResponse("styles.css missing", status_code=404)
-        b, etag, br_body = got
+        b, etag, br_body, gz_body = got
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers={
                 "ETag": etag, "Vary": "Accept-Encoding"})
@@ -287,11 +315,17 @@ def create_app() -> FastAPI:
         _cc = ("public, max-age=31536000, immutable"
                if "v=" in request.url.query else "no-cache")
         _h = {"ETag": etag, "Cache-Control": _cc}
-        if br_body is not None and _encoding_accepted(
-                request.headers.get("accept-encoding", ""), "br"):
+        _ae = request.headers.get("accept-encoding", "")
+        _br_q = _encoding_qvalue(_ae, "br")
+        _gz_q = _encoding_qvalue(_ae, "gzip")
+        if br_body is not None and _br_q > 0 and _br_q >= _gz_q:
             _h["Vary"] = "Accept-Encoding"
             _h["Content-Encoding"] = "br"
             return Response(br_body, media_type="text/css", headers=_h)
+        if gz_body is not None and _gz_q > 0:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "gzip"
+            return Response(gz_body, media_type="text/css", headers=_h)
         return Response(b, media_type="text/css", headers=_h)
 
     # 静态资源：/static 指向 index.html 所在目录（开发期 ROOT/web/static，
