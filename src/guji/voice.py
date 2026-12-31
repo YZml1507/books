@@ -711,14 +711,14 @@ def reply_bazi(day_master: str, calc: dict, question: str | None,
             lines.append(f"最靠前的是「{_gw[0]}」（{first}）：{_gw[1]}。")
         # R2516（用户反馈「讲解太浅」）：收口从免责套话换行动锚——
         # 「具体怎么走看你自己的选择」是正确废话；用户要的是今天能做
-        # 什么。取最靠前落点的「适合+留意」二联（题类优先）。
+        # 什么。取最靠前一处对应的「适合+留意」二联（题类优先）。
         _act = _god_action(label, first)
         if _act:
             # R152：动作句本身已经是完整人话，不再套“顺着位置走”
             # 这层机械框。重大决定的安全软化由 safety 按动作对识别。
             lines.append(f"{_act[0]}；{_act[1]}。")
         else:
-            lines.append(_pick(["这件事在你盘里有落点；下一步怎么走，"
+            lines.append(_pick(["这件事和你盘里的信息对得上；下一步怎么走，"
                                 "要结合现实再定。",
                                 "盘面有对应，但只是参考；真正怎么走，"
                                 "还要结合你的处境。",
@@ -726,9 +726,9 @@ def reply_bazi(day_master: str, calc: dict, question: str | None,
                                 "节奏由你自己掌握。"],
                                "bazi-hit", q, _today_cn().isoformat()))
         # R3255（文案骨架·收口）：碎片行收拢成一句「所以怎么看」——
-        # hit 路径才敢说「有落点」，miss 路径没有这句。
+        # hit 路径才敢说“盘面对得上”，miss 路径没有这句。
         lines.append(_pick(
-            ["总的来说：这件事在你盘里有落点；上面这一步可以先做，"
+            ["总的来说：这件事和你盘里的信息对得上；上面这一步可以先做，"
              "后面怎么选仍看你。",
              "总结一句：盘面有对应，也有可做的一步；剩下的节奏由你定。"],
             "bazi-close", q, _today_cn().isoformat()))
