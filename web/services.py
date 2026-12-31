@@ -14270,7 +14270,11 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                 _ts = _hz.get("today_sign", "")
                 _tn = _hz.get("today_note", "")
                 if _ts and _tn:
-                    out.append(f"{_pfx}星座值宫：{_ts}座当班——{_tn}")
+                    out.append(
+                        f"{_pfx}星座值宫：{_ts}座当班"
+                        "（今天轮值的宫位，不是她的本命星座；"
+                        "后面这句不是黄历宜忌）"
+                        f"——{_tn}")
                 for _s in _XZ:
                     if ((_s + "座") in _n or (_s + "今天") in _n or
                             (_s + "明天") in _n):

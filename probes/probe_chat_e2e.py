@@ -9,7 +9,9 @@ R2570：/api/chat→/api/ai/{tid} 的 happy path 此前只有手工 mock
 2. 回复经后端 sanitize——配对 ** 记号剥掉（闲聊人设纯文本口径）。
 3. mock 请求体含三层注入：人设 system + verdict_facts「黄历判定」
    + 用户消息；客户端 facts 透传在位。
-4. 危机短路：罐头任务 done 文案，mock 零命中（不烧 LLM）。
+4. R149c：SSE 分片一旦构成黄历空栏反述即冻结清空，成稿前按权威
+   黄历行纠偏重试；纠偏稿不再说反才允许上屏。
+5. 危机短路：罐头任务 done 文案，mock 零命中（不烧 LLM）。
 
 用法：python3 probes/probe_chat_e2e.py（离线可跑，零外部服务）。
 """
@@ -30,6 +32,12 @@ MOCK_REPLY = "宝，这是**模拟**回复。\n不配对的 ** 会留给前端�
 # 让「嗨呀，小满。」原样落屏。
 VOCATIVE_MOCK_REPLY = "嗨呀，小满。今天想聊点什么？"
 VOCATIVE_EXPECTED = "嗨呀。今天想聊点什么？"
+# R149c：今日运势 mock 先故意犯黄历空栏反述，第二轮再改正。
+CONTRA_BAD_REPLY = "黄历上宜忌都空着。"
+CONTRA_GOOD_REPLY = "今天宜栏没列出特别适合的事，忌动土、嫁娶这几件先缓一缓。"
+_CONTRA_STATE = {"n": 0}
+_CONTRA_REACHED = threading.Event()
+_CONTRA_GATE = threading.Event()
 # 后端 sanitize 剥配对 ** 记号、孤儿 ** 原样透传（前端 renderRichText 兜底）
 EXPECTED = "宝，这是模拟回复。\n不配对的 ** 会留给前端兜底。"
 _HITS: list[dict] = []
@@ -45,8 +53,36 @@ class _MockLLM(BaseHTTPRequestHandler):
             if _m.get("role") == "user":
                 user_msg = str(_m.get("content") or "")
                 break
-        reply = (VOCATIVE_MOCK_REPLY if "你好，小满" in user_msg
-                 else MOCK_REPLY)
+        if "今天运势怎么样" in user_msg and body.get("stream"):
+            # 生产形 SSE：先分片吐出明确反述，在闸门后故意停住；
+            # 测试侧此时轮询，验证坏分片不会留在用户可见 text 里。
+            self.send_response(200)
+            self.send_header("content-type", "text/event-stream")
+            self.send_header("cache-control", "no-cache")
+            self.end_headers()
+
+            def _piece(txt: str, finish=None):
+                _chunk = {"choices": [{"delta": {"content": txt},
+                                       "finish_reason": finish}]}
+                self.wfile.write(("data: " + json.dumps(
+                    _chunk, ensure_ascii=False) + "\n\n").encode())
+                self.wfile.flush()
+
+            for _p in ("黄历上", "宜忌都", "空着。"):
+                _piece(_p)
+            _CONTRA_REACHED.set()
+            _CONTRA_GATE.wait(4)
+            _piece("，后面这些字也不该挽回了。", "stop")
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+            return
+        if "今天运势怎么样" in user_msg:
+            # 流式首稿已经犯错；纠偏非流式重试必须直接给准确稿。
+            _CONTRA_STATE["n"] += 1
+            reply = CONTRA_GOOD_REPLY
+        else:
+            reply = (VOCATIVE_MOCK_REPLY if "你好，小满" in user_msg
+                     else MOCK_REPLY)
         self.send_response(200)
         self.send_header("content-type", "application/json")
         self.end_headers()
@@ -155,7 +191,46 @@ def main() -> int:
         else:
             fails.append("vocative post failed")
 
-        # 5) 危机短路：罐头任务、mock 零命中
+        # 5) R149c：黄历空栏反述纠偏——首轮 mock 故意说
+        # 「宜忌都空着」，后端必须带权威事实纠偏重试，最终 good 上屏。
+        _HITS.clear()
+        _CONTRA_STATE["n"] = 0
+        _CONTRA_REACHED.clear()
+        _CONTRA_GATE.clear()
+        r = client.post("/api/chat", json={
+            "session_id": "probe-chat-e2e-contra",
+            "message": "今天运势怎么样",
+            "client_date": "2026-12-31"})
+        if r.status_code == 200 and "chat_task_id" in r.json():
+            tid = r.json()["chat_task_id"]
+            if not _CONTRA_REACHED.wait(3):
+                fails.append("huangli contra stream not reached")
+            else:
+                time.sleep(0.3)
+                mid = client.get(f"/api/ai/{tid}").json()
+                if "宜忌都空" in (mid.get("text") or ""):
+                    fails.append("huangli contra bad stream stayed visible")
+            _CONTRA_GATE.set()
+            st = {}
+            for _ in range(80):
+                time.sleep(0.25)
+                st = client.get(f"/api/ai/{tid}").json()
+                if st.get("status") in ("done", "failed"):
+                    break
+            if st.get("status") != "done":
+                fails.append(f"huangli contra poll not done: {st.get('status')}")
+            elif st.get("text") != CONTRA_GOOD_REPLY:
+                fails.append(f"huangli contra reply mismatch: {st.get('text')!r}")
+            nonstream = [h for h in _HITS if not h.get("stream")]
+            if len(nonstream) != 1:
+                fails.append(f"huangli contra nonstream hits: {len(nonstream)}")
+            elif "把黄历宜忌说空了" not in json.dumps(
+                    nonstream[-1], ensure_ascii=False):
+                fails.append("huangli contra correction prompt missing")
+        else:
+            fails.append("huangli contra post failed")
+
+        # 6) 危机短路：罐头任务、mock 零命中
         _HITS.clear()
         r = client.post("/api/chat", json={
             "session_id": "probe-chat-e2e",
@@ -180,7 +255,7 @@ def main() -> int:
         for f in fails:
             print("FAIL", f)
         return 1
-    print("PASS probe_chat_e2e  5/5 (task->poll->done / 三层注入+facts透传 / R141呼语净化 / 危机罐头零LLM)")
+    print("PASS probe_chat_e2e  6/6 (task->poll->done / 三层注入+facts透传 / R141呼语净化 / R149c黄历纠偏 / 危机罐头零LLM)")
     return 0
 
 

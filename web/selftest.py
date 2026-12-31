@@ -3407,6 +3407,10 @@ def _run_inner() -> list[str]:
     assert _dfc and "开运色" in _dfc[0], _dfc
     _dfs = _svc_dm.chat_daily_facts("给我一句今日咒语")
     assert _dfs and "今日咒语" in _dfs[0], _dfs
+    _dfx = _svc_dm.chat_daily_facts("今天运势怎么样")
+    assert _dfx and any("星座值宫" in f for f in _dfx), _dfx
+    assert any("不是她的本命星座" in f for f in _dfx), \
+        ("chat.dailyfacts.sign_scope", _dfx)
     assert _svc_dm.chat_daily_facts("我睡不着") == []
     # 咒语与服务端镜像池同哈希：两遍一致 + 属于池中成员。
     from datetime import date as _dt_for_mantra
@@ -4696,6 +4700,60 @@ def _run_inner() -> list[str]:
                        "合拍指数：45/99"], "我们合吗")
     assert "判词口径·必须一致" in _pr and "不许说反话" in _pr, _pr[:300]
     ok.append("chat.result_verdicts")
+    # R149c：黄历权威行成稿一致性闸——「宜无、忌多项」不得被说成
+    # 「宜忌都空着」；宜栏真空时的准确说法不误伤。纠偏重试能救则救，
+    # 仍说反时确定性按黄历行兜底。
+    _vf149 = ["今天（2026-12-31）的黄历：宜【无】；"
+              "忌【动土、嫁娶、祈福、祭祀、纳财】。"]
+    assert _lp._chat_huangli_contra(
+        "黄历上宜忌都空着", _vf149) == "empty_over_full"
+    assert _lp._chat_huangli_contra(
+        "今天忌栏空空的", _vf149) == "empty_ji_over_list"
+    assert _lp._chat_huangli_contra(
+        "宜栏没列出特别适合的事，忌动土、嫁娶", _vf149) is None
+    assert _lp._chat_huangli_contra(
+        _lp._huangli_anchor_reply(_vf149), _vf149) is None
+    _anchor149 = _lp._huangli_anchor_reply(_vf149)
+    assert "忌动土、嫁娶、祈福、祭祀、纳财" in _anchor149
+    assert "宜忌都空" not in _anchor149
+    _vf149b = ["明天（2027-01-01）的黄历：宜【祭祀、出行】；忌【无】。"]
+    assert _lp._chat_huangli_contra(
+        "明天宜栏空着", _vf149b) == "empty_yi_over_list"
+    assert _lp._chat_huangli_contra(
+        "明天忌栏空着", _vf149b) is None
+    # 「没列出某事项」是中性口径，不等于把整栏说空；别误伤正常解释。
+    assert _lp._chat_huangli_contra(
+        "宜忌都没列出的事项属中性，不是不支持", _vf149b) is None
+    assert _lp._chat_huangli_contra(
+        "宜栏没列出搬家这件事", _vf149b) is None
+    _r149_cfg = {"base_url": "http://127.0.0.1:9", "api_key": "x",
+                 "model": "m", "max_tokens": 64, "timeout_s": 3}
+    _h149 = {"calls": 0, "corrected": False}
+    def _h149_tr(payload, headers, url, timeout):
+        _h149["calls"] += 1
+        if any(m.get("role") == "system" and "把黄历宜忌说空了" in m.get("content", "")
+               for m in payload.get("messages", [])):
+            _h149["corrected"] = True
+        _txt = ("黄历上宜忌都空着" if _h149["calls"] == 1
+                else "今天宜收尾，忌动土、嫁娶这几件先缓一缓。")
+        return {"choices": [{"message": {"content": _txt}}]}
+    _out149 = _lp.chat("st-r149", "今天运势怎么样",
+                       verdict_facts=_vf149, verdict_day="2026-12-31",
+                       config=_r149_cfg, _transport=_h149_tr)
+    assert _out149 == "今天宜收尾，忌动土、嫁娶这几件先缓一缓。"
+    assert _h149["calls"] == 2 and _h149["corrected"], _h149
+    _h149f = {"calls": 0}
+    def _h149f_tr(payload, headers, url, timeout):
+        _h149f["calls"] += 1
+        return {"choices": [{"message": {"content": "黄历上宜忌都空着"}}]}
+    _out149f = _lp.chat("st-r149f", "今天运势怎么样",
+                        verdict_facts=_vf149, verdict_day="2026-12-31",
+                        config=_r149_cfg, _transport=_h149f_tr)
+    assert _out149f == _anchor149, (_out149f, _anchor149)
+    assert _h149f["calls"] == 2, _h149f
+    _lp._chat_sessions.pop("st-r149", None)
+    _lp._chat_sessions.pop("st-r149f", None)
+    ok.append("chat.huangli_contra")
     # R3116：copy_bank chat_fallback_* 与 app.js 活池同源钉——
     # R3116 实测 JSON 已漂移（✨变体/4句 vs JS 6句），「同源复制」
     # 注释成空话。钉：JSON 每条文案须在 app.js 源文本中逐字命中。

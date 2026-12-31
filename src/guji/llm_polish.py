@@ -1452,6 +1452,83 @@ def _verdict_anchor_reply(rverdicts: list) -> str:
             "哪里别扭、怎么处，咱可以接着聊。")
 
 
+# R149c：黄历权威行成稿一致性闸。chat_huangli_facts 的首行是机器可读
+# 真值「宜【…】；忌【…】」；模型实测会把「宜无、忌多项」误读成
+# 「宜忌都空着」。这里只抓明确的“空/没有”反向陈述，不干预正常发挥。
+_HL_DAY_FACT_RE = re.compile(
+    r"(?P<spoken>[^\n。]{1,24})（(?P<day>\d{4}-\d{2}-\d{2})）的黄历："
+    r"宜【(?P<yi>[^】]*)】；忌【(?P<ji>[^】]*)】")
+_HL_EMPTY_END = r"(?=$|[。，,；;！？!?])"
+_HL_EMPTY_BOTH_PAT = re.compile(
+    r"宜忌(?:都|也|基本|差不多)?(?:是|算)?"
+    r"(?:空着|空着的|空的|空空|空空的|空白|没有|没写)" + _HL_EMPTY_END +
+    r"|(?:没有|没啥|没什么).{0,6}宜忌" + _HL_EMPTY_END +
+    r"|宜和忌(?:都|也).{0,6}(?:空|没有|无)" + _HL_EMPTY_END)
+_HL_EMPTY_YI_PAT = re.compile(
+    r"宜(?:栏|项)(?:是|都|基本)?"
+    r"(?:空着|空着的|空的|空空|空空的|空白|为空|没有|没写)" + _HL_EMPTY_END +
+    r"|(?:没有|无)宜(?:栏|项)" + _HL_EMPTY_END)
+_HL_EMPTY_JI_PAT = re.compile(
+    r"忌(?:栏|项)(?:是|都|基本)?"
+    r"(?:空着|空着的|空的|空空|空空的|空白|为空|没有|没写)" + _HL_EMPTY_END +
+    r"|(?:没有|无)忌(?:栏|项)" + _HL_EMPTY_END)
+
+
+def _huangli_day_fact(verdicts: list) -> dict | None:
+    """从权威黄历行解析当口语锚、宜/忌清单与空栏态。"""
+    for f in verdicts or []:
+        m = _HL_DAY_FACT_RE.search(str(f))
+        if not m:
+            continue
+        yi = (m.group("yi") or "").strip()
+        ji = (m.group("ji") or "").strip()
+        return {
+            "spoken": (m.group("spoken") or "今天").strip() or "今天",
+            "day": m.group("day") or "",
+            "yi": yi,
+            "ji": ji,
+            "yi_empty": yi in ("", "无", "—"),
+            "ji_empty": ji in ("", "无", "—"),
+        }
+    return None
+
+
+def _chat_huangli_contra(text: str, verdicts: list) -> str | None:
+    """回复把黄历宜忌说成空/没有，但权威行其实有项时返回矛盾类型。"""
+    fact = _huangli_day_fact(verdicts)
+    if not text or not fact:
+        return None
+    t = _scan_flat(text)
+    both_empty = fact["yi_empty"] and fact["ji_empty"]
+    if not both_empty and _HL_EMPTY_BOTH_PAT.search(t):
+        return "empty_over_full"
+    if not fact["yi_empty"] and _HL_EMPTY_YI_PAT.search(t):
+        return "empty_yi_over_list"
+    if not fact["ji_empty"] and _HL_EMPTY_JI_PAT.search(t):
+        return "empty_ji_over_list"
+    return None
+
+
+def _huangli_anchor_reply(verdicts: list) -> str:
+    """黄历矛盾兜底：只按权威行重组，准确优先于华丽。"""
+    fact = _huangli_day_fact(verdicts)
+    if not fact:
+        return "我可能把黄历看岔了。这事别听我刚才那句，重新问我一遍，我照黄历再给你看。"
+    spoken = fact["spoken"]
+    yi_txt = ("宜栏没列出特别适合的事" if fact["yi_empty"]
+              else "宜" + fact["yi"])
+    ji_txt = ("忌栏没列出特别要避的事" if fact["ji_empty"]
+              else "忌" + fact["ji"])
+    if not fact["ji_empty"]:
+        tail = (f"这不是说整天什么都不能做，是忌上这几件别硬挑{spoken}；"
+                "你要办具体哪件，我可以帮你再翻个更稳的日子。")
+    elif not fact["yi_empty"]:
+        tail = "适合的事可以顺着安排；你要办具体哪件，我也可以帮你再细看看。"
+    else:
+        tail = "就平常过就好；你要办具体哪件，我可以帮你再翻个更稳的日子。"
+    return f"照黄历直说：{spoken}{yi_txt}，{ji_txt}。" + tail
+
+
 def _is_sensitive(msg: str) -> bool:
     """生死/重病敏感判定，聊天层与问一嘴（interpreter）共用一个口径。"""
     # R2524：同 _is_crisis——零宽写法绕过敏感词命中。
@@ -2109,6 +2186,30 @@ def chat(session_id: str, user_msg: str,
                     text = _t2
                 else:
                     text = _verdict_anchor_reply(_rverdicts)
+
+        # R149c：黄历权威行也补一道成稿一致性闸。生产实测模型把
+        # 「宜【无】；忌【多项】」说成「宜忌都空着」——这不是风格问题，
+        # 是事实反转。命中明确空栏反述时按同一纪律纠一次，仍犯就确定性
+        # 按黄历行重组；正常「宜栏没列特别适合的事」（宜栏真空）不误伤。
+        if _verdicts and text:
+            _hcontra = _chat_huangli_contra(text, _verdicts)
+            if _hcontra:
+                _hfact = _huangli_day_fact(_verdicts) or {}
+                _fix_msgs = payload_msgs + [{
+                    "role": "system",
+                    "content": ("你上一版回复把黄历宜忌说空了，但权威事实里"
+                                "并不是空的。严格按系统已给的黄历行重说："
+                                f"宜【{_hfact.get('yi', '')}】；"
+                                f"忌【{_hfact.get('ji', '')}】。"
+                                "可以口语化，但不许把有项的栏说成空。")}]
+                _t2 = _chat_call(_fix_msgs, _used_cfg, _transport,
+                                 deadline=_dl, banned_seen=_banned_seen,
+                                 session_id=session_id)
+                if _t2 and not _chat_huangli_contra(_t2, _verdicts) \
+                        and not _CHAT_BANNED_PAT.search(_scan_flat(_t2)):
+                    text = _t2
+                else:
+                    text = _huangli_anchor_reply(_verdicts)
 
         with _chat_lock:
             sess = _chat_sessions.get(session_id)
@@ -2793,6 +2894,21 @@ def spawn_chat_task(session_id: str, user_msg: str,
         # 两道闸：①禁语露头即冻结并清空已显分片——整条最终由 chat()
         # 的禁语闸换成安全句，用户看不到违规措辞；②原样累加在 rec["raw"]
         # 里供闸判定跨分片拼词（「注」+「定」分两片吐也要拦住）。
+        # 流式闸要和 chat() 成稿闸用同一份有效判定：本轮没重算黄历时，
+        # 追问仍受会话内既有权威行约束；显式空表（话题漂移）则不沿用。
+        _pub_verdicts = verdict_facts
+        if _pub_verdicts is None:
+            try:
+                with _chat_lock:
+                    _psess = _chat_sessions.get(session_id) or {}
+                _pst = list(_psess.get("verdicts") or [])
+                _pday = _psess.get("verdict_day")
+                if _pst and not (verdict_day and _pday
+                                 and verdict_day != _pday):
+                    _pub_verdicts = _pst
+            except Exception:
+                pass
+
         def _pub(piece: str) -> None:
             if not piece:
                 return
@@ -2806,6 +2922,19 @@ def spawn_chat_task(session_id: str, user_msg: str,
                     rec0["frozen"] = True
                     rec0["text"] = ""
                     _llm_log("chat 流式禁语露头→冻结")
+                    return
+                # R149c：黄历空栏反述同样不等整篇落地——流式分片已
+                # 构成「宜忌都空着」这类事实反转时立刻冻结清空，最终由
+                # chat() 的纠偏/兜底换上准确稿。只在本轮权威黄历行
+                # 明确在场时启用，避免普通聊天误伤。
+                # 末尾补一个非标点哨兵字：流式累加串的“当前末尾”不是
+                # 真正句末，避免「宜忌都没有…」在下一个分片到来前被
+                # 误当完结句冻结；带标点收尾的明确反述仍会即时命中。
+                if _pub_verdicts and _chat_huangli_contra(
+                        _acc + "续", _pub_verdicts):
+                    rec0["frozen"] = True
+                    rec0["text"] = ""
+                    _llm_log("chat 流式黄历反述露头→冻结")
                     return
                 rec0["text"] = (rec0.get("text") or "") + piece
         try:
