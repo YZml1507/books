@@ -3388,10 +3388,16 @@ html[data-theme="dark"] .ai-pending-title{color:#CDBBEF;}
 .chat-chip:hover{ background:var(--bg); }
 /* R3195：路标 chip——挂在回复气泡尾的可点跳转入口（accent 描边
  * 与空态 chip 区分，一眼看出「这是可点的」）。 */
-.chat-act-chip{ display:inline-block; margin-top:8px; padding:6px 14px;
+.chat-act-chip{ display:inline-block; margin:8px 8px 0 0; padding:6px 14px;
   min-height:32px; font-size:13px; border-color:var(--accent);
   color:var(--accent); background:transparent; }
 .chat-act-chip:hover{ background:var(--accent); color:var(--card); }
+/* R155：中断续写 chip——与路标同级轻量，不做大按钮/系统条。 */
+.chat-continue-chip{ display:inline-block; margin:8px 8px 0 0; padding:6px 14px;
+  min-height:32px; font-size:13px; border-color:var(--accent);
+  color:var(--accent); background:transparent; }
+.chat-continue-chip:hover{ background:var(--accent); color:var(--card); }
+.chat-continue-chip:disabled{ opacity:.5; cursor:default; }
 /* R3213：失败重发 chip——挂在失败气泡尾，inline 小号（不占整行，
  * 不抢正文视线但一眼可点）。 */
 .chat-retry-chip{ display:inline-block; margin:6px 0 0 8px; padding:4px 14px;
@@ -5757,9 +5763,11 @@ html[data-theme="dark"] .xz-card-img{filter:brightness(.82) saturate(.9);}
 html[data-theme="dark"] .chat-ai{border-color:#453C42;}
 /* R3195-续：路标 chip 在深底下 accent 被 .chat-chip 规则吃掉——
  * 恢复 accent-ink 描边+文字保住「可点」信号（底仍随 .chat-chip）。 */
-html[data-theme="dark"] .chat-act-chip{border-color:var(--accent);
+html[data-theme="dark"] .chat-act-chip,
+html[data-theme="dark"] .chat-continue-chip{border-color:var(--accent);
   color:var(--accent); background:transparent;}
-html[data-theme="dark"] .chat-act-chip:hover{background:var(--accent);
+html[data-theme="dark"] .chat-act-chip:hover,
+html[data-theme="dark"] .chat-continue-chip:hover{background:var(--accent);
   color:#1E191C;}
 /* P2-2 内联粉彩胶囊（合婚 pill sm）不深降 → 压亮 */
 html[data-theme="dark"] .pill.sm{filter:brightness(.85) saturate(.8);}

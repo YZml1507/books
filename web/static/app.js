@@ -2432,6 +2432,7 @@ function _chatTsRestore() {
       _chatActChip(_bb, m.a);
     _last = _bb || _last;
   });
+  _chatContinueChipsPrune();
   /* 新 tab/新 sid 回读旧桶：屏幕上明明有前文，服务端却是零上下文。
    * 预先标记 recap，让第一条消息就带短前文，不等回复答非所问后
    * 才告诉用户「我记不全」。 */
@@ -3616,12 +3617,16 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
           ty.classList.remove('tw-typing');
           ty.removeAttribute('aria-busy');
           delete ty.dataset.streamText;
+          _chatContinueChipsPrune();   /* 新回复落地后，旧中断泡不再可续 */
           _chatActChip(ty, action);    /* R3195：路标 chip 随回复落地 */
+          _chatContinueChip(ty, st.text);
           if (st.closed) _chatClosedHint(ty);
         } else {
           typewriteInto(ty, st.text, function () {
             ty.innerHTML = renderRichText(st.text);
+            _chatContinueChipsPrune();   /* 新回复落地后，旧中断泡不再可续 */
             _chatActChip(ty, action);    /* R3195：路标 chip 随回复落地 */
+            _chatContinueChip(ty, st.text);
             if (st.closed) _chatClosedHint(ty);
           });
         }
@@ -4389,6 +4394,71 @@ function _chatMemoryLine() {
   } catch (eML) {}
   return '';
 }
+var _CHAT_INTERRUPTED_CLOSE = '先说到这儿。后半段我可以接着聊。';
+/* R155 兼容升级前已经存入 transcript 的旧中断泡：老收口不再新写，
+ * 但旧泡仍应能一键续上。 */
+var _CHAT_INTERRUPTED_CLOSE_LEGACY = '先说到这儿。想听后半段，就回我一句「继续」。';
+function _chatInterruptedCloseText(text) {
+  return typeof text === 'string' &&
+    (text.indexOf(_CHAT_INTERRUPTED_CLOSE) >= 0 ||
+     text.indexOf(_CHAT_INTERRUPTED_CLOSE_LEGACY) >= 0);
+}
+function _chatContinueChip(bubble, text) {
+  /* R155：中断收口的恢复入口不能只停在文案层。chip 仍走真实
+   * chatSend——用户看得到自己发出了「继续」，后端 Round154
+   * interrupted 状态机也无需新增隐藏通道。 */
+  if (!bubble || !_chatInterruptedCloseText(text)) return;
+  if (bubble.querySelector('.chat-continue-chip')) return;
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chat-chip chat-continue-chip';
+  b.textContent = '继续';
+  b.addEventListener('click', function () {
+    if (b.disabled) return;
+    var inp = el('chatInput');
+    if (!inp || inp.disabled) {
+      try { showToast('小满这会儿还接不了，稍等再点', 'info'); } catch (eT0) {}
+      return;
+    }
+    b.disabled = true;
+    /* 不借用也不清空输入框：用户正在写的草稿原样保留；气泡里仍会
+     * 透明出现她发出的「继续」。 */
+    chatSend(null, '继续', {
+      onFail: function () { b.disabled = false; }
+    });
+  });
+  bubble.appendChild(b);
+}
+
+function _chatContinueChipsPrune() {
+  /* 继续入口只对“最新仍未接上的中断泡”有效。后面只要出现任何
+   * 新 AI 泡：正常回复说明服务端 interrupted 已翻篇；新的中断泡
+   * 则说明旧中断已被下一轮续写取代。普通用户消息本身不收口——网络
+   * 失败后服务端状态还在；但已经发出的「继续」说明续写已在途，刷新
+   * 恢复 typing 期间不能再点出第二次。 */
+  var flow = el('chatFlow');
+  if (!flow) return;
+  var aiBubbles = Array.prototype.slice.call(
+    flow.querySelectorAll('.chat-ai'));
+  var allBubbles = Array.prototype.slice.call(
+    flow.querySelectorAll('.chat-bubble'));
+  flow.querySelectorAll('.chat-continue-chip').forEach(function (chip) {
+    var own = chip.closest('.chat-ai');
+    var idx = aiBubbles.indexOf(own);
+    var allIdx = allBubbles.indexOf(own);
+    var laterContinue = allIdx >= 0 && allBubbles.slice(allIdx + 1).some(function (n) {
+      return n.classList.contains('chat-me') &&
+        /^(继续|接着写|接着说|继续写|继续聊|continue)\s*[。！!~～]*$/i
+          .test((n.textContent || '').trim());
+    });
+    if (!own || idx < 0 || idx !== aiBubbles.length - 1 ||
+        laterContinue ||
+        !_chatInterruptedCloseText(own.textContent || '')) {
+      chip.remove();
+    }
+  });
+}
+
 function chatBubble(role, text, opts) {
   var flow = el('chatFlow');
   if (!flow) return null;
@@ -4427,6 +4497,7 @@ function chatBubble(role, text, opts) {
   else if (role === 'me') div.textContent = text;
   else div.innerHTML = renderRichText(text);   /* v3 P5：markdown 渲染 */
   flow.appendChild(div);
+  if (role === 'ai' && !(opts && opts.raw)) _chatContinueChip(div, text);
   /* R230q（R28-P2-4）：transcript 持久化——raw 占位（打字动效）不存，
    * nosave 为恢复重渲路径。终态写回处（_ty.innerHTML 直写点）各自补存。 */
   if (!opts || (!opts.nosave && !opts.raw)) _chatTsSave(role, text);
@@ -5094,17 +5165,27 @@ function _chatFacts(facts, msg) {
   return _f;
 }
 
-function chatSend() {
+function chatSend(ev, forcedMsg, sendHooks) {
   var input = el('chatInput');
-  var msg = zwClean(input && input.value);   /* R230k：零宽不当非空 */
+  /* R155：继续 chip 复用同一条真实发送链，但不借用/清空用户输入框；
+   * forcedMsg 只作为这一条用户可见消息进入气泡与后端。 */
+  var _forcedMsg = typeof forcedMsg === 'string';
+  var msg = zwClean(_forcedMsg ? forcedMsg : (input && input.value));   /* R230k：零宽不当非空 */
+  function _noteSendFail() {
+    if (sendHooks && typeof sendHooks.onFail === 'function') {
+      try { sendHooks.onFail(); } catch (eHF) {}
+    }
+  }
   /* R230d（R16-P3-6）：空消息此前完全静默——跟 hlAskInput 的占位提示
    * 口径拉齐，给一句轻提示。 */
   if (!msg) {
     if (input) input.placeholder = '先写点什么再发哦';
     return;
   }
-  if (input) input.value = '';
-  _draftClear('chatInput');
+  if (!_forcedMsg) {
+    if (input) input.value = '';
+    _draftClear('chatInput');
+  }
   /* R15：严肃原文不落 transcript；屏幕上当轮仍可见，刷新后不再把
    * 原句带回上下文。 */
   var _msgSafetyKind = feSafetyKind(msg);
@@ -5154,6 +5235,7 @@ function chatSend() {
       /* R2355（R111-P2-6）：限流≠关停——rate_limited 只提示不锁框，
        * 且不计入 ≥2 次的锁死门槛（歇口气就能再发）。 */
       if (j && j.rate_limited) {
+        _noteSendFail();   /* R155：限流没清 interrupted，继续入口可稍后再点 */
         if (_ty0) { _ty0.remove(); _ty0 = null; }
         _CHAT_SEND_COUNT = Math.max(0, (_CHAT_SEND_COUNT || 0) - 1);
         /* R2400（R123-P2-5）：限流气泡落档——nosave 会留孤儿气泡。 */
@@ -5191,6 +5273,7 @@ function chatSend() {
     /* R230t（R32-P2-19）：4xx 是内容被拦（消息超长/facts 超限等），
      * 不是网络问题——保留已发气泡、如实报服务端文案，别回收成「被吞了」。 */
     if (e && e.status >= 400 && e.status < 500) {
+      _noteSendFail();
       /* R2349r（R82-P2-8）：服务端 detail 是机器腔（「消息超长（≤500字），
        * 收到 501 字」）——包装成小满腔，不当原文广播。 */
       var _d = String(e && e.message || '');
@@ -5199,8 +5282,10 @@ function chatSend() {
         : '（' + (_d || '这条没发出去') + '）', { nosave: true });
       return;
     }
-    /* R230q（R28-P3-11）：发送失败把已打文案放回输入框，离线不丢稿 */
-    if (input && !input.disabled) input.value = msg;
+    _noteSendFail();
+    /* R230q（R28-P3-11）：发送失败把已打文案放回输入框，离线不丢稿；
+     * R155 forced「继续」不是输入框草稿，失败也不覆盖用户未发文字。 */
+    if (!_forcedMsg && input && !input.disabled) input.value = msg;
     /* 已贴出的 me 气泡同时从 transcript 与 DOM 回收——重试不再双发同句 */
     try {
       /* R3339（审-中）：撤回只读本 sid 桶——回读上一会话桶会把

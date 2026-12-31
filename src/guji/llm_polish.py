@@ -2551,7 +2551,7 @@ def _continuation_messages(payload_msgs: list[dict], partial: str) -> list[dict]
     return msgs
 
 
-_INTERRUPTED_CLOSE = "先说到这儿。想听后半段，就回我一句「继续」。"
+_INTERRUPTED_CLOSE = "先说到这儿。后半段我可以接着聊。"
 _CHAT_CONTINUE_PAT = re.compile(
     r"^(继续|接着写|接着说|继续写|继续聊|continue)\s*[。！!~～]*$", re.I)
 

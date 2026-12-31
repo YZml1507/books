@@ -4838,9 +4838,9 @@ def _run_inner() -> list[str]:
     assert "刚才的回答在这里中断" in _cm154[-1]["content"]
     assert "测试中断续写" in _cm154[-1]["content"]
     assert _lp._interrupted_stream_reply("先别急着一次做完，") == (
-        "先别急着一次做完，……\n\n先说到这儿。想听后半段，就回我一句「继续」。")
+        "先别急着一次做完，……\n\n先说到这儿。后半段我可以接着聊。")
     assert _lp._interrupted_stream_reply("这句话已经完整。") == (
-        "这句话已经完整。\n\n先说到这儿。想听后半段，就回我一句「继续」。")
+        "这句话已经完整。\n\n先说到这儿。后半段我可以接着聊。")
     assert _lp._CHAT_CONTINUE_PAT.match("继续")
     assert _lp._CHAT_CONTINUE_PAT.match("接着写！")
     assert not _lp._CHAT_CONTINUE_PAT.match("继续说说我明天呢")

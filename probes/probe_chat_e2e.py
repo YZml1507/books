@@ -50,7 +50,7 @@ CONT_TAIL = "今晚只做完最小的一步。"
 CONT_EXPECTED = CONT_PARTIAL + CONT_TAIL
 FAIL_PARTIAL = "先别急着一次做完，"
 FAIL_EXPECTED = (FAIL_PARTIAL + "……\n\n"
-                 "先说到这儿。想听后半段，就回我一句「继续」。")
+                 "先说到这儿。后半段我可以接着聊。")
 USER_CONT_TAIL = "今晚先收拾桌面这一小块。"
 FRZ_PARTIAL = "先把眼前这一小步走完，"
 FRZ_BAD = "这事注定会好起来。"

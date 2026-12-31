@@ -33,9 +33,13 @@ PARTIAL = "先把这件事拆小一点，"
 REPEAT = "拆小一点，"
 TAIL = "今晚只做完最小的一步。"
 EXPECTED = PARTIAL + TAIL
+FAIL_PARTIAL = "先别急着一次做完，"
+USER_TAIL = "今晚先收拾桌面这一小块。"
 HITS: list[dict] = []
 CONT_REACHED = threading.Event()
 CONT_GATE = threading.Event()
+USER_CONT_REACHED = threading.Event()
+USER_CONT_GATE = threading.Event()
 
 
 class MockLLM(BaseHTTPRequestHandler):
@@ -48,7 +52,7 @@ class MockLLM(BaseHTTPRequestHandler):
             if m.get("role") == "user":
                 user_msg = str(m.get("content") or "")
                 break
-        if "测试中断续写" not in user_msg:
+        if "测试中断续写" not in user_msg and "测试中断失败" not in user_msg:
             self.send_response(200)
             self.send_header("content-type", "application/json")
             self.end_headers()
@@ -74,7 +78,18 @@ class MockLLM(BaseHTTPRequestHandler):
             self.wfile.flush()
 
         try:
-            if "刚才的回答在这里中断" in user_msg:
+            if "她这句「继续」" in user_msg and "测试中断失败" in user_msg:
+                # 用户点击「继续」后的下一轮：后端应把原问题+已发末尾
+                # 重新交给模型。先停在闸门里，覆盖“续写在途时刷新”的真实竞态。
+                USER_CONT_REACHED.set()
+                USER_CONT_GATE.wait(6)
+                piece(USER_TAIL, "stop")
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+            elif "刚才的回答在这里中断" in user_msg and "测试中断失败" in user_msg:
+                # 自动 continuation 零分片 EOF：外层应保留 partial 并诚实收口。
+                pass
+            elif "刚才的回答在这里中断" in user_msg:
                 # 逐字分片逼近真实 SSE；复读 overlap 不能先上屏再消失。
                 for cpiece in REPEAT:
                     piece(cpiece)
@@ -83,6 +98,10 @@ class MockLLM(BaseHTTPRequestHandler):
                 piece(TAIL, "stop")
                 self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
+            elif "测试中断失败" in user_msg:
+                piece("先别急着")
+                piece("一次做完，")
+                # 无 finish / 无 [DONE]：模拟 provider 断流。
             else:
                 piece("先把这件事")
                 piece("拆小一点，")
@@ -211,6 +230,116 @@ def main() -> int:
                     f"done 推翻了已显 DOM：保留 {final['kept']}/{final['before']}")
             if errors:
                 failures.append("浏览器未捕获异常：" + errors[0][:180])
+            ctx.close()
+
+            # R155：自动 continuation 也失败时，气泡必须给出一键「继续」。
+            # 点击走真实发送链：用户气泡透明出现「继续」，输入框草稿不被吞，
+            # 双击也不并发重发。
+            ctx2 = browser.new_context(
+                viewport={"width": 1280, "height": 800}, service_workers="block",
+                timezone_id="Asia/Shanghai")
+            ctx2.add_init_script(seed)
+            page2 = ctx2.new_page()
+            errors2: list[str] = []
+            page2.on("pageerror", lambda e: errors2.append(str(e)))
+            page2.goto(f"http://127.0.0.1:{port}/", wait_until="load")
+            page2.wait_for_selector("#recentToggle", timeout=10000)
+            page2.evaluate("() => document.getElementById('recentToggle').click()")
+            page2.wait_for_selector("#chatInput", timeout=8000)
+            page2.fill("#chatInput", "测试中断失败")
+            page2.evaluate("() => document.getElementById('chatSendBtn').click()")
+            page2.wait_for_function(
+                """() => {
+                  const bs = [...document.querySelectorAll('.chat-ai')];
+                  const b = bs[bs.length - 1];
+                  return b && b.innerText.includes('先说到这儿') &&
+                         !b.getAttribute('aria-busy');
+                }""", timeout=18000)
+            chipinfo = page2.evaluate(
+                """() => {
+                  const bs = [...document.querySelectorAll('.chat-ai')];
+                  const b = bs[bs.length - 1];
+                  const c = b ? b.querySelector('.chat-continue-chip') : null;
+                  return c ? {text: c.textContent, disabled: c.disabled} : null;
+                }""")
+            print("中断收口 chip：", chipinfo)
+            if not chipinfo or chipinfo["text"] != "继续":
+                failures.append(f"中断收口缺少一键继续 chip：{chipinfo}")
+            else:
+                # transcript 回放不能把入口弄丢：刷新重开后，尚未接上的
+                # 最新中断泡仍应带同一个继续 chip。
+                page2.reload(wait_until="load")
+                page2.wait_for_selector("#recentToggle", timeout=10000)
+                page2.evaluate("() => document.getElementById('recentToggle').click()")
+                page2.wait_for_selector("#chatInput", timeout=8000)
+                page2.wait_for_timeout(500)
+                restore_chips = page2.evaluate(
+                    "() => document.querySelectorAll('.chat-continue-chip').length")
+                print("中断后回放 chip 数：", restore_chips)
+                if restore_chips != 1:
+                    failures.append(f"transcript 回放继续 chip 数异常：{restore_chips}")
+                page2.fill("#chatInput", "还没写完的草稿")
+                USER_CONT_GATE.clear()
+                page2.evaluate(
+                    """() => {
+                      const c = document.querySelector('.chat-continue-chip');
+                      c.click(); c.click();
+                    }""")
+                if not USER_CONT_REACHED.wait(8):
+                    failures.append("用户继续 continuation 请求未到达 mock")
+                    USER_CONT_GATE.set()
+                else:
+                    # 续写请求已经发出但还没返回时刷新：pending typing 恢复期间，
+                    # 旧中断泡不能再露出可点 chip，否则会重复并发续写。
+                    page2.reload(wait_until="load")
+                    page2.wait_for_selector("#recentToggle", timeout=10000)
+                    page2.evaluate("() => document.getElementById('recentToggle').click()")
+                    page2.wait_for_selector("#chatInput", timeout=8000)
+                    page2.wait_for_timeout(500)
+                    inflight_chips = page2.evaluate(
+                        "() => document.querySelectorAll('.chat-continue-chip').length")
+                    print("续写在途刷新 chip 数：", inflight_chips)
+                    if inflight_chips != 0:
+                        failures.append(f"续写在途刷新仍露出继续 chip：{inflight_chips}")
+                    USER_CONT_GATE.set()
+                page2.wait_for_function(
+                    """() => {
+                      const bs = [...document.querySelectorAll('.chat-ai')];
+                      const b = bs[bs.length - 1];
+                      return b && b.innerText.includes('今晚先收拾桌面这一小块') &&
+                             !b.getAttribute('aria-busy');
+                    }""", timeout=15000)
+                contstate = page2.evaluate(
+                    """() => {
+                      const me = [...document.querySelectorAll('.chat-me')]
+                        .map(x => x.innerText);
+                      const chip = document.querySelector('.chat-continue-chip');
+                      return {draft: document.getElementById('chatInput').value,
+                              continueCount: me.filter(x => x === '继续').length,
+                              chipGone: !chip};
+                    }""")
+                print("一键继续终态：", contstate)
+                if contstate["draft"] != "还没写完的草稿":
+                    failures.append(f"一键继续吞掉输入框草稿：{contstate}")
+                if contstate["continueCount"] != 1:
+                    failures.append(f"一键继续双击并发/漏发：{contstate}")
+                if contstate["chipGone"] is not True:
+                    failures.append(f"一键继续成功后旧 chip 未翻篇：{contstate}")
+                # 已经成功续上后，旧中断泡上的入口必须翻篇；否则刷新后
+                # 会把「继续」发成一条没有上下文的新闲聊。
+                page2.reload(wait_until="load")
+                page2.wait_for_selector("#recentToggle", timeout=10000)
+                page2.evaluate("() => document.getElementById('recentToggle').click()")
+                page2.wait_for_selector("#chatInput", timeout=8000)
+                page2.wait_for_timeout(500)
+                stale_chips = page2.evaluate(
+                    "() => document.querySelectorAll('.chat-continue-chip').length")
+                print("续写成功后残留 chip 数：", stale_chips)
+                if stale_chips != 0:
+                    failures.append(f"续写成功后残留旧继续 chip：{stale_chips}")
+            if errors2:
+                failures.append("继续 chip 浏览器未捕获异常：" + errors2[0][:180])
+            ctx2.close()
             browser.close()
 
         scoped_hits = [h for h in HITS
@@ -225,6 +354,12 @@ def main() -> int:
             failures.append(f"已露 partial 后仍发生 buffered 全量重试：{len(nonstream_hits)}")
         if len(stream_hits) < 2:
             failures.append(f"断流+续写 SSE 请求数异常：{len(stream_hits)}")
+        user_cont_hits = [
+            h for h in HITS
+            if "她这句「继续」" in json.dumps(h, ensure_ascii=False)
+            and "测试中断失败" in json.dumps(h, ensure_ascii=False)]
+        if len(user_cont_hits) != 1:
+            failures.append(f"用户一键继续请求数异常：{len(user_cont_hits)}")
     finally:
         srv.terminate()
         try:
@@ -238,7 +373,7 @@ def main() -> int:
         for f in failures:
             print(" -", f)
         return 1
-    print("probe_round154_chat_stream_continuation PASS: partial 不失、continuation overlap 去重、done append-only、无全量重试")
+    print("probe_round154_chat_stream_continuation PASS: partial 不失、continuation overlap 去重、done append-only、无全量重试、一键继续")
     return 0
 
 
