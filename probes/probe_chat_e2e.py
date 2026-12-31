@@ -212,6 +212,11 @@ def main() -> int:
     os.environ.pop("BOOKS_LLM_DISABLE", None)
 
     fails = []
+    # 服务器上 web/llm_config.json 存在且优先于离散 env；probe 必须
+    # 完全离线/闭环，不能让 continuation 真去打生产 fallback。
+    import guji.llm_polish as _lp_probe
+    _saved_read_llm_json = _lp_probe._read_llm_json
+    _lp_probe._read_llm_json = lambda: {}
     try:
         from fastapi.testclient import TestClient
         from web.app import app
@@ -521,6 +526,7 @@ def main() -> int:
         else:
             fails.append("crisis post missing task")
     finally:
+        _lp_probe._read_llm_json = _saved_read_llm_json
         for k, v in saved.items():
             if v is None:
                 os.environ.pop(k, None)
