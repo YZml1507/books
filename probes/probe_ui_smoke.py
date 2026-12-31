@@ -1581,7 +1581,12 @@ def main() -> int:
 
             # 打卡真点击：.checkin-opt → localStorage 落键 + picked 态
             # （daily-cover 会 inert 卡内元素——先点封面拆掉）
+            # R157：先清掉夹具遗留的历史打卡键，让“第 1 星进度文案”
+            # 的断言不随测试顺序漂移。
             try:
+                page.evaluate("""Object.keys(localStorage)
+                    .filter(k => k.startsWith('checkin:'))
+                    .forEach(k => localStorage.removeItem(k))""")
                 page.wait_for_selector('.checkin-opt', timeout=15000)
                 try:
                     if page.is_visible('#dailyCover'):
@@ -1601,11 +1606,27 @@ def main() -> int:
                     ".length >= 3")
                 _bear = page.evaluate(
                     "!!document.querySelector('#dailyLevel img.lv-b')")
-                ok = _picked and len(_ckkeys) >= 1 and _locked and _bear
+                # R157：第 1 星必须清楚预告下一奖励；日常身份反馈不能
+                # 冒用 7 星奖励名，也不能提前露出“小满寄语”。
+                _reward = page.evaluate("""(() => {
+                    const ck = document.querySelector('#dailyCheckin');
+                    const txt = ck ? ck.innerText : '';
+                    const meta = (ck && ck.querySelector('.checkin-meta') || {}).textContent || '';
+                    const ident = (ck && ck.querySelector('.ck-identity') || {}).textContent || '';
+                    return {
+                      progress: meta.includes('再攒 6 颗解锁「小满寄语」'),
+                      noEarly: !txt.includes('小满寄语：'),
+                      noLegacy: !txt.includes('小满的话'),
+                      identity: !!ident.trim() &&
+                        !ident.includes('小满的话') && !ident.includes('小满寄语')
+                    };
+                })()""")
+                ok = (_picked and len(_ckkeys) >= 1 and _locked and _bear and
+                      all(_reward.values()))
                 results.append({
                     "name": "ui:checkin.click", "ok": ok,
                     "detail": (f"picked={_picked} 落键={_ckkeys} "
-                               f"锁死={_locked} 心情熊={_bear}")})
+                               f"锁死={_locked} 心情熊={_bear} 奖励={_reward}")})
             except Exception as exc:
                 results.append({"name": "ui:checkin.click", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})

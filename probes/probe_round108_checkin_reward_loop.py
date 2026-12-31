@@ -227,9 +227,10 @@ def main() -> int:
                     print(label + "-picked", json.dumps(after, ensure_ascii=False))
                     ident = after.get("identity")
                     fx = after.get("fx")
-                    if not ident or not ident.get("vis") or "小满的话：" not in ident.get("text", ""):
+                    ident_text = (ident or {}).get("text", "").strip()
+                    if not ident or not ident.get("vis") or not ident_text:
                         failures.append(f"{label} 身份奖励未inline：{ident}")
-                    if not fx or "小满的话：" not in fx.get("text", ""):
+                    if not fx or not ident_text or ident_text not in fx.get("text", ""):
                         failures.append(f"{label} 身份奖励不在checkinFx内：{fx}")
                     limit = after["navTop"] if after["navTop"] is not None else after["innerH"]
                     if not fx or not fx.get("vis") or fx["b"] > limit - 4:
@@ -237,7 +238,7 @@ def main() -> int:
                     if len(after["sb"]) < 2:
                         failures.append(f"{label} 抽中后未做反馈可见性补偿：{after['sb']}")
                     toast_txt = "\n".join(t["text"] for t in after["toasts"])
-                    if "被动测试提示" in toast_txt or "小满的话：" in toast_txt:
+                    if "被动测试提示" in toast_txt or (ident_text and ident_text in toast_txt):
                         failures.append(f"{label} 被动/身份提示仍占toast：{after['toasts']}")
                     page.reload(wait_until="domcontentloaded")
                     page.wait_for_selector(".ck-identity", timeout=10000)

@@ -1686,11 +1686,11 @@ function buildShareData(view, j) {
       if (_pStr(j && j._wqLine)) {
         _ck.lines.push({ k: '小功课', v: _clauseCut(_pStr(j._wqLine), 20) });
       }
-      /* R3552/62：缘力独立行（混在小功课行会被 20 字帽切没；
-       * XP 是游戏黑话改「缘力」，与卡内/名片同口径）。 */
-      if (Number(j && j._wqXp) > 0) {
-        _ck.lines.push({ k: '功课缘力', v: '累计 ' +
-          Number(j._wqXp) + ' 点' });
+      /* R3552/62→R157：功课章独立行；章数本身就是进度，
+       * 不再折算成无用途的第二套积分。 */
+      if (Number(j && j._wqStamp) > 0) {
+        _ck.lines.push({ k: '功课章', v: '累计 ' +
+          Number(j._wqStamp) + ' 枚' });
       }
       /* R3581：攒的好运行（与名片/记忆卡同口径）。 */
       if (Number(j && j._hugN) > 0) {
@@ -1724,7 +1724,7 @@ function buildShareData(view, j) {
           _dayPick(_WL_I, 'wli|' + _wlMon) + '·' +
           _dayPick(_WL_F, 'wlf|' + _wlMon), 20) });
       } catch (eWLP) {}
-      /* R3581：行多先摘口号——数据行（功课/缘力/好运/称号/旺运）
+      /* R3581：行多先摘口号——数据行（功课/好运/称号/旺运）
        * 比「小满碎碎念」值钱，超帽时口号让位而不是切尾行。 */
       if (_ck.lines.length > 7) {
         _ck.lines = _ck.lines.filter(function (r) {

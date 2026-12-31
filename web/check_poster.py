@@ -291,6 +291,26 @@ def _realpath_check(self_check: bool = False) -> int:
                     rec["err"] = str(e)[:200]
                 results.append(rec)
 
+            # R157：功课章海报行语义闸——章数本身就是进度，不能再
+            # 折算成“缘力”这类无解锁/无兑换规则的空心积分。
+            stamp_probe = page.evaluate("""(() => {
+                const s = buildShareData('checkin', {
+                  streak: 7,
+                  pick: '顺顺签',
+                  _wqLine: '小功课已盖戳：收拾房间的一个小角落',
+                  _wqStamp: 2
+                });
+                const lines = (s && s.lines) || [];
+                return {
+                  stampLine: lines.some(r => r.k === '功课章' &&
+                    r.v === '累计 2 枚'),
+                  noYuanli: !lines.some(r =>
+                    String(r.k).includes('缘力') ||
+                    String(r.v).includes('缘力')),
+                  lines: lines
+                };
+            })()""")
+
             browser.close()
     finally:
         proc.terminate()
@@ -317,6 +337,11 @@ def _realpath_check(self_check: bool = False) -> int:
     for e in all_pageerrors[:5]:
         print(f"    {e[:200]}")
 
+    stamp_ok = bool(stamp_probe.get("stampLine") and stamp_probe.get("noYuanli"))
+    print(f"  功课章海报行：stampLine={stamp_probe.get('stampLine')} "
+          f"noYuanli={stamp_probe.get('noYuanli')}　"
+          f"{'PASS' if stamp_ok else 'FAIL'}")
+
     if self_check:
         # 阳性对照：注入 monkey-patch 模拟 j 不可见语义后，**必须**触发
         # pageerror 才有意义。沙箱化实现见上方 add_init_script：如果该
@@ -329,13 +354,15 @@ def _realpath_check(self_check: bool = False) -> int:
         print("判据 14 阳性对照 PASS：抓到了 monkey-patch 注入的回归")
         return 0
 
-    ok14 = pe_count == 0 and all(
+    ok14 = (pe_count == 0 and stamp_ok and all(
         r.get("modal_ok") and r.get("png_bytes", 0) > MIN_BYTES and not r.get("err")
-        for r in results)
+        for r in results))
     if not ok14:
-        print("判据 14 FAIL：9 视图任一未弹 modal / PNG < 40KB / 有 pageerror")
+        print("判据 14 FAIL：9 视图任一未弹 modal / PNG < 40KB / 有 pageerror / "
+              "功课章海报行语义漂移")
         return 1
-    print("判据 14 PASS：9 视图真实点 share 按钮均 0 pageerror，PNG > 40KB")
+    print("判据 14 PASS：9 视图真实点 share 按钮均 0 pageerror，PNG > 40KB，"
+          "功课章海报行语义稳定")
     return 0
 
 

@@ -24915,15 +24915,15 @@ function _ncCard(j) {
     if (_ncTitle) {
       rows.push({ ic: '🏷️', k: '称号', g: '', v: _ncTitle });
     }
-    /* R3554：功课 XP 上名片——与打卡行/海报同口径（章×10）。 */
-    var _ncXp = 0;
+    /* R3554/R157：功课章上名片——章数本身就是进度，不再折算空心积分。 */
+    var _ncStamp = 0;
     for (var _nx = 0; _nx < localStorage.length; _nx++) {
       var _nk = localStorage.key(_nx);
-      if (_nk && /^wq:\d{4}-\d{2}-\d{2}$/.test(_nk)) _ncXp++;
+      if (_nk && /^wq:\d{4}-\d{2}-\d{2}$/.test(_nk)) _ncStamp++;
     }
-    if (_ncXp > 0) {
-      rows.push({ ic: '📜', k: '功课', g: '',
-        v: _ncXp + ' 章 · 缘力 ' + (_ncXp * 10) });
+    if (_ncStamp > 0) {
+      rows.push({ ic: '📜', k: '功课章', g: '',
+        v: '累计 ' + _ncStamp + ' 枚' });
     }
     /* R3577：攒下的好运上名片——社交足迹与称号/功课并列
      * （命盘件外的「别人给的」一维）。 */
@@ -26053,7 +26053,8 @@ function _identityPhrase() {
     '桃花': '你正在成为敢问感情的人',
     '五行人格': '你正在成为认识自己底色的人'
   };
-  return '小满的话：' + (_map[_top] || '你正在成为会照顾自己的人');
+  /* R157：这是日常身份反馈，不是 7 星奖励；不占奖励名。 */
+  return _map[_top] || '你正在成为会照顾自己的人';
 }
 /* R3260（UX-STRATEGY-NEXT §五·诚实缺口）：本机使用足迹——纯
  * localStorage，零上传零画像外泄。一鱼两吃：①我们第一次知道
@@ -27747,8 +27748,9 @@ function renderCheckin(dateKey) {
       : '歇了几天也没关系，今天重新开张就算数 🌱';
   }
   /* R3249j（UX-AUDIT 留存闭环）：打卡攒星——每打一天攒一颗小星星，
-   * 攒满 7 颗解锁一句「小满的话」。签册/点阵/连签此前是互不通气
-   * 的零件，这一行把「攒」显形出来，回访有目标感。 */
+   * 攒满 7 颗解锁一句「小满寄语」。签册/点阵/连签此前是互不通气
+   * 的零件，这一行把「攒」显形出来，回访有目标感。
+   * R157：奖励名只给里程碑用，日常身份反馈不再冒用。 */
   var _stars = 0;
   try {
     Object.keys(_ckAll).forEach(function (k) { if (_ckAll[k]) _stars++; });
@@ -27757,13 +27759,13 @@ function renderCheckin(dateKey) {
     var _cycle = _stars % 7;
     if (_cycle === 0) {
       _meta += ' ⭐ 攒了 ' + _stars + ' 颗小星星｜' +
-        esc(_dayPick(['小满的话：你来这么多天，我都记住啦',
-                      '小满的话：坚持拆开每一天的人，运气不会太差',
-                      '小满的话：你在认真过日子，星星都看得见'],
+        esc(_dayPick(['小满寄语：你来这么多天，我都记住啦',
+                      '小满寄语：坚持拆开每一天的人，运气不会太差',
+                      '小满寄语：你在认真过日子，星星都看得见'],
                      'xmword'));
     } else {
       _meta += ' ⭐ 已攒 ' + _stars + ' 颗 · 再攒 ' + (7 - _cycle) +
-               ' 颗有小满的话';
+               ' 颗解锁「小满寄语」';
     }
   }
   /* R3343：和TA合拍——CP 档齐且服务端回过交集时挂一行。
@@ -27849,14 +27851,14 @@ function renderCheckin(dateKey) {
       (_wqDone
         ? '本周小功课已盖戳：' + esc(_wqQ) +
           (_wqN > 1 ? '<span class="ck-quest-n">攒了 ' + _wqN +
-                     ' 枚功课章 · 缘力 ' + (_wqN * 10) +
+                     ' 枚功课章' +
                      (_wqRun >= 2 ? ' · 连满 ' + _wqRun + ' 周' : '') +
                      '</span>' : '')
         : '本周小功课：' + esc(_wqQ) +
           '<button type="button" class="ck-quest-btn" id="wqDone" ' +
           'title="做完了点这里盖戳">做到了</button>' +
-          (_wqN > 0 ? '<span class="ck-quest-n">缘力 ' +
-                     (_wqN * 10) + '</span>' : '')) +
+          (_wqN > 0 ? '<span class="ck-quest-n">已攒 ' + _wqN +
+                     ' 枚功课章</span>' : '')) +
       '</div>';
   } catch (eWQ) {}
   /* R3532 本周旺运小物（「玄学+」生活向日更的周更版——小红书
@@ -29574,7 +29576,7 @@ function _checkinCelebrate(streak, opt) {
       var _dow0 = (new Date(_d0 + 'T00:00:00').getDay() + 6) % 7;
       var _mon0 = _isoShift(_d0, -_dow0);
       var _q0 = _dayPick(_WQ_POOL, 'wq|' + _mon0);
-      /* R3552：海报行带 XP 总数（章×10，与卡内同口径）。 */
+      /* R3552/R157：海报行带功课章总数，与卡内同口径。 */
       var _wqN0 = 0;
       for (var _wi0 = 0; _wi0 < localStorage.length; _wi0++) {
         var _wk0 = localStorage.key(_wi0);
@@ -29582,7 +29584,7 @@ function _checkinCelebrate(streak, opt) {
       }
       _wqJ = { _wqLine: (localStorage.getItem('wq:' + _mon0)
         ? '小功课已盖戳：' : '本周小功课：') + _q0,
-        _wqXp: _wqN0 * 10,
+        _wqStamp: _wqN0,
         /* R3581：攒的好运上晒图——功能广告跟海报走（受邀者
          * 看到 TA 攒的数也想攒自己的）。 */
         _hugN: parseInt(localStorage.getItem('hugin') || '0', 10) || 0 };
