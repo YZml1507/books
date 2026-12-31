@@ -4408,11 +4408,47 @@ def main() -> int:
                   out.btns = !!document.querySelector('[data-wish="nyBottle"]') &&
                     !!document.querySelector('[data-wish="nyShare"]') &&
                     !!document.querySelector('[data-wish="nyKeep"]');
+                  /* R156：「先放这儿」只应收起暂缓钮，绝不能删除愿望。 */
+                  _wishAction('nyKeep', '', 'x');
+                  const wk = JSON.parse(localStorage.getItem('wishbottle'));
+                  const nyk = wk && wk.ny;
+                  out.keepNy = !!(nyk && nyk.t === '明年想考上研');
+                  out.keepOpened = !!(nyk && nyk.opened);
+                  out.keepCard = (document.querySelector('.ck-wish-ny')||{textContent:''})
+                    .textContent.includes('明年想考上研');
+                  out.keepStillActionable = !!document.querySelector('[data-wish="nyBottle"]');
+                  out.keepSnoozeGone = !document.querySelector('[data-wish="nyKeep"]');
+                  out.keepSummaryDom = ((document.querySelector('#dailyCheckin .ck-wish summary')||{}).textContent||'')
+                    .includes('跨年愿望已启封');
                   /* 收瓶：ny 清空、常规愿望落地（瓶空时） */
                   _wishAction('nyBottle', '', 'x');
                   const w = JSON.parse(localStorage.getItem('wishbottle'));
                   out.nyCleared = !(w && w.ny);
                   out.wishLanded = w && w.t === '明年想考上研' && w.c === '跨年';
+                  out.migrationSummaryDom = !((document.querySelector('#dailyCheckin .ck-wish summary')||{}).textContent||'')
+                    .includes('等你启封');
+                  /* R156：瓶里已有愿望时不能假装收下，更不能吞掉跨年愿望。 */
+                  localStorage.setItem('wishbottle', JSON.stringify({
+                    t:'原本的愿望', c:'学业', ts:2,
+                    ny: {t:'明年想考上研', c:'跨年', ts:1,
+                         year:new Date().getFullYear(), opened:0}}));
+                  _renderWishBottle();
+                  _wishAction('nyBottle', '', 'x');
+                  const wo = JSON.parse(localStorage.getItem('wishbottle'));
+                  out.occupyMainKept = wo && wo.t === '原本的愿望';
+                  out.occupyNyKept = !!(wo && wo.ny && wo.ny.t === '明年想考上研');
+                  out.occupyCard = (document.querySelector('.ck-wish-ny')||{textContent:''})
+                    .textContent.includes('明年想考上研');
+                  out.occupySummaryDom = ((document.querySelector('#dailyCheckin .ck-wish summary')||{}).textContent||'')
+                    .includes('跨年愿望已启封');
+                  /* 旧愿望成真腾瓶后，庆祝卡不能盖住跨年愿；再收瓶应成功。 */
+                  _wishAction('done', '', 'x');
+                  out.doneKeepsNyCard = (document.querySelector('.ck-wish-ny')||{textContent:''})
+                    .textContent.includes('明年想考上研');
+                  _wishAction('nyBottle', '', 'x');
+                  const wd = JSON.parse(localStorage.getItem('wishbottle'));
+                  out.recollectAfterDone = wd && !wd.ny &&
+                    wd.t === '明年想考上研' && wd.c === '跨年';
                   /* 还愿卡：fulfilled 一条 → echo 卡带晒图钮 */
                   localStorage.setItem('wishfulfilled', JSON.stringify(
                     [{t:'考试过了', c:'学业', ts:1, fu:Date.now()}]));
@@ -4434,9 +4470,14 @@ def main() -> int:
                   return out;
                 })()""")
                 _ny_ok = all([_ny.get('host'), _ny.get('revealCard'), _ny.get('revealText'),
-                              _ny.get('btns'), _ny.get('nyCleared'),
-                              _ny.get('wishLanded'), _ny.get('echoShare'),
-                              _ny.get('sealWinOff'),
+                              _ny.get('btns'), _ny.get('keepNy'), _ny.get('keepOpened'),
+                              _ny.get('keepCard'), _ny.get('keepStillActionable'),
+                              _ny.get('keepSnoozeGone'), _ny.get('keepSummaryDom'),
+                              _ny.get('nyCleared'), _ny.get('wishLanded'),
+                              _ny.get('migrationSummaryDom'), _ny.get('occupyMainKept'),
+                              _ny.get('occupyNyKept'), _ny.get('occupyCard'),
+                              _ny.get('occupySummaryDom'), _ny.get('doneKeepsNyCard'),
+                              _ny.get('recollectAfterDone'), _ny.get('echoShare'), _ny.get('sealWinOff'),
                               _ny.get('cnyWinOff') is True])
                 results.append({
                     "name": "ui:ny_wish_chain",

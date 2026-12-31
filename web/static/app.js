@@ -31252,21 +31252,21 @@ function _wishNySet(ny) {
 }
 function _wishNyBlock() {
   var y = new Date().getFullYear(), ny = _wishNyGet();
-  /* R3431-P3-9（审）：opened=1 的 ny 在键里躺到下年封窗才清——
-   * 「已拆」即已处置（瓶里也已另收或明示放这），渲染路过顺手
-   * 清场，不占下一封封愿位。 */
-  if (ny && ny.opened) { _wishNySet(null); ny = null; }
-  /* 启封态：跨年愿望到了它写的年份还没拆——一直挂着直到用户选去向 */
-  if (ny && +ny.year <= y && !ny.opened) {
+  /* R156：opened 只表示“看过/先放这儿”，不等于用户不要这条愿望。
+   * 跨年愿望是用户亲手写下的内容；没选明确去向前不能静默删除。 */
+  if (ny && +ny.year <= y) {
+    var _opened = !!ny.opened;
     return '<div class="ck-wish-card ck-wish-ny">' +
-      '<div class="ck-wish-meta">跨年愿望启封 · 写给 ' +
-        esc(String(ny.year)) + ' 年</div>' +
+      '<div class="ck-wish-meta">' + (_opened ? '跨年愿望已启封' : '跨年愿望启封') +
+        ' · 写给 ' + esc(String(ny.year)) + ' 年</div>' +
       '<div class="ck-wish-text">「' + esc(ny.t) + '」</div>' +
-      '<div class="ck-wish-meta">去年最后一天写下的——这一年慢慢让它长</div>' +
+      (_opened ? '' :
+        '<div class="ck-wish-meta">去年最后一天写下的——这一年慢慢让它长</div>') +
       '<div class="ck-wish-actions">' +
         '<button type="button" class="checkin-opt" data-wish="nyBottle">收进许愿瓶</button>' +
         '<button type="button" class="checkin-opt" data-wish="nyShare">晒启封</button>' +
-        '<button type="button" class="checkin-opt" data-wish="nyKeep">先放这</button>' +
+        (_opened ? '' :
+          '<button type="button" class="checkin-opt" data-wish="nyKeep">先放这儿</button>') +
       '</div></div>';
   }
   if (_wishNySealWin()) {
@@ -31344,8 +31344,8 @@ function _wishSummary() {
   var _nyB = '';
   try {
     var _ny = _wishNyGet();
-    if (_ny && +_ny.year <= new Date().getFullYear() && !_ny.opened) {
-      _nyB = '跨年愿望等你启封';
+    if (_ny && +_ny.year <= new Date().getFullYear()) {
+      _nyB = _ny.opened ? '跨年愿望已启封' : '跨年愿望等你启封';
     }
   } catch (eN) {}
   if (!w) {
@@ -31426,6 +31426,10 @@ function _renderWishEcho(w) {
         '<button type="button" class="checkin-opt" data-wish="echoShare">晒这份还愿</button>' +
         '<button type="button" class="checkin-opt" data-wish="new">再许一个</button>' +
       '</div></div>' +
+    /* R156：普愿“成真”会为跨年愿腾出瓶子；庆祝卡不能把还没安置的
+     * 启封卡一起盖掉，否则用户不知道下一步可以收它。没有跨年愿时
+     * 不借庆祝页额外推销封口表单。 */
+    (_wishNyGet() ? _wishNyBlock() : '') +
     _wishEchoStrip();
 }
 function _wishRefreshSummary() {
@@ -31545,8 +31549,8 @@ function _wishAction(act, arg, dateKey) {
     return;
   }
   if (act === 'nyBottle') {
-    /* 启封后收进许愿瓶：瓶里没愿望才收（不顶掉在躺的）；
-     * 有愿望就只标已拆，让它留在启封卡。 */
+    /* R156：空瓶时迁移是用户明示动作；瓶子已占用时不能假装收下，
+     * 更不能顺手删掉跨年愿望。 */
     var _nb = _wishNyGet();
     if (!_nb) { _renderWishBottle(); return; }
     if (!_wishGet()) {
@@ -31554,17 +31558,21 @@ function _wishAction(act, arg, dateKey) {
       _wishNySet(null);
       showToast('收进瓶子了——让它接着躺 🫙', 'info');
     } else {
+      /* 用户已经看见并处理过这张卡：只记已读，内容必须留下；
+       * 等瓶里愿望有了结局，仍可回来再收。 */
       _nb.opened = 1; _wishNySet(_nb);
-      showToast('记下了——愿望接着躺原瓶', 'info');
+      showToast('瓶子已经躺着一个愿望，这条先留在这里', 'warn');
     }
     _renderWishBottle();
+    _wishRefreshSummary();
     return;
   }
   if (act === 'nyKeep') {
     var _nk = _wishNyGet();
     if (_nk) { _nk.opened = 1; _wishNySet(_nk); }
-    showToast('启封了——愿望今年慢慢长', 'info');
+    showToast('先放在这儿了', 'info');
     _renderWishBottle();
+    _wishRefreshSummary();
     return;
   }
   if (act === 'nyShare') {
