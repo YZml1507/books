@@ -13,3 +13,4 @@ jsmin==3.0.1             # R3338：/static/app.js 服务时压缩（与 runtime 
 rcssmin==1.2.1           # R104：/static/styles.css 服务时压缩（与 runtime 同钉）
 zopfli==0.4.3            # R131：静态 JS/CSS 预压缩 gzip（明文 HTTP 现网主路径）
 Brotli==1.2.1            # R131：Brotli 内容协商（与 runtime 同钉；1.2.1 修 CVE-2026-111497）
+fonttools==4.65.0         # R132：LXGW 字体重建/cmap 探针（仅 CI/开发，不进 runtime）

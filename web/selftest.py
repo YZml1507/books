@@ -5812,6 +5812,36 @@ def _run_inner() -> list[str]:
         'zopfli==0.4.3' in _req_rt104 and 'zopfli==0.4.3' in _req_ci104
     ), "R131压缩协商：q值/br+gzip双缓存/Vary/依赖清单缺一"
     ok.append("frontend.round131_brotli_negotiation")
+
+    # R132：LXGW 首页字体链——home 库存补 31 字、切片 unicode-range 收窄到
+    # 真实 cmap。真实字形/年度 daily/浏览器资源链由 probe_round132 把关。
+    _lxcss132 = open(os.path.join(_ROOT, "web", "static", "fonts", "lxgw.css"),
+                     encoding="utf-8").read()
+    _lxinv132 = open(os.path.join(_ROOT, "assets-src", "fonts",
+                                  "lxgw-home-extra-r132.txt"),
+                     encoding="utf-8").read()
+    _lxbuild132 = open(os.path.join(_ROOT, "scripts",
+                                    "build_lxgw_home_supplement.py"),
+                       encoding="utf-8").read()
+    _lxnarrow132 = open(os.path.join(_ROOT, "scripts",
+                                     "narrow_lxgw_unicode_ranges.py"),
+                        encoding="utf-8").read()
+    assert (
+        './lxgw/lxgwwenkai-home-r132.woff2' in _lxcss132 and
+        'unicode-range 已收窄到' in _lxcss132 and
+        os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
+                                    'lxgwwenkai-home-r132.woff2')) and
+        os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
+                                    'lxgwwenkai-home.woff2')) and
+        all(ch in _lxinv132 for ch in '丈另响坎坡寸尼悉救杉民洛疆矶秒纽继罐辩逛陆韩守岔锋♡✓✗═○▍') and
+        'def add_codepoint' in _lxbuild132 and
+        'copy.deepcopy' in _lxbuild132 and
+        'def narrowed_css' in _lxnarrow132 and
+        'declared & cmap' in _lxnarrow132 and
+        'fonttools==4.65.0' in _req_ci104 and
+        'fonttools==' not in _req_rt104
+    ), "R132 LXGW：home-r132/补丁清单/构建脚本/range收窄/CI依赖缺一"
+    ok.append("frontend.round132_lxgw_font_chain")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
