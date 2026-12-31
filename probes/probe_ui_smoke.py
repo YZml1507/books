@@ -4393,6 +4393,10 @@ def main() -> int:
             try:
                 _ny = dl.evaluate("""(() => {
                   const out = {};
+                  /* 打卡区是异步日卡链补水；本用例测的是许愿瓶状态机，
+                   * 先把宿主确定性渲出来，不把异步时序混进断言。 */
+                  renderCheckin(todayIso());
+                  out.host = !!document.getElementById('wishBottleBody');
                   /* 启封态：year=今年、!opened → 启封卡+三钮 */
                   localStorage.setItem('wishbottle', JSON.stringify({
                     ny: {t:'明年想考上研', c:'跨年', ts:Date.now()-86400000*300,
@@ -4429,7 +4433,7 @@ def main() -> int:
                   }
                   return out;
                 })()""")
-                _ny_ok = all([_ny.get('revealCard'), _ny.get('revealText'),
+                _ny_ok = all([_ny.get('host'), _ny.get('revealCard'), _ny.get('revealText'),
                               _ny.get('btns'), _ny.get('nyCleared'),
                               _ny.get('wishLanded'), _ny.get('echoShare'),
                               _ny.get('sealWinOff'),
