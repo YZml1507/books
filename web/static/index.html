@@ -410,11 +410,11 @@ try {
           <!-- R126：首次进店不该先过账号理解题。游客本来就是正式入口，
                提到账号表单之前；想跨设备留住手账的人再往下看登录/注册。 -->
           <button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>
-          <div class="acct-choice-note">想换手机也能找回手账时，再登录或注册</div>
+          <div class="acct-choice-note">想换手机后还能找回手账，就来登录或注册</div>
           <!-- R142：首访墙先给选择再亮表单。details 原生可键盘/读屏操作；
                账号卡离开墙进「我的」后 app.js 会置 open，不影响真想登录的人。 -->
           <details class="acct-entry" id="acctEntry">
-          <summary>登录 / 注册，找回手账</summary>
+          <summary>登录或注册，找回手账</summary>
           <div class="acct-entry-body">
           <!-- R28-b（用户直报「登录和注册应该点击不同的按钮显示要填的东西
                应该不一样才对呀，你这个怎么一样」）：改成显式分段控件——
@@ -436,7 +436,7 @@ try {
                登录则从云端备份带回（_DATA_RE 含 me$），老账号云端没档时
                按这里填的补。想改随时能改：日卡「你的小档案 · 改」。 -->
           <div class="acct-birth" id="acctBirthBox" hidden>
-            <span class="acct-birth-lab">生辰 · 时辰可空</span>
+            <span class="acct-birth-lab">生辰 · 不知道时辰可以空着</span>
             <div class="acct-birth-row">
               <input id="acctY" type="text" inputmode="numeric" autocomplete="bday-year" placeholder="年" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">
               <input id="acctM" type="text" inputmode="numeric" autocomplete="bday-month" placeholder="月" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next">
@@ -468,7 +468,7 @@ try {
         </div>
         <!-- R32：登录后只剩两个动作——退出 / 注销。数据通路全自动：
              登录即 _pull()（R29），离页即 _push()。原先的「立刻同步」
-             「从云端拉回」「导出数据」「导入备份」是自动通路的手动重复面，
+             「从云端拉回」「导出数据」「从备份恢复」是自动通路的手动重复面，
              留着会让人以为数据不会自己回来、得手动搬——已全部撤掉。 -->
         <div class="acct-logged" id="acctLogged" hidden>
           <div class="acct-line"><span class="acct-dot" aria-hidden="true"></span><span class="visually-hidden">已登录，</span><b id="acctWho"></b> · <span id="acctLastSync">—</span></div>
@@ -476,7 +476,7 @@ try {
                原来这里挂一整段数据通路说明——能力用户用得上自然知道，
                内部机制（自动存云端/免导入导出）是工程口径，撤掉。 -->
           <div class="acct-conflict" id="acctConflict" hidden>
-            <div class="acct-conflict-txt"><b>两台设备都改过数据</b><span>选一份继续，另一份会被覆盖</span></div>
+            <div class="acct-conflict-txt"><b>两边都改过手账</b><span>选一份继续，另一份会被覆盖</span></div>
             <div class="acct-conflict-btns">
               <button id="acctUseCloud" type="button" class="ghost">用账号里这份</button>
               <button id="acctUseLocal" type="button" class="ghost">保留这台设备上的</button>
@@ -485,8 +485,8 @@ try {
           <div class="btn-group">
             <div class="btn-group-lab">账号</div>
             <div class="acct-btns">
-              <button id="acctLogout" type="button" class="ghost">退出登录<small>只登出，数据不动</small></button>
-              <button id="historyWipe" type="button" class="ghost">注销账户<small>档案/记录一起删，救不回</small></button>
+              <button id="acctLogout" type="button" class="ghost">退出登录<small>手账还留在这台设备</small></button>
+              <button id="historyWipe" type="button" class="ghost">注销账户<small>账号和手账都会删掉，不能恢复</small></button>
             </div>
           </div>
         </div>
@@ -664,7 +664,7 @@ try {
          封面层物理遮挡，放里面新用户反而点不到（实测 click 报
          "element is inert" / "intercepts pointer events"）。 -->
     <button type="button" class="daily-acct" id="dailyAcct"
-            title="登录 / 注册"><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>账号</span></button>
+            title="登录或注册"><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>账号</span></button>
   </div>
 
   <!-- 每日运势 -->
@@ -819,7 +819,7 @@ try {
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
       <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
-    <div class="da-note"><span>年月日必填，时辰可空；性别会影响大运</span><button class="da-collapse" type="button">先不填</button></div>
+    <div class="da-note"><span>年月日要填；不知道时辰可以空着，性别会影响排盘</span><button class="da-collapse" type="button">先不填</button></div>
   </div>
   </div>
 
@@ -1864,7 +1864,7 @@ try {
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 我的 <span class="card-sub">身份 · 小满记得的 · 备份</span></h2>
       <div id="acctSlot"></div>
       <p class="acct-empty" id="acctEmpty">还没登录——回首页登录后，你的档案和头像就摆在这儿。</p>
-      <!-- R32：#myTools（备份我的数据/导入备份/忘掉我的数据）整块撤掉——
+      <!-- R32：#myTools（保存一份备份/从备份恢复/忘掉我的数据）整块撤掉——
            导出导入是账号通路的重复面；「忘掉」已并入账号卡的「注销账户」
            （连账号带云端备份一起删，见 R31-A）。 -->
       <div class="mem-card" id="memoryCard">
@@ -1874,7 +1874,7 @@ try {
         <div class="mem-body" id="memBody"></div>
       </div>
       <div class="acct-history-entry">
-        <button id="acctHistoryLink" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span>排盘历史</span><small>翻翻看过的盘 · 可导出备份</small></button>
+        <button id="acctHistoryLink" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span>排盘历史</span><small>以前看过的盘都在这儿</small></button>
       </div>
     </div>
   </div>
@@ -1887,13 +1887,13 @@ try {
        小锁按 R26 裁决不随壳恢复。 -->
   <div class="view" id="view-history">
     <div class="card">
-      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 排盘历史 <span class="card-sub">翻翻看过的盘 · 可导出</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 排盘历史 <span class="card-sub">以前看过的盘都在这儿</span></h2>
       <div class="ph-toolbar" id="phToolbar">
         <div id="historyFilter" class="ph-filter" role="group" aria-label="类型筛选"></div>
         <button id="historyRefresh" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新</button>
-        <button id="historyExport" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-upload"/></svg> 导出 CSV</button>
-        <button id="historyExportJson" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-save"/></svg> 备份我的数据</button>
-        <button id="historyImportBtn" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-download"/></svg> 导入备份</button>
+        <button id="historyExport" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-download"/></svg> 下载表格</button>
+        <button id="historyExportJson" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-save"/></svg> 保存一份备份</button>
+        <button id="historyImportBtn" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-upload"/></svg> 从备份恢复</button>
         <input type="file" id="historyImportFile" accept="application/json,.json" hidden>
         <!-- R4：historyWipe 唯一真源在账号卡（R31-A 注销账户，acctLogged 内）——
              本壳不重复放同 ID 钮（此前撞 ID 致 getElementById 绑错对象）。

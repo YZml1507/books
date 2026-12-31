@@ -3936,14 +3936,14 @@ def _run_inner() -> list[str]:
     from guji.knowledge import KnowledgeBase as _KBt
     _kbt = _KBt(KNOWLEDGE_DB)
     try:
-        _t1 = _kbt.import_threads([{"topic": "回灌钉扎", "status": "parked",
+        _t1 = _kbt.import_threads([{"topic": "恢复钉扎", "status": "parked",
             "opened_at": "2026-01-01T00:00:00",
             "turns": [{"role": "user", "text": "开题", "seq": 1,
                        "created_at": "2026-01-01T00:00:00"}]}])
-        _t2 = _kbt.import_threads([{"topic": "回灌钉扎",
+        _t2 = _kbt.import_threads([{"topic": "恢复钉扎",
             "opened_at": "2026-01-01T00:00:00", "turns": []}])
         _row = _kbt.db.execute(
-            "SELECT id, status FROM thread WHERE topic='回灌钉扎'").fetchone()
+            "SELECT id, status FROM thread WHERE topic='恢复钉扎'").fetchone()
         _seq = _kbt.db.execute(
             "SELECT seq, role, text FROM turn WHERE thread_id=?",
             (_row["id"],)).fetchall()
@@ -5694,13 +5694,13 @@ def _run_inner() -> list[str]:
     assert (
         'function _phMirrorRows(m)' in _appsrc2 and
         'function _phRenderMirrorList(listEl, m, opt)' in _appsrc2 and
-        '这些回看只在你这台设备上，不会收进铺子的档案；删除也只影响这台设备' in _appsrc2 and
-        '铺子不替你存档案。你在这台设备上测过的，会留在这里给你回看；想清掉可以随时删。' in _appsrc2 and
+        '这些回看只留在这台设备上；删掉也只影响这里' in _appsrc2 and
+        '你在这台设备上测过的，会留在这里给你回看；想清掉随时可以删。' in _appsrc2 and
         'delete _sumIt.result;' in _appsrc2 and
-        '完整内容已经不在这台设备上了' in _appsrc2 and
+        '完整内容不在这台设备上了' in _appsrc2 and
         '镜像行只本地摘除，不碰云端。' in _appsrc2 and
         'loadPaipanHistory();' in _appsrc2
-    ), "R122本机回看：禁用态透明文案/摘要减负/本地动作闭环缺一"
+    ), "R122历史回看：禁用态透明文案/摘要减负/本地动作闭环缺一"
     ok.append("frontend.round122_local_history")
 
     # R123：首页陪伴/开运插画统一后，同名静态图必须靠版本参数防旧缓存；
@@ -5802,8 +5802,8 @@ def _run_inner() -> list[str]:
     # details 原生可键盘/读屏操作；卡回「我的」后自动展开。
     assert (
         '<details class="acct-entry" id="acctEntry">' in _idxsrc and
-        '<summary>登录 / 注册，找回手账</summary>' in _idxsrc and
-        '想换手机也能找回手账时，再登录或注册' in _idxsrc and
+        '<summary>登录或注册，找回手账</summary>' in _idxsrc and
+        '想换手机后还能找回手账，就来登录或注册' in _idxsrc and
         _idxsrc.find('id="acctEntry"') < _idxsrc.find('id="acctTabLogin"') and
         '.acct-entry summary{' in _csssrc2 and
         '.acct-entry[open] summary::after' in _csssrc2 and
@@ -6769,7 +6769,7 @@ def _run_inner() -> list[str]:
     assert "function _phSkeletonHtml()" in _appsrc2 and \
         "listEl.setAttribute('aria-busy', 'true');" in _appsrc2 and \
         "listEl.removeAttribute('aria-busy');" in _appsrc2 and \
-        '还没有本机回看' in _appsrc2 and \
+        '还没有回看' in _appsrc2 and \
         'cream-icon-history.jpg' in _appsrc2 and \
         "_phEmptyBtn('home', 'i-sparkle', '去抽今日一签')" in _appsrc2 and \
         '✨ 去抽今日一签' not in _appsrc2, \
@@ -7963,7 +7963,7 @@ def _run_inner() -> list[str]:
     assert ('<div class="auth-hello-sub">先逛逛也可以，灯给你留着</div>' in _hsrc and
             'class="auth-value"' not in _hsrc and
             '<span class="acct-sub" id="acctStatus">未登录</span>' in _hsrc and
-            '<span class="acct-birth-lab">生辰 · 时辰可空</span>' in _hsrc and
+            '<span class="acct-birth-lab">生辰 · 不知道时辰可以空着</span>' in _hsrc and
             '<button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>' in _hsrc and
             '口令码至少 6 位，记牢它。' in _hsrc and
             '<span id="acctLastSync">—</span>' in _hsrc and
@@ -8036,7 +8036,7 @@ def _run_inner() -> list[str]:
             '#view-account .acct-gender-btn{margin-top:0;}' in _css71 and
             '#view-account .acct-gender-note{grid-column:2; grid-row:1; align-self:center;' in _css71 and
             '#view-account .acct-go{margin-top:4px;}' in _css71 and
-            '<span class="acct-birth-lab">生辰 · 时辰可空</span>' in _hsrc and
+            '<span class="acct-birth-lab">生辰 · 不知道时辰可以空着</span>' in _hsrc and
             'max="23" placeholder="时辰">' in _hsrc and
             'placeholder="时辰·选填"' not in _hsrc), \
         "R76账号页层次：嵌套卡/迎宾门面/表单密度规则缺一"
@@ -8391,6 +8391,32 @@ def _run_inner() -> list[str]:
         '#view-oracle #sqResult{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71
     ), "R98结果阅读栏：dm640/or560/sq560 缺一"
     ok.append("frontend.round98_result_reading_columns")
+
+    # R146：账号/记忆/备份链路去系统腔。用户多次实测指出的
+    # 「只登出，数据不动」「救不回」不能只局部替换；危险操作按钮与
+    # 二段确认沿用同一个动作词，备份入口用自然动词+对象，旧句式不得回潮。
+    assert (
+        '退出登录<small>手账还留在这台设备</small>' in _idxsrc and
+        '注销账户<small>账号和手账都会删掉，不能恢复</small>' in _idxsrc and
+        '<b>两边都改过手账</b>' in _idxsrc and
+        '保存一份备份' in _idxsrc and
+        '从备份恢复' in _idxsrc and
+        '下载表格' in _idxsrc and
+        "btn.textContent = '再点一次忘掉';" in _appsrc2 and
+        "_hw.textContent = '再点一次注销账户';" in _appsrc2 and
+        '账号和手账都会删掉，不能恢复' in _appsrc2 and
+        '我的手账备份' in _appsrc2 and
+        '建议收在只有你能看到的地方' in _appsrc2 and
+        '<span class="poster-modal-title">从备份恢复</span>' in _appsrc2 and
+        '恢复这份备份' in _appsrc2 and
+        '换设备后，小满会接着聊，之前的聊天语境不会一起带过来' in _appsrc2 and
+        "b.push('记过 ' + n + ' 天心情')" in _appsrc2 and
+        "b.push('来过 ' + v + ' 天')" in _appsrc2 and
+        '想换手机后还能找回手账，就来登录或注册' in _idxsrc and
+        '<summary>登录或注册，找回手账</summary>' in _idxsrc and
+        '不知道时辰可以空着' in _idxsrc
+    ), "R146账号/备份文案：危险动作同词、自然备份恢复、旧系统腔清理缺一"
+    ok.append("frontend.round146_account_copy_voice")
 
     return ok
 

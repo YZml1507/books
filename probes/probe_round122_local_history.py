@@ -104,8 +104,8 @@ def main() -> int:
                   mirror:Object.keys((_phMirrorLoad()||{}).items||{}).length
                 })""")
             print(f"空镜像态：{empty}")
-            if ("还没有本机回看" not in empty["text"] or
-                    "铺子不替你存档案" not in empty["text"] or
+            if ("还没有回看" not in empty["text"] or
+                    "你在这台设备上测过的" not in empty["text"] or
                     empty["csvHidden"] is not True or empty["mirror"] != 0):
                 failures.append(f"禁用态空镜像文案/CSV 不对：{empty}")
 
@@ -135,7 +135,7 @@ def main() -> int:
                   };
                 }""")
             print(f"本机回看列表：{listed}")
-            if ("只在你这台设备上" not in listed["notice"] or
+            if ("只留在这台设备上" not in listed["notice"] or
                     listed["mirrorFlag"] != "1" or listed["type"] != "tarot" or
                     listed["filterHidden"] is not False or "塔罗" not in listed["filterText"] or
                     listed["csvHidden"] is not True):
@@ -202,7 +202,7 @@ def main() -> int:
                   csvHidden:document.getElementById('historyExport')?.hidden
                 })""")
             print(f"删空后：{final_empty}")
-            if ("还没有本机回看" not in final_empty["text"] or final_empty["rows"] != 0 or
+            if ("还没有回看" not in final_empty["text"] or final_empty["rows"] != 0 or
                     final_empty["mirror"] != 0 or final_empty["csvHidden"] is not True):
                 failures.append(f"删空后未回诚实空态：{final_empty}")
 

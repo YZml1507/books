@@ -148,7 +148,7 @@ def main() -> int:
                 print(label, 'interact', interact)
                 if interact["expanded"] != "true" or not interact["detailVisible"]:
                     failures.append(f"{label} 记忆行展开明细回归：{interact}")
-                if interact["before"] != "忘掉" or interact["after"] != "再点，真忘掉" or interact["armed"] != "1":
+                if interact["before"] != "忘掉" or interact["after"] != "再点一次忘掉" or interact["armed"] != "1":
                     failures.append(f"{label} 忘掉两段确认回归：{interact}")
 
                 page.evaluate("() => document.getElementById('acctHistoryLink').click()")
@@ -169,7 +169,7 @@ def main() -> int:
                 print(label, 'history', hist)
                 if not hist["active"] or hist["overflowX"] or hist["h2Use"] != "#i-scroll":
                     failures.append(f"{label} 历史视图/标题/横向溢出异常：{hist}")
-                want = {"刷新": "#i-refresh", "导出 CSV": "#i-upload", "备份我的数据": "#i-save", "导入备份": "#i-download"}
+                want = {"刷新": "#i-refresh", "下载表格": "#i-download", "保存一份备份": "#i-save", "从备份恢复": "#i-upload"}
                 bytext = {b["text"]: b for b in hist["buttons"]}
                 for text, use in want.items():
                     b = bytext.get(text)
@@ -186,8 +186,8 @@ def main() -> int:
                 if overlap:
                     failures.append(f"{label} 历史工具钮重叠：{hist}")
                 if label in ("mobile844", "mobile667"):
-                    if abs(bytext["刷新"]["y"] - bytext["导出 CSV"]["y"]) > 1 or \
-                            abs(bytext["备份我的数据"]["y"] - bytext["导入备份"]["y"]) > 1:
+                    if abs(bytext["刷新"]["y"] - bytext["下载表格"]["y"]) > 1 or \
+                            abs(bytext["保存一份备份"]["y"] - bytext["从备份恢复"]["y"]) > 1:
                         failures.append(f"{label} 历史工具钮未成两两相邻行：{hist}")
                 ctx.close()
             browser.close()

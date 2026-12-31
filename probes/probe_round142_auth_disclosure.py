@@ -3,7 +3,7 @@
 """R142 首访账号表单渐进披露回归。
 
 判据：
-1. 首访墙默认只见游客主行动、收益说明和「登录 / 注册」details 入口；
+1. 首访墙默认只见游客主行动、收益说明和「登录或注册」details 入口；
    昵称/口令/提交钮 checkVisibility=false。
 2. details 展开后登录/注册分段与字段可见，注册/登录模式切换仍正常。
 3. 游客进铺后账号卡回「我的」，details 自动打开，不能二次埋住表单。
@@ -86,7 +86,7 @@ def main() -> int:
                 failures.append(f"首访墙 JS错误：{errors[:2]}")
             if not st["wall"] or st["open"] is not False:
                 failures.append(f"首访 details 初始状态错误：{st}")
-            if not st["summary"] or not st["summary"]["vis"] or "登录 / 注册" not in st["summary"]["txt"]:
+            if not st["summary"] or not st["summary"]["vis"] or "登录或注册" not in st["summary"]["txt"]:
                 failures.append(f"账号入口 summary 不可见：{st['summary']}")
             if not st["note"] or "换手机" not in st["note"]["txt"] or "找回手账" not in st["note"]["txt"]:
                 failures.append(f"收益说明错误：{st['note']}")

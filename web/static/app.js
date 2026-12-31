@@ -29841,7 +29841,7 @@ function _dailyAcctText() {
   }
   b.classList.toggle('is-on', !!n);
   b.title = n ? ('已登 ' + n + ' · 打开账号') :
-    '登录 / 注册';
+    '登录或注册';
 }
 (function () {
     var _da = el('dailyAcct');
@@ -33785,10 +33785,10 @@ function baziPersonaCard(j) {
           mf = Array.isArray(_mj) ? _mj.length : 0;
         } catch (eMF) {}
         var b = [];
-        if (n) b.push('心情 ' + n + ' 天');
-        if (fl) b.push('信 ' + fl + ' 封');
-        if (wb) b.push('愿望 ' + wb + ' 个');
-        if (mf) b.push('咒语 ' + mf + ' 句');
+        if (n) b.push('记过 ' + n + ' 天心情');
+        if (fl) b.push('写过 ' + fl + ' 封信');
+        if (wb) b.push('许过 ' + wb + ' 个愿望');
+        if (mf) b.push('收过 ' + mf + ' 句咒语');
         return b.join(' · ') || '还没有';
       } },
     { id: 'rit', icon: '#i-sparkle', label: '打卡与仪式',
@@ -33813,20 +33813,20 @@ function baziPersonaCard(j) {
         try { hg = parseInt(localStorage.getItem('hugin') || '0', 10) || 0; }
         catch (eHG) {}
         var b = [];
-        if (cd) b.push('打卡 ' + cd + ' 天');
-        if (qn) b.push('签史 ' + qn + ' 条');
-        if (mf) b.push('念咒 ' + mf + ' 天');
-        if (my) b.push('木鱼 ' + my + ' 下');
-        if (hg) b.push('收到好运 ' + hg + ' 个');
+        if (cd) b.push('打过 ' + cd + ' 天卡');
+        if (qn) b.push('抽过 ' + qn + ' 次签');
+        if (mf) b.push('念过 ' + mf + ' 天咒语');
+        if (my) b.push('敲过 ' + my + ' 下木鱼');
+        if (hg) b.push('收到 ' + hg + ' 个好运');
         /* R3591：递出数同族（忘掉即双删，摘要两端都报）。 */
         var hgo = 0;
         try { hgo = parseInt(localStorage.getItem('hugout') || '0', 10) || 0; }
         catch (eHO3) {}
-        if (hgo) b.push('递出好运 ' + hgo + ' 次');
+        if (hgo) b.push('递出 ' + hgo + ' 次好运');
         /* R120：牌册收集也是仪式族 personal data——给看再给删。 */
         var _tcN = 0;
         try { _tcN = Object.keys(_tarotCollectionLoad()).length; } catch (eTCN) {}
-        if (_tcN) b.push('牌册 ' + _tcN + ' 张');
+        if (_tcN) b.push('点亮 ' + _tcN + ' 张牌');
         return b.join(' · ') || '还没有';
       } },
     { id: 'chat', icon: '#i-chat', label: '聊过的天',
@@ -33870,7 +33870,7 @@ function baziPersonaCard(j) {
           v = String(localStorage.getItem('visits') || '')
             .split(',').filter(Boolean).length;
         } catch (eV) {}
-        if (v) b.push('来过 ' + v + ' 次');
+        if (v) b.push('来过 ' + v + ' 天');
         var _last = '';
         _xmKeys().forEach(function (k) {
           if (k.indexOf('rlast:') === 0) {
@@ -34180,7 +34180,7 @@ function baziPersonaCard(j) {
           btn.dataset.armed = '1';
           /* R3448（审-P2）：两段式不点明忘掉范围——与全局 wipe
            * 「再点一次：生辰/昵称/记录全清」口径对齐。 */
-          btn.textContent = '再点，真忘掉';
+          btn.textContent = '再点一次忘掉';
           setTimeout(function () {
             if (btn.isConnected) {
               btn.dataset.armed = ''; btn.textContent = '忘掉';
@@ -34268,7 +34268,7 @@ function baziPersonaCard(j) {
             try { CHAT_RESUME_FACT = ''; } catch (eRF2) {}
           } catch (eSS2) {}
         }
-        showToast(g.label + '忘掉啦', 'info');
+        showToast('这部分已经忘掉啦', 'info');
         _xmMemRender();
       });
     });
@@ -34462,9 +34462,9 @@ function baziPersonaCard(j) {
     _phPaintList(listEl, false);
     var _title = (opt && opt.title) ||
       ((navigator && navigator.onLine === false)
-        ? '离线中，先看这台设备留下的备份（没打开过的只有摘要）'
-        : '账号里的记录取不回来了，先看这台设备留下的备份' +
-          '（没打开过的只有摘要）');
+        ? '离线中，先看这台设备上留着的回看；没打开过的只有摘要'
+        : '账号里的记录暂时取不到，先看这台设备上留着的回看' +
+          '；没打开过的只有摘要');
     listEl.insertAdjacentHTML('afterbegin',
       '<div class="ph-empty" style="margin-bottom:10px;">' +
       esc(_title) + '</div>');
@@ -34523,17 +34523,17 @@ function baziPersonaCard(j) {
       if (j.disabled) {
         listEl.removeAttribute('aria-busy');
         /* R122：服务端不写不查时，CSV 必然 404；不再留死入口。
-         * 「备份我的数据」仍保留——它会降级带走浏览器侧数据。 */
+         * 「保存一份备份」仍保留——它会降级带走浏览器侧数据。 */
         var _heDis = document.getElementById('historyExport');
         if (_heDis) _heDis.hidden = true;
         /* R122：镜像不是“看过就散”的反证，而是用户设备上的合法
          * 本机回看。透明标明位置与控制边界，然后让它真正可用。 */
         if (_phRenderMirrorList(listEl, _phMirrorLoad(), {
-          title: '这些回看只在你这台设备上，不会收进铺子的档案；删除也只影响这台设备'
+          title: '这些回看只留在这台设备上；删掉也只影响这里'
         })) return;
         listEl.innerHTML = _phEmptyHtml(
-          '还没有本机回看',
-          '铺子不替你存档案。你在这台设备上测过的，会留在这里给你回看；想清掉可以随时删。',
+          '还没有回看',
+          '你在这台设备上测过的，会留在这里给你回看；想清掉随时可以删。',
           _phEmptyBtn('home', 'i-sparkle', '去抽今日一签') +
           _phEmptyBtn('taohua', 'i-heart', '测测桃花'));
         _phBindEmptyActions(listEl);
@@ -34595,7 +34595,7 @@ function baziPersonaCard(j) {
       listEl.innerHTML = '<div class="ph-empty">加载失败：' + esc(_humanizeErr(e.message)) + '（可点上方『刷新』重试）</div>';
       /* R2343（R58-P2-3）：与全站「错误必 toast」口径一致——被动加载
        * 失败也即时可感。 */
-      try { showToast('记录没拉成功：' + _humanizeErr(e.message), 'warn'); } catch (e0) {}
+      try { showToast('记录暂时取不到：' + _humanizeErr(e.message), 'warn'); } catch (e0) {}
     }
   }
   document.addEventListener('click', async function (ev) {
@@ -34693,7 +34693,7 @@ function baziPersonaCard(j) {
         _phMirrorSave(_mm0);
         if (!rec) {
           if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
-          showToast('这条只留下摘要，完整内容已经不在这台设备上了', 'warn');
+          showToast('这条只剩摘要，完整内容不在这台设备上了', 'warn');
           return;
         }
       } else try {
@@ -34717,7 +34717,7 @@ function baziPersonaCard(j) {
         _phMirrorSave(_mmx);   /* 摘尸/序位变更落盘（同值不写） */
         if (!rec) {
           if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
-          showToast('这条账号里的记录已清，这台设备只留了摘要；以后打开过的记录会整条留在设备上', 'warn');
+          showToast('账号里这条已经删掉了，这里只剩摘要；以后打开过的内容会留在设备上', 'warn');
           if (/(404|没查到)/.test(e0 && e0.message || '') && item.isConnected) {
             item.remove();
           }
@@ -34873,7 +34873,7 @@ function baziPersonaCard(j) {
           })
           .then(function (csv) {
             _showTextExportModal('排盘记录备份',
-              csv, '点「复制全部」，存到备忘录或发给文件传输助手');
+              csv, '点「复制全部」，存到备忘录或文件传输助手；换新设备时再贴回来。');
           })
           .catch(function () {
             showToast('记录暂时取不来，稍后再试试', 'warn');
@@ -34882,7 +34882,7 @@ function baziPersonaCard(j) {
         window.open('/api/paipan/history/export', '_blank');
       }
     });
-    /* R231a（R36-P3-3）：备份我的数据 = 台账全量 JSON + 浏览器侧键
+    /* R231a（R36-P3-3）：手账备份 = 台账全量 JSON + 浏览器侧键
      * （打卡/me 双档/问一嘴足迹/主题/口吻）。换设备一键带走。 */
     /* R3358：bundle 构建抽成共享函数——导出按钮与账号云同步
      * 共用同一份「我的数据」口径。
@@ -35024,12 +35024,12 @@ function baziPersonaCard(j) {
         /* R2353（R110-P1-1）：触屏/微信里 blob a[download] 静默丢弃
          * 还误报「已下载」——改展示式弹层+复制。 */
         if (_exportShowOnly()) {
-          _showTextExportModal('我的数据备份',
+          _showTextExportModal('我的手账备份',
             JSON.stringify(bundle, null, 2),
-            '点「复制全部」，存到备忘录或发给文件传输助手，换新设备时贴回导入' +
+            '点「复制全部」，存到备忘录或文件传输助手；换新设备时再贴回来。' +
             /* R3329（审-P3）：点名未来信——信在备份里，不点名用户
              * 可能不知道带到了。 */
-            '（含生辰昵称、心情愿望与未来信，存哪儿自己留心）');
+            '里面有生辰、昵称、心情、愿望和未来信，建议收在只有你能看到的地方。');
           return;
         }
         var blob = new Blob([JSON.stringify(bundle, null, 2)],
@@ -35038,7 +35038,7 @@ function baziPersonaCard(j) {
         a.href = URL.createObjectURL(blob);
         /* R2349k（R72-B6）：toISOString 是 UTC 日——东八区 0-8 点导出的
          * 文件名会写昨天。本地日用 sv 语法的 toLocaleDateString。 */
-        a.download = '小满-我的数据-' +
+        a.download = '小满-手账备份-' +
           new Date().toLocaleDateString('sv') + '.json';
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
@@ -35047,12 +35047,12 @@ function baziPersonaCard(j) {
         /* R3345（审-低）：favorites/threads 实际入包却不点名——
          * 用户不知道带走了什么。各段计数明示。 */
         showToast((_noLedger && !_recsOut.length
-          ? '只备份了这台设备上的偏好'
-          : '备份已下载：' + _recsOut.length + ' 条记录' +
-            (_favs.length ? ' + ' + _favs.length + ' 对合婚' : '') +
-            (_threads.length ? ' + ' + _threads.length + ' 条线程' : '') +
-            ' + 这台设备的偏好') +
-          '（含生辰昵称、心情愿望与未来信，存哪儿自己留心）', 'info');
+          ? '这次只保存了偏好'
+          : '备份已保存：' + _recsOut.length + ' 条记录' +
+            (_favs.length ? '、' + _favs.length + ' 条收藏' : '') +
+            (_threads.length ? '、' + _threads.length + ' 条研究记录' : '') +
+            '，偏好也一起存上了') +
+          '；里面有生辰、心情、愿望和未来信，建议收在只有你能看到的地方。', 'info');
       } catch (e) {
         showToast('备份失败：' + _humanizeErr(e.message), 'error');
       }
@@ -35066,8 +35066,8 @@ function baziPersonaCard(j) {
       if (_hw.dataset.armed !== '1') {
         _hw.dataset.armed = '1';
         var _ot = _hw.textContent;
-        _hw.textContent = '再点一次：档案/记录和账号全删';
-        _hw.setAttribute('aria-label', '再点一次确认清空我的数据');
+        _hw.textContent = '再点一次注销账户';
+        _hw.setAttribute('aria-label', '再点一次确认注销账户；账号和手账都会删掉，不能恢复');
         _hw.classList.add('ph-del-armed');
         setTimeout(function () {
           _hw.dataset.armed = '';
@@ -35314,8 +35314,8 @@ function baziPersonaCard(j) {
           }
         } catch (eBC) {}
         showToast(serverOk
-          ? '都忘掉啦，这台设备上的档案和记录都清了'
-          : '这台设备上的档案清了，账号里的记录没连上：联网后再点一次', serverOk ? 'info' : 'warn');
+          ? '账号已经注销，这台设备上的手账也清掉了'
+          : '这台设备上的手账已清掉，账号那边暂时没连上；联网后再试一次', serverOk ? 'info' : 'warn');
       };
       /* R2349（R65-P1-2）：收藏表（合婚CP/心水名单）含双方生辰+昵称，
        * 「忘掉我的数据」承诺必须覆盖——与台账一起清。
@@ -35587,9 +35587,9 @@ function baziPersonaCard(j) {
            * 其实那份档案是从另一台设备推上去的）。 */
           _lastSync.textContent = _ls
             ? ('上次备份 ' + _ls + (_lp ? ' · 上次恢复 ' + _lp : ''))
-            : (_lp ? ('这台设备还没备份 · 上次恢复 ' + _lp)
-                   : (_cloudTs() ? '账号里已有备份 · 这台设备还没备份过'
-                                 : '还没有备份记录'));
+            : (_lp ? ('这台设备还没保存过 · 上次恢复 ' + _lp)
+                   : (_cloudTs() ? '账号里已有备份 · 这台设备还没保存过'
+                                 : '还没有备份'));
         } else {
           _form.hidden = false;
           _logged.hidden = true;
@@ -35735,7 +35735,7 @@ function baziPersonaCard(j) {
             await new Promise(function (r) { setTimeout(r, 200); });
           }
           if (_syncBusy) {
-            showToast('正在备份，稍等下再点', 'warn');
+            showToast('正在保存到账号，稍等一下再点', 'warn');
             return;
           }
         }
@@ -35828,7 +35828,7 @@ function baziPersonaCard(j) {
             base_updated_at: _cts },
             { silent: !showOk, keepalive: !!keepAlive });
           if (r && r.ok && _trimmed && showOk) {
-            showToast('数据攒多了——云里只带了近期部分', 'warn');
+            showToast('内容有点多，这次先存了近期部分', 'warn');
           }
           if (r && r.ok) {
             _conflictHide();
@@ -35854,13 +35854,13 @@ function baziPersonaCard(j) {
              * 基线只在 push 成功或 pull 落地后前移。
              * R4947：出口画在账号卡内，不再指向不存在的旧按钮。 */
             _conflictShow(r.updated_at || '');
-            showToast('另一台设备也改了数据——到「我的 · 账号」选保留哪份',
+            showToast('另一台设备也改了手账——到「我的 · 账号」选保留哪份',
               'warn');
           } else {
-            _sayFail((r && r.msg) || '没备份上，过会儿再试');
+            _sayFail((r && r.msg) || '没保存到账号，过会儿再试');
           }
         } catch (e) {
-          _sayFail('没备份上：' + _humanizeErr(e.message || e));
+          _sayFail('没保存到账号：' + _humanizeErr(e.message || e));
         } finally { _syncBusy = false; }
       }
       window.__acctPush = _push;
@@ -35939,7 +35939,7 @@ function baziPersonaCard(j) {
             await new Promise(function (r) { setTimeout(r, 200); });
           }
           if (_syncBusy) {
-            showToast('正在备份，备份完再恢复', 'warn');
+            showToast('正在保存到账号，保存完再恢复', 'warn');
             return;
           }
         }
@@ -35976,8 +35976,8 @@ function baziPersonaCard(j) {
                 _pullArmT = setTimeout(function () {
                   _pullArm = false;
                 }, 8000);
-                showToast('账号里这份比这台设备上的旧，会盖掉较新的' +
-                          '东西——8 秒内再点一次确认',
+                showToast('账号里这份手账较旧，会盖掉这台设备上较新的' +
+                          '内容——8 秒内再点一次确认',
                           'warn');
                 return;
               }
@@ -35986,13 +35986,13 @@ function baziPersonaCard(j) {
                * 新——另一台设备刚写过，点一句不拦路。 */
               if (_b0 && _b0.dev && _b0.dev !== _devId() &&
                   _ex && _ls0 && _ex > _ls0 + 60000 && !opt.quiet) {
-                showToast('另一台设备最近也备份过——已恢复最新这份',
+                showToast('另一台设备最近也保存过——已恢复最新这份',
                           'info');
               }
               /* R3363-P2-14：旧版页面打的包没有 ver2——新功能的
                * 键可能没带，明说不静默。 */
               if (_b0 && !_b0.ver2 && !opt.quiet) {
-                showToast('这份备份是旧版本打的，新功能的数据可能' +
+                showToast('这份备份是旧版本存的，新内容可能' +
                           '没带齐', 'warn');
               }
             } catch (eCmp) {}
@@ -36000,7 +36000,7 @@ function baziPersonaCard(j) {
              * 数据」——世代戳变了整包不落盘（否则清掉的键立刻
              * 复活，wipe 形同虚设）。 */
             if ((window.__wipeEpoch || 0) !== _we) {
-              showToast('你刚清空了数据——这次不会恢复回来', 'warn');
+              showToast('你刚清掉手账，这次不会恢复', 'warn');
               return;
             }
             await _importBackupText(r.payload,
@@ -36036,7 +36036,7 @@ function baziPersonaCard(j) {
           }
         } catch (e) {
           if (!opt.quiet) {
-            showToast('拉不回来：' + _humanizeErr(e.message || e), 'error');
+            showToast('暂时恢复不了：' + _humanizeErr(e.message || e), 'error');
           }
         } finally { _pullBusy = false; }
       }
@@ -36152,13 +36152,13 @@ function baziPersonaCard(j) {
         if (!b) return null;
         var _y = +b.y, _m = +b.m, _d = +b.d;
         if (b.y == null || b.m == null || b.d == null) {
-          return '生辰填上年月日——礼物照着这个包，填错也能改';
+          return '生辰填上年月日，礼物会照着这个包；填错也能改';
         }
         if (!(+b.y >= 1900 && +b.y <= 2100)) return '年份看着不太对哦';
         if (!(_m >= 1 && _m <= 12)) return '月份得在 1 到 12 之间';
         if (!(_d >= 1 && _d <= 31)) return '日子得在 1 到 31 之间';
         if (b.h != null && !(+b.h >= 0 && +b.h <= 23)) {
-          return '时辰填 0 到 23 之间的数（不知道就留空）';
+          return '时辰填 0 到 23；不知道可以留空';
         }
         return null;
       }
@@ -36183,7 +36183,7 @@ function baziPersonaCard(j) {
           showToast(okMsg, 'info'); return true;
         }
         if (!_gcF) {
-          showToast('性别会决定大运顺逆，点一下女生/男生再注册', 'warn');
+          showToast('性别会影响排盘，点一下女生或男生再注册', 'warn');
           return false;
         }
         try {
@@ -36192,7 +36192,7 @@ function baziPersonaCard(j) {
             h: f.b.h == null ? null : +f.b.h, n: f.n,
             g: _gcF, av: _pickAvatar(f.g) });
         } catch (eB) {
-          showToast('生辰没存上，这份先按今日通用开', 'warn');
+          showToast('生辰没存上，这次先给你今日通用的礼物', 'warn');
         }
         showToast(okMsg, 'info');
         return true;
@@ -36278,7 +36278,7 @@ function baziPersonaCard(j) {
           var _hasBirth = !!(f.b && (f.b.y != null || f.b.m != null ||
             f.b.d != null || f.b.h != null));
           if (_hasBirth && !_genderCn(f.g)) {
-            showToast('性别会决定大运顺逆，点一下女生/男生再注册', 'warn');
+            showToast('性别会影响排盘，点一下女生或男生再注册', 'warn');
             return;
           }
           try {
@@ -36293,7 +36293,7 @@ function baziPersonaCard(j) {
               if (_prevReg && _prevReg !== f.n) {
                 _sweepForNewOwner();
                 showToast('这台设备上留着「' + _prevReg +
-                  '」的数据，已替你清干净', 'info');
+                  '」的手账，已经清掉了', 'info');
               }
               _saveCreds(f.n, f.p);
               try { localStorage.setItem(_OWNER_KEY, f.n); } catch (e) {}
@@ -36301,7 +36301,7 @@ function baziPersonaCard(j) {
                * 落不了盘——注册在服务端建成了但登录态留不住，明说
                * 不然刷新就变陌生人用户还以为是 bug。 */
               if (!_creds()) {
-                showToast('这个浏览器存不了登录态（可能是极致隐私模式）' +
+                showToast('这个浏览器存不了登录状态（可能是严格的隐私模式）' +
                           '——刷新后要重新登录', 'warn');
               }
               _acctRender();
@@ -36310,7 +36310,7 @@ function baziPersonaCard(j) {
                * 即完整档案，_tryReveal 见 me 有 y/m/d 直接拆礼物，不必
                * 再回首页填那张年月日表单。生辰填不全只提示，不阻断注册
                * 与首推（账号已建成，生日随时能从「你的小档案 · 改」补）。 */
-              await _saveBirthThen('注册好啦，正在给你备份第一份档案');
+              await _saveBirthThen('注册好啦，正在给你保存第一份档案');
               /* R22b：头像必须单独合并写补一笔——_meSaveFromBirth 的 rec
                * 只挑 h/g/lunar/n/y/m/d，av 会被它整丢掉；这里补上，
                * 首份云备份才带得了头像。 */
@@ -36360,14 +36360,14 @@ function baziPersonaCard(j) {
               var _hasGuestData = Object.keys(_guestSnap).length > 0;
               if (_prevOwner && _prevOwner !== f.n) {
                 _sweepForNewOwner();
-                showToast('这台设备上还有上一个账号的数据，' +
-                          '已经帮你清开', 'info');
+                showToast('这台设备上还有上一个账号的手账，' +
+                          '已经清掉了', 'info');
               }
               _saveCreds(f.n, f.p);
               try { localStorage.setItem(_OWNER_KEY, f.n); } catch (e) {}
               /* R3372-低-5：localStorage 硬禁时登录态留不住，明说。 */
               if (!_creds()) {
-                showToast('这个浏览器存不了登录态（可能是极致隐私模式）' +
+                showToast('这个浏览器存不了登录状态（可能是严格的隐私模式）' +
                           '——刷新后要重新登录', 'warn');
               }
               _acctRender();
@@ -36383,9 +36383,9 @@ function baziPersonaCard(j) {
                 } catch (eMetaL) {}
                 if (_metaL && _metaL.ok && _metaL.updated_at) {
                   _mergeLocal = (await _acctChoice(
-                    '这台设备上已有游客数据',
-                    '账号里也有一份档案。选「合并」会保留这台设备上的打卡、心情和还没备份的记录，再存回账号；选「账号里这份」则以账号里的档案为准。',
-                    [{ label: '合并，先留这台设备的', value: 'local' },
+                    '这台设备上已经有一份手账',
+                    '账号里也有一份档案。选「合并」会保留这台设备上的打卡、心情和还没保存到账号的内容；选「账号里这份」则以账号里的档案为准。',
+                    [{ label: '合并，保留这台设备这份', value: 'local' },
                      { label: '用账号里这份', value: 'cloud' }]
                   )) === 'local';
                 }
@@ -36394,7 +36394,7 @@ function baziPersonaCard(j) {
               if (_mergeLocal && _pulled) {
                 _restoreGuestSnapshot(_guestSnap);
                 _push(false, false);
-                showToast('这台设备上的游客数据已合并进去，正在备份', 'info');
+                showToast('这台设备上的手账已合并，正在保存到账号', 'info');
               }
               _syncMeName(f.n);
               /* R75d：登录拉回的云端档里可能带着另一个头像（换设备主
@@ -36445,7 +36445,7 @@ function baziPersonaCard(j) {
           var _okp = await _pull({ force: true });
           if (_okp) {
             _conflictHide();
-            showToast('已用账号里这份——这台设备上还没备份的改动被盖掉了', 'info');
+            showToast('已改用账号里这份；这台设备上还没保存到账号的改动不会保留', 'info');
           }
         } finally { _uc.dataset.busy = ''; }
       });
@@ -36479,7 +36479,7 @@ function baziPersonaCard(j) {
            * 保持游客可读态；本机数据不动，账号云备份也还在。 */
           try { localStorage.setItem('xmguest', '1'); } catch (eG2) {}
           _acctRender();
-          showToast('已退出——还能先逛着', 'info');
+          showToast('已退出，还能先逛着', 'info');
         });
       /* 后台/关页时自动推一份——visibilitychange 比 beforeunload
        * 在移动端靠谱（iOS 不一定给 unload 机会）。
@@ -36615,7 +36615,7 @@ function baziPersonaCard(j) {
         try { bundle = JSON.parse(_txt); } catch (ePJ) {}
         if (bundle && bundle.kind === 'backup' && bundle.version === 1) {
           /* ok */ } else if (bundle && bundle.kind === 'backup') {
-          showToast('这版备份格式不认识：用小满最新版导出的再试', 'warn');
+          showToast('这版备份格式不认识；请用最新版小满重新保存一份再试', 'warn');
           return;
         } else if (bundle) {
           showToast('这不是小满的备份文件', 'error');
@@ -36623,7 +36623,7 @@ function baziPersonaCard(j) {
         } else {
           /* R3320-P1-1②：解析失败与传输失败分说——JSON 都读不出来
            * 才说「读不懂」，网络断不能背这个锅。 */
-          showToast('备份文本没贴全——从开头到结尾原样整段贴进来',
+          showToast('备份内容没贴全——请从开头到结尾原样整段贴进来',
             'error');
           return;
         }
@@ -36632,7 +36632,7 @@ function baziPersonaCard(j) {
            * 过就不能落，已擦键复活=「忘掉」承诺破洞。 */
           try {
             if (localStorage.getItem('wipeAt') !== _wipe0) {
-              showToast('刚「忘掉一切」过，这份导入没落进去', 'warn');
+              showToast('刚忘掉过，这份备份没有恢复', 'warn');
               return;
             }
           } catch (eW1) {}
@@ -37100,7 +37100,7 @@ function baziPersonaCard(j) {
            * wipe 过的，records/favorites 也不再回灌进库。 */
           try {
             if (localStorage.getItem('wipeAt') !== _wipe0) {
-              showToast('刚「忘掉一切」过，这份导入没落进去', 'warn');
+              showToast('刚忘掉过，这份备份没有恢复', 'warn');
               return;
             }
           } catch (eW2) {}
@@ -37236,11 +37236,11 @@ function baziPersonaCard(j) {
             }
           }
           if (_orphGate) {
-            showToast('这是公开演示站，手记回灌被关掉了——' +
-              '换到能写入的环境再拉一次', 'warn');
+            showToast('这是公开演示站，手记恢复功能关掉了；' +
+              '换到能保存的环境再试一次', 'warn');
           } else if (_orphBad > 0) {
-            showToast('有 ' + _orphBad + ' 条手记没回灌上，' +
-              '联网后再拉一次', 'warn');
+            showToast('有 ' + _orphBad + ' 条手记还没恢复，' +
+              '联网后再试一次', 'warn');
           }
           /* R2349y（R95-P2-8/P3-8）：收藏失败条数点名，不再并进
            * 「记录」计数混口径。 */
@@ -37292,31 +37292,31 @@ function baziPersonaCard(j) {
               }
             } catch (eMR) {}
           }
-          var _msg = '导入好了：多了 ' + n + ' 条记录' +
-            (_nThr ? ' + ' + _nThr + ' 个研究线程' : '') +
-            (_fvN ? ' + ' + _fvN + ' 条收藏' : '') +
+          var _msg = '恢复好了：找回 ' + n + ' 条记录' +
+            (_nThr ? '、' + _nThr + ' 条研究记录' : '') +
+            (_fvN ? '、' + _fvN + ' 条收藏' : '') +
             /* R3320-P1-1③：视图其实已就地刷新——「刷新后生效」
              * 是虚惊文案，去掉括号。 */
-            '，偏好也回来了' +
+            '，你的偏好也回来了' +
             /* R3363-P1-2：在途被改键保住本机的条数点名——
              * 静默留本地值用户不知道哪些没跟云端走。 */
             (_kept.length
-              ? '；' + _kept.length + ' 条这台设备较新的没盖' : '') +
+              ? '；这台设备上还有 ' + _kept.length + ' 条较新的内容，没有覆盖' : '') +
             /* R3339（审-中）：线程批丢/超重如实报——「导到一半断了」
              * 不点名的静默丢尾违背披露纪律。 */
-            (_thrSkipped ? '；' + _thrSkipped + ' 个研究线程太大没导进去' : '') +
-            (_nOrph ? ' + ' + _nOrph + ' 条散落笔记' : '') +
-            (_fvBad ? '；' + _fvBad + ' 条收藏类型不认识没导进去' : '') +
+            (_thrSkipped ? '；有 ' + _thrSkipped + ' 条研究记录太大，没有恢复' : '') +
+            (_nOrph ? '、' + _nOrph + ' 条散落笔记' : '') +
+            (_fvBad ? '；有 ' + _fvBad + ' 条收藏认不出来，没有恢复' : '') +
             /* R3372-低-3：校验丢弃也点名——合法数据被规则误杀
              * 不该静默。 */
-            (_dropN ? '；' + _dropN + ' 条没认出来跳过了' : '') +
+            (_dropN ? '；有 ' + _dropN + ' 条内容没认出来，先跳过了' : '') +
             /* R3448（审-P1）：族墓碑拦下的也点名——「忘掉」过的
              * 族从旧备份回来却不吱声=假复活。 */
             (_mwSkipped
-              ? '；' + _mwSkipped + ' 条是你之前删掉过的没恢复' : '') +
+              ? '；有 ' + _mwSkipped + ' 条之前删掉过，没有恢复' : '') +
             /* R3372-低-6：聊天会话锚不跟机走——小满记得文字
              * 不记得语境，明说免误解。 */
-            '；聊天上下文不跟机走，接着聊就行';
+            '；换设备后，小满会接着聊，之前的聊天语境不会一起带过来';
           showToast(_msg, 'info');
           /* R2349y（R95-P3-9）：批量导入后广播 dirty——其他 tab 的
            * 历史视图就地刷新（原只有单删时发）。
@@ -37334,7 +37334,7 @@ function baziPersonaCard(j) {
         } catch (e) {
           /* R3320-P1-1②：能走到这只剩传输失败——本地偏好与已传
            * 分批都落了，文案说真话不甩「读不懂」。 */
-          showToast('偏好已恢复，记录导到一半断了：联网后再点一次导入',
+          showToast('偏好已恢复，记录还没恢复完；联网后再点一次',
             'error');
         }
   }
@@ -37348,18 +37348,18 @@ function baziPersonaCard(j) {
     bd.className = 'poster-modal-backdrop';
     _posterTrigger = document.activeElement;
     bd.innerHTML =
-      '<div class="poster-modal" role="dialog" aria-modal="true" aria-label="导入备份">' +
+      '<div class="poster-modal" role="dialog" aria-modal="true" aria-label="从备份恢复">' +
         '<div class="poster-modal-head">' +
-          '<span class="poster-modal-title">导入备份</span>' +
+          '<span class="poster-modal-title">从备份恢复</span>' +
           '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
         '</div>' +
         '<div class="poster-modal-body">' +
           '<textarea class="export-modal-ta" aria-label="粘贴备份内容" ' +
-            'placeholder="把之前在备忘录/文件传输助手里存的备份文本整段贴进来"></textarea>' +
+            'placeholder="把之前存在备忘录或文件传输助手里的那段备份内容，整段贴进来"></textarea>' +
         '</div>' +
-        '<div class="poster-modal-tip">贴的是「我的数据备份」那段备份文本：含生辰昵称，别贴进公开群</div>' +
+        '<div class="poster-modal-tip">请贴「我的手账备份」那段内容；里面有生辰和昵称，不要贴到公开群里</div>' +
         '<div class="poster-modal-actions">' +
-          '<button type="button" class="poster-act" id="importPasteGo">导入这份备份</button>' +
+          '<button type="button" class="poster-act" id="importPasteGo">恢复这份备份</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(bd);
@@ -37382,9 +37382,9 @@ function baziPersonaCard(j) {
     document.addEventListener('keydown', _posterOnKey);
     bd.querySelector('#importPasteGo').addEventListener('click', async function () {
       var _v = (bd.querySelector('textarea').value || '').trim();
-      if (!_v) { showToast('先把备份文本贴进来再点', 'warn'); return; }
+      if (!_v) { showToast('先把备份内容贴进来再点', 'warn'); return; }
       try { JSON.parse(_v); }
-      catch (eJ) { showToast('这段不是完整的备份文本，从头「{」到尾「}」整段贴', 'warn'); return; }
+      catch (eJ) { showToast('这段备份不完整，请从开头到结尾原样整段贴进来', 'warn'); return; }
       closePosterModal();
       await onImport(_v);
     });
