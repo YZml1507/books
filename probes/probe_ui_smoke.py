@@ -1586,8 +1586,12 @@ def main() -> int:
             try:
                 page.evaluate("""Object.keys(localStorage)
                     .filter(k => k.startsWith('checkin:'))
-                    .forEach(k => localStorage.removeItem(k))""")
+                    .forEach(k => localStorage.removeItem(k));
+                    if (typeof renderCheckin === 'function') renderCheckin(todayIso());""")
                 page.wait_for_selector('.checkin-opt', timeout=15000)
+                _first_promise = page.evaluate(
+                    "((document.querySelector('#dailyCheckin .ck-hint') || {})"
+                    ".textContent || '').includes('挑一张，攒下第一颗小星星')")
                 try:
                     if page.is_visible('#dailyCover'):
                         page.click('#dailyCover'); page.wait_for_timeout(700)
@@ -1622,11 +1626,12 @@ def main() -> int:
                     };
                 })()""")
                 ok = (_picked and len(_ckkeys) >= 1 and _locked and _bear and
-                      all(_reward.values()))
+                      _first_promise and all(_reward.values()))
                 results.append({
                     "name": "ui:checkin.click", "ok": ok,
                     "detail": (f"picked={_picked} 落键={_ckkeys} "
-                               f"锁死={_locked} 心情熊={_bear} 奖励={_reward}")})
+                               f"锁死={_locked} 心情熊={_bear} "
+                               f"首星预告={_first_promise} 奖励={_reward}")})
             except Exception as exc:
                 results.append({"name": "ui:checkin.click", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})

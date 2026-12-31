@@ -28508,8 +28508,12 @@ function renderCheckin(dateKey) {
     (_meta ? '<span class="checkin-meta">' + _meta + '</span>' : '') + '</div>' +
     /* R3250c：扣牌态给一句操作提示——「抽一张」是互动钩子，
      * 亮面态（打过卡）不需要。 */
-    (!saved ? '<div class="ck-hint">牌背都扣着呢——心里想着' +
-              '今天想要的事，抽一张</div>' : '') +
+    (!saved ? (_stars
+      ? '<div class="ck-hint">牌背都扣着呢——心里想着' +
+        '今天想要的事，抽一张</div>'
+      /* R158：零记录时把这唯一一行提示让给第一星目标；
+       * 不新增高度、不送假进度，也不依赖系统 emoji 字体。 */
+      : '<div class="ck-hint">挑一张，攒下第一颗小星星</div>') : '') +
     '<div class="checkin-opts" role="group" aria-labelledby="checkinQ">' + opts + '</div>' +
     _duelHtml + _hugHtml +
     /* R21（第二十一轮）：判词句紧贴抽卡结果；其余手账/分享件收口。
