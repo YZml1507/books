@@ -1905,26 +1905,68 @@ function _writebackAiPolish(containerId, text, taskId) {
   } catch (ePM) {}
 }
 
+/* R140：AI 补充属于这张结果卡，不属于全局 toast。 pending/正式块
+ * 都走同一个落点计算，避免“提示在这里、内容却在别处”。 */
+function _aiPolishPlacement(node) {
+  var host = (node.classList && node.classList.contains('card'))
+    ? node : (node.querySelector(':scope > .card') || node.querySelector('.card') || node);
+  var anchor = host.querySelector('.result-share-actions') ||
+    host.querySelector('.tail-hook') || host.querySelector('.chat-entry');
+  return { host: host, anchor: anchor };
+}
+function _aiPolishInsertAt(node, block) {
+  var place = _aiPolishPlacement(node);
+  if (place.anchor && place.anchor.parentNode) {
+    place.anchor.parentNode.insertBefore(block, place.anchor);
+  } else {
+    place.host.appendChild(block);
+  }
+}
+function _removeAiPolishPending(containerId) {
+  var node = el(containerId);
+  var old = node && node.querySelector('.ai-polish-pending');
+  if (old && old.parentNode) { old.parentNode.removeChild(old); return true; }
+  return false;
+}
+function ensureAiPolishPending(containerId, taskId) {
+  var node = el(containerId);
+  if (!node || node.querySelector('.ai-polish') || node.querySelector('.ai-polish-fail')) return false;
+  _removeAiPolishPending(containerId);
+  var pending = document.createElement('div');
+  pending.className = 'ai-polish-pending';
+  pending.setAttribute('role', 'status');
+  if (taskId) pending.dataset.taskId = String(taskId);
+  pending.innerHTML =
+    '<div class="ai-pending-title"><span class="ai-pending-spinner" aria-hidden="true"></span>' +
+    '<span>小满正在补一段 AI 解读…</span></div>' +
+    '<div class="ai-pending-sub">先看上面的结果就好，补好了会出现在这里</div>' +
+    '<div class="ai-pending-lines" aria-hidden="true"><i></i><i></i></div>';
+  _aiPolishInsertAt(node, pending);
+  return true;
+}
+
 /** 把 AI 块插进已渲染的结果区末尾；容器不存在/已插过返回 false。 */
 function insertAiPolish(containerId, text, taskId) {
   var node = el(containerId);
   if (!node || !text) return false;
-  if (node.querySelector('.ai-polish')) return false;
+  if (node.querySelector('.ai-polish')) {
+    _removeAiPolishPending(containerId);
+    return false;
+  }
   var wrap = document.createElement('div');
   wrap.innerHTML = renderAiPolish({ ai_polish: text });
   var block = wrap.firstElementChild;
   if (!block) return false;
   /* R233k（R45-§2）：AI 润色到达是产品亮点，原静默 append 阅读中途
-   * 凭空多一块——入场动画 + 轻 toast 提示。
-   * R24：插进结果卡内部、tail/chat 收口动作之前；否则异步 AI 会落在
-   * 卡片和品牌底标之外，被用户当成页脚后的孤立残块。 */
+   * 凭空多一块——保留入场动画。R140 起不再弹 fixed toast：它会遮住
+   * 结果区自己的收藏/分享动作；pending 已把等待状态放在同一位置。 */
   block.classList.add('ai-arrive');
-  var host = (node.classList && node.classList.contains('card'))
-    ? node : (node.querySelector(':scope > .card') || node.querySelector('.card') || node);
-  var anchor = host.querySelector('.result-share-actions') ||
-    host.querySelector('.tail-hook') || host.querySelector('.chat-entry');
-  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(block, anchor);
-  else host.appendChild(block);
+  var pending = node.querySelector('.ai-polish-pending');
+  if (pending && pending.parentNode) {
+    pending.parentNode.replaceChild(block, pending);
+  } else {
+    _aiPolishInsertAt(node, block);
+  }
   /* R3241（用户实测）：AI 正文逐字蹦——打字中只出纯文本，
    * 打完换回富文本终态（防 markdown 半截标签）。 */
   var _pt = block.querySelector('.ai-polish-text');
@@ -1936,11 +1978,6 @@ function insertAiPolish(containerId, text, taskId) {
     });
   }
   try { _writebackAiPolish(containerId, text, taskId); } catch (eWB) {}
-  /* R10：结果容器在隐藏叶页里也可安全补写（回来能看到），但 toast
-   * 不能跨页惊吓用户——她正在黄历页时不该为起名结果弹提示。 */
-  if (node.getClientRects && node.getClientRects().length) {
-    showToast('小满又补了一句 ✦', 'info');
-  }
   return true;
 }
 
@@ -2107,12 +2144,20 @@ function _chatStreamInto(ty, full) {
 function _aiPolishNote(containerId, text) {
   try {
     var host = document.getElementById(containerId);
-    if (!host || host.querySelector('.ai-polish') ||
-        host.querySelector('.ai-polish-fail')) return;
+    if (!host) return;
+    var pending = host.querySelector('.ai-polish-pending');
+    if (host.querySelector('.ai-polish') ||
+        host.querySelector('.ai-polish-fail')) {
+      if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+      return;
+    }
     var note = document.createElement('div');
     note.className = 'ai-polish-fail';
     note.textContent = text;
-    host.appendChild(note);
+    /* R140：失败说明也落在 pending 原位置——等待消失后不留“为什么
+     * 这里少了一块”的断面；没有 pending 时保持原末尾追加兜底。 */
+    if (pending && pending.parentNode) pending.parentNode.replaceChild(note, pending);
+    else host.appendChild(note);
   } catch (e) {}
 }
 
@@ -2125,6 +2170,9 @@ function pollAiPolish(containerId, taskId) {
   var deadline = performance.now() + AI_POLL_CAP_S * 1000;   /* R230t（R31-P2-9）：轮询预算用单调钟——系统时钟回拨不再冻死轮询 */
   var _wait = AI_POLL_INTERVAL_MS;    /* R230t（R32-P2-20）：退避轮询 */
   var _done = function () { delete AI_PENDING[containerId]; };
+  /* R140：等待状态放回结果卡内。它在渲染完成后立即占位，不依赖
+   * 会遮挡操作的 fixed toast；终态原位替换/撤除。 */
+  ensureAiPolishPending(containerId, taskId);
   var tick = function () {
     if (RESULT_GEN[containerId] !== gen) {
       /* R230v（R34-#20）：新一轮已接管时 AI_PENDING 里的 taskId 是新的，

@@ -5518,6 +5518,21 @@ def _run_inner() -> list[str]:
         "_dbt.classList.contains('active')" in _appsrc2
     ), "R139 deep-link启动壳/撤壳条件缺一"
     ok.append("frontend.round139_deep_boot_shell")
+    # R140：异步 AI 补充是结果卡的上下文状态，不再用 fixed toast
+    # 遮收藏/分享动作；pending 与正式块同落点，失败/404撤占位。
+    assert (
+        'function ensureAiPolishPending(containerId, taskId)' in _appsrc2 and
+        '小满正在补一段 AI 解读…' in _appsrc2 and
+        'pending.parentNode.replaceChild(block, pending)' in _appsrc2 and
+        'pending.parentNode.replaceChild(note, pending)' in _appsrc2 and
+        'ensureAiPolishPending(containerId, taskId);' in _appsrc2 and
+        '_removeAiPolishPending(containerId);' in _appsrc2 and
+        "showToast('小满又补了一句 ✦'" not in _appsrc2 and
+        '.ai-polish-pending{' in _csssrc2 and
+        '.ai-pending-spinner{' in _csssrc2 and
+        'html[data-theme="dark"] .ai-polish-pending{' in _csssrc2
+    ), "R140 AI pending同位替换/toast退场/失败撤占位缺一"
+    ok.append("frontend.round140_ai_pending")
     # R110：抽卡后的 investment 接续——心情记录仍收在手账抽屉，
     # 但奖励区必须给明确下一步；点击只带路到真实 moodRow，不复制控件。
     assert (
@@ -6514,7 +6529,7 @@ def _run_inner() -> list[str]:
         "tarot-result-card > #shareTarot" in _csssrc2 and \
         "result-detail-zone" in _csssrc2 and \
         "persona-wood.jpg" in open("web/static/sw.js", encoding="utf-8").read() and \
-        "anchor.parentNode.insertBefore(block, anchor)" in _appsrc2, \
+        "place.anchor.parentNode.insertBefore(block, place.anchor)" in _appsrc2, \
         "R24结果页：人设插画/四柱速览/分享后置/细看分组/AI进卡缺一"
     _r24b = client.post("/api/bazi", json={
         "year": 1998, "month": 5, "day": 21, "hour": 10, "gender": "女"}).json()

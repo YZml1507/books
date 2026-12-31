@@ -3206,6 +3206,37 @@ details.warm-pro-fold > summary{
   margin:8px 0 0; font-size:15px; line-height:1.8; color:var(--text);
 }
 
+/* R140：AI 异步补充的上下文占位。它是状态说明，不是可交互内容；
+ * 与正式 .ai-polish 同落点，避免 fixed toast 遮收藏/分享动作。 */
+.ai-polish-pending{
+  margin-top:16px; padding:12px 14px;
+  border:1px dashed #D9CBEC; border-radius:12px;
+  background:linear-gradient(135deg,rgba(246,242,255,.72),rgba(253,244,248,.72));
+  color:var(--text);
+}
+.ai-pending-title{
+  display:flex; align-items:center; gap:8px;
+  font-size:13px; font-weight:600; color:#5B3FA8;
+}
+.ai-pending-spinner{
+  width:12px; height:12px; border-radius:50%; flex:0 0 auto;
+  border:2px solid #D8C9F0; border-top-color:#8A67C8;
+  animation:spin .9s linear infinite;
+}
+.ai-pending-sub{margin-top:4px; font-size:12px; line-height:1.5; color:var(--secondary);}
+.ai-pending-lines{margin-top:9px; display:grid; gap:6px;}
+.ai-pending-lines i{
+  display:block; height:8px; border-radius:999px;
+  background:linear-gradient(90deg,rgba(138,103,200,.16),rgba(138,103,200,.07));
+}
+.ai-pending-lines i:last-child{width:72%;}
+html[data-theme="dark"] .ai-polish-pending{
+  border-color:rgba(178,151,230,.42);
+  background:linear-gradient(135deg,rgba(72,57,95,.32),rgba(78,52,70,.25));
+}
+html[data-theme="dark"] .ai-pending-title{color:#CDBBEF;}
+@media (prefers-reduced-motion:reduce){.ai-pending-spinner{animation:none;}}
+
 /* 今日值宫（004 M2 T2.4）：十二宫日运聚合入口 */
 .daily-xingzuo{
   display:flex; flex-wrap:wrap; align-items:center; gap:8px;
