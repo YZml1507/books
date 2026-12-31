@@ -3596,7 +3596,23 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
          * done 时直接换富文本终态，不再从头打字。那正是用户嫌弃的
          * 「等 amd 发全了，再像流逝一样一个字一个字往外冒」。 */
         if (typeof ty.dataset.streamText === 'string') {
-          ty.innerHTML = renderRichText(st.text);
+          /* R154：终稿若以已经露出的文字为前缀，就不能整盆换掉——
+           * 用户已经读到一半，视觉上只补新尾巴。只有安全/事实纠偏
+           * 导致终稿分叉时，才允许整段重渲。 */
+          var _seen154 = ty.dataset.streamText;
+          var _final154 = String(st.text || '');
+          var _openStars154 = ((_seen154.match(/\*\*/g) || []).length % 2) ||
+            ((_seen154.match(/`/g) || []).length % 2);
+          if (_final154.indexOf(_seen154) === 0 && !_openStars154) {
+            var _suffix154 = _final154.slice(_seen154.length);
+            if (_suffix154) {
+              var _tail154 = document.createElement('span');
+              _tail154.innerHTML = renderRichText(_suffix154);
+              ty.appendChild(_tail154);
+            }
+          } else {
+            ty.innerHTML = renderRichText(st.text);
+          }
           ty.classList.remove('tw-typing');
           ty.removeAttribute('aria-busy');
           delete ty.dataset.streamText;

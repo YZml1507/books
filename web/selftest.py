@@ -4796,6 +4796,55 @@ def _run_inner() -> list[str]:
     _lp._chat_sessions.pop("st-r149", None)
     _lp._chat_sessions.pop("st-r149f", None)
     ok.append("chat.huangli_contra")
+    # R154：流式中断 continuation 基础件——overlap 只吃边界复读，
+    # synthetic 指令并入 user 角色，失败收口保留 partial 且不装完整。
+    assert _lp._continuation_tail(
+        "先把这件事拆小一点，", "拆小一点，今晚只做完最小的一步。"
+    ) == "今晚只做完最小的一步。"
+    assert _lp._continuation_tail(
+        "先把这件事拆小一点，", "今晚只做完最小的一步。"
+    ) == "今晚只做完最小的一步。"
+    assert _lp._continuation_tail(
+        "先把这件事拆小一点，", "\n拆小一点，今晚只做完最小的一步。"
+    ) == "\n今晚只做完最小的一步。"
+    assert _lp._continuation_effective_tail(
+        "先把这件事拆小一点，", "先把这件事拆小一点，今晚只做完最小的一步。"
+    ) == "今晚只做完最小的一步。"
+    assert _lp._continuation_effective_tail(
+        "先把这件事拆小一点，然后慢慢往前推。",
+        "先把这件事拆小一点，然后换个方向写。"
+    ) == "换个方向写。"
+    # 1–3 字的中文自然重字不当复读削掉，否则新句子会被削坏。
+    assert _lp._continuation_effective_tail(
+        "先把这件事拆小一点，", "小一点没关系，我们慢慢往前推。"
+    ) == "小一点没关系，我们慢慢往前推。"
+    _streamed154: list[str] = []
+    _filter154 = _lp._continuation_delta_filter(
+        "先把这件事拆小一点，", _streamed154.append)
+    for _ch154 in "拆小一点，今晚只做完最小的一步。":
+        _filter154(_ch154)
+    assert "".join(_streamed154) == "今晚只做完最小的一步。"
+    _natural154: list[str] = []
+    _filter154b = _lp._continuation_delta_filter(
+        "先把这件事拆小一点，", _natural154.append)
+    for _ch154 in "小一点没关系，我们慢慢往前推。":
+        _filter154b(_ch154)
+    assert "".join(_natural154) == "小一点没关系，我们慢慢往前推。"
+    _cm154 = _lp._continuation_messages(
+        [{"role": "system", "content": "sys"},
+         {"role": "user", "content": "测试中断续写"}],
+        "先把这件事拆小一点，")
+    assert _cm154[-1]["role"] == "user"
+    assert "刚才的回答在这里中断" in _cm154[-1]["content"]
+    assert "测试中断续写" in _cm154[-1]["content"]
+    assert _lp._interrupted_stream_reply("先别急着一次做完，") == (
+        "先别急着一次做完，……\n\n先说到这儿。想听后半段，就回我一句「继续」。")
+    assert _lp._interrupted_stream_reply("这句话已经完整。") == (
+        "这句话已经完整。\n\n先说到这儿。想听后半段，就回我一句「继续」。")
+    assert _lp._CHAT_CONTINUE_PAT.match("继续")
+    assert _lp._CHAT_CONTINUE_PAT.match("接着写！")
+    assert not _lp._CHAT_CONTINUE_PAT.match("继续说说我明天呢")
+    ok.append("chat.stream_continuation")
     # R150a：铺内「打卡」不是黄历出行事项；旅行/拍照打卡仍保留
     # 「出行」判定。session_id 独立，避免上一轮场景锚沿用。
     from datetime import datetime as _dt150
