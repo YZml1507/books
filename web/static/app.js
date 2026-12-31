@@ -22877,6 +22877,18 @@ function init() {
      * 后续每次点击的常驻输入成本。 */
     if (typeof window.__earlyTapOff === 'function') window.__earlyTapOff();
   } catch (eETR) {}
+  /* R139：deep-link 启动壳只在目标视图确已接管后撤。若在 showView
+   * 前移走，慢网用户会重新看见错误首页；若目标未激活就移走，则把
+   *  loading 假象换成另一种坏页。 */
+  try {
+    var _dbv = document.documentElement.getAttribute('data-deep-view');
+    var _dbt = _dbv ? el('view-' + _dbv) : null;
+    if (_dbv && document.body && document.body.dataset.view === _dbv &&
+        _dbt && _dbt.classList.contains('active')) {
+      document.documentElement.classList.remove('deep-boot');
+      document.documentElement.removeAttribute('data-deep-view');
+    }
+  } catch (eDBR) {}
 }
 
 /* R3259（UX-STRATEGY-NEXT N3）：心情回路——74% 用户为缓解焦虑而来，

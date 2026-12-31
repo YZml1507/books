@@ -48,6 +48,46 @@
 <!-- 2026-11-19：加版本号——styles.css 此前无缓存戳，塔罗 opacity 修复
      对老客永不生效（max-age 缓存挡在前面）。改样式记得一起 bump。 -->
 <link rel="stylesheet" href="/static/styles.css">
+<script>
+/* R139：deep-link 启动壳。静态 HTML 无法按 URL 预渲染目标视图；
+ * 但继续露出 home 会把错误目的地摆到用户眼前（Round138 只能事后
+ * 挡它的点击）。目标表单在 hydration 前同样不可交互，因此有效
+ * leaf 深链先收进诚实 loading 壳；普通首页/首页别名/坏链不加。 */
+try {
+  (function () {
+    var _v = '';
+    try { _v = new URLSearchParams(location.search).get('view') || ''; } catch (eQ) {}
+    if (!_v) {
+      var _seg = location.pathname.replace(/^\/+|\/+$/g, '');
+      if (_seg && _seg.indexOf('/') < 0) _v = _seg;
+    }
+    if (!_v) {
+      try {
+        if (/^#(mc|mcr)=/i.test(location.hash || '')) _v = 'mochi';
+      } catch (eH) {}
+    }
+    if (!_v) {
+      try {
+        var _sq = new URLSearchParams(location.search);
+        if (_sq.get('stext') || _sq.get('surl') || _sq.get('stitle')) _v = 'huangli';
+      } catch (eS) {}
+    }
+    _v = String(_v || '').trim().toLowerCase();
+    var _alias = {
+      research: 'read', books: 'read', library: 'read',
+      birth: 'xingzuo', xzm: 'xingzuo',
+      'bazi-yearly': 'bazi', cpdaily: 'hehun'
+    };
+    if (_alias[_v]) _v = _alias[_v];
+    var _ok = (' account ansb bazi dream hehun history huangli liuyao mantra ' +
+      'mochi moodweek muyu oracle qian qiming read renge taohua tarot xingzuo ')
+      .indexOf(' ' + _v + ' ') >= 0;
+    if (!_ok) return;
+    document.documentElement.classList.add('deep-boot');
+    document.documentElement.setAttribute('data-deep-view', _v);
+  })();
+} catch (eDB) {}
+</script>
 <link rel="icon" type="image/png" href="/static/cream/favicon-cream-64.png">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="apple-touch-icon" href="/static/cream/icon-180.png">
@@ -245,7 +285,12 @@ try {
   (function () {
     var _deep109 = function () {
       try {
-        return location.pathname !== '/' || /[?&]view=/.test(location.search);
+        /* R139：share_target 与默契 hash 也会被识别成 deep-boot 深链；
+         * click-ahead 的全局 chrome 放行口径必须与启动壳一致。 */
+        var _q = new URLSearchParams(location.search);
+        return location.pathname !== '/' || /[?&]view=/.test(location.search) ||
+          !!(_q.get('stext') || _q.get('surl') || _q.get('stitle')) ||
+          /^#(mc|mcr)=/i.test(location.hash || '');
       } catch (e) { return false; }
     };
     var _pick109 = function (t) {
@@ -296,12 +341,12 @@ try {
     };
     var _queue109 = function (e, keyboard) {
       var q = _pick109(e.target);
-      /* R137/R138：聊天 FAB、底部导航、主题切换是全局 chrome，
-       * deep link 下慢加载点击同样该重放；首页场景/宫格/账号入口
-       * 仍只在首页壳接管，避免把 deep-link 初始化前误露的首页
-       * 当成用户真实目的地。 */
+      /* R137/R138/R139：聊天 FAB、底部导航、主题切换是全局 chrome；
+       * 首访登录墙也不是首页误露——deep link 下「先进铺逛逛」/登录
+       * 是进入目标页前的合法动作，慢加载点击同样该重放。首页场景/
+       * 宫格/账号入口仍只在首页壳接管。 */
       var _global109 = q && (q.kind === 'chatfab' || q.kind === 'bnav' ||
-        q.kind === 'theme');
+        q.kind === 'theme' || q.kind === 'auth');
       if (_deep109() && (!q || !_global109)) return;
       if (!q || !q.key || _ready109(q)) return;
       window.__earlyTap = { kind: q.kind, key: q.key, ts: Date.now() };
@@ -563,6 +608,14 @@ try {
 <main id="main">
   <!-- R228n：全页无 h1/landmark——补语义骨架（视觉零变化） -->
   <h1 class="visually-hidden">小满的解忧铺，黄历、八字、塔罗、起名</h1>
+  <!-- R139：deep-link 初始化前的诚实加载壳。默认 CSS 隐藏；只有
+       head 识别到有效 leaf 深链才显示。目标表单不提前伪装可交互，
+       回首页保留为无 JS 也能走的真实链接。 -->
+  <div class="deep-boot-panel" id="deepBootPanel" role="status" aria-live="polite">
+    <div class="deep-boot-title">正在打开这一页…</div>
+    <div class="deep-boot-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+    <a class="deep-boot-home" href="/">回首页</a>
+  </div>
   <!-- R233h（R43-#14）：读屏播报专用区——结果落盘时只播一句短提示，
        不再把整个结果容器标 aria-live（长结果整篇重读是灾难）。 -->
   <div id="srLive" class="visually-hidden" aria-live="polite" role="status"></div>

@@ -2171,6 +2171,43 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
 .view-back .ui-icon{width:15px;height:15px;}
 .view-back:focus-visible{outline:3px solid var(--primary-ink); outline-offset:2px;}   /* R33 */
 .view-back[hidden]{display:none;}
+
+/* R139：deep-link 启动壳。只在 head 识别到有效 leaf 深链时生效；
+ * 错误首页与未 hydration 的目标表单都不提前冒充可用。面板默认
+ * display:none，普通首页零成本。 */
+.deep-boot-panel{display:none;}
+/* 兼容混版：即使老 app.js 不认识 deep-boot，只要它按旧逻辑把
+ * body[data-view] 切到 leaf，启动壳选择器立即失效，不会永久卡在 loading。 */
+html.deep-boot body[data-view="home"] #homeMain,
+html.deep-boot body[data-view="home"] .view{display:none !important;}
+html.deep-boot body[data-view="home"] .deep-boot-panel{
+  position:fixed; left:50%; top:38%; transform:translate(-50%,-50%);
+  z-index:140; width:min(302px, calc(100vw - 48px)); box-sizing:border-box;
+  display:flex; flex-direction:column; align-items:stretch; gap:12px;
+  padding:18px 18px 14px; border-radius:18px;
+  background:var(--card,#FFFDFB); color:var(--text);
+  border:1px solid var(--line,rgba(120,100,80,.22));
+  box-shadow:0 12px 38px rgba(80,55,30,.16);
+}
+.deep-boot-title{font-size:15px; font-weight:600; color:var(--accent-ink);
+  text-align:center; line-height:1.5;}
+.deep-boot-lines{display:flex; flex-direction:column; gap:7px; padding:2px 4px;}
+.deep-boot-lines i{display:block; height:10px; border-radius:999px;
+  background:rgba(201,145,74,.18); animation:deepBootPulse 1.35s ease-in-out infinite;}
+.deep-boot-lines i:nth-child(2){width:82%; animation-delay:.12s;}
+.deep-boot-lines i:nth-child(3){width:64%; animation-delay:.24s;}
+.deep-boot-home{align-self:center; min-height:var(--tap); display:inline-flex;
+  align-items:center; justify-content:center; padding:0 15px; border-radius:999px;
+  color:var(--accent-ink); text-decoration:none; font-size:13px;
+  border:1px solid var(--line,rgba(120,100,80,.24)); background:transparent;}
+.deep-boot-home:hover{background:rgba(201,145,74,.10);}
+@keyframes deepBootPulse{
+  0%,100%{opacity:.45;}
+  50%{opacity:1;}
+}
+@media (prefers-reduced-motion: reduce){
+  .deep-boot-lines i{animation:none;}
+}
 .home-main[hidden]{display:none;}
 .view{display:none;}
 .view.active{display:block; animation:fadeIn .4s ease;}

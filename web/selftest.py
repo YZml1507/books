@@ -5502,6 +5502,22 @@ def _run_inner() -> list[str]:
         'window.__dailyAcctReady = true' in _appsrc2
     ), "R138场景/更多/账号/主题click-ahead或ready标记缺一"
     ok.append("frontend.round138_shell_click_ahead")
+    # R139：deep-link 初始化前不再错误露出首页，也不提前伪装目标表单
+    # 可交互；有效 leaf 深链使用诚实加载壳，目标接管后才撤。
+    assert (
+        "document.documentElement.classList.add('deep-boot')" in _idxsrc and
+        "_q.get('stext') || _q.get('surl') || _q.get('stitle')" in _idxsrc and
+        "q.kind === 'theme' || q.kind === 'auth'" in _idxsrc and
+        'data-deep-view' in _idxsrc and
+        'id="deepBootPanel"' in _idxsrc and
+        '正在打开这一页…' in _idxsrc and
+        'href="/">回首页</a>' in _idxsrc and
+        'html.deep-boot body[data-view="home"] #homeMain,' in _csssrc2 and
+        'html.deep-boot body[data-view="home"] .deep-boot-panel{' in _csssrc2 and
+        "document.documentElement.classList.remove('deep-boot')" in _appsrc2 and
+        "_dbt.classList.contains('active')" in _appsrc2
+    ), "R139 deep-link启动壳/撤壳条件缺一"
+    ok.append("frontend.round139_deep_boot_shell")
     # R110：抽卡后的 investment 接续——心情记录仍收在手账抽屉，
     # 但奖励区必须给明确下一步；点击只带路到真实 moodRow，不复制控件。
     assert (
