@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+from zoneinfo import ZoneInfo
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,7 +47,9 @@ async def run():
             ctx = await browser.new_context(
                 viewport={"width": 390, "height": 844}, service_workers="block",
                 timezone_id="Asia/Shanghai", locale="zh-CN")
-            today = _dt.date.today()
+            # 浏览器上下文钉在 Asia/Shanghai；UTC/CST 跨日边界若用宿主机
+            # UTC 今日，会把主日卡请求误判成“明天”的慢速夹具。
+            today = _dt.datetime.now(ZoneInfo("Asia/Shanghai")).date()
             tomorrow = (today + _dt.timedelta(days=1)).isoformat()
             yesterday = (today - _dt.timedelta(days=1)).isoformat()
             seed = (
