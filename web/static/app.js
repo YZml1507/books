@@ -7309,6 +7309,9 @@ const _VERDICT_GLOSS = {
   '吉': '顺', '小吉': '小顺', '平': '平稳',
   '凶': '能量偏低，宜稳宜慢', '缓': '宜稳宜慢'
 };
+/* R134：通判等级不裸奔成「凶」这类硬字，附属说明统一用
+ * 用户能直接读懂的轻档位。 */
+const _LEVEL_PLAIN = {'吉': '偏顺', '小吉': '小顺', '平': '平稳', '凶': '偏低'};
 async function loadDaily() {
   const _gen = ++DAILY_GEN;
   /* R3303-P2：弱网死等——预取+回退串行最多 35s 无任何提示。
@@ -7451,7 +7454,7 @@ async function loadDaily() {
      *     星级/配色跟个人吉凶走；
      *   · mine=无冲无合 → 圆盘 = 你的十神日标签（压力位/庇护力…），
      *     不同日主开出不同词，星级仍走通判；
-     *   · 通判降为星级旁的「通版」标注，不消失。 */
+     *   · 通判降为星级旁的「今日通用」标注，不消失。 */
     var _mineH = (j.personal && j.personal.mine) || null;
     var _hMine = !!(_mineH && _mineH.verdict &&
                     _mineH.verdict !== '无冲无合');
@@ -7493,11 +7496,13 @@ async function loadDaily() {
           ? (_badge.length > 2 ? ' pv3' : ' pv')
           : '');
       /* R216b 续3（U-009）：凶日不吓人——通判凶标签仍柔化；个人层
-       * 的 tooltip 写清判词归属（你的 vs 通版）。 */
+       * 的 tooltip 写清判词归属（你的 vs 今日通用）。 */
       levelEl.title = _hMine
-        ? '对你：' + _badge + ' · 今日通版' + level
+        ? '按你的生日看：' + _badge + '；今日通用：' +
+          (_LEVEL_PLAIN[level] || level)
         : (_hTag
-           ? '你的十神日「' + _badge + '」· 今日通版' + level
+           ? '你的十神日「' + _badge + '」；今日通用：' +
+             (_LEVEL_PLAIN[level] || level)
            : (_dispLv === '凶' ? '今天能量偏低，宜稳宜慢' : ''));
     }
     const starsEl = el('dailyStars');
@@ -7519,11 +7524,11 @@ async function loadDaily() {
       if (legend) legend.textContent = _hMine
         ? '（对你：' + _badge +
           (_VERDICT_GLOSS[_badge] ? ' · ' + _VERDICT_GLOSS[_badge] : '') +
-          ' · 通版' + level + '）'
+          '；今日通用：' + (_LEVEL_PLAIN[level] || level) + '）'
         : (_hTag
            ? '（你的「' + _hTag + '」日' +
              (_VERDICT_GLOSS[_hTag] ? '——' + _VERDICT_GLOSS[_hTag] : '') +
-             ' · 通版' + level + '）'
+             '；今日通用：' + (_LEVEL_PLAIN[level] || level) + '）'
            : (_dispLv === '吉' ? '（五星 · 顺）' :
               _dispLv === '小吉' ? '（四星 · 小顺）' :
               _dispLv === '凶' ? '（今日能量偏低 · 宜稳宜慢）' :
@@ -7542,6 +7547,13 @@ async function loadDaily() {
       _sdH = (_sdH * 31 + _sdStr.charCodeAt(_sdi)) >>> 0;
     }
     var _energy = _lvR[0] + _sdH % (_lvR[1] - _lvR[0] + 1);
+    /* R134：已建档用户不再让首屏哈希分和专属提醒里的后端对位分
+     * 同卡打架；后端 personal.energy 是唯一权威个人读数。未建档
+     * 旧路径才保留上面的通用估算。算法本身不动，只统一展示口径。 */
+    var _apiEnergy = (j.personal && j.personal.energy)
+      ? Number(j.personal.energy.score) : NaN;
+    var _hasPersonalEnergy = isFinite(_apiEnergy) && _apiEnergy > 0;
+    if (_hasPersonalEnergy) _energy = _apiEnergy;
     var _scEl = el('dailyScore');
     if (!_scEl && starsEl && starsEl.parentElement) {
       _scEl = document.createElement('div');
@@ -7556,15 +7568,27 @@ async function loadDaily() {
        * 一直没显形，是闲置资产）。 */
       var _lc = (j.lucky && j.lucky.color) || '';
       var _ln = (j.lucky && j.lucky.num) || 0;
+      _scEl.title = _hasPersonalEnergy
+        ? '按你的生日和今天的对位估算'
+        : '未存生日时的今日通用估算';
+      var _lcText = _lc
+        ? '开运色' + _lc + (_ln ? '，幸运数' + _ln : '') : '';
       _scEl.innerHTML = '<svg class="ui-icon energy-icon" aria-hidden="true">' +
-        '<use href="#i-bolt"/></svg> 今日能量 <strong>' + _energy + '</strong>' +
+        '<use href="#i-bolt"/></svg> ' +
+        (_hasPersonalEnergy ? '你的今日能量' : '今日能量') +
+        ' <strong>' + _energy + '</strong>' +
         '<span class="energy-track" aria-hidden="true"><i style="width:' +
           _energy + '%"></i></span>' +
-        (_lc ? '<span class="lucky-chip"><i class="lc-dot" style="background:' +
-          (LC_HEX[_lc] || '#d9c9a8') + '"></i>' + esc(_lc) +
+        (_lc ? '<span class="lucky-chip" aria-label="' + esc(_lcText) +
+          '"><i class="lc-dot" style="background:' +
+          (LC_HEX[_lc] || '#d9c9a8') + '"></i>' +
+          esc(_lc) +
           /* R3329（审-P2）：_ln（j.lucky.num）原始拼 innerHTML——
-           * 同字段下方幸运数是 esc 的，双口径补上。 */
-          (_ln ? ' · ' + esc(_ln) : '') + '</span>' : '');
+           * 同字段下方幸运数是 esc 的，双口径补上。
+           * R134：首屏胶囊只有 194px 左右，色点已承担“这是颜色”
+           * 的信号；视觉只补最关键的数字标签，完整双标签进 aria。 */
+          (_ln ? ' · <span class="lc-k">幸运数</span> ' + esc(_ln) : '') +
+          '</span>' : '');
       /* R3317-D：今日咒语——同日全站同句（晒出去能对上号的社群感），
        * 短促上口的小红书体祈愿句，点一下复制。 */
       var _mtEl = el('dailyMantra');
@@ -8096,13 +8120,12 @@ async function loadDaily() {
       var _en = j.personal.energy;
       if (_en && _en.score) {
         /* R19（首页日卡审计）：同卡曾并存两个「今日能量」——首屏那个是
-         * 日辰级次哈希（通版档位内按 日期|生日 取数，app.js:6093），
+         * 日辰级次哈希（通用档位内按 日期|生日 取数），
          * 这个是日主对今日干支的冲合会局（services.py:15595，42–96）。
-         * 同标签不同算法，用户读成 bug。产品既有「通版/对你」口径
-         * （R3245、开运色「今日通版」），这里补「对你·」前缀，
-         * 两数各归其位；算法一律不动。 */
+         * 同标签不同算法曾并存；R134 起首屏直接复用这个后端
+         * 对位分，两个读数同数同义。算法一律不动。 */
         _pcEnergy.push('<span class="daily-energy">' +
-          '对你·今日能量 <strong>' + esc(_en.score) + '</strong> 分</span> ' +
+          '你的今日能量 <strong>' + esc(_en.score) + '</strong> 分</span> ' +
           esc(_en.line || ''));
       }
       /* R3624：晚间预告——20 点后挂「明天 N 分」轻回访钩；
@@ -8192,8 +8215,8 @@ async function loadDaily() {
               '；周' + _peakWd + '最高 ' + _peak.s + ' 分') + '">' +
           '<div class="e-week-bars">' + _bars + '</div>' +
           '<div class="e-week-note">周' + _peakWd +
-          '最足（' + esc(_peak.s) + ' 分）' +
-          (_pkTag ? '·' + esc(_pkTag) + '日' : '') +
+          '电量最足（' + esc(_peak.s) + ' 分）' +
+          (_pkTag ? ' · ' + esc(_pkTag) + '日' : '') +
           (_pkAct ? '，' + esc(_pkAct) : '') + '</div></div>');
         /* R3629：低谷日提醒——周内最低分 ≤55 才补一句，温柔不吓；
          * 分不低就不多嘴。 */
@@ -8241,7 +8264,7 @@ async function loadDaily() {
       }
       if (j.summary) {
         _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
-          '今日通版：' + esc(j.summary) + '</span>');
+          '今日通用：' + esc(j.summary) + '</span>');
       }
       if (j.personal.year_line) {
         /* R3314（R3311-高2）：年度签扩容——流年干支+五行基调+犯太岁
@@ -8321,7 +8344,7 @@ async function loadDaily() {
        * 成个人判词，写明点熊拆的是大家同款。 */
       _dailyMetaItem('dailyPersonal',
         '<button type="button" class="daily-personal-cta" id="dailyPersonalCta">' +
-        _uiSvg('i-user') + '<span>现在是通版日签 · 存个生日就变成你的了</span></button>');
+        _uiSvg('i-user') + '<span>现在是今日通用签 · 存个生日就变成你的了</span></button>');
       var _pc = el('dailyPersonalCta');
       if (_pc && !_pc.dataset.bound) {
         _pc.dataset.bound = '1';
@@ -8335,7 +8358,7 @@ async function loadDaily() {
       _dailyMetaItem('dailyLucky',
         /* R3314（R3312-P1-1）：与命盘「幸运色（本命）」双口径标注——
          * 这颗是按今天干支算的通版色。 */
-        _uiSvg('i-gem') + '开运色（今日通版）<strong>' + esc(j.lucky.color || '—') + '</strong>' +
+        _uiSvg('i-gem') + '开运色（今日通用）<strong>' + esc(j.lucky.color || '—') + '</strong>' +
         ' · 幸运数 <strong>' + esc(j.lucky.num || '—') + '</strong>' +
         (j.lucky.color_word
           ? '<span class="daily-lucky-word">' + esc(j.lucky.color_word) + '</span>' : ''));
@@ -8361,7 +8384,7 @@ async function loadDaily() {
         '<div class="outfit-body">' + _ofRows +
         '<button type="button" id="outfitShare" class="outfit-share">' +
         _uiSvg('i-camera') + '<span>存穿搭图</span></button>' +
-        '<p class="outfit-note">按今天天干五行算，通版参考</p>' +
+        '<p class="outfit-note">按今天天干五行算，通用参考</p>' +
         '</div></details>');
       var _ofs = el('outfitShare');
       if (_ofs && !_ofs.dataset.bound) {
@@ -36031,7 +36054,7 @@ function baziPersonaCard(j) {
             h: f.b.h == null ? null : +f.b.h, n: f.n,
             g: _gcF, av: _pickAvatar(f.g) });
         } catch (eB) {
-          showToast('生辰没存上，礼物先按通版开', 'warn');
+          showToast('生辰没存上，这份先按今日通用开', 'warn');
         }
         showToast(okMsg, 'info');
         return true;

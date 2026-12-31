@@ -15657,7 +15657,7 @@ def daily(date_str: str | None = None,
             _act = voice.TEN_GOD_ACTION.get(_god)
             _personal = {
                 "god": _god, "label": _lb,
-                "line": (f"你的日主 {_ug} × 今天 {_dg} ， "
+                "line": (f"你的日主「{_ug}」碰上今天的「{_dg}」："
                          f"今天是你的「{_lb or _god}」日"
                          + (f"，适合{_act[0]}" if _act else "")),
             }
@@ -15668,8 +15668,8 @@ def daily(date_str: str | None = None,
             _personal["year_gz"] = _yg
             _personal["year_god"] = _ygod
             _personal["year_line"] = (
-                f"{_yy} 是你的"
-                f"「{_ylb or _ygod}」年（流年 {_yg}）"
+                f"{_yy}年是你的"
+                f"「{_ylb or _ygod}」年（流年{_yg}）"
                 if _ug else "")
             # R3245（用户实测「填什么生日都是小吉」）：个人冲合修正层。
             # 通判 level/summary 算的是「今天这一天」的盘（全日通胜口径），

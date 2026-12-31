@@ -102,7 +102,7 @@ def main() -> int:
                     summaryH:summary?summary.getBoundingClientRect().height:null,
                     summaryText:summary?summary.innerText:'',
                     quote:!!q('.dp-more .dq-line'), quoteData:!!(q('.dp-more .dq-line')&&q('.dp-more .dq-line').dataset.dq),
-                    bday:!!q('.dp-more .daily-bday'), generic:!!(n&&n.textContent.includes('今日通版')),
+                    bday:!!q('.dp-more .daily-bday'), generic:!!(n&&n.textContent.includes('今日通用')),
                     year:!!(n&&n.textContent.includes('流年')),
                     week:!!week, aria:week?week.getAttribute('aria-label'):'', note:note?note.innerText:'',
                     maxBar:Math.max(...[...document.querySelectorAll('.e-bar')].map(x=>parseFloat(x.style.height)||0)),
