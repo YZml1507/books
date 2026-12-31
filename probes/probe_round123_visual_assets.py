@@ -24,6 +24,9 @@ WAP = ROOT / "web" / "static" / "wallpapers"
 CREAM = ROOT / "web" / "static" / "cream"
 
 WAP_EXPECTED = {
+    "wap-09.jpg": "ed3f68c8eb4874c88684c473bc6e795868cf8f04c044c2a38ccf6612b1f55cd0",
+    "wap-16.jpg": "330212b3197fed2aefcc07e51e305839a0c24e5c052d1456daf167dcf45c5382",
+    "wap-22.jpg": "1b45dc4ec65786a4d819428e9d79c7d21a8aa0ee18baa9ed8637cad9d474aeed",
     "wap-30.jpg": "a2cc655d27a5390d3a44ed6932c36ebe8f860eeeefccf586c0721aaa4bdd3f38",
     "wap-31.jpg": "f868685b09692eba342256d63e31f1d1fc13ff4859c4557bfb602ce2a0f420ce",
     "wap-32.jpg": "63e0de533f299ecc9a7d689c25ffbd71dead949d843320a84027bc7e488e4dfc",
@@ -103,8 +106,8 @@ def check_family(base: Path, expected: dict[str, str], dims: tuple[int, int],
 def main() -> int:
     failures: list[str] = []
     app = (ROOT / "web" / "static" / "app.js").read_text(encoding="utf-8")
-    if "var _WAP_IMG_V = 'r123';" not in app:
-        failures.append("wallpaper cache version is not r123")
+    if "var _WAP_IMG_V = 'r135';" not in app:
+        failures.append("wallpaper cache version is not r135")
     if "var _BEAR_SCENE_V = 'r123';" not in app:
         failures.append("bear scene cache version is not r123")
     if "_bearSceneUrl(_lvImg)" not in app:
@@ -185,8 +188,8 @@ def main() -> int:
             browser.close()
         if errors:
             failures.append("browser page errors: " + ";".join(errors))
-        if "/static/wallpapers/wap-" not in visual["wapSrc"] or "?v=r123" not in visual["wapSrc"]:
-            failures.append("wallpaper URL missing r123 version: " + visual["wapSrc"])
+        if "/static/wallpapers/wap-" not in visual["wapSrc"] or "?v=r135" not in visual["wapSrc"]:
+            failures.append("wallpaper URL missing r135 version: " + visual["wapSrc"])
         if not visual["wapOk"]:
             failures.append("wallpaper image did not decode: " + visual["wapSrc"])
         if "/static/cream/bear-scene-" not in visual["dailySrc"] or "?v=r123" not in visual["dailySrc"]:
@@ -204,7 +207,7 @@ def main() -> int:
         for x in failures:
             print(" -", x)
         return 1
-    print("probe_round123_visual_assets PASS: 9 wallpapers + 6 companion scenes pinned, browser URLs r123 and decode")
+    print("probe_round123_visual_assets PASS: 12 wallpapers + 6 companion scenes pinned, browser wallpaper r135/scene r123 decode")
     return 0
 
 

@@ -5615,13 +5615,31 @@ def _run_inner() -> list[str]:
     # R123：首页陪伴/开运插画统一后，同名静态图必须靠版本参数防旧缓存；
     # 日运档位图与 mood/bandaid 复用图都只能走同一个版本化 helper。
     assert (
-        "var _WAP_IMG_V = 'r123';" in _appsrc2 and
+        "var _WAP_IMG_V = 'r135';" in _appsrc2 and
         "var _BEAR_SCENE_V = 'r123';" in _appsrc2 and
         'function _bearSceneUrl(nm)' in _appsrc2 and
         '_bearSceneUrl(_lvImg)' in _appsrc2 and
         "return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;" in _appsrc2
     ), "R123视觉资产：壁纸/日运场景缓存版本或统一 URL helper 缺一"
     ok.append("frontend.round123_visual_asset_versions")
+
+    # R135：用户实测 wap-09/16/22 与多数派奶油绘本风断裂。三张就地重绘后，
+    # 壁纸版本必须升到 r135 防同名旧图缓存；离线生成脚本保留可复现 Prompt，
+    # 且 R123 历史脚本不能再把已确认跑偏的 wap-22 当风格参照。
+    _gen135 = open(os.path.join(_ROOT, "scripts", "gen_round135_wallpaper_style.py"),
+                   encoding="utf-8").read()
+    _gen123 = open(os.path.join(_ROOT, "scripts", "gen_round123_visual_unify.py"),
+                   encoding="utf-8").read()
+    assert (
+        '"wap-09"' in _gen135 and '"wap-16"' in _gen135 and
+        '"wap-22"' in _gen135 and
+        'wallpapers/wap-00.jpg' in _gen135 and
+        'wallpapers/wap-30.jpg' in _gen135 and
+        'wallpapers/wap-39.jpg' in _gen135 and
+        'no sparse blank clip-art background' in _gen135 and
+        'wallpapers/wap-22.jpg' not in _gen123.split('REFS = [', 1)[-1]
+    ), "R135开运壁纸：三张重绘脚本/多数派参照/防回退参照缺一"
+    ok.append("frontend.round135_wallpaper_style")
 
     # R124：周目标必须由用户亲口选择。无键不再默认 5 天；明确退出用
     # goal=0 记住偏好，接续钮只带路不代选，抽屉展开态随重渲保留。

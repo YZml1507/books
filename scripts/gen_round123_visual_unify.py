@@ -3,8 +3,9 @@
 
 仅资产生产工具：不接入运行时、不保存密钥。密钥只从 AGNES_API_KEY 或
 AGNES_KEY_FILE 读取。输出候选到 /tmp/r123-visual-unify，人工筛选后才替换
-web/static。目标风格以多数派 wap-00/01/22 为参照：柔软奶油绘本小熊，
-不是扁平贴纸，也不是照片级 3D 写实。
+web/static。目标风格以多数派 wap-00/30/39 为参照：柔软奶油绘本小熊，
+不是扁平贴纸，也不是照片级 3D 写实。wap-22 后在 R135 被确认也是跑偏图，
+绝不能回捞当风格参照。
 """
 import base64
 import os
@@ -57,8 +58,8 @@ SCENE_JOBS = {
 
 REFS = [
     ROOT / "web/static/wallpapers/wap-00.jpg",
-    ROOT / "web/static/wallpapers/wap-01.jpg",
-    ROOT / "web/static/wallpapers/wap-22.jpg",
+    ROOT / "web/static/wallpapers/wap-30.jpg",
+    ROOT / "web/static/wallpapers/wap-39.jpg",
 ]
 
 

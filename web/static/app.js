@@ -6278,7 +6278,7 @@ function _wapTheme(j) {
 /* R8y（用户直报续）：wap-16..23 图生图重绘后就地换文件——壁纸 URL 此前
  * 无版本号，静态图 max-age=86400 下老客会无限期看旧图（与塔罗图同病）。
  * 全部壁纸 URL 收口到 _wapUrl：换图只改 _WAP_IMG_V。 */
-var _WAP_IMG_V = 'r123';
+var _WAP_IMG_V = 'r135';
 function _wapUrl(nm) {
   return '/static/wallpapers/' + nm + '.jpg?v=' + _WAP_IMG_V;
 }
