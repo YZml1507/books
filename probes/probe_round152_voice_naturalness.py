@@ -37,8 +37,10 @@ _dl = {"ten_gods": [], "five_elements": {}, "relations": [],
        "day_luck": {"day_master_rel": "庚日主之食神"}}
 _day_lines = voice._reply_no_question("庚", _dl)
 _day = "\n".join(_day_lines)
+# R161：食神动作句再顺一遍——先写、再做是连续小动作，
+# 不用「或先」把两件事切成二选一。
 ck("day_god.action_first",
-   "今天适合把想法写下来，或先做成一小步。盘里对应的是「表达力」（食神）" in _day)
+   "今天适合把想法写下来，先做成一小步。盘里对应的是「表达力」（食神）" in _day)
 ck("day_god.explains_plainly",
    "把内在想法转成语言或作品，方式偏温和" in _day
    and "只停在脑子里，想法很快会散" in _day)
@@ -68,7 +70,7 @@ ck("services.no_old_lucky_words",
    "发芽生长" not in _svc and "热乎劲儿" not in _svc
    and "绕得开找得到" not in _svc)
 ck("app.action_mirror_updated",
-   "把想法写下来，或先做成一小步" in _app
+   "把想法写下来，先做成一小步" in _app
    and "把想法写出来、做出来，慢一点没关系" not in _app)
 ck("voice.topic_hints_actionable",
    voice.TOPIC_HINT["学业"].startswith("可以把大目标拆")

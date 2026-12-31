@@ -1814,6 +1814,17 @@ def _run_inner() -> list[str]:
                                  for k in set(_act_fe) | set(_act_be)
                                  if _act_fe.get(k) != _act_be.get(k)})
     ok.append("tengod.act.parity")
+    # R161：十神通用行动句可读性闸——既要接在「今天适合」后，
+    # 也要能单独出现在年运悬停；语病/圈层黑话/绕口重复禁回潮。
+    _act_joined = "\n".join(_act_be.values())
+    assert (
+        _act_be.get("比肩") == "找同伴一起做，把事情分出去一点" and
+        "硬扛顺" not in _act_joined and "AA" not in _act_joined and
+        "确认的事确认" not in _act_joined and
+        all(8 <= len(x) <= 18 and not x.endswith("。")
+            for x in _act_be.values())
+    ), "R161十神行动句语病/黑话/长度闸不通过"
+    ok.append("tengod.action_copy")
     # R3218：前端 _WX_TAG ↔ voice.WX_TAG 逐字钉（本命卡五行落点）。
     _wx_fe = dict(_re_hm.findall(
         r"'(\w+)':\s*'([^']+)'",
