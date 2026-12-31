@@ -20677,9 +20677,14 @@ function _markStale(fid) {
     var _f = e.target;
     if (!_f || !_f.id) return;
     _markStale(_f.id);
+    if (_ev === 'input' && _f.classList.contains('date-part') &&
+        _f.value.length < _f.maxLength && _f.dataset.datemaxHit) {
+      delete _f.dataset.datemaxHit;
+    }
     /* R2350f（R101-P2-8）：maxlength 静默截断——「张小可爱」变「张小」
      * 用户不察觉。顶到上限时吱一声（每字段只报一次，删短了再允许报）。 */
     if (_ev === 'input' && _f.maxLength > 0 &&
+        !_f.classList.contains('date-part') &&
         _f.value.length >= _f.maxLength && !_f.dataset.maxHit) {
       _f.dataset.maxHit = '1';
       showToast('这栏最多 ' + _f.maxLength + ' 个字哦', 'info');
@@ -30521,6 +30526,92 @@ function _renderInstallTip() {
   });
   document.body.appendChild(bar);
 }
+/* R133：memorable-date 三段输入辅助。调研口径（USWDS/NSW/GOV.UK）
+ * 是不自动跳焦——键盘/读屏用户需要自己控制焦点；这里只补「整段日期
+ * 粘贴分发」，粘贴后焦点仍留在原字段。支持 1995-08-17、1995/8/17、
+ * 19950817、1995年8月17日、1995 8 17 与全角数字；合法性继续交给现有中文校验。 */
+var _DATE_TRIPLES = [
+  ['acctY', 'acctM', 'acctD'],
+  ['year', 'month', 'day'],
+  ['ly_year', 'ly_month', 'ly_day'],
+  ['hl_year', 'hl_month', 'hl_day'],
+  ['qm_year', 'qm_month', 'qm_day'],
+  ['th_year', 'th_month', 'th_day'],
+  ['rg_year', 'rg_month', 'rg_day'],
+  ['hh_a_year', 'hh_a_month', 'hh_a_day'],
+  ['hh_b_year', 'hh_b_month', 'hh_b_day'],
+  ['b_year', 'b_month', 'b_day']
+];
+function _datePasteDigits(s) {
+  return String(s || '').replace(/[０-９]/g, function (c) {
+    return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+  }).trim();
+}
+function _parseDatePasteText(text) {
+  var t = _datePasteDigits(text);
+  if (!t) return null;
+  var y, m, d;
+  if (/^\d{8}$/.test(t)) {
+    y = t.slice(0, 4); m = t.slice(4, 6); d = t.slice(6, 8);
+  } else {
+    var hit = t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?!\d)/);
+    if (!hit) return null;
+    y = hit[1]; m = hit[2]; d = hit[3];
+  }
+  return [y, m.padStart(2, '0'), d.padStart(2, '0')];
+}
+function _dateTripleFor(node) {
+  if (!node || node.tagName !== 'INPUT' ||
+      !node.classList.contains('date-part')) return null;
+  if (node.dataset && node.dataset.k) {
+    var row = node.closest('.da-row');
+    if (!row) return null;
+    return ['y', 'm', 'd'].map(function (k) {
+      return row.querySelector('.da-in[data-k="' + k + '"]');
+    });
+  }
+  for (var i = 0; i < _DATE_TRIPLES.length; i++) {
+    if (_DATE_TRIPLES[i].indexOf(node.id) >= 0) {
+      return _DATE_TRIPLES[i].map(function (id) { return el(id); });
+    }
+  }
+  return null;
+}
+/* date-part 顶到 maxlength 是常态（1995/08/17），不能沿用“最多 N 个字”
+ * 的通用提醒；只有浏览器即将截断新输入时才吱一声。 */
+document.addEventListener('beforeinput', function (e) {
+  var f = e.target;
+  if (!f || f.tagName !== 'INPUT' || !f.classList.contains('date-part') ||
+      f.maxLength <= 0 || !e.data) return;
+  if (String(e.inputType || '').indexOf('insert') !== 0) return;
+  var sel = 0;
+  try { sel = Math.max(0, f.selectionEnd - f.selectionStart); } catch (eS) {}
+  if (f.value.length - sel + String(e.data).length <= f.maxLength) {
+    if (f.dataset.datemaxHit) delete f.dataset.datemaxHit;
+    return;
+  }
+  if (!f.dataset.datemaxHit) {
+    f.dataset.datemaxHit = '1';
+    showToast('这一格 ' + f.maxLength + ' 位数字就够，多出来的没进去', 'info');
+  }
+}, true);
+
+document.addEventListener('paste', function (e) {
+  var group = _dateTripleFor(e.target);
+  if (!group || group.some(function (f) { return !f; })) return;
+  var clip = e.clipboardData;
+  var parsed = _parseDatePasteText(clip ? clip.getData('text') : '');
+  if (!parsed) return;
+  e.preventDefault();
+  group.forEach(function (f, i) {
+    f.value = parsed[i];
+    /* 程序化分发也要走真实 input/change：草稿、data-touched、
+     * data-me 解除等既有监听保持同一口径。 */
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    f.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}, true);
+
 /* 用户手动输入即解除预填标记——下次 _meFill 不再碰这个字段 */
 ['input', 'change'].forEach(function (ev) {
   document.addEventListener(ev, function (e) {

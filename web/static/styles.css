@@ -2258,6 +2258,10 @@ label{display:block; font-size:14px; color:var(--secondary); margin:12px 0 4px; 
 /* R3232：自由文本字段（称呼/昵称/提问）比数字格更需要宽度——
  * 与「月/日」同宽时 placeholder 截断、整排最挤的就是它。 */
 .field:has(> input[type=text]), .field:has(> textarea){flex-grow:2; min-width:150px;}
+/* R133：年月日虽按可访问性最佳实践改用 type=text，但语义仍是
+ * 短数字格，不吃自由文本 150px/2x 宽度；否则本命盘上行会被挤换行。 */
+.field:has(> input.date-part){flex-grow:.8; min-width:56px;}
+.field:has(> input.date-part[maxlength="4"]){flex-grow:1.35; min-width:80px;}
 /* R3368（审-P1-2）：password 漏进输入簇——账号口令框裸奔 22px */
 input[type=number], input[type=text], input[type=date], input[type=search],
 input[type=password], select{

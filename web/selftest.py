@@ -5842,6 +5842,39 @@ def _run_inner() -> list[str]:
         'fonttools==' not in _req_rt104
     ), "R132 LXGW：home-r132/补丁清单/构建脚本/range收窄/CI依赖缺一"
     ok.append("frontend.round132_lxgw_font_chain")
+
+    # R133：年月日 memorable-date 用 text+数字键盘语义；粘贴只分发值，
+    # 不自动跳焦。真实浏览器/格式矩阵由 probe_round133 把关。
+    _idx133 = open(os.path.join(_ROOT, "web", "static", "index.html"),
+                   encoding="utf-8").read()
+    _css133 = open(os.path.join(_ROOT, "web", "static", "styles.css"),
+                   encoding="utf-8").read()
+    _dateids133 = [
+        'acctY', 'acctM', 'acctD', 'year', 'month', 'day',
+        'ly_year', 'ly_month', 'ly_day', 'hl_year', 'hl_month', 'hl_day',
+        'qm_year', 'qm_month', 'qm_day', 'th_year', 'th_month', 'th_day',
+        'rg_year', 'rg_month', 'rg_day', 'hh_a_year', 'hh_a_month', 'hh_a_day',
+        'hh_b_year', 'hh_b_month', 'hh_b_day', 'b_year', 'b_month', 'b_day']
+    _dblk133 = _appsrc2[_appsrc2.find('var _DATE_TRIPLES'):_appsrc2.find(
+        '/* 用户手动输入即解除预填标记')]
+    assert (
+        _idx133.count('date-part') == 33 and
+        all(('id="' + x + '" type="text"' in _idx133 or
+             ('id="' + x + '"' in _idx133 and 'type="text"' in _idx133))
+            for x in _dateids133) and
+        all(('id="' + x + '" type="number"') not in _idx133 for x in _dateids133) and
+        _idx133.count('inputmode="numeric"') >= 33 and
+        _idx133.count('enterkeyhint=') >= 33 and
+        'data-k="y" type="text"' in _idx133 and
+        'data-k="h" type="number"' in _idx133 and
+        'function _parseDatePasteText' in _appsrc2 and
+        "document.addEventListener('paste'" in _appsrc2 and
+        "new Event('input'" in _appsrc2 and
+        "document.addEventListener('beforeinput'" in _appsrc2 and
+        '.focus(' not in _dblk133 and
+        '.field:has(> input.date-part)' in _css133
+    ), "R133 生日输入：33字段/数字键盘/粘贴分发/不跳焦/布局保护缺一"
+    ok.append("frontend.round133_memorable_date_inputs")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -7761,13 +7794,13 @@ def _run_inner() -> list[str]:
             '不知道就留空，自动来' not in _hsrc and
             '传统命理图个参考；大事仍由你自己决定。' in _hsrc), \
         "R74默认界面文案：机制话术/工程黑话残留"
-    assert ('<input id="year" type="number" inputmode="numeric" min="1900" max="2100" required autocomplete="bday-year">' in _hsrc and
-            '<input id="qm_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
-            '<input id="th_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
-            '<input id="rg_year" type="number" inputmode="numeric" min="1900" max="2100" autocomplete="bday-year">' in _hsrc and
-            '<input id="hh_a_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
-            '<input id="hh_b_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
-            '<input id="b_year" type="number" inputmode="numeric" min="1900" max="2100">' in _hsrc and
+    assert ('<input id="year" type="text" inputmode="numeric" required autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="qm_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="th_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="rg_year" type="text" inputmode="numeric" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="hh_a_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="hh_b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
             '<input id="qm_surname" type="text" maxlength="2" autocomplete="family-name">' in _hsrc and
             'value="1990"' not in _hsrc and 'value="1992"' not in _hsrc and
             'value="2000"' not in _hsrc and 'value="李"' not in _hsrc and
