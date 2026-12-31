@@ -5816,6 +5816,21 @@ def _run_inner() -> list[str]:
     ), "R142首访账号表单渐进披露：details/自动展开/样式/文案缺一"
     ok.append("frontend.round142_auth_progressive_disclosure")
 
+    # R143：日卡关键内容不等辅助接口。xingzuo/明天预告仍并行，
+    # 但主 daily 先渲染，辅助 promise 只在各自补水点前兑现。
+    assert (
+        "var _xp = api('/api/xingzuo?date=' + _today, { silent: true })" in _appsrc2 and
+        "var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })" in _appsrc2 and
+        'const j = await (async function () {' in _appsrc2 and
+        'var tm = await _tmp;' in _appsrc2 and
+        'var x = await _xp;' in _appsrc2 and
+        'const [j, x, tm] = await Promise.all' not in _appsrc2 and
+        _appsrc2.find('const j = await (async function () {') <
+        _appsrc2.find('var tm = await _tmp;') <
+        _appsrc2.find('var x = await _xp;')
+    ), "R143日卡关键路径：辅助接口不得再与主daily同班阻塞"
+    ok.append("frontend.round143_daily_critical_path")
+
     # R127：生辰表单按需展开——未建档游客先能逛，点封面才进入
     # 真实生日表单；收起可逆，且空档案永远不得落回通版拆礼物。
     assert (

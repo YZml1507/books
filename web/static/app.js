@@ -7400,28 +7400,31 @@ async function loadDaily() {
     var _dp = null;
     try { _dp = window.__dailyPref; window.__dailyPref = null; }
     catch (eDP) {}
-    const [j, x, tm] = await Promise.all([
-      /* R230h（R20-F6）：显式带浏览器日——跨零点时服务器「今天」
-       * 与用户本地「今天」可能差一天。 */
-      (async function () {
-        if (_dp && _dp.url === _durl) {
-          var _pj = await _dp.p;
-          if (_pj) return _pj;
-        }
-        /* R3303-P2：预取已耗掉的时间计入总预算——共享同一个
-         * AbortController 的 20s deadline，回退不再从 0 起算。 */
-        var _dopt = (_dp && _dp.ctl && _dp.ctl.signal)
-          ? { signal: _dp.ctl.signal } : {};
-        return _bdayPost
-          ? postJSON('/api/daily', _bdayPost, _dopt)
-          : api('/api/daily?date=' + _today, _dopt);
-      })(),
-      api('/api/xingzuo?date=' + _today, { silent: true }).catch(function () { return null; }),
-      /* R39-P0-1：明天预告——每日回访的最短钩子，走 daily_cache 幂等
-       * 成本≈0。 */
-      api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })
-        .catch(function () { return null; })
-    ]);
+    /* R143：主日卡不等辅助模块。xingzuo/明天预告仍并行发出，
+     * 但只在各自渲染点前兑现；它们慢或失败时，日期、能量、日主、
+     * 打卡等核心内容先上屏。web.dev 关键渲染路径原则：非关键资源
+     * 不该拉长首次可用内容的关键路径。 */
+    var _xp = api('/api/xingzuo?date=' + _today, { silent: true })
+      .catch(function () { return null; });
+    /* R39-P0-1：明天预告——每日回访的最短钩子，走 daily_cache 幂等
+     * 成本≈0。 */
+    var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })
+      .catch(function () { return null; });
+    /* R230h（R20-F6）：显式带浏览器日——跨零点时服务器「今天」
+     * 与用户本地「今天」可能差一天。 */
+    const j = await (async function () {
+      if (_dp && _dp.url === _durl) {
+        var _pj = await _dp.p;
+        if (_pj) return _pj;
+      }
+      /* R3303-P2：预取已耗掉的时间计入总预算——共享同一个
+       * AbortController 的 20s deadline，回退不再从 0 起算。 */
+      var _dopt = (_dp && _dp.ctl && _dp.ctl.signal)
+        ? { signal: _dp.ctl.signal } : {};
+      return _bdayPost
+        ? postJSON('/api/daily', _bdayPost, _dopt)
+        : api('/api/daily?date=' + _today, _dopt);
+    })();
     if (_gen !== DAILY_GEN) return;   /* 旧请求不得覆盖新结果 */
     window.__lastDaily = j;   /* R198b（US5）：shareDaily 用 */
     /* R76（#15）：开运图横幅随日卡数据一起铺图——主题图/日轮换要
@@ -8877,6 +8880,17 @@ async function loadDaily() {
         _metaBox.parentNode.insertBefore(_tmrEl, _metaBox.nextSibling);
       }
     }
+    /* R143：到这里主卡已经同步填完，慢提示只盯关键主数据；
+     * 辅助接口再慢也不该在内容已上屏后弹「刷新试试」。预告行
+     * 先藏起来，避免空胶囊在补水前露一截。 */
+    _slowDone();
+    if (_tmrEl) _tmrEl.hidden = true;
+    var _tmrOldRow = el('dailyTomorrowRow');
+    if (_tmrOldRow) _tmrOldRow.hidden = true;
+    /* 明天预告若还没回来，await 会把事件循环让给浏览器先画主卡；
+     * 回来后再原位补这一行。 */
+    var tm = await _tmp;
+    if (_gen !== DAILY_GEN) return;
     if (_tmrEl) {
       if (tm && (tm.level || tm.do)) {
         /* R3220：do 两态——「宜：x、y」或裸「x、y」，此前恒加「宜 」
@@ -8989,6 +9003,9 @@ async function loadDaily() {
       } else { _recEl.hidden = true; }
     }
     // 004 M2 T2.4：今日值宫（十二宫日运）。失败静默——入口卡保持 hidden。
+    /* R143：十二宫只在落到这个辅助模块时兑现，不再反拖主日卡。 */
+    var x = await _xp;
+    if (_gen !== DAILY_GEN) return;
     try {
       const box = el('dailyXingzuo');
       if (box && x && x.today_sign) {
