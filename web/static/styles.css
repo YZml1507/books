@@ -291,11 +291,14 @@ body{
   font-display:swap;
 }
 /* R210b（US8）：站酷快乐体（ZCOOL KuaiLe，SIL OFL，googlefonts 官方仓库）
- * 本地子集化 woff2——只含页面用字 996 字符（97KB）。标题层专用，
- * 正文保持 LXGW WenKai 可读性优先；legacy 回滚主题不含此字体。 */
+ * 本地子集化 woff2——标题层专用，正文保持 LXGW WenKai 可读性优先；
+ * legacy 回滚主题不含此字体。
+ * R130：97KB 泛文本子集改成 29.5KB 标题精确子集（322 库存字），
+ * 反而补齐旧子集漏掉的明星名/安全标题/部分静态标题字；官方全量源
+ * 与生成脚本留在 assets-src/fonts + scripts/build_zcool_display_font.py。 */
 @font-face{
   font-family:"ZCOOL KuaiLe";
-  src:url("./fonts/zcool-kuaile-subset.woff2") format("woff2");
+  src:url("./fonts/zcool-kuaile-display-r130.woff2") format("woff2");
   font-display:swap;
 }
 .daily-level{font-family:var(--font-display); font-weight:400;}

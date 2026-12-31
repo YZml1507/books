@@ -5745,6 +5745,53 @@ def _run_inner() -> list[str]:
         'try {\n  ensurePlaceOptions();' not in _appsrc2
     ), "R129首载减负：礼物媒体/海报/地名库按需加载缺一"
     ok.append("frontend.round129_firstload_budget")
+
+    # R130：ZCOOL 标题字体精确子集——首访 preload 的字体从 97KB 泛文本
+    # 子集降到 <35KB；库存必须覆盖静态/动态标题与明星名，否则标题会
+    # 混回文楷甚至豆腐块。源字体/库存/生成脚本入仓，未来可再生成。
+    import json as _json_zc
+    import re as _re_zc
+    _zname = "zcool-kuaile-display-r130.woff2"
+    _zfont = os.path.join(_ROOT, "web", "static", "fonts", _zname)
+    _zsrc = os.path.join(_ROOT, "assets-src", "fonts", "ZCOOLKuaiLe-Regular.woff2")
+    _zinvp = os.path.join(_ROOT, "assets-src", "fonts", "zcool-kuaile-needed.txt")
+    _zbuild = os.path.join(_ROOT, "scripts", "build_zcool_display_font.py")
+    assert os.path.exists(_zfont) and os.path.exists(_zsrc) and \
+        os.path.exists(_zinvp) and os.path.exists(_zbuild), \
+        "R130字体资产链缺一（display/source/inventory/build）"
+    assert 10000 < os.path.getsize(_zfont) < 35000, \
+        ("R130字体体积越界", os.path.getsize(_zfont))
+    _zsw = open(os.path.join(_ROOT, "web", "static", "sw.js"),
+                encoding="utf-8").read()
+    assert (
+        "/static/fonts/" + _zname in _idxsrc and
+        "./fonts/" + _zname in _csssrc2 and
+        "/static/fonts/" + _zname in _zsw and
+        "zcool-kuaile-subset.woff2" not in _idxsrc and
+        "zcool-kuaile-subset.woff2" not in _csssrc2 and
+        "zcool-kuaile-subset.woff2" not in _zsw
+    ), "R130 ZCOOL preload/CSS/SW 引用或旧字体清退不完整"
+    _zinv = open(_zinvp, encoding="utf-8").read().replace("\n", "")
+    _ztexts = [
+        _re_zc.sub(r"<[^>]+>", "", x)
+        for x in _re_zc.findall(r"<h[12][^>]*>(.*?)</h[12]>", _idxsrc, _re_zc.S)
+    ]
+    _ztexts += ["小满的解忧铺", "欢迎来到小满", "和「」的合盘",
+                "八字合婚", "桃花运", "起名推荐", "今日完整解读",
+                "排盘结果", "六爻卦象", "梦翻翻", "塔罗占卜",
+                "先抱抱你，这件事不该靠占卜定",
+                "这不是你该承受的，也不该靠占卜定",
+                "身体和治疗的事，不能靠占卜定",
+                "生死和重病的事，不能靠占卜定",
+                "这件事风险太重，不能靠占卜定",
+                "先别急着让牌替你拍板", "这个话题不该靠占卜定"]
+    _ztexts += [str(x.get("n") or "") for x in _json_zc.loads(
+        open(os.path.join(_ROOT, "web", "static", "celeb.json"),
+             encoding="utf-8").read())]
+    _zmissing = sorted({c for c in "".join(_ztexts) if c.strip()} -
+                       set(_zinv))
+    assert not _zmissing, ("R130 ZCOOL 字符库存漏标题字", "".join(_zmissing))
+    ok.append("frontend.round130_zcool_font_budget")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
