@@ -27,13 +27,13 @@ def free_port() -> int | None:
 
 def cls(text: str) -> str:
     t = re.sub(r"<[^>]+>|\*", "", text or "")
-    if any(x in t for x in ("分量重", "照顾好自己", "卸一卸", "都在使劲", "慢一点")):
+    if any(x in t for x in ("分量重", "照顾好自己", "卸一卸", "都在使劲", "担子偏重", "慢一点")):
         return "care"
-    if any(x in t for x in ("顺逆各半", "有顺有逆", "还没定调", "不动比乱动强", "保持现状")):
+    if any(x in t for x in ("顺逆各半", "有顺有逆", "还没定调", "不动比乱动强", "先别急着变", "保持现状")):
         return "mixed"
-    if any(x in t for x in ("别扭", "踩刹车", "别急着推进", "先别急", "以看为主", "按住别推", "稳一稳", "方向有点拧")):
+    if any(x in t for x in ("别扭", "踩刹车", "别急着推进", "先别急", "以看为主", "按住别推", "稳一稳", "方向有点拧", "方向还不太顺")):
         return "hold"
-    if any(x in t for x in ("整体是顺", "往前走", "往前试", "迈半步", "气色不错", "占上风", "亮")):
+    if any(x in t for x in ("整体是顺", "往前走", "往前试", "迈半步", "气色不错", "走势比较顺", "占上风", "亮")):
         return "forward"
     return "unclear"
 

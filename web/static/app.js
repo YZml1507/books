@@ -12173,7 +12173,7 @@ function _tarotLandingCard() {
         '<span> · ' + esc(d.upright ? (d.upright_kw || '') :
                                     (d.reversed_kw || '')) +
         (d.meaning ? '：' + esc(d.meaning) : '') + '</span></div></div>' +
-        '想好要问的事，点「抽一张」，抽你自己的～</div>';
+        '想好要问的事，再点「抽一张」，抽属于你自己的那张～</div>';
     })
     .catch(function () {});
 }
@@ -12821,11 +12821,11 @@ function _tarotHasHeavy(draws) {
     return d && _TAROT_HEAVY_FE[d.name];
   });
 }
-/* R3121（R3119 FE 侧同口径）：正位硬牌 kw0 镜像——权杖10「扛太满」
+/* R3121（R3119 FE 侧同口径）：正位硬牌 kw0 镜像——权杖10「负担过重」
  * 这类正位即吃力的牌，hook 不能只按 upright 说「顺」（BE voice.
  * _TAROT_HARD_UP 同源）。判据走 kw0 与后端一致。 */
-var _TAROT_HARD_FE = { '受困': 1, '忧惧': 1, '谷底': 1, '扛太满': 1,
-  '带伤撑着': 1, '倦怠': 1, '失落': 1, '手头紧': 1, '取巧': 1,
+var _TAROT_HARD_FE = { '受困': 1, '忧惧': 1, '谷底': 1, '负担过重': 1,
+  '带伤坚持': 1, '倦怠': 1, '失落': 1, '手头拮据': 1, '取巧': 1,
   '冲突': 1, '内耗': 1, '受挫': 1 };
 function _tarotHardCount(draws) {
   var n = 0;
@@ -12870,25 +12870,25 @@ function _tarotDirectionLine(dir, q, saltDraws) {
       '」这事可以慢一点，不急这一天。';
   }
   if (dir === 'hard') {
-    return '**这组牌好几张都在使劲**，关于「' + qq +
-      '」，先看你手上的事哪件能卸一卸。';
+    return '**这组牌显示担子偏重**，关于「' + qq +
+      '」，先看你手上的事哪件能分出去或放一放。';
   }
   if (dir === 'hold') {
     return _trVar(saltDraws, [
       '**牌面有些别扭**，先别急着推进，这几天多观察少动作。',
-      '**这组牌在踩刹车**，先稳一稳，多看几天再动。',
-      '**牌面方向有点拧**，这几天以看为主，手上的事先按住别推。'], 1);
+      '**这组牌提示先慢下来**，先稳一稳，多看几天再动。',
+      '**牌面方向还不太顺**，这几天以观察为主，手上的事先别急着推。'], 1);
   }
   if (dir === 'mixed') {
     return _trVar(saltDraws, [
-      '**牌面有顺有逆**，眼下不动比乱动强，等信号更明朗再决定。',
+      '**牌面有顺有逆**，眼下先别急着变，等信号更明朗再决定。',
       '**顺逆各半**，先保持现状，把能准备的部分备着。',
-      '**这事还没定调**，别急着一把推到底，先看下一步信号。'], 1);
+      '**这事还没定调**，别急着全力推进，先看下一步信号。'], 1);
   }
   return _trVar(saltDraws, [
     '**牌面整体是顺的**，心里那个方向可以试着往前走一小步。',
-    '**这组牌气色不错**，那个方向可以往前试半步。',
-    '**顺位的牌占上风**，心里那事先迈半步试试水。'], 1);
+    '**这组牌的走势比较顺**，那个方向可以往前试半步。',
+    '**正位的牌占上风**，心里那事先迈半步试试。'], 1);
 }
 
 function tarotQuestionHook(question, draws) {
@@ -13132,7 +13132,7 @@ function tarotDeepRead(draws, question) {
       return '「' + pos + '」的' + d.name + '说' + kw;
     }).join('，');
     var synthesis = '一路看下来：' + esc(_flow) +
-      '——事情有它自己的节奏，你照着节奏来就行。';
+      '——这几张牌连起来看，先抓最清楚的一步。';
     if (draws.length === 3) {
       html = '<p class="tarot-synthesis">' + synthesis + '</p>' + html;
     } else {

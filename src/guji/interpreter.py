@@ -613,7 +613,8 @@ def interpret_tarot(cards: list[dict], question: str | None = None) -> dict:
         kw = c.get("upright_kw") if up else c.get("reversed_kw")
         lines = [f"{'正位' if up else '逆位'}：{kw or ''}"]
         if c.get("meaning"):
-            lines.append(f"象征：{c['meaning']}")
+            # R153：标签用「牌意」，避免「象征：象征……」重复。
+            lines.append(f"牌意：{c['meaning']}")
         title = c.get("name") or "牌"
         if c.get("position"):
             title = f"{c['position']} · {title}"
@@ -628,8 +629,7 @@ def interpret_tarot(cards: list[dict], question: str | None = None) -> dict:
     q = (question or "").strip()
     if q:
         sections.append({"title": f"针对「{q}」", "lines": [
-            "以上为牌面象征关键词的转述；如何对应所问由你自己判断，"
-            "系统不代为断事"]})
+            "这些牌意只帮你整理线索；怎么回应现实，仍由你自己决定。"]})
 
     return {
         "ok": bool(sections),

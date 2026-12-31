@@ -3644,7 +3644,7 @@ def main() -> int:
                             "ok": ok, "detail": detail})
 
             # ── R3121 钉扎：tarotQuestionHook 正位硬牌——主位压
-            #   权杖10「扛太满」不得说「顺」；≥2 张硬牌走使劲口径。
+            #   权杖10「负担过重」不得说「顺」；≥2 张硬牌走使劲口径。
             errors.clear()
             try:
                 cases = page.evaluate(
@@ -3654,11 +3654,11 @@ def main() -> int:
                     " return ["
                     "  tarotQuestionHook('工作能定下来吗',"
                     "   [mk('太阳','光明','阴影'),"
-                    "    mk('权杖10','扛太满·责任重·还在撑','该卸货了'),"
-                    "    mk('圣杯9','如愿·小满足','贪更多')]),"
+                    "    mk('权杖10','负担过重·责任太多·仍在硬撑','卸下负担'),"
+                    "    mk('圣杯9','如愿·小满足·被照顾','追求过度')]),"
                     "  tarotQuestionHook('工作能定下来吗',"
-                    "   [mk('权杖10','扛太满·责任重·还在撑','该卸货了'),"
-                    "    mk('权杖9','带伤撑着·不服输','真累了'),"
+                    "   [mk('权杖10','负担过重·责任太多·仍在硬撑','卸下负担'),"
+                    "    mk('权杖9','带伤坚持·不服输','精力见底'),"
                     "    mk('太阳','光明','阴影')])"
                     " ];}")
                 ok = (len(cases) == 2
@@ -3666,7 +3666,7 @@ def main() -> int:
                       and "往前走" not in cases[0]
                       and "往前试" not in cases[0]
                       and "迈半步" not in cases[0]
-                      and "使劲" in cases[1]
+                      and "担子偏重" in cases[1]
                       and not errors)
                 detail = ("hardhook=" + "|".join(
                     "OK" if c else "X" for c in cases))

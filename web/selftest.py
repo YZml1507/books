@@ -381,7 +381,11 @@ def _run_inner() -> list[str]:
     assert len(_kcs) == 90, ("bazi.kline.len", len(_kcs))
     assert _kk.get("birth_year") == 1990, ("bazi.kline.by", _kk)
     import datetime as _kdt
-    assert _kk.get("this_age") == _kdt.date.today().year - 1990, \
+    # R153：K线后端锚 UTC+8；selftest 不能随宿主机本地时区在
+    # 跨午夜的 8 小时窗口里误判（UTC 部署机尤甚）。
+    _k_cn_today = _kdt.datetime.now(
+        _kdt.timezone(_kdt.timedelta(hours=8))).date()
+    assert _kk.get("this_age") == _k_cn_today.year - 1990, \
         ("bazi.kline.this_age", _kk.get("this_age"))
     _FLAG_OK = {"本命年", "冲太岁", "犯太岁", "换运"}
     for _c in _kcs:
@@ -538,7 +542,9 @@ def _run_inner() -> list[str]:
               and all("月（" in s and "）" in s for s in
                       _y["easy"] + _y["hard"])
               and not set(_y["easy"]) & set(_y["hard"])
-              and any(f"今年（{_y['year']}）是" in _ln for _ln in _r)
+              and any((f"今年（{_y['year']}）是" in _ln or
+                       f"今年（{_y['year']}）立春前仍属" in _ln)
+                      for _ln in _r)
               and any("今年相对顺一些的月份" in _ln for _ln in _r))
           )(j.get("calc", {}).get("yearly") or {},
             (j.get("warm") or {}).get("reply") or []))
@@ -871,8 +877,10 @@ def _run_inner() -> list[str]:
     # R3261：「下下个月31号」的预期按月历动态判——该月有 31 号时
     # 必须真解（如 10 月跑此测→下下个月=12 月有 31 号）。
     import calendar as _cal
-    from datetime import date as _dt0
-    _t0 = _dt0.today()
+    from datetime import datetime as _dt0, timezone as _tz0, timedelta as _td0
+    # R153：resolve_date 服务端锚 UTC+8；宿主机 UTC 跨午夜时
+    # 「下下个月」不能按本地昨日/旧年算。
+    _t0 = _dt0.now(_tz0(_td0(hours=8))).date()
     _nnm = ((_t0.month + 1) % 12) + 1   # 下下个月（1-12）
     _nny = _t0.year + ((_t0.month + 1) // 12)
     _nn31 = _cal.monthrange(_nny, _nnm)[1] >= 31
@@ -1584,18 +1592,18 @@ def _run_inner() -> list[str]:
     assert any("阻碍" in l and "阻碍位" in l for l in _pr), _pr
     assert any("希望" in l or "结果" in l for l in _pr), _pr
     ok.append("tarot.position_voice")
-    # R3119：正位硬牌判词钉——权杖10「扛太满」/宝剑8「受困」正位
+    # R3119：正位硬牌判词钉——权杖10「负担过重」/宝剑8「受困」正位
     # 落阻碍位不得领「好牌落阻碍位」档（实测病灶）；两张以上
     # 正位硬牌收尾不得说「整体是顺的」。
     _ht = client.post("/api/tarot", json={
         "seed": 22, "spread": "celtic",
         "question": "这段感情还有救吗"})
     _hr = " ".join((_ht.json().get("warm") or {}).get("reply") or [])
-    assert "扛太满" not in _hr or "要跨的坎" in _hr, \
+    assert "负担过重" not in _hr or "要跨的坎" in _hr, \
         ("tarot.hard_upright", _hr[:200])
     assert "好牌落阻碍位" not in \
         " ".join(l for l in (_ht.json().get("warm") or {})
-                 .get("reply") or [] if "扛太满" in l), _hr[:200]
+                 .get("reply") or [] if "负担过重" in l), _hr[:200]
     ok.append("tarot.hard_upright")
     _bad = client.post("/api/tarot", json={"spread": "bogus"})
     assert _bad.status_code == 400 and \
@@ -1661,12 +1669,12 @@ def _run_inner() -> list[str]:
     # 此前无 q 路径不看正逆位，恒回「整体是顺的」。
     _tq = client.post("/api/tarot", json={"seed": 1, "n": 1})
     _tqw = " ".join((_tq.json().get("warm") or {}).get("reply") or [])
-    assert "整体是顺的" not in _tqw and "气色不错" not in _tqw and \
+    assert "整体是顺的" not in _tqw and "走势比较顺" not in _tqw and \
         ("别扭" in _tqw or "逆位" in _tqw), \
         ("tarot.noq_reversed", _tqw[:120])
     _tu = client.post("/api/tarot", json={"seed": 2, "n": 1})
     _tuw = " ".join((_tu.json().get("warm") or {}).get("reply") or [])
-    assert "整体是顺的" in _tuw or "气色不错" in _tuw, \
+    assert "整体是顺的" in _tuw or "走势比较顺" in _tuw, \
         ("tarot.noq_upright", _tuw[:120])
     ok.append("tarot.noq_direction")
     # R233u（R53-P0-3 钉扎）：指引表 ↔ 牌面首关键词双向对齐——
@@ -1681,6 +1689,22 @@ def _run_inner() -> list[str]:
          _kw0s - set(_V._TAROT_KW_GUIDANCE),
          set(_V._TAROT_KW_GUIDANCE) - _kw0s)
     ok.append("tarot.guidance.coverage")
+    # R153：牌义文案自然化闸——旧网感/人格标签/逆位坏牌腔不回潮；
+    # 小牌释义不再裸吐内部维度类目。
+    _tarot_bad_copy = (
+        "想太美", "走真的", "玻璃心", "先爱己", "不稀罕", "没人捧场",
+        "情绪淹", "话说狠", "手头松", "火苗弱", "最坏的过了",
+        "只有回升一条路", "欺骗", "专制", "软弱", "伪善")
+    _copy_offenders = []
+    for _tn, _tu2, _tr2, _tm2 in _T.DECK:
+        _blob = " ".join((_tu2, _tr2, _tm2))
+        for _badcopy in _tarot_bad_copy:
+            if _badcopy in _blob:
+                _copy_offenders.append((_tn, _badcopy))
+        if any(x in _tm2 for x in ("（火）", "（水）", "（风）", "（土）")):
+            _copy_offenders.append((_tn, "内部类目前缀"))
+    assert not _copy_offenders, ("tarot.copy_natural", _copy_offenders[:8])
+    ok.append("tarot.copy_natural")
     # R115（用户直报）：40 张数字小牌全部花色×rank 专用义——
     # 权杖4/宝剑4/星币4 不再共享「稳固·休整·基础」。
     _by_tarot_name = {d[0]: d for d in _T.DECK}
@@ -4611,7 +4635,9 @@ def _run_inner() -> list[str]:
         and len(_pf) == 11, _pf
     assert any(f == "她的生肖：属羊" for f in _pf), _pf
     # R4311：虚岁钉扎——形状断言（当年-2003+1 随年走）。
-    assert any(f == f"她的虚岁：{_dt.now().year - 2003 + 1}岁"
+    from datetime import timezone as _pftz, timedelta as _pftd
+    _pf_cn_year = _dt.now(_pftz(_pftd(hours=8))).year
+    assert any(f == f"她的虚岁：{_pf_cn_year - 2003 + 1}岁"
                for f in _pf), _pf
     # R4281：年命纳音钉扎——2003 癸未年生 = 杨柳木命。
     assert any(f == "她的年命：杨柳木命（癸未年生）"
