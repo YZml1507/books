@@ -66,22 +66,22 @@ ck("kw.noq_fallback",
 
 # --- 6. 危机/敏感提问三入口同闸（R2518 补 _is_crisis）---
 ck("ly.sensitive",
-   "卦面真答不了" in "".join(
+   "不能靠卦面回答" in "".join(
        voice.reply_liuyao({}, {}, [], "我活不下去了", paipan={})))
 ck("ly.crisis_hard",
-   "卦面真答不了" in "".join(
+   "不能靠卦面回答" in "".join(
        voice.reply_liuyao({}, {}, [], "癌症晚期还能活多久", paipan={})))
 ck("tr.crisis",
-   "牌面真接不了" in "".join(
+   "牌面不能替你回答" in "".join(
        voice.warm_tarot([], {}, "我不想活了")["reply"]))
 ck("bz.crisis",
-   "盘里真接不了" in "".join(
+   "不能靠盘来回答" in "".join(
        voice.reply_bazi("庚", {"ten_gods": [], "five_elements": {},
                                "relations": [], "day_luck": {}},
                         "我活不下去了", gender="女")))
 # 撒娇豁免不破——「想死你了」不该转介
 ck("bz.not_crisis",
-   "盘里真接不了" not in "".join(
+   "不能靠盘来回答" not in "".join(
        voice.reply_bazi("庚", {"ten_gods": [], "five_elements": {},
                                "relations": [], "day_luck": {}},
                         "想死你了我们什么时候见面", gender="女")))

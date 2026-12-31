@@ -156,7 +156,7 @@ _MAJOR_PUSH_PAT = re.compile(
     r"接着走|轻轻推|抢半步")
 _MAJOR_NEUTRAL_LINE = (
     "这件事先把现实条件核对清楚：安全、钱、住处、孩子、证据和退路。"
-    "盘面只当整理思绪的参考，别让它替你拍板。")
+    "盘面只能当作整理思绪的参考，别让它替你拍板。")
 _MAJOR_PHRASE_FIXES = (
     ("可以试着往前走一小步", "只能当整理思绪的参考"),
     ("可以试着往前走", "只能当整理思绪的参考"),
@@ -176,6 +176,26 @@ _MAJOR_PHRASE_FIXES = (
 )
 
 
+def _voice_action_line(text: str) -> bool:
+    """R152：行动句在文案层已去掉“顺着位置走”机械框。
+
+    重大决定不能只靠旧前缀识别；按十神动作对的原句识别，
+    正常问题保留自然建议，重大问题整句降温为现实核对。
+    """
+    try:
+        from guji import voice as _voice
+    except Exception:
+        return False
+    pairs = list(_voice.TEN_GOD_ACTION.values())
+    for _topic in _voice.TEN_GOD_ACTION_TOPIC.values():
+        pairs.extend(_topic.values())
+    t = text.strip()
+    for a0, a1 in pairs:
+        if t == f"{a0}；{a1}。" or t.startswith(f"{a0}；{a1}"):
+            return True
+    return False
+
+
 def soften_major_warm(warm: dict | None) -> dict | None:
     """重大决定的去推动化：保留牌位/盘位结构，只改写行动催促措辞。"""
     if not warm:
@@ -185,6 +205,17 @@ def soften_major_warm(warm: dict | None) -> dict | None:
     used = False
     for line in lines:
         text = str(line)
+        text = text.replace(
+            "盘面有对应，也有可做的一步；剩下的节奏由你定。",
+            "盘面有对应，但现实核对要放在前面；后面的节奏由你定。")
+        text = text.replace(
+            "上面这一步可以先做，后面怎么选仍看你。",
+            "先核对现实，再决定下一步；后面的节奏由你定。")
+        if _voice_action_line(text):
+            if not used:
+                out.append(_MAJOR_NEUTRAL_LINE)
+                used = True
+            continue
         if _MAJOR_PUSH_PAT.search(text):
             for old, new in _MAJOR_PHRASE_FIXES:
                 text = text.replace(old, new)

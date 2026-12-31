@@ -538,8 +538,8 @@ def _run_inner() -> list[str]:
               and all("月（" in s and "）" in s for s in
                       _y["easy"] + _y["hard"])
               and not set(_y["easy"]) & set(_y["hard"])
-              and any(f"今年{_y['year']}是" in _ln for _ln in _r)
-              and any("偏顺气的月份" in _ln for _ln in _r))
+              and any(f"今年（{_y['year']}）是" in _ln for _ln in _r)
+              and any("今年相对顺一些的月份" in _ln for _ln in _r))
           )(j.get("calc", {}).get("yearly") or {},
             (j.get("warm") or {}).get("reply") or []))
     # R69b（D-115b）：retrieve_semantic（bge 语义路径）standing 覆盖——该路径
@@ -6180,7 +6180,7 @@ def _run_inner() -> list[str]:
         "今日通版" not in _appsrc2 and
         "通版日签" not in _appsrc2 and
         "通版参考" not in _appsrc2 and
-        "你的日主「{_ug}」碰上今天的「{_dg}」：" in _svc134 and
+        "你的日主「{_ug}」碰上今天的「{_dg}」" in _svc134 and
         "{_yy}年是你的" in _svc134 and
         "（流年{_yg}）" in _svc134 and
         "天乙贵人按今天的天干推成属相" in _idx133 and

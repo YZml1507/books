@@ -1594,8 +1594,7 @@ def _is_sensitive(msg: str) -> bool:
         return True
     return bool(_SENSITIVE_SOFT_PAT.search(msg_flat)
                 and not _SENSITIVE_EXCLUDE_PAT.search(msg_flat))
-_SENSITIVE_REPLY = ("愿意说出来已经很不容易了——这个话题我不敢乱接，"
-                    "不是不愿意，是它不该靠占卜来定。"
+_SENSITIVE_REPLY = ("愿意说出来已经很不容易了——这个话题我不能靠占卜替你判断。"
                     "身体或心里难受的话，医生和信得过的人才是最该找的。"
                     "想聊点别的，小满都在。")
 
@@ -3133,8 +3132,9 @@ def facts_bazi(paipan: dict, warm: dict, question: str | None,
     # warm.reply 里已算好的流年/流月/顺劲月锚此前不进解读块上下文，
     # 成稿只能泛写「运势起伏」。把这些确定性锚喂给模型。
     for _rl in (w.get("reply") or [])[1:]:
-        if any(k in _rl for k in ("年度主基调", "当月基调", "眼下走在第",
-                                  "偏顺气的月份", "要使劲的月份")):
+        if any(k in _rl for k in ("看的是这一年的主线", "看的是这个月的主线",
+                                  "眼下走在第", "今年相对顺一些的月份",
+                                  "今年需要多留心的月份")):
             facts.append("时间坐标：" + _fact_line(_rl))
     return facts
 
