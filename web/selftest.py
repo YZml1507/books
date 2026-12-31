@@ -3367,6 +3367,22 @@ def _run_inner() -> list[str]:
     _sm3 = _svc_dm.chat_action_view("灵魂伴侣长什么样")
     assert _sm3 and _sm3["view"] == "taohua", _sm3
     assert _svc_dm.chat_action_view("撕纸条那个功能在哪")["view"] == "home"
+    # R150a：普通打卡/存生日/情绪低落都要落到真实入口；旅行打卡
+    # 不送进每日打卡区。
+    _ck150 = _svc_dm.chat_action_view("我想打卡")
+    assert _ck150 == {"view": "home", "label": "✅ 去打卡",
+                      "anchor": "checkin"}, _ck150
+    _bd150 = _svc_dm.chat_action_view("怎么存生日")
+    assert _bd150 == {"view": "bazi", "label": "🎂 去填生日",
+                      "anchor": None}, _bd150
+    _md150 = _svc_dm.chat_action_view("我心情不好")
+    assert _md150 == {"view": "home", "label": "🗑️ 去碎掉它",
+                      "anchor": "shred"}, _md150
+    assert _svc_dm.chat_action_view("明天去网红店打卡合适吗") is None
+    _afck150 = _svc_dm.chat_action_facts("我想打卡")
+    assert _afck150 and "不是黄历事项" in _afck150[0], _afck150
+    _afbd150 = _svc_dm.chat_action_facts("怎么存生日")
+    assert _afbd150 and "不会自动写进档案" in _afbd150[0], _afbd150
     # R3418：签/卦/筊夹字形态 + 福签/桃花签 + K线/星座/排盘/未来信
     # 路标（复扫词族修扎——防再漂移回子串死角）。
     assert _svc_dm.chat_action_view("起了个卦")["view"] == "liuyao"
@@ -4754,6 +4770,65 @@ def _run_inner() -> list[str]:
     _lp._chat_sessions.pop("st-r149", None)
     _lp._chat_sessions.pop("st-r149f", None)
     ok.append("chat.huangli_contra")
+    # R150a：铺内「打卡」不是黄历出行事项；旅行/拍照打卡仍保留
+    # 「出行」判定。session_id 独立，避免上一轮场景锚沿用。
+    from datetime import datetime as _dt150
+    assert _svc_dm.chat_huangli_facts(
+        "我想打卡", _dt150(2026, 12, 31), session_id="st-r150-ck") == []
+    assert _svc_dm.chat_huangli_facts(
+        "明天去网红店打卡合适吗", _dt150(2026, 12, 31),
+        session_id="st-r150-travel"), "旅行打卡应保留黄历出行判定"
+    ok.append("chat.daka_scene_split")
+    # R150a：假动作成稿闸——用户没真抽牌时不得编「正位的战车」。
+    # 纠偏能救则用纠偏稿，仍犯确定性只指真入口；用户自己报牌来问
+    # 含义、或已有真实卡面判词时不误伤。
+    _af150 = _svc_dm.chat_action_facts("我想抽塔罗")
+    assert _af150 and "别在聊里替她假抽" in _af150[0], _af150
+    assert _lp._chat_action_fabrication(
+        "今天这张是正位的战车", _af150, None, "我想抽塔罗"
+    ) == "tarot_fake_draw"
+    assert _lp._chat_action_fabrication(
+        "宝，去塔罗页亲手抽一张，抽完回来我陪你看。",
+        _af150, None, "我想抽塔罗") is None
+    assert _lp._chat_action_fabrication(
+        "正位的战车代表行动力", _af150, None,
+        "塔罗里正位战车是什么意思") is None
+    assert _lp._chat_action_fabrication(
+        "今天这张是正位的战车", _af150, ["牌面：战车"],
+        "我想抽塔罗") is None
+    _lf150 = _svc_dm.chat_action_facts("帮我起个卦")
+    assert _lf150 and "别在聊里替她假断" in _lf150[0], _lf150
+    assert _lp._chat_action_fabrication(
+        "卦象是小过卦", _lf150, None, "帮我起个卦"
+    ) == "liuyao_fake_cast"
+    assert _lp._chat_action_fabrication(
+        "你摇出的是什么卦？", _lf150, None, "帮我起个卦") is None
+    _good150 = "宝，去塔罗页亲手抽一张，抽完回来我陪你看。"
+    _a150 = {"calls": 0, "corrected": False}
+    def _a150_tr(payload, headers, url, timeout):
+        _a150["calls"] += 1
+        if any(m.get("role") == "system" and "编了结果" in m.get("content", "")
+               for m in payload.get("messages", [])):
+            _a150["corrected"] = True
+        _txt = ("今天这张是正位的战车，挺适合往前冲。" if _a150["calls"] == 1
+                else _good150)
+        return {"choices": [{"message": {"content": _txt}}]}
+    _out150 = _lp.chat("st-r150", "我想抽塔罗", trusted_facts=_af150,
+                       config=_r149_cfg, _transport=_a150_tr)
+    assert _out150 == _good150, _out150
+    assert _a150["calls"] == 2 and _a150["corrected"], _a150
+    _a150f = {"calls": 0}
+    def _a150f_tr(payload, headers, url, timeout):
+        _a150f["calls"] += 1
+        return {"choices": [{"message": {
+            "content": "你抽到了正位的战车，说明可以冲。"}}]}
+    _out150f = _lp.chat("st-r150f", "我想抽塔罗", trusted_facts=_af150,
+                        config=_r149_cfg, _transport=_a150f_tr)
+    assert _out150f == _lp._action_anchor_reply("tarot_fake_draw"), _out150f
+    assert _a150f["calls"] == 2, _a150f
+    _lp._chat_sessions.pop("st-r150", None)
+    _lp._chat_sessions.pop("st-r150f", None)
+    ok.append("chat.action_fabrication")
     # R3116：copy_bank chat_fallback_* 与 app.js 活池同源钉——
     # R3116 实测 JSON 已漂移（✨变体/4句 vs JS 6句），「同源复制」
     # 注释成空话。钉：JSON 每条文案须在 app.js 源文本中逐字命中。

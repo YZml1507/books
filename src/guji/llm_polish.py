@@ -1529,6 +1529,60 @@ def _huangli_anchor_reply(verdicts: list) -> str:
     return f"照黄历直说：{spoken}{yi_txt}，{ji_txt}。" + tail
 
 
+# R150a：功能路标「别假抽/假断」成稿闸。生产实测：路标事实已写
+# 「别在聊里替她假抽」，模型仍编出「今天这张是正位的战车」。
+# 这不是解读风格问题，是声称完成了从未发生的动作。只在当前路标
+# 明确要求禁止假做、且本轮没有真实卡面判词时启用；用户自己报牌/
+# 报卦来问含义时不误伤。
+_TAROT_CARD_WORDS = (
+    "愚人|魔术师|女祭司|女皇|皇后|皇帝|教皇|恋人|战车|力量|隐士|"
+    "命运之轮|正义|倒吊人|死神|节制|恶魔|高塔|星星|月亮|太阳|审判|"
+    "世界|权杖|圣杯|宝剑|星币")
+_TAROT_FAKE_RE = re.compile(
+    r"(?:你|宝|她)?(?:刚|刚才)?(?:抽|翻)(?:到|出|了|的){1,2}"
+    rf"[^。！？\n]{{0,18}}(?:正位|逆位|{_TAROT_CARD_WORDS})"
+    rf"|(?:今天|现在|这)?这张(?:牌)?(?:就)?是[^。！？\n]{{0,12}}"
+    rf"(?:正位|逆位|{_TAROT_CARD_WORDS})"
+    rf"|牌面(?:就)?是[^。！？\n]{{0,12}}"
+    rf"(?:正位|逆位|{_TAROT_CARD_WORDS})")
+_TAROT_USER_RESULT_RE = re.compile(
+    rf"正位|逆位|{_TAROT_CARD_WORDS}")
+_LIUYAO_FAKE_RE = re.compile(
+    r"(?:你|宝|她)?(?:刚|刚才)?(?:摇|起)(?:到|出)的(?:是|为)(?!什么)"
+    r"[^。！？\n]{0,12}卦"
+    r"|卦象(?:就)?是|(?:这|本)卦(?:就)?是|占到[^。！？\n]{0,10}卦")
+
+
+def _chat_action_fabrication(text: str, trusted_facts: list,
+                             result_verdicts: list | None,
+                             user_msg: str = "") -> str | None:
+    """回复声称已替用户抽牌/起卦，但本轮没有真实结果时返回类型。"""
+    if not text or result_verdicts:
+        return None
+    tf = "\n".join(str(f) for f in (trusted_facts or []))
+    t = _scan_flat(text)
+    if "别在聊里替她假抽" in tf:
+        # 用户自己报出正逆位/牌名来问含义时，讨论那张牌是合法的；
+        # 只有用户没给结果、模型凭空报结果才拦。
+        if not _TAROT_USER_RESULT_RE.search(_scan_flat(user_msg or "")) \
+                and _TAROT_FAKE_RE.search(t):
+            return "tarot_fake_draw"
+    if "别在聊里替她假断" in tf and _LIUYAO_FAKE_RE.search(t):
+        return "liuyao_fake_cast"
+    return None
+
+
+def _action_anchor_reply(kind: str) -> str:
+    """假动作兜底：只指真入口，不补编结果。"""
+    if kind == "tarot_fake_draw":
+        return ("宝，牌要你自己亲手抽才算数。去铺子的「塔罗」卡默念"
+                "问题抽一张；抽完回来，小满陪你一起看牌面。")
+    if kind == "liuyao_fake_cast":
+        return ("宝，卦要你自己亲手摇才算数。去铺子的「六爻」卡摇出"
+                "卦象；出来后回来，小满陪你一起看。")
+    return "宝，这件事要在铺子的真入口里做；做完回来，小满陪你接着看。"
+
+
 def _is_sensitive(msg: str) -> bool:
     """生死/重病敏感判定，聊天层与问一嘴（interpreter）共用一个口径。"""
     # R2524：同 _is_crisis——零宽写法绕过敏感词命中。
@@ -2210,6 +2264,31 @@ def chat(session_id: str, user_msg: str,
                     text = _t2
                 else:
                     text = _huangli_anchor_reply(_verdicts)
+
+        # R150a：假动作成稿闸。路标事实已告诉模型「别假抽/假断」，
+        # 但生产仍编出具体牌面——这类话会让用户以为铺子真的替她
+        # 做了动作。先纠偏一次，仍犯就确定性只指真入口。
+        if text:
+            _acontra = _chat_action_fabrication(
+                text, _trusted, _rverdicts, msg)
+            if _acontra:
+                _what = ("抽牌" if _acontra == "tarot_fake_draw"
+                         else "起卦")
+                _fix_msgs = payload_msgs + [{
+                    "role": "system",
+                    "content": ("你上一版回复假装已经替用户"
+                                f"{_what}并编了结果，但系统没有真实结果。"
+                                "只能指引用户去真实入口亲手做；不许报牌名、"
+                                "正逆位、卦象或任何结果细节。")}]
+                _t2 = _chat_call(_fix_msgs, _used_cfg, _transport,
+                                 deadline=_dl, banned_seen=_banned_seen,
+                                 session_id=session_id)
+                if _t2 and not _chat_action_fabrication(
+                        _t2, _trusted, _rverdicts, msg) \
+                        and not _CHAT_BANNED_PAT.search(_scan_flat(_t2)):
+                    text = _t2
+                else:
+                    text = _action_anchor_reply(_acontra)
 
         with _chat_lock:
             sess = _chat_sessions.get(session_id)
@@ -2897,15 +2976,21 @@ def spawn_chat_task(session_id: str, user_msg: str,
         # 流式闸要和 chat() 成稿闸用同一份有效判定：本轮没重算黄历时，
         # 追问仍受会话内既有权威行约束；显式空表（话题漂移）则不沿用。
         _pub_verdicts = verdict_facts
-        if _pub_verdicts is None:
+        _pub_rverdicts = result_verdicts
+        if _pub_verdicts is None or _pub_rverdicts is None:
             try:
                 with _chat_lock:
                     _psess = _chat_sessions.get(session_id) or {}
-                _pst = list(_psess.get("verdicts") or [])
-                _pday = _psess.get("verdict_day")
-                if _pst and not (verdict_day and _pday
-                                 and verdict_day != _pday):
-                    _pub_verdicts = _pst
+                if _pub_verdicts is None:
+                    _pst = list(_psess.get("verdicts") or [])
+                    _pday = _psess.get("verdict_day")
+                    if _pst and not (verdict_day and _pday
+                                     and verdict_day != _pday):
+                        _pub_verdicts = _pst
+                if _pub_rverdicts is None:
+                    _prv = list(_psess.get("rverdicts") or [])
+                    if _prv:
+                        _pub_rverdicts = _prv
             except Exception:
                 pass
 
@@ -2935,6 +3020,14 @@ def spawn_chat_task(session_id: str, user_msg: str,
                     rec0["frozen"] = True
                     rec0["text"] = ""
                     _llm_log("chat 流式黄历反述露头→冻结")
+                    return
+                # R150a：假抽牌/假起卦同样不等问题扩散——牌名、正逆位
+                # 或卦象一旦露头就冻结清空，最终由 chat() 换成指路稿。
+                if trusted_facts and _chat_action_fabrication(
+                        _acc, trusted_facts, _pub_rverdicts, user_msg):
+                    rec0["frozen"] = True
+                    rec0["text"] = ""
+                    _llm_log("chat 流式假动作露头→冻结")
                     return
                 rec0["text"] = (rec0.get("text") or "") + piece
         try:
