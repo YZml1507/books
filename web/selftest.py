@@ -5468,13 +5468,15 @@ def _run_inner() -> list[str]:
     ), "R108抽签可见性/inline身份奖励/被动toast让位缺一"
     ok.append("frontend.round108_checkin_reward_loop")
     # R109：首屏交互就绪——老客/游客墙在 HTML 解析阶段即按同一
-    # localStorage 资格收起；绑定前点击封面/宫格/底部导航/登录墙关键
-    # 按钮必须有 queued 反馈并在脚本就绪后重放。浏览器慢网/深链/双击
+    # localStorage 资格收起；绑定前点击封面/宫格/底部导航/桌面聊天 FAB/
+    # 登录墙关键按钮必须有 queued 反馈并在脚本就绪后重放。浏览器慢网/深链/双击
     # 细节由 probe_round109_click_ahead 把关。
     assert (
         'R109：老客/游客的进入资格' in _idxsrc and
         '#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM' in _idxsrc and
         'window.__earlyTap = { kind: q.kind' in _idxsrc and
+        "kind: 'chatfab'" in _idxsrc and
+        "_etq.kind === 'chatfab'" in _appsrc2 and
         'window.__funcCardsReady = true' in _appsrc2 and
         'window.__bottomNavReady = true' in _appsrc2 and
         'window.__dailyCoverReady = true' in _appsrc2 and
@@ -6032,7 +6034,8 @@ def _run_inner() -> list[str]:
         "ck-fl-cta" in _appsrc2 and ".ck-fl-cta{" in _csssrc2 and \
         ".ck-fl::after" not in _csssrc2 and \
         'id="i-mail"' in _idxsrc and "_uiSvg('i-mail')" in _appsrc2 and \
-        "写一半关掉，会先留在这台设备" in _appsrc2 and \
+        "没写完会自动存草稿；寄出后日期不能改" in _appsrc2 and \
+        "小满也偷看不了" not in _appsrc2 and \
         "封在途中 · " in _appsrc2 and "_flCnDate" in _appsrc2 and \
         "_journalWasOpen" in _appsrc2, \
         "R48未来信：CTA命中/草稿 continuity/本地信封图标/中文日期缺一"

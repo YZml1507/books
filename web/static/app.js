@@ -22816,7 +22816,7 @@ function init() {
   } catch (e) {}
   /* R109：click-ahead 重放。head 捕获器只记绑定前的最后一次首屏
    * 主动作；这里不复制业务语义，直接对真实节点补发一次 click，
-   * 因此 cover/宫格/底部导航仍走各自原有处理器。目标级 ready 标记
+   * 因此 cover/宫格/底部导航/桌面聊天 FAB 仍走各自原有处理器。目标级 ready 标记
    * 缺失时放弃重放，避免半初始化状态制造第二故障。 */
   try {
     var _etq = window.__earlyTap;
@@ -22828,6 +22828,8 @@ function init() {
       var _ett = null;
       if (_etq.kind === 'cover') {
         _ett = el('dailyCover');
+      } else if (_etq.kind === 'chatfab') {
+        _ett = el('recentToggle');
       } else if (_etq.kind === 'auth') {
         _ett = el(_etq.key);
       } else if (_etq.kind === 'view') {
@@ -22851,7 +22853,8 @@ function init() {
             var _ok = (_etq.kind === 'cover' && !!window.__dailyCoverReady) ||
               (_etq.kind === 'auth' && !!window.__acctReady) ||
               (_etq.kind === 'view' && !!window.__funcCardsReady) ||
-              (_etq.kind === 'bnav' && !!window.__bottomNavReady);
+              (_etq.kind === 'bnav' && !!window.__bottomNavReady) ||
+              (_etq.kind === 'chatfab' && !!window.__setRecentSidebar);
             if (_ok) _ett.click();
           } catch (eRC) {}
         }, 0);
@@ -24902,11 +24905,9 @@ function _flWriteOpen() {
     'max="' + _isoShift(todayIso(), 3650) + '"></div>' +
     '<button type="button" class="btn primary fl-send" id="flSend">' +
     '封好，寄出去</button>' +
-    '<p class="fl-note">信只给你一个人看，小满也偷看不了；' +
-    /* R48：误关不再毁稿——本机草稿口径要在寄前说清。 */
-    '写一半关掉，会先留在这台设备。' +
-    /* R3431-P3-5（审）：寄出后不可改期——寄前明示。 */
-    '寄出去日子就定啦——挑个想收到的那天再封。</p></div></div>';
+    /* R137（用户直报解释语奇怪）：只留用户行动需要的两个事实；
+     * 原来的绝对隐私承诺并不比备份链路更真，删。 */
+    '<p class="fl-note">没写完会自动存草稿；寄出后日期不能改。</p></div></div>';
   document.body.appendChild(bd);
   /* R3432-P1-2（审）：flModal 原来是裸弹层——返回键不关层
    * （层悬在已翻走的页上）、无 Esc、Tab 3 站逃逸到主区、无

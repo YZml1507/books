@@ -1,8 +1,8 @@
 """probe_round53_desktop_chat_fab.py — 第五十三轮桌面首页聊天 FAB 回归闸。
 
 用户可见口径：
-  1. 桌面首页恢复左下 52×52「和小满聊聊」圆形入口。
-  2. 点击可开左侧聊天栏；开栏后圆钮移到抽屉外侧变 ✕，再点可关。
+  1. 桌面首页保留左下 76×86 小满 mascot 入口（R113 后继任 R53 圆形 FAB）。
+  2. 点击可开左侧聊天栏；开栏后 mascot 移到抽屉外侧并带 ✕ 徽标，再点可关。
   3. 首页内「和小满聊聊」功能卡仍保留，FAB 只是常驻补充入口。
   4. ≤839px 移动端继续隐藏 FAB，底部导航「小满」承担入口。
   5. 桌面叶页原有 FAB 能力不回归，页面无横向溢出。
@@ -99,7 +99,7 @@ def main() -> int:
                 }""")
                 if first["view"] != "home" or not first["vis"] or first["display"] == "none":
                     failures.append(f"{label} 桌面首页聊天 FAB 仍不可见：{first}")
-                if abs(first["w"] - 52) > 1 or abs(first["h"] - 52) > 1 or first["x"] > 20:
+                if abs(first["w"] - 76) > 1 or abs(first["h"] - 86) > 1 or first["x"] > 20:
                     failures.append(f"{label} 桌面首页 FAB 尺寸/位置异常：{first}")
                 if first["aria"] != "false" or "聊天" not in first["label"]:
                     failures.append(f"{label} 桌面首页 FAB 可访问性初态异常：{first}")
@@ -123,7 +123,7 @@ def main() -> int:
                 }""")
                 if not opened["open"] or opened["aria"] != "true" or "is-open" not in opened["cls"]:
                     failures.append(f"{label} 点击 FAB 未打开聊天栏：{opened}")
-                if opened["x"] < opened["sideW"] or not opened["input"]:
+                if opened["x"] < opened["sideW"] - 12 or not opened["input"]:
                     failures.append(f"{label} 开栏后 FAB 未让位/输入框缺失：{opened}")
                 page.evaluate("document.getElementById('recentToggle').click()")
                 page.wait_for_timeout(420)
@@ -167,7 +167,7 @@ def main() -> int:
               return {view: document.body.dataset.view, vis: f.checkVisibility(),
                 x: r.x, w: r.width, h: r.height};
             }""")
-            if leaf["view"] != "huangli" or not leaf["vis"] or abs(leaf["w"] - 52) > 1:
+            if leaf["view"] != "huangli" or not leaf["vis"] or abs(leaf["w"] - 76) > 1:
                 failures.append(f"桌面叶页 FAB 回归：{leaf}")
             ctx.close()
 

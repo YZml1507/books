@@ -250,6 +250,11 @@ try {
     };
     var _pick109 = function (t) {
       if (!t || !t.closest) return null;
+      /* R137（用户直报「和小满聊聊有时候点了没反应」）：桌面小熊 FAB
+       * 静态壳里可见，却不在原 click-ahead 白名单；慢网初始化前点了
+       * 会被永久丢掉。移动底部导航已有 bnav 重放，这里补桌面入口。 */
+      var cf = t.closest('#recentToggle');
+      if (cf) return { kind: 'chatfab', key: 'recentToggle', node: cf };
       var cov = t.closest('#dailyCover');
       if (cov) return { kind: 'cover', key: 'cover', node: cov };
       var au = t.closest('#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM');
@@ -270,11 +275,14 @@ try {
       if (q.kind === 'auth') return !!window.__acctReady;
       if (q.kind === 'view') return !!window.__funcCardsReady;
       if (q.kind === 'bnav') return !!window.__bottomNavReady;
+      if (q.kind === 'chatfab') return !!window.__setRecentSidebar;
       return true;
     };
     var _queue109 = function (e, keyboard) {
-      if (_deep109()) return;
       var q = _pick109(e.target);
+      /* R137：聊天 FAB 是全局浮层入口，deep link 下慢加载点击同样
+       * 该重放；视图类主动作仍只在首页壳接管，避免误抢深链。 */
+      if (_deep109() && (!q || q.kind !== 'chatfab')) return;
       if (!q || !q.key || _ready109(q)) return;
       window.__earlyTap = { kind: q.kind, key: q.key, ts: Date.now() };
       try {
