@@ -34898,6 +34898,45 @@ function baziPersonaCard(j) {
   /* sessionStorage 侧同口径（wipe 与换主清扫共用）——邀请态/
    * 分享归因/聊天会话锚/结果缓存都是跟「这个人」绑的。 */
   var _SDATA_RE = /^(chatSessionId|chatPendingTask|chatTranscript|trAskedToday|hhInvite|shareBy|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$|^wishReplyFrom$|^shareBy:|^lastResult:/;
+  /* 账号/历史共用的轻量确认层：基础按钮只写动作名，后果在进入
+   * 确认层后具体说明。`danger` 标记破坏性主按钮，`focus` 可指定
+   * 安全默认焦点（注销确认里聚焦取消）。 */
+  function _acctChoice(title, body, actions) {
+    return new Promise(function (resolve) {
+      var _back = document.createElement('div');
+      _back.className = 'acct-choice-back';
+      var _box = document.createElement('div');
+      _box.className = 'acct-choice';
+      _box.setAttribute('role', 'dialog');
+      _box.setAttribute('aria-modal', 'true');
+      _box.setAttribute('aria-label', title);
+      var _h = document.createElement('h3');
+      _h.textContent = title;
+      var _p = document.createElement('p');
+      _p.textContent = body;
+      var _bs = document.createElement('div');
+      _bs.className = 'acct-choice-btns';
+      var _focusIx = 0;
+      actions.forEach(function (a, ix) {
+        if (a.focus) _focusIx = ix;
+        var _b = document.createElement('button');
+        _b.type = 'button';
+        _b.className = a.danger ? 'danger' : (ix === 0 ? '' : 'ghost');
+        _b.textContent = a.label;
+        _b.addEventListener('click', function () {
+          try { _back.remove(); } catch (eR) {}
+          resolve(a.value);
+        });
+        _bs.appendChild(_b);
+      });
+      _box.appendChild(_h); _box.appendChild(_p); _box.appendChild(_bs);
+      _back.appendChild(_box);
+      document.body.appendChild(_back);
+      var _fb = _bs.children[_focusIx] || _bs.querySelector('button');
+      if (_fb) { try { _fb.focus(); } catch (eF) {} }
+    });
+  }
+
   function phBind() {
     const card = document.querySelector('.func-card[data-view="history"]');
     if (card) card.addEventListener('click', function () { setTimeout(loadPaipanHistory, 0); });
@@ -35129,28 +35168,26 @@ function baziPersonaCard(j) {
         showToast('备份失败：' + _humanizeErr(e.message), 'error');
       }
     });
-    /* R2345（R63-P1-3）：「忘掉我的数据」——两段式确认后清：
+    /* R2345（R63-P1-3）/R148：注销仍是主动确认后清：
      * ① localStorage 个人键（me/me:partner/hlask/checkin:前缀/
      *   dailyRevealed:前缀/visits/welcomed + 孤儿 chatSessionId 等）；
-     * ② 服务端 paipan_history 台账整表。主题/口吻偏好保留。 */
+     * ② 服务端 paipan_history 台账整表。主题/口吻偏好保留。
+     * 基础按钮不再常驻解释；具体后果只出现在确认层。 */
     var _hw = document.getElementById('historyWipe');
-    if (_hw) _hw.addEventListener('click', function () {
-      if (_hw.dataset.armed !== '1') {
-        _hw.dataset.armed = '1';
-        var _ot = _hw.textContent;
-        _hw.textContent = '再点一次注销账户';
-        _hw.setAttribute('aria-label', '再点一次确认注销账户；账号和手账都会删掉，不能恢复');
-        _hw.classList.add('ph-del-armed');
-        setTimeout(function () {
-          _hw.dataset.armed = '';
-          _hw.textContent = _ot;
-          _hw.removeAttribute('aria-label');
-          _hw.classList.remove('ph-del-armed');
-        }, 4000);
-        return;
-      }
-      _hw.dataset.armed = '';
+    if (_hw) _hw.addEventListener('click', async function () {
       if (_hw.dataset.inflight === '1') return;
+      var _wipeName = '';
+      try {
+        var _cj0 = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+        if (_cj0 && _cj0.n) _wipeName = String(_cj0.n);
+      } catch (eWN) {}
+      var _yes = await _acctChoice(
+        _wipeName ? ('注销“' + _wipeName + '”的账户？') : '注销账户？',
+        '账户和这台设备上的手账都会删掉，不能恢复。',
+        [{ label: '注销账户', value: 'yes', danger: true },
+         { label: '取消', value: '', focus: true }]
+      );
+      if (_yes !== 'yes') return;
       _hw.dataset.inflight = '1';
       /* R31-A：抓凭据——下面本地清扫会连 xmaccount 一并删，而云端
          备份也必须删：不清它，重新登录时 _pull() 会把整份 139KB
@@ -35706,38 +35743,6 @@ function baziPersonaCard(j) {
         _conflictAt = '';
         var _cf = document.getElementById('acctConflict');
         if (_cf) _cf.hidden = true;
-      }
-      function _acctChoice(title, body, actions) {
-        return new Promise(function (resolve) {
-          var _back = document.createElement('div');
-          _back.className = 'acct-choice-back';
-          var _box = document.createElement('div');
-          _box.className = 'acct-choice';
-          _box.setAttribute('role', 'dialog');
-          _box.setAttribute('aria-modal', 'true');
-          var _h = document.createElement('h3');
-          _h.textContent = title;
-          var _p = document.createElement('p');
-          _p.textContent = body;
-          var _bs = document.createElement('div');
-          _bs.className = 'acct-choice-btns';
-          actions.forEach(function (a, ix) {
-            var _b = document.createElement('button');
-            _b.type = 'button';
-            _b.className = ix === 0 ? '' : 'ghost';
-            _b.textContent = a.label;
-            _b.addEventListener('click', function () {
-              try { _back.remove(); } catch (eR) {}
-              resolve(a.value);
-            });
-            _bs.appendChild(_b);
-          });
-          _box.appendChild(_h); _box.appendChild(_p); _box.appendChild(_bs);
-          _back.appendChild(_box);
-          document.body.appendChild(_back);
-          var _fb = _bs.querySelector('button');
-          if (_fb) { try { _fb.focus(); } catch (eF) {} }
-        });
       }
       /* R4947：游客转登录前的本机数据快照。云端导入只写它带来的键，
        * 天然能合进本地独有记录；同名键冲突时由用户明确选谁优先，

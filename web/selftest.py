@@ -8393,18 +8393,14 @@ def _run_inner() -> list[str]:
     ok.append("frontend.round98_result_reading_columns")
 
     # R146：账号/记忆/备份链路去系统腔。用户多次实测指出的
-    # 「只登出，数据不动」「救不回」不能只局部替换；危险操作按钮与
-    # 二段确认沿用同一个动作词，备份入口用自然动词+对象，旧句式不得回潮。
+    # 「只登出，数据不动」「救不回」不能只局部替换；危险操作确认
+    # 沿用同一个动作词，备份入口用自然动词+对象，旧句式不得回潮。
     assert (
-        '退出登录<small>手账还留在这台设备</small>' in _idxsrc and
-        '注销账户<small>账号和手账都会删掉，不能恢复</small>' in _idxsrc and
         '<b>两边都改过手账</b>' in _idxsrc and
         '保存一份备份' in _idxsrc and
         '从备份恢复' in _idxsrc and
         '下载表格' in _idxsrc and
         "btn.textContent = '再点一次忘掉';" in _appsrc2 and
-        "_hw.textContent = '再点一次注销账户';" in _appsrc2 and
-        '账号和手账都会删掉，不能恢复' in _appsrc2 and
         '我的手账备份' in _appsrc2 and
         '建议收在只有你能看到的地方' in _appsrc2 and
         '<span class="poster-modal-title">从备份恢复</span>' in _appsrc2 and
@@ -8417,6 +8413,28 @@ def _run_inner() -> list[str]:
         '不知道时辰可以空着' in _idxsrc
     ), "R146账号/备份文案：危险动作同词、自然备份恢复、旧系统腔清理缺一"
     ok.append("frontend.round146_account_copy_voice")
+
+    # R148：商用产品口径——按钮下不常驻解释。退出/注销/历史入口只留
+    # 动作名；注销的具体后果在用户主动点开后的确认层说明，且默认焦点
+    # 落在取消上，确认按钮仍用同一个动作词。
+    assert (
+        '<button id="acctLogout" type="button" class="ghost">退出登录</button>' in _idxsrc and
+        '<button id="historyWipe" type="button" class="ghost">注销账户</button>' in _idxsrc and
+        '<h2><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 我的</h2>' in _idxsrc and
+        '<span>排盘历史</span></button>' in _idxsrc and
+        '<h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 排盘历史</h2>' in _idxsrc and
+        '手账还留在这台设备' not in _idxsrc and
+        '以前看过的盘都在这儿' not in _idxsrc and
+        '账号和手账都会删掉，不能恢复' not in _idxsrc and
+        'function _acctChoice(title, body, actions)' in _appsrc2 and
+        "_box.setAttribute('aria-label', title);" in _appsrc2 and
+        "'账户和这台设备上的手账都会删掉，不能恢复。'" in _appsrc2 and
+        "{ label: '注销账户', value: 'yes', danger: true }" in _appsrc2 and
+        "{ label: '取消', value: '', focus: true }" in _appsrc2 and
+        'min-height:44px; padding:8px; font-size:14px; font-weight:600;' in _css71 and
+        '.acct-choice-btns button.danger{background:var(--rose);' in _css71
+    ), "R148冗余解释删减：按钮动作名/注销确认层/紧凑布局缺一"
+    ok.append("frontend.round148_redundant_copy_trim")
 
     # R147：跨年季手账密度——首层节日胶囊只带短动作，完整解释仍由
     # `_festTip` 服务主动阅读层；零记录心情历不自动展开，有真实色点的

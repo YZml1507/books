@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""R146 账号/记忆/备份文案去系统腔回归。
+"""R146/R148 账号、记忆、备份文案与确认层回归。
 
 判据：
 1. 登录后的账号卡不再出现「数据不动/救不回/全删」等威胁或机制直译；
-2. 注销与分组忘掉的二段确认沿用同一个动作词，危险语义不变；
+2. 基础按钮不常驻解释；注销在具体确认层说明后果，分组忘掉仍沿用同一个动作词；
 3. 排盘历史入口、备份/恢复按钮与粘贴弹层使用自然的动词+对象；
 4. 390/320px 深浅色无横向溢出、无 JS 错误。
 """
@@ -30,6 +30,7 @@ BANNED = [
     "再点一次：档案/记录和账号全删", "再点，真忘掉", "还没有备份记录",
     "备份我的数据", "导入备份", "可导出备份", "本机回看",
     "铺子不替你存档案", "游客数据", "数据攒多了", "你刚清空了数据",
+    "手账还留在这台设备", "以前看过的盘都在这儿", "账号和手账都会删掉，不能恢复",
 ]
 
 
@@ -64,19 +65,28 @@ async def check_account(browser, base, width, dark=False):
     await page.wait_for_selector(".mem-row.has", timeout=10000)
     state = await page.evaluate("""() => ({
       text:document.querySelector('#view-account')?.innerText||'',
-      logoutSmall:document.querySelector('#acctLogout small')?.textContent||'',
-      wipeSmall:document.querySelector('#historyWipe small')?.textContent||'',
+      logoutText:document.getElementById('acctLogout')?.textContent.trim()||'',
+      wipeText:document.getElementById('historyWipe')?.textContent.trim()||'',
+      logoutHasSmall:!!document.querySelector('#acctLogout small'),
+      wipeHasSmall:!!document.querySelector('#historyWipe small'),
       sync:document.getElementById('acctLastSync')?.textContent||'',
       conflict:document.querySelector('.acct-conflict-txt')?.innerText||'',
-      historySmall:document.querySelector('#acctHistoryLink small')?.textContent||'',
+      historyText:document.getElementById('acctHistoryLink')?.innerText||'',
+      historyHasSmall:!!document.querySelector('#acctHistoryLink small'),
       ox:document.documentElement.scrollWidth-document.documentElement.clientWidth
     })""")
     await page.click("#historyWipe")
-    await page.wait_for_timeout(80)
+    await page.wait_for_selector(".acct-choice-back .acct-choice", timeout=5000)
     armed = await page.evaluate("""() => ({
-      text:document.getElementById('historyWipe')?.textContent||'',
-      aria:document.getElementById('historyWipe')?.getAttribute('aria-label')||''
+      title:document.querySelector('.acct-choice h3')?.textContent||'',
+      body:document.querySelector('.acct-choice p')?.textContent||'',
+      actions:[...document.querySelectorAll('.acct-choice-btns button')].map(b=>({text:b.textContent,cls:b.className})),
+      focus:document.activeElement?.textContent||'',
+      aria:document.querySelector('.acct-choice')?.getAttribute('aria-label')||''
     })""")
+    await page.click(".acct-choice-btns button.ghost")
+    await page.wait_for_timeout(80)
+    armed["closed"] = not await page.locator(".acct-choice-back").count()
     mem = await page.evaluate("""() => {
       const btn=document.querySelector('.mem-row.has .mem-del');
       if (!btn) return {before:'',after:'',missing:true};
@@ -151,16 +161,21 @@ async def run():
     for label in ("account390", "account320dark"):
         case = report[label]
         st = case["state"]
-        if st["logoutSmall"] != "手账还留在这台设备":
-            failures.append(f"{label} 退出说明不符：{st}")
-        if st["wipeSmall"] != "账号和手账都会删掉，不能恢复":
-            failures.append(f"{label} 注销说明不符：{st}")
+        if st["logoutText"] != "退出登录" or st["logoutHasSmall"]:
+            failures.append(f"{label} 退出按钮仍带常驻解释：{st}")
+        if st["wipeText"] != "注销账户" or st["wipeHasSmall"]:
+            failures.append(f"{label} 注销按钮仍带常驻解释：{st}")
         if "两边都改过手账" not in st["conflict"]:
             failures.append(f"{label} 冲突标题仍系统腔：{st['conflict']}")
-        if st["historySmall"] != "以前看过的盘都在这儿":
-            failures.append(f"{label} 历史入口副标题不符：{st['historySmall']}")
-        if case["armed"]["text"] != "再点一次注销账户" or "账号和手账都会删掉，不能恢复" not in case["armed"]["aria"]:
-            failures.append(f"{label} 注销二段确认不符：{case['armed']}")
+        if "排盘历史" not in st["historyText"] or "以前看过的盘" in st["historyText"] or st["historyHasSmall"]:
+            failures.append(f"{label} 历史入口仍有冗余解释：{st['historyText']}")
+        arm = case["armed"]
+        if arm["title"] != "注销“阿宁”的账户？" or arm["body"] != "账户和这台设备上的手账都会删掉，不能恢复。":
+            failures.append(f"{label} 注销确认层后果不具体：{arm}")
+        if len(arm["actions"]) != 2 or arm["actions"][0]["text"] != "注销账户" or "danger" not in arm["actions"][0]["cls"] or arm["actions"][1]["text"] != "取消":
+            failures.append(f"{label} 注销确认按钮不符：{arm}")
+        if arm["focus"] != "取消" or not arm.get("closed"):
+            failures.append(f"{label} 注销确认默认焦点/取消关闭不符：{arm}")
         if case["mem"]["missing"] or case["mem"]["before"] != "忘掉" or case["mem"]["after"] != "再点一次忘掉":
             failures.append(f"{label} 分组忘掉二段确认不符：{case['mem']}")
         if "记过 1 天心情" not in st["text"] or not re.search(r"来过 \d+ 天", st["text"]):
@@ -176,8 +191,8 @@ async def run():
         bt = case["buttons"]
         if "保存一份备份" not in bt["exportJson"] or "从备份恢复" not in bt["importBtn"]:
             failures.append(f"{label} 历史工具钮文案不符：{bt}")
-        if "以前看过的盘都在这儿" not in bt["h2"]:
-            failures.append(f"{label} 历史标题副文案不符：{bt['h2']}")
+        if "以前看过的盘都在这儿" in bt["h2"] or "排盘历史" not in bt["h2"]:
+            failures.append(f"{label} 历史标题仍有冗余解释：{bt['h2']}")
         mo = case["modal"]
         if mo["title"] != "从备份恢复" or mo["aria"] != "从备份恢复" or mo["action"] != "恢复这份备份":
             failures.append(f"{label} 恢复弹层动作文案不符：{mo}")

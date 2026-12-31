@@ -2969,8 +2969,8 @@ def main() -> int:
                                 "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
-            # 「忘掉我的数据」两段式清空（R2345/R63-P1-3）：武装文案→
-            # 二点→本机键清空+服务端台账清空。删行数记下供台账闸补偿。
+            # 「注销账户」确认层清空（R2345/R63-P1-3/R148）：基础钮→
+            # 具体后果确认层→本机键清空+服务端台账清空。删行数记下供台账闸补偿。
             _wipe_delta[0] = 0
             # R4：wipe 钮唯一真源 = 账号卡「注销账户」（R31-A，
             # acctLogged 内；此前视图壳撞 ID 已清）。goto account，
@@ -3002,9 +3002,9 @@ def main() -> int:
                     "   _p.then(r => { window.__wipeResp = r.status; });"
                     " return _p; }; }")
                 page.click('#historyWipe')
-                page.wait_for_timeout(300)
-                _armed = '再点一次' in page.inner_text('#historyWipe')
-                page.click('#historyWipe')
+                page.wait_for_selector('.acct-choice-back .acct-choice', timeout=5000)
+                _armed = '不能恢复' in page.inner_text('.acct-choice')
+                page.click('.acct-choice-btns button.danger')
                 # R4：wipe 是 5 个 DELETE 并发（R31-A）+ 注销——
                 # 1.5s 裸等不够；wait_for_function 不等 async 返回值，
                 # 改 Python 侧轮询。
