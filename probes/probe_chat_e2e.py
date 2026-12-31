@@ -26,6 +26,10 @@ for p in (ROOT, os.path.join(ROOT, "src")):
         sys.path.insert(0, p)
 
 MOCK_REPLY = "宝，这是**模拟**回复。\n不配对的 ** 会留给前端兜底。"
+# R141：问候场景故意让 mock 犯人称混淆，验证后端输出净化不会
+# 让「嗨呀，小满。」原样落屏。
+VOCATIVE_MOCK_REPLY = "嗨呀，小满。今天想聊点什么？"
+VOCATIVE_EXPECTED = "嗨呀。今天想聊点什么？"
 # 后端 sanitize 剥配对 ** 记号、孤儿 ** 原样透传（前端 renderRichText 兜底）
 EXPECTED = "宝，这是模拟回复。\n不配对的 ** 会留给前端兜底。"
 _HITS: list[dict] = []
@@ -36,11 +40,18 @@ class _MockLLM(BaseHTTPRequestHandler):
         n = int(self.headers.get("content-length", 0))
         body = json.loads(self.rfile.read(n) or b"{}")
         _HITS.append(body)
+        user_msg = ""
+        for _m in reversed(body.get("messages") or []):
+            if _m.get("role") == "user":
+                user_msg = str(_m.get("content") or "")
+                break
+        reply = (VOCATIVE_MOCK_REPLY if "你好，小满" in user_msg
+                 else MOCK_REPLY)
         self.send_response(200)
         self.send_header("content-type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(
-            {"choices": [{"message": {"content": MOCK_REPLY}}]}
+            {"choices": [{"message": {"content": reply}}]}
         ).encode())
 
     def log_message(self, *a):   # 静默
@@ -119,7 +130,32 @@ def main() -> int:
         else:
             fails.append("facts post failed")
 
-        # 4) 危机短路：罐头任务、mock 零命中
+        # 4) R141：问候呼语净化——mock 故意回「嗨呀，小满。」，
+        # done 文本必须改成「嗨呀。」；自称边界也须进 system prompt。
+        _HITS.clear()
+        r = client.post("/api/chat", json={
+            "session_id": "probe-chat-e2e-vocative",
+            "message": "你好，小满"})
+        if r.status_code == 200 and "chat_task_id" in r.json():
+            tid = r.json()["chat_task_id"]
+            st = {}
+            for _ in range(60):
+                time.sleep(0.25)
+                st = client.get(f"/api/ai/{tid}").json()
+                if st.get("status") in ("done", "failed"):
+                    break
+            if st.get("status") != "done":
+                fails.append(f"vocative poll not done: {st.get('status')}")
+            elif st.get("text") != VOCATIVE_EXPECTED:
+                fails.append(f"vocative reply mismatch: {st.get('text')!r}")
+            if _HITS:
+                payload = json.dumps(_HITS[-1], ensure_ascii=False)
+                if "绝不能拿来称呼对方" not in payload:
+                    fails.append("persona vocative boundary missing")
+        else:
+            fails.append("vocative post failed")
+
+        # 5) 危机短路：罐头任务、mock 零命中
         _HITS.clear()
         r = client.post("/api/chat", json={
             "session_id": "probe-chat-e2e",
@@ -144,7 +180,7 @@ def main() -> int:
         for f in fails:
             print("FAIL", f)
         return 1
-    print("PASS probe_chat_e2e  4/4 (task->poll->done / 三层注入+facts透传 / 危机罐头零LLM)")
+    print("PASS probe_chat_e2e  5/5 (task->poll->done / 三层注入+facts透传 / R141呼语净化 / 危机罐头零LLM)")
     return 0
 
 

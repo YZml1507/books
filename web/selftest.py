@@ -4483,6 +4483,25 @@ def _run_inner() -> list[str]:
             "content": "你应该直接分手，别理他了"}}]}, config=_ccfg)
     assert _banned and "你自己舒服" in _banned, _banned
     ok.append("chat.banned.fallback")
+    # R141（生产实测）：用户说「你好，小满」时，模型偶发回
+    # 「嗨呀，小满。」——把助手自称误当用户称呼复读。提示词钉边界，
+    # 输出侧把问候呼语确定性改成自然问候；合法自称/引用原话不误伤。
+    assert "绝不能拿来称呼对方" in _LC._CHAT_SYSTEM
+    assert _LC._sanitize("嗨呀，小满。今天想聊点什么？") == \
+        "嗨呀。今天想聊点什么？"
+    assert _LC._sanitize("你好，小满，今天想聊点什么？") == \
+        "你好呀，今天想聊点什么？"
+    assert "我是小满" in _LC._sanitize("我是小满，今天想聊点什么？")
+    assert "你好，小满想先问一句" in \
+        _LC._sanitize("你好，小满想先问一句。")
+    assert "你好，小满" in _LC._sanitize("用户说：你好，小满，我来了")
+    _voc = _LC.chat(
+        "st-vocative", "你好，小满",
+        _transport=lambda p, h, u, t: {"choices": [{"message": {
+            "content": "嗨呀，小满。今天想聊点什么？"}}]}, config=_ccfg)
+    assert _voc and _voc.startswith("嗨呀。") and \
+        "嗨呀，小满" not in _voc, _voc
+    ok.append("chat.persona.vocative")
     # R3069（巡#486）：出侧插符/繁体禁词绕闸——「注.定」「必-离」
     # 「你註定」模型吐出此前直通上屏（_scan_form 只剥空白不剥标点、
     # T2S 缺禁语族繁体）；现与输入闸同口径压平+繁折简判。
