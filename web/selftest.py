@@ -5834,6 +5834,19 @@ def _run_inner() -> list[str]:
     ), "R144日卡辅助补水：明天预告/十二宫不得互相串行阻塞"
     ok.append("frontend.round144_aux_independent_hydration")
 
+    # R145：明日钩子要有折叠态信息 scent。真实预告仍藏两层 drawer，
+    # 但外层副标题在 tomorrow 补水后给出具体节日/等级、幸运色或宜做。
+    assert (
+        'class="daily-journal-sub" id="dailyJournalSub"' in _idxsrc and
+        "var _djSub0 = el('dailyJournalSub');" in _appsrc2 and
+        "var _djSub = el('dailyJournalSub');" in _appsrc2 and
+        "_djSub.textContent = _subParts.join(' · ');" in _appsrc2 and
+        "_subHead = '明天' + tm.festival[0] +" in _appsrc2 and
+        "_subParts.push('穿' + tm.lucky.color);" in _appsrc2 and
+        "_subParts.push('宜' + _subFirst);" in _appsrc2
+    ), "R145明日钩子：折叠态副标题必须补水为具体摘要"
+    ok.append("frontend.round145_tomorrow_scent")
+
     # R127：生辰表单按需展开——未建档游客先能逛，点封面才进入
     # 真实生日表单；收起可逆，且空档案永远不得落回通版拆礼物。
     assert (

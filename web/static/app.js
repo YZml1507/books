@@ -8894,12 +8894,45 @@ async function loadDaily() {
       _tmrRow.appendChild(_tmrEl);
     }
     if (_tmrRow) _tmrRow.hidden = true;
+    /* R145：刷新/跨天时先回到诚实的类别摘要；明天接口回来后，
+     * 再把抽屉标题升级成具体明日钩子。 */
+    var _djSub0 = el('dailyJournalSub');
+    if (_djSub0) _djSub0.textContent = '心情、贵人、明日和开运小物都收在这里';
     if (typeof _dailyMetaCap === 'function') _dailyMetaCap();
     /* R144：明天预告是独立补水任务。它慢时只影响自己这一行，
      * 不再反拖十二宫、昨天接续或日卡聊天入口。 */
     _tmp.then(function (tm) {
       if (_gen !== DAILY_GEN) return;
       try {
+        /* R145：NN/g accordion 指南要求标题传达内容 gist。明日行
+         * 仍在两层渐进披露里，但折叠态副标题要先给出具体回访理由；
+         * 否则用户只看见“明日……收在这里”，钩子等于没上场。 */
+        var _djSub = el('dailyJournalSub');
+        if (_djSub && tm && (tm.level || tm.do)) {
+          var _subDo = String(tm.do || '').replace(/^宜[:：]?\s*/, '');
+          var _subFirst = '';
+          var _subParts0 = _subDo.split(/[、，,]/);
+          for (var _spi = 0; _spi < _subParts0.length; _spi++) {
+            var _spv = String(_subParts0[_spi] || '').trim();
+            if (_spv) { _subFirst = _spv; break; }
+          }
+          var _subHead = '明天「' +
+            (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」';
+          if (tm.festival && tm.festival[0]) {
+            var _subTip = String(_festTip(tm.festival[0]) || '')
+              .split(/[：:，,。；;]/)[0];
+            _subHead = '明天' + tm.festival[0] +
+              (_subTip ? '·' + _subTip : '');
+          }
+          var _subParts = [_subHead];
+          if (tm.lucky && tm.lucky.color) _subParts.push('穿' + tm.lucky.color);
+          /* 节日头的钩子已经足够强；节日宜忌常是成年礼/祭祖这类
+           * 仪式项，塞进 11px 摘要反而像误配。普通日再带第一件宜做。 */
+          if (_subFirst && !(tm.festival && tm.festival[0])) {
+            _subParts.push('宜' + _subFirst);
+          }
+          _djSub.textContent = _subParts.join(' · ');
+        }
         if (_tmrEl) {
           if (tm && (tm.level || tm.do)) {
             /* R3220：do 两态——「宜：x、y」或裸「x、y」，此前恒加「宜 」
