@@ -18673,6 +18673,8 @@ function initBazi() {
                    system: '以后跟着系统走啦' };
       showToast(_msg[_t] || '主题已切换', 'info');
     });
+    /* R138：主题切换真实处理器已挂上；click-ahead 只在缺标时放弃。 */
+    window.__themeToggleReady = true;
   }
   /* R206b（US1）：聊天抽屉绑定。chatEntry 是动态按钮（结果区重绘），
    * 用委托绑到 document。 */
@@ -22816,8 +22818,8 @@ function init() {
   } catch (e) {}
   /* R109：click-ahead 重放。head 捕获器只记绑定前的最后一次首屏
    * 主动作；这里不复制业务语义，直接对真实节点补发一次 click，
-   * 因此 cover/宫格/底部导航/桌面聊天 FAB 仍走各自原有处理器。目标级 ready 标记
-   * 缺失时放弃重放，避免半初始化状态制造第二故障。 */
+   * 因此 cover/宫格/场景/底部导航/聊天/账号/主题仍走各自原有处理器。
+   * 目标级 ready 标记缺失时放弃重放，避免半初始化状态制造第二故障。 */
   try {
     var _etq = window.__earlyTap;
     window.__earlyTap = null;
@@ -22830,8 +22832,15 @@ function init() {
         _ett = el('dailyCover');
       } else if (_etq.kind === 'chatfab') {
         _ett = el('recentToggle');
-      } else if (_etq.kind === 'auth') {
+      } else if (_etq.kind === 'auth' || _etq.kind === 'more' ||
+                 _etq.kind === 'theme' || _etq.kind === 'acctentry') {
         _ett = el(_etq.key);
+      } else if (_etq.kind === 'scene') {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.scene-chip[data-scene]'),
+          function (n) {
+            if (!_ett && n.getAttribute('data-scene') === _etq.key) _ett = n;
+          });
       } else if (_etq.kind === 'view') {
         Array.prototype.forEach.call(
           document.querySelectorAll('.func-card[data-view]'),
@@ -22853,6 +22862,10 @@ function init() {
             var _ok = (_etq.kind === 'cover' && !!window.__dailyCoverReady) ||
               (_etq.kind === 'auth' && !!window.__acctReady) ||
               (_etq.kind === 'view' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'scene' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'more' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'theme' && !!window.__themeToggleReady) ||
+              (_etq.kind === 'acctentry' && !!window.__dailyAcctReady) ||
               (_etq.kind === 'bnav' && !!window.__bottomNavReady) ||
               (_etq.kind === 'chatfab' && !!window.__setRecentSidebar);
             if (_ok) _ett.click();
@@ -29735,6 +29748,9 @@ function _dailyAcctText() {
       var _n = el('acctNick');
       if (_n && _n.focus) { try { _n.focus({ preventScroll: true }); } catch (eF) {} }
     });
+    /* R138：顶部账号入口真实处理器已挂上；它在 init() 后尾段，
+     * click-ahead 的 setTimeout(0) 到整脚本跑完后才读这个标记。 */
+    window.__dailyAcctReady = true;
   })();
 
 /* R27（第二十七轮）：聊天首开渐进披露。空态不再让记忆/工具/运营

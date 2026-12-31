@@ -149,6 +149,12 @@ def main() -> int:
 
             # 先出一张八字，让 CHAT_LAST_FACTS 驻留旧坐标；再出塔罗。
             page.evaluate("() => showView('bazi')")
+            # R138：这个探针原本只选性别，从来不填年月日；R133 后
+            #  required/text 日期语义让空表按设计被前端拦下。要测
+            #  结果后的追问链，夹具必须先给出合法生日。
+            page.fill('#year', '1990')
+            page.fill('#month', '5')
+            page.fill('#day', '15')
             page.select_option('#gender', '女')
             page.click("#submit")
             if not wait_true(
@@ -253,6 +259,9 @@ def main() -> int:
                 page.click("#recentClose")
                 page.wait_for_timeout(250)
             page.evaluate("() => showView('renge')")
+            page.fill('#rg_year', '1990')
+            page.fill('#rg_month', '5')
+            page.fill('#rg_day', '15')
             page.select_option('#rg_gender', '女')
             page.click("#rgSubmit")
             if not wait_true(

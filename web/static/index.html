@@ -255,6 +255,19 @@ try {
        * 会被永久丢掉。移动底部导航已有 bnav 重放，这里补桌面入口。 */
       var cf = t.closest('#recentToggle');
       if (cf) return { kind: 'chatfab', key: 'recentToggle', node: cf };
+      /* R138：R137 不是孤例。壳先可见、app.js 后初始化时，
+       * 场景快捷条/更多玩法/顶部账号/主题切换同样是死点击。
+       * 这里仍只记节点与键，业务动作留给真实处理器重放。 */
+      var th = t.closest('#themeToggle');
+      if (th) return { kind: 'theme', key: 'themeToggle', node: th };
+      var ae = t.closest('#dailyAcct');
+      if (ae) return { kind: 'acctentry', key: 'dailyAcct', node: ae };
+      var fm = t.closest('#funcMoreBtn');
+      if (fm) return { kind: 'more', key: 'funcMoreBtn', node: fm };
+      var sc = t.closest('.scene-chip[data-scene]');
+      if (sc) {
+        return { kind: 'scene', key: sc.getAttribute('data-scene') || '', node: sc };
+      }
       var cov = t.closest('#dailyCover');
       if (cov) return { kind: 'cover', key: 'cover', node: cov };
       var au = t.closest('#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM');
@@ -276,13 +289,20 @@ try {
       if (q.kind === 'view') return !!window.__funcCardsReady;
       if (q.kind === 'bnav') return !!window.__bottomNavReady;
       if (q.kind === 'chatfab') return !!window.__setRecentSidebar;
+      if (q.kind === 'scene' || q.kind === 'more') return !!window.__funcCardsReady;
+      if (q.kind === 'theme') return !!window.__themeToggleReady;
+      if (q.kind === 'acctentry') return !!window.__dailyAcctReady;
       return true;
     };
     var _queue109 = function (e, keyboard) {
       var q = _pick109(e.target);
-      /* R137：聊天 FAB 是全局浮层入口，deep link 下慢加载点击同样
-       * 该重放；视图类主动作仍只在首页壳接管，避免误抢深链。 */
-      if (_deep109() && (!q || q.kind !== 'chatfab')) return;
+      /* R137/R138：聊天 FAB、底部导航、主题切换是全局 chrome，
+       * deep link 下慢加载点击同样该重放；首页场景/宫格/账号入口
+       * 仍只在首页壳接管，避免把 deep-link 初始化前误露的首页
+       * 当成用户真实目的地。 */
+      var _global109 = q && (q.kind === 'chatfab' || q.kind === 'bnav' ||
+        q.kind === 'theme');
+      if (_deep109() && (!q || !_global109)) return;
       if (!q || !q.key || _ready109(q)) return;
       window.__earlyTap = { kind: q.kind, key: q.key, ts: Date.now() };
       try {

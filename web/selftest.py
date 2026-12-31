@@ -5487,6 +5487,21 @@ def _run_inner() -> list[str]:
         '.early-tap{' in _csssrc2
     ), "R109click-ahead/提前收墙/ready标记/重放缺一"
     ok.append("frontend.round109_click_ahead")
+    # R138：慢加载死点击不是聊天 FAB 孤例。场景快捷条/更多玩法/
+    # 顶部账号/主题切换都进同一 click-ahead；deep link 只放行全局
+    # chrome（底部导航/聊天 FAB/主题），首页场景仍不误抢深链。
+    assert (
+        "var sc = t.closest('.scene-chip[data-scene]');" in _idxsrc and
+        "q.kind === 'scene' || q.kind === 'more'" in _idxsrc and
+        "var _global109 = q && (q.kind === 'chatfab' || q.kind === 'bnav' ||" in _idxsrc and
+        "_etq.kind === 'scene'" in _appsrc2 and
+        "_etq.kind === 'more'" in _appsrc2 and
+        "_etq.kind === 'theme'" in _appsrc2 and
+        "_etq.kind === 'acctentry'" in _appsrc2 and
+        'window.__themeToggleReady = true' in _appsrc2 and
+        'window.__dailyAcctReady = true' in _appsrc2
+    ), "R138场景/更多/账号/主题click-ahead或ready标记缺一"
+    ok.append("frontend.round138_shell_click_ahead")
     # R110：抽卡后的 investment 接续——心情记录仍收在手账抽屉，
     # 但奖励区必须给明确下一步；点击只带路到真实 moodRow，不复制控件。
     assert (
