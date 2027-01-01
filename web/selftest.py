@@ -8696,7 +8696,7 @@ def _run_inner() -> list[str]:
         'function _festCompactTip(festName)' in _appsrc2 and
         'var _FEST_COMPACT_TIP = [' in _appsrc2 and
         "['跨年', '零点前给今年收个尾']" in _appsrc2 and
-        "['万圣', '可以鬼混，别熬夜']" in _appsrc2 and
+        "['万圣', '尽兴玩也早点休息']" in _appsrc2 and
         'var _ft1 = _festCompactTip(j.festival[0]);' in _appsrc2 and
         'replace(/这一年/g, \'今年\')' in _appsrc2 and
         'var _tip = _pStr(_d.term && _d.term.tip) || _festTip(_f);' in _appsrc2 and
@@ -8751,6 +8751,43 @@ def _run_inner() -> list[str]:
         '懂牌阵？展开自己选' not in _hsrc
     ), "R165塔罗首屏：真实牌面/逆位/微文案钉扎缺一"
     ok.append("frontend.round165_tarot_landing_visual_copy")
+
+    # R166：日运/节日提示语气系统——复访最高频的一日一句不能靠
+    # 网络梗、性别/家庭预设或夸张承诺撑留存。池长度与哈希分发不变；
+    # 浏览器矩阵由 probe_round166 把关。
+    _xzsrc = open("src/guji/xingzuo.py", encoding="utf-8").read()
+    _svcsrc = open("web/services.py", encoding="utf-8").read()
+    assert (
+        '宜开口：想到的话，找合适的人说' in _xzsrc and
+        '纠结时把选项写下来，比较完再决定。' in _xzsrc and
+        '直接表达心意，也给对方回应的空间。' in _xzsrc and
+        '投资或借贷别只凭直觉，先核对风险。' in _xzsrc and
+        '适合约一顿饭或一次散步，面对面更容易说开。' in _xzsrc and
+        '适合收尾，清掉一件拖着的任务。' in _xzsrc and
+        '闲置物品可以挂出去，换回一点空间和钱。' in _xzsrc and
+        '今日宜开口：想到的话别憋着' not in _xzsrc and
+        '抛硬币' not in _xzsrc and
+        '成功率翻倍' not in _xzsrc and
+        '走哪条路都对' not in _xzsrc and
+        '偏财运好' not in _xzsrc and
+        '别一把梭' not in _xzsrc and
+        '戳一下' not in _xzsrc and
+        '宜直球' not in _xzsrc and
+        '薅羊毛' not in _xzsrc and
+        '回血' not in _xzsrc and
+        _xzsrc.count('"宜') >= 20 and
+        'f"{_when}轮到{sign}座当班，{note}"' in _svcsrc and
+        '("元旦", "新年第一天：写下一个小而具体的愿望")' in _svcsrc and
+        '["元旦", "新年第一天：写下一个小而具体的愿望"]' not in _svcsrc and
+        "['元旦', '新年第一天：写下一个小而具体的愿望']" in _appsrc2 and
+        "['元旦', '写下一个小愿望']" in _appsrc2 and
+        '容易灵' not in _svcsrc and '容易灵' not in _appsrc2 and
+        '可以鬼混' not in _svcsrc and '可以鬼混' not in _appsrc2 and
+        '允许自己躺平' not in _svcsrc and '允许自己躺平' not in _appsrc2 and
+        '她在等' not in _svcsrc and '她在等' not in _appsrc2 and
+        '告诉她' not in _svcsrc and '告诉她' not in _appsrc2
+    ), "R166日运/节日提示：语气池/拼接句/镜像钉扎缺一"
+    ok.append("frontend.round166_daily_voice_copy")
 
     return ok
 
