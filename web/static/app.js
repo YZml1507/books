@@ -28716,6 +28716,32 @@ function renderCheckin(dateKey) {
     var _oldShareMore = box.querySelector('.ck-share-more');
     _ckShareMoreOpen = !!(_oldShareMore && _oldShareMore.open);
   } catch (eCJ) {}
+  /* R181：loadDaily 等异步刷新会触发本函数重渲；innerHTML 会把
+   * 正被键盘/读屏使用的节点替换掉。重渲前先记住等价目标，渲完
+   * 无滚动归还，不把用户丢回页面顶部。 */
+  var _ckFocusPlan = null;
+  try {
+    var _aeCk = document.activeElement;
+    if (_aeCk && box.contains(_aeCk)) {
+      if (_aeCk.id) {
+        _ckFocusPlan = { id: _aeCk.id };
+      } else {
+        var _aeOpt = _aeCk.closest
+          ? _aeCk.closest('.checkin-opts .checkin-opt') : null;
+        if (_aeOpt) {
+          var _aeOpts = box.querySelectorAll('.checkin-opts .checkin-opt');
+          for (var _aei = 0; _aei < _aeOpts.length; _aei++) {
+            if (_aeOpts[_aei] === _aeOpt) {
+              /* 未打卡牌背每次现场洗牌，打卡后亮面态按确定顺序排；
+               * 只记序号会在第一次重渲时对错牌，data-opt 才是同一签。 */
+              _ckFocusPlan = { optIndex: _aei, opt: _aeOpt.dataset.opt || '' };
+              break;
+            }
+          }
+        }
+      }
+    }
+  } catch (eCF) {}
   box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
     /* R2349g（R68-P1-1）：打卡问句 3→6。 */
@@ -28742,7 +28768,7 @@ function renderCheckin(dateKey) {
      * 首页不再把目标、功课、倒数、节日、七八枚分享钮和签册一次性
      * 垂成五千像素的信息瀑布。 */
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
-    (saved ? pickCheckinFeedback(saved, dateKey) + _buffFxHtml +
+    (saved ? checkinFeedbackHtml(saved, dateKey) + _buffFxHtml +
       /* R108：身份奖励 inline。它是抽签动作的即时反馈，不是系统通知；
        * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
        * 在动作附近有对应表达。 */
@@ -28860,6 +28886,28 @@ function renderCheckin(dateKey) {
        * 前，入口不消失，且与它真正的「回访时机」（信到日）分开。 */
       _flEntryHtml + _flDoneHtml +
       '</div></details>';
+  try {
+    var _ckFocusBack = null;
+    if (_ckFocusPlan && _ckFocusPlan.id) {
+      var _byIdCk = document.getElementById(_ckFocusPlan.id);
+      if (_byIdCk && box.contains(_byIdCk)) _ckFocusBack = _byIdCk;
+    } else if (_ckFocusPlan && _ckFocusPlan.optIndex != null) {
+      var _newOptsCk = box.querySelectorAll('.checkin-opts .checkin-opt');
+      if (_ckFocusPlan.opt) {
+        for (var _nfo = 0; _nfo < _newOptsCk.length; _nfo++) {
+          if (_newOptsCk[_nfo].dataset.opt === _ckFocusPlan.opt) {
+            _ckFocusBack = _newOptsCk[_nfo];
+            break;
+          }
+        }
+      }
+      if (!_ckFocusBack) _ckFocusBack = _newOptsCk[_ckFocusPlan.optIndex] || null;
+    }
+    if (_ckFocusBack && !_ckFocusBack.disabled && _ckFocusBack.focus) {
+      try { _ckFocusBack.focus({ preventScroll: true }); }
+      catch (eFO) { _ckFocusBack.focus(); }
+    }
+  } catch (eFR) {}
   /* R170：本周旺运是开运小物，不是打卡节奏。打卡卡仍负责产出
    * 同一行内容，但视觉归位到「今日手账小卡 > 开运小物与分享」。 */
   try {
@@ -31284,7 +31332,7 @@ function _renderCheckinAlbum(dateKey) {
     '<div class="ck-album-prog">近 21 天攒了 ' + _hit + '/21' +
     (_hit >= 21 ? '，集满啦 🎉' : '') + '</div>';
 }
-function pickCheckinFeedback(opt, dateKey) {
+function checkinFeedbackParts(opt, dateKey) {
   const pool = CHECKIN_FEEDBACK[opt] || CHECKIN_FEEDBACK._default || [];
   let h = 0; const s = String(dateKey) + opt;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -31306,9 +31354,28 @@ function pickCheckinFeedback(opt, dateKey) {
     var _me = _meGet('me');
     _nick = (_me && _me.n) ? _meNickClean(_me.n) : '';
   } catch (e) {}
-  return (_nick ? _nick + '，' : '') +
-    (pool[h % Math.max(1, pool.length)] || '') +
-    '　' + closers[h2 % closers.length];
+  return {
+    nick: _nick,
+    body: pool[h % Math.max(1, pool.length)] || '',
+    closer: closers[h2 % closers.length]
+  };
+}
+function checkinFeedbackMain(p) {
+  var main = (p.nick ? p.nick + '，' : '') + p.body;
+  if (main && !/[。！？!?…]$/.test(main)) main += '。';
+  return main;
+}
+function pickCheckinFeedback(opt, dateKey) {
+  var p = checkinFeedbackParts(opt, dateKey);
+  return checkinFeedbackMain(p) + p.closer;
+}
+/* R181：即时回执不是一段无句读长句。主句先补足句号，明天的邀请
+ * 收成不可拆行的小语义块；否则 320px 会把「明天见」按字拆开，
+ * 最后一行只剩一个“见”。签册用同一纯文本句，只是不带 HTML 分层。 */
+function checkinFeedbackHtml(opt, dateKey) {
+  var p = checkinFeedbackParts(opt, dateKey);
+  return '<span class="ck-fb-main">' + esc(checkinFeedbackMain(p)) + '</span>' +
+    '<span class="ck-fb-close">' + esc(p.closer) + '</span>';
 }
 
 /* R2350j（R107-Top5-4）：许愿瓶 lite——localStorage 单愿望封存，

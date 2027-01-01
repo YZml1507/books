@@ -6252,6 +6252,26 @@ def _run_inner() -> list[str]:
     ), "R180抽签反馈：重排复校正/用户滚动意图/底栏scroll-padding缺一"
     ok.append("frontend.round180_feedback_clear_nav")
 
+    # R181：抽签回执要句读完整、收口不拆行；动态重渲不能把
+    # 键盘/读屏焦点随旧 DOM 一起销毁。签册保留纯文本格式，
+    # 即时回执另用结构化 HTML。
+    assert (
+        'function checkinFeedbackParts(opt, dateKey)' in _appsrc2 and
+        'function checkinFeedbackHtml(opt, dateKey)' in _appsrc2 and
+        'checkinFeedbackHtml(saved, dateKey) + _buffFxHtml' in _appsrc2 and
+        "'<span class=\"ck-fb-main\">'" in _appsrc2 and
+        "'<span class=\"ck-fb-close\">'" in _appsrc2 and
+        "if (main && !/[。！？!?…]$/.test(main)) main += '。';" in _appsrc2 and
+        'return checkinFeedbackMain(p) + p.closer;' in _appsrc2 and
+        'var _ckFocusPlan = null;' in _appsrc2 and
+        'optIndex: _aei, opt: _aeOpt.dataset.opt' in _appsrc2 and
+        '_ckFocusBack.focus({ preventScroll: true });' in _appsrc2
+    ), "R181抽签回执：句读结构/焦点恢复缺一"
+    _cssflat181 = "".join(_csssrc2.split())
+    assert '.ck-fb-close{display:inline-block;white-space:nowrap;}' in _cssflat181, \
+        "R181抽签回执：收口短语未禁止拆行"
+    ok.append("frontend.round181_checkin_feedback_continuity")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
@@ -7128,7 +7148,7 @@ def _run_inner() -> list[str]:
     # 近场指示；牌面/奖励句旁同样用本地 SVG，不再靠系统 emoji 猜。
     assert 'var _buffFxHtml = _buffNow' in _appsrc2 and \
         "'签力 +' + String(_buffNow.n) + ' 已加到「'" in _appsrc2 and \
-        'pickCheckinFeedback(saved, dateKey) + _buffFxHtml' in _appsrc2 and \
+        'checkinFeedbackHtml(saved, dateKey) + _buffFxHtml' in _appsrc2 and \
         "_buffNow.d === '感情' ? 'i-heart'" in _appsrc2 and \
         "_buffNow.d === '做事' ? 'i-briefcase'" in _appsrc2 and \
         "_uiSvg(_buffIc) + '</i>'" in _appsrc2, \
