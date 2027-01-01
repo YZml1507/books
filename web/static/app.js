@@ -508,7 +508,7 @@ function failWithRetry(id, text, retryFn) {
   if (btn && typeof retryFn === 'function') btn.addEventListener('click', retryFn);
 }
 
-function fail(id, text) {
+function fail(id, text, kind) {
   /* R233h：失败态播报说人话，不报「结果出来了」。
    * R233k（R45-Top5-5）：is-working 容器有旧结果——错误改置顶行+
    * toast，旧卡保留可回看；空容器维持整清。
@@ -516,6 +516,21 @@ function fail(id, text) {
    * 桃花/合婚/起名已有结果后手滑改错一个格子，不能把整张结果
    * 覆盖成一行错误。空态/旧错误行仍允许整清，不越攒越脏。 */
   var _n = el(id);
+  /* R190：前端字段校验错只是“这一格要改”的副本，不能吞掉
+   * 未提交空态/旧结果。保留原内容，错误行置顶；字段一改好即撤。 */
+  if (_n && kind === 'validation') {
+    _n.classList.remove('is-working');
+    var _vtg = _n.querySelector('.res-loading-tag'); if (_vtg) _vtg.remove();
+    Array.prototype.forEach.call(
+      _n.querySelectorAll('[data-validation-error]'), function (n) { n.remove(); });
+    var _ve = document.createElement('div');
+    _ve.className = 'fail-line';
+    _ve.setAttribute('data-validation-error', '1');
+    _ve.textContent = _humanizeErr(text);
+    _n.prepend(_ve);
+    _srSay('有点小状况：看看页面提示');
+    return;
+  }
   var _keepable = false;
   if (_n) {
     for (var _ki = 0; _ki < _n.children.length; _ki++) {
@@ -533,6 +548,7 @@ function fail(id, text) {
     var _oe = _n.querySelector('.fail-line'); if (_oe) _oe.remove();
     var _e = document.createElement('div');
     _e.className = 'fail-line';
+    if (kind === 'validation') _e.setAttribute('data-validation-error', '1');
     _e.textContent = _humanizeErr(text);
     _n.prepend(_e);
     /* R3320-P3：同上——卡内已有错误行，toast 不双出。 */
@@ -540,7 +556,9 @@ function fail(id, text) {
     return;
   }
   _paintSilent = true;
-  paint(id, '<div class="no-evidence">' + esc(_humanizeErr(text)) + '</div>');
+  paint(id, '<div class="no-evidence"' +
+    (kind === 'validation' ? ' data-validation-error="1"' : '') +
+    '>' + esc(_humanizeErr(text)) + '</div>');
   _paintSilent = false;
   _srSay('有点小状况：看看页面提示');
 }
@@ -561,18 +579,89 @@ function _badRange(fid, min, max) {
   var n = num(fid);
   return n != null && (n < min || n > max);
 }
-function _clearFieldError(f) {
+function _fieldErrKey(f, key) {
+  if (key) return key;
+  if (f && f.id) return f.id;
+  if (f) {
+    var dk = f.getAttribute('data-k');
+    if (dk) return 'dailyAsk_' + dk;
+    if (!f.dataset) return 'field';
+    if (!f.dataset.errkey) {
+      f.dataset.errkey = 'fx' + Math.random().toString(36).slice(2, 8);
+    }
+    return f.dataset.errkey;
+  }
+  return 'field';
+}
+function _clearFieldError(f, key) {
   if (!f) return;
+  var k = _fieldErrKey(f, key);
+  /* 提交校验会在结果区留一份同文案副本；字段错一撤，副本也撤，
+   * 否则用户已经改对后还会看见过期错误。 */
+  if (f.dataset && f.dataset.errBox && f.dataset.errText) {
+    var _vbox = el(f.dataset.errBox);
+    if (_vbox) {
+      Array.prototype.forEach.call(
+        _vbox.querySelectorAll('[data-validation-error]'), function (n) {
+          if (n.textContent === f.dataset.errText) n.remove();
+        });
+    }
+    delete f.dataset.errBox;
+    delete f.dataset.errText;
+  }
   f.removeAttribute('aria-invalid');
-  var host = f.closest('.field') || f.parentNode;
+  var host = f.closest('.field') || f.closest('.da-cell') || f.parentNode;
   if (host) {
-    var old = host.querySelector('.field-error[data-for="' + f.id + '"]');
+    var old = host.querySelector('.field-error[data-for="' + k + '"]');
+    if (!old) old = document.querySelector('.field-error[data-for="' + k + '"]');
     if (old) old.remove();
   }
   var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
-    .filter(function (x) { return x && x !== f.id + '_err'; });
+    .filter(function (x) { return x && x !== k + '_err'; });
   if (desc.length) f.setAttribute('aria-describedby', desc.join(' '));
   else f.removeAttribute('aria-describedby');
+}
+/* R190：失焦 inline 校验和提交校验共用同一个贴字段错误器。
+ * 它只标记/清除，不滚屏不抢焦点；提交路径再由 _failField 负责定位。 */
+function _markFieldError(f, text, key) {
+  if (!f) return null;
+  var k = _fieldErrKey(f, key);
+  _clearFieldError(f, k);
+  f.setAttribute('aria-invalid', 'true');
+  var fieldHost = f.closest('.field');
+  var daCell = f.closest('.da-cell');
+  var daRow = daCell && daCell.closest('.da-row');
+  var compactRow = (fieldHost && fieldHost.closest('.row.compact-birth')) || daRow;
+  var host = compactRow ? (daRow || compactRow.parentNode)
+    : (fieldHost || daCell || f.parentNode);
+  var msg = null;
+  if (host) {
+    msg = document.createElement('div');
+    msg.className = 'field-error' + (compactRow ? ' compact-row-error' : '');
+    msg.id = k + '_err';
+    msg.setAttribute('data-for', k);
+    msg.textContent = _humanizeErr(text);
+    if (compactRow && daRow) {
+      /* 生日网格第一行是年月日/时辰，第二行才是性别历法按钮。
+       * 错误整行插在生辰格之后，既不挤窄格，也不跑到按钮下面。 */
+      var daCells = daRow.querySelectorAll('.da-cell');
+      var daAnchor = daCells.length ? daCells[daCells.length - 1] : daCell;
+      host.insertBefore(msg, daAnchor ? daAnchor.nextSibling : null);
+    } else if (compactRow) host.insertBefore(msg, compactRow.nextSibling);
+    else host.insertBefore(msg, f.nextSibling);
+    var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
+      .filter(function (x) { return x; });
+    if (desc.indexOf(msg.id) < 0) desc.push(msg.id);
+    f.setAttribute('aria-describedby', desc.join(' '));
+  }
+  var _clr = function () {
+    _clearFieldError(f, k);
+    f.removeEventListener('input', _clr);
+    f.removeEventListener('change', _clr);
+  };
+  f.addEventListener('input', _clr);
+  f.addEventListener('change', _clr);
+  return msg;
 }
 function _failField(fId, boxId, text) {
   var f = fId && el(fId);
@@ -586,23 +675,12 @@ function _failField(fId, boxId, text) {
       dd = dd.parentElement && dd.parentElement.closest
         ? dd.parentElement.closest('details') : null;
     }
-    _clearFieldError(f);
-    f.setAttribute('aria-invalid', 'true');
-    var host = f.closest('.field') || f.parentNode;
-    if (host) {
-      var msg = document.createElement('div');
-      msg.className = 'field-error';
-      msg.id = f.id + '_err';
-      msg.setAttribute('data-for', f.id);
-      msg.textContent = _humanizeErr(text);
-      host.insertBefore(msg, f.nextSibling);
-      var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
-        .filter(function (x) { return x; });
-      if (desc.indexOf(msg.id) < 0) desc.push(msg.id);
-      f.setAttribute('aria-describedby', desc.join(' '));
+    _markFieldError(f, text);
+    if (boxId && f.dataset) {
+      f.dataset.errBox = boxId;
+      f.dataset.errText = _humanizeErr(text);
     }
-    var _clr = function () {
-      _clearFieldError(f);
+    var _clrRes = function () {
       /* R9：结果顶部的同文案错误也是“这一条字段错”的副本——
        * 用户一开始修正就撤掉，不让过期警告压在看好的结果卡上。 */
       if (boxId) {
@@ -610,11 +688,11 @@ function _failField(fId, boxId, text) {
         var _fl = _bn && _bn.querySelector('.fail-line');
         if (_fl && _fl.textContent === _humanizeErr(text)) _fl.remove();
       }
-      f.removeEventListener('input', _clr);
-      f.removeEventListener('change', _clr);
+      f.removeEventListener('input', _clrRes);
+      f.removeEventListener('change', _clrRes);
     };
-    f.addEventListener('input', _clr);
-    f.addEventListener('change', _clr);
+    f.addEventListener('input', _clrRes);
+    f.addEventListener('change', _clrRes);
     /* 校验错定位比上一轮结果锚定更新：作废旧 reveal 的延迟补拉，
      * 否则 260/900ms 后它会把出错字段重新顶出屏。 */
     _REVEAL_GEN++;
@@ -631,11 +709,213 @@ function _failField(fId, boxId, text) {
       });
     }
   }
-  if (boxId) fail(boxId, text);
+  if (boxId) {
+    var _vbn = el(boxId);
+    if (_vbn) {
+      Array.prototype.forEach.call(
+        _vbn.querySelectorAll('[data-validation-error]'), function (n) { n.remove(); });
+    }
+    fail(boxId, text, 'validation');
+  }
   /* R2341（R57-P2-10）：字段提示已挂在卡内，toast 同文案双出即复读——
    * 卡内提示渲染成功时不再弹 toast。 */
   if (!(boxId && el(boxId))) showToast(text, 'warn');
 }
+
+/* R190：数字生辰统一判空/判格式/判范围。num() 为了兼容旧调用仍只
+ * 返回整数或 null；这里保留原始文本，才能把「没填」和「填了脏值」
+ * 分开说，避免所有错误共用一句“日期不太对”。 */
+function _normNumRaw(raw) {
+  return String(raw == null ? '' : raw).replace(/[０-９]/g, function (c) {
+    return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+  }).trim();
+}
+function _numInputState(id) {
+  var raw = _normNumRaw(val(id));
+  var st = { raw: raw, blank: raw === '', integer: /^\d+$/.test(raw), n: null };
+  if (st.integer) st.n = parseInt(raw, 10);
+  return st;
+}
+function _ymdFailCheck(yId, mId, dId, boxId, opt) {
+  opt = opt || {};
+  var prefix = opt.prefix || '';
+  var lunar = !!(opt.calId && val(opt.calId) === 'lunar');
+  var ys = _numInputState(yId), ms = _numInputState(mId), ds = _numInputState(dId);
+  var rows = [
+    { st: ys, id: yId, kind: 'y' },
+    { st: ms, id: mId, kind: 'm' },
+    { st: ds, id: dId, kind: 'd' }
+  ];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (r.st.blank) {
+      var blankMsg = r.kind === 'y' ? prefix + '出生年先填上哦'
+        : r.kind === 'm' ? (prefix ? prefix + '出生月份先填上哦' : '月份先填上哦')
+        : prefix + '出生日先填上哦';
+      _failField(r.id, boxId, blankMsg);
+      return true;
+    }
+    if (!r.st.integer) {
+      _failField(r.id, boxId, prefix + (
+        r.kind === 'y' ? '出生年只填整数数字，比如 1990' :
+        r.kind === 'm' ? '月份只填 1–12 的整数' : '出生日只填整数数字'));
+      return true;
+    }
+    if (r.kind === 'y' && (r.st.n < 1900 || r.st.n > 2100)) {
+      _failField(r.id, boxId, prefix + '出生年填 1900–2100 的整数');
+      return true;
+    }
+    if (r.kind === 'm' && (r.st.n < 1 || r.st.n > 12)) {
+      _failField(r.id, boxId, prefix + (lunar ? '农历的月填 1–12' : '月份填 1–12'));
+      return true;
+    }
+    if (r.kind === 'd') {
+      var dmax0 = lunar ? 30 : 31;
+      if (r.st.n < 1 || r.st.n > dmax0) {
+        _failField(r.id, boxId, prefix + (lunar ? '农历的日填 1–30' : '日填 1–31'));
+        return true;
+      }
+    }
+  }
+  if (!lunar) {
+    var dim = new Date(ys.n, ms.n, 0).getDate();
+    if (ds.n > dim) {
+      _failField(dId, boxId, prefix + '日期不存在：' + ms.n + '月没有' + ds.n + '号');
+      return true;
+    }
+  }
+  return false;
+}
+function _optionalIntRangeFail(fid, boxId, min, max, text) {
+  var st = _numInputState(fid);
+  if (st.blank) return false;
+  if (!st.integer || st.n < min || st.n > max) {
+    _failField(fid, boxId, text);
+    return true;
+  }
+  return false;
+}
+
+/* R190：失焦后 inline validation——输入中途不报，空着路过也不报；
+ * 已经有值但越界/不是整数时，错误贴在原格旁边。这里绝不 focus
+ * 回去，否则会把用户从下一格拽回来（NN/g 说的 hostile pattern）。 */
+var _LIVE_DATE_GROUPS = [
+  { y: 'year', m: 'month', d: 'day', h: 'hour', cal: 'calendar_type' },
+  { y: 'hh_a_year', m: 'hh_a_month', d: 'hh_a_day', h: 'hh_a_hour', cal: 'hh_a_cal' },
+  { y: 'hh_b_year', m: 'hh_b_month', d: 'hh_b_day', h: 'hh_b_hour', cal: 'hh_b_cal' },
+  { y: 'qm_year', m: 'qm_month', d: 'qm_day', h: 'qm_hour', cal: 'qm_cal' },
+  { y: 'th_year', m: 'th_month', d: 'th_day', h: 'th_hour', cal: 'th_cal' },
+  { y: 'b_year', m: 'b_month', d: 'b_day', h: 'b_hour', cal: 'b_cal' },
+  { y: 'rg_year', m: 'rg_month', d: 'rg_day' }
+];
+var _LIVE_NUMERIC_FIELDS = {};
+_LIVE_DATE_GROUPS.forEach(function (g) {
+  [['y', 'y'], ['m', 'm'], ['d', 'd'], ['h', 'h']].forEach(function (kv) {
+    if (g[kv[0]]) _LIVE_NUMERIC_FIELDS[g[kv[0]]] = { kind: kv[1], group: g };
+  });
+});
+_LIVE_NUMERIC_FIELDS.minute = { kind: 'minute' };
+_LIVE_NUMERIC_FIELDS.ask_hour = { kind: 'ask_hour' };
+_LIVE_NUMERIC_FIELDS.range_hour = { kind: 'range_hour' };
+function _liveNodeState(node) {
+  var raw = _normNumRaw(node && node.value);
+  return { raw: raw, blank: raw === '', integer: /^\d+$/.test(raw),
+    n: /^\d+$/.test(raw) ? parseInt(raw, 10) : null };
+}
+function _liveNumericMsg(kind, lunar) {
+  if (kind === 'y') return '出生年填 1900–2100 的整数';
+  if (kind === 'm') return lunar ? '农历的月填 1–12' : '月份填 1–12';
+  if (kind === 'd') return lunar ? '农历的日填 1–30' : '日填 1–31';
+  if (kind === 'minute') return '分钟填 0–59 的整数';
+  if (kind === 'ask_hour') return '问事时辰填 0–23';
+  if (kind === 'range_hour') return '区间时辰填 0–23';
+  return '时辰填 0–23，不知道就留空';
+}
+function _liveNumericCheck(f) {
+  if (!f || f.tagName !== 'INPUT') return;
+  var spec = _LIVE_NUMERIC_FIELDS[f.id] || null;
+  var daRoot = null;
+  if (!spec && f.closest) {
+    daRoot = f.closest('#dailyAsk');
+    var dk = daRoot && f.getAttribute('data-k');
+    if (dk && /^(y|m|d|h)$/.test(dk)) spec = { kind: dk, daily: true };
+  }
+  if (!spec) return;
+  var st = _liveNodeState(f);
+  if (!st.blank && st.raw !== String(f.value == null ? '' : f.value).trim()) {
+    try { f.value = st.raw; } catch (eV) {}
+  }
+  if (st.blank) return;
+  if (!st.integer) {
+    _markFieldError(f, spec.kind === 'y'
+      ? '出生年只填整数数字，比如 1990'
+      : _liveNumericMsg(spec.kind, false));
+    return;
+  }
+  var lunar = false;
+  if (spec.daily) {
+    var calEl = daRoot && daRoot.querySelector('.da-cal');
+    lunar = !!(calEl && calEl.value === 'lunar');
+  } else if (spec.group && spec.group.cal) {
+    lunar = val(spec.group.cal) === 'lunar';
+  }
+  var min = 1, max = 31;
+  if (spec.kind === 'y') { min = 1900; max = 2100; }
+  else if (spec.kind === 'm') { min = 1; max = 12; }
+  else if (spec.kind === 'd') { min = 1; max = lunar ? 30 : 31; }
+  else if (spec.kind === 'minute') { min = 0; max = 59; }
+  else { min = 0; max = 23; }
+  if (st.n < min || st.n > max) {
+    _markFieldError(f, _liveNumericMsg(spec.kind, lunar));
+    return;
+  }
+  if (spec.kind === 'd' && !lunar) {
+    var yst = null, mst = null;
+    if (spec.daily) {
+      yst = _liveNodeState(daRoot.querySelector('[data-k="y"]'));
+      mst = _liveNodeState(daRoot.querySelector('[data-k="m"]'));
+    } else if (spec.group) {
+      yst = _numInputState(spec.group.y);
+      mst = _numInputState(spec.group.m);
+    }
+    if (yst && mst && yst.integer && mst.integer &&
+        yst.n >= 1900 && yst.n <= 2100 && mst.n >= 1 && mst.n <= 12) {
+      var dim = new Date(yst.n, mst.n, 0).getDate();
+      if (st.n > dim) {
+        _markFieldError(f, mst.n + '月没有' + st.n + '号');
+        return;
+      }
+    }
+  }
+  _clearFieldError(f);
+  /* 日期存在性是年月日三格的关系：只改了年/月时，也要顺手刷新
+   * 日格上的「几月没有几号」，避免旧错误在已经修好后还挂着。 */
+  if (!lunar && (spec.kind === 'y' || spec.kind === 'm')) {
+    var dn = null, yn = null, mn = null;
+    if (spec.daily) {
+      yn = daRoot && daRoot.querySelector('[data-k="y"]');
+      mn = daRoot && daRoot.querySelector('[data-k="m"]');
+      dn = daRoot && daRoot.querySelector('[data-k="d"]');
+    } else if (spec.group) {
+      yn = el(spec.group.y); mn = el(spec.group.m); dn = el(spec.group.d);
+    }
+    if (dn) {
+      var yst2 = _liveNodeState(yn), mst2 = _liveNodeState(mn), dst2 = _liveNodeState(dn);
+      if (dst2.blank) {
+        _clearFieldError(dn);
+      } else if (dst2.integer && dst2.n >= 1 && dst2.n <= 31 &&
+          yst2.integer && mst2.integer &&
+          yst2.n >= 1900 && yst2.n <= 2100 && mst2.n >= 1 && mst2.n <= 12) {
+        var dim2 = new Date(yst2.n, mst2.n, 0).getDate();
+        if (dst2.n > dim2) _markFieldError(dn, mst2.n + '月没有' + dst2.n + '号');
+        else _clearFieldError(dn);
+      }
+    }
+  }
+}
+document.addEventListener('focusout', function (ev) {
+  try { _liveNumericCheck(ev.target); } catch (eL) {}
+}, true);
 
 /** R228i：Pydantic 422 的 detail 是 [{loc:[...,field],msg}] 数组，
  * 以前 JSON.stringify 原样弹给用户。翻成中文人话。 */
@@ -10663,6 +10943,7 @@ async function submitBazi(event) {
   /* R230t（R33-P1-2）：同参防抖判定提到 busy() 之前——原先 busy 先清屏
    * 再 paint 提示，把刚渲染的结果卡整段顶掉（「上面那张」已不存在）。
    * 现在命中防抖只弹 toast，结果卡原样保留。 */
+  if (_ymdFailCheck('year', 'month', 'day', 'result', { calId: 'calendar_type' })) return;
   var _bkey0 = JSON.stringify(baziBody());
   if (_bkey0 === _submitBaziLast.key &&
       performance.now() - _submitBaziLast.ts < 1500) {
@@ -10678,36 +10959,16 @@ async function submitBazi(event) {
   busy('result', '计算中…');
   try {
     const body = JSON.parse(_bkey0);   /* 复用上面防抖已算出的 body——baziBody 有 toast 副作用，不调两次 */
-    /* R230f续4（R16-P2-4b）：与出生抽屉同一套预检——空/越界不走
-     * 请求，直接站内中文提示（原来要等一轮 422）。 */
-    if (body.year == null || body.month == null || body.day == null
-        || body.year < 1900 || body.year > 2100
-        || body.month < 1 || body.month > 12 || body.day < 1
-        || body.day > (body.calendar_type === 'lunar' ? 30 : 31)) {
-      /* R233k：预检失败聚焦出错格 + toast（此前只有屏外一行灰字）。 */
-      var _fb = (body.year == null || body.year < 1900 || body.year > 2100) ? 'year'
-        : (body.month == null || body.month < 1 || body.month > 12) ? 'month' : 'day';
-      _failField(_fb, 'result', '日期看起来不太对，检查一下年月日再试～');
-      return;
-    }
     /* R2350e（R101-P2-2）：时辰/分钟/问事时辰同界前端先拦——
      * 越界免一轮后端 400。 */
-    if (_badRange('hour', 0, 23)) {
-      _failField('hour', 'result', '时辰填 0–23，不知道就留空'); return;
-    }
-    if (_badRange('minute', 0, 59)) {
-      _failField('minute', 'result', '分钟填 0–59'); return;
-    }
+    if (_optionalIntRangeFail('hour', 'result', 0, 23, '时辰填 0–23，不知道就留空')) return;
+    if (_optionalIntRangeFail('minute', 'result', 0, 59, '分钟填 0–59 的整数')) return;
     var _cbpCheck = customBirthPlace(val('location'));
     if (_cbpCheck && _cbpCheck.invalid) {
       _failField('custom_lon', 'result', '自定义经度填 -180 到 180 的数字'); return;
     }
-    if (_badRange('ask_hour', 0, 23)) {
-      _failField('ask_hour', 'result', '问事时辰填 0–23'); return;
-    }
-    if (_badRange('range_hour', 0, 23)) {
-      _failField('range_hour', 'result', '区间时辰填 0–23'); return;
-    }
+    if (_optionalIntRangeFail('ask_hour', 'result', 0, 23, '问事时辰填 0–23')) return;
+    if (_optionalIntRangeFail('range_hour', 'result', 0, 23, '区间时辰填 0–23')) return;
     /* R11：性别参与大运顺逆，不能静默默认女。显式必选，错误贴字段。 */
     if (!_genderCn(body.gender)) {
       _failField('gender', 'result', '排盘性别会决定大运顺逆，先选一个');
@@ -11850,35 +12111,9 @@ async function doQiming() {
   if (!/^[一-鿿]{1,2}$/.test(val('qm_surname'))) {
     _failField('qm_surname', 'qmResult', '姓氏填一到两个汉字（复姓连着写）'); return;
   }
-  if (num('qm_year') == null || num('qm_month') == null || num('qm_day') == null) {
-    _failField(num('qm_year') == null ? 'qm_year'
-      : (num('qm_month') == null ? 'qm_month' : 'qm_day'),
-      'qmResult', '年月日先填上再算哦');
-    return;
-  }
+  if (_ymdFailCheck('qm_year', 'qm_month', 'qm_day', 'qmResult', { calId: 'qm_cal' })) return;
   var _qmLunar = val('qm_cal') === 'lunar';
-  /* R3206：农历日没有公历「某月没这天」问题（农历每月 29/30 天）——
-   * 公历日检跳过，改查农历日 1-30 界；换算合法性归后端 lunar_to_solar。 */
-  var _qb = _qmLunar ? null : _badYmdField('qm_year', 'qm_month', 'qm_day');
-  if (_qb) {
-    _failField(_qb, 'qmResult',
-      '这一天不存在。' + num('qm_month') + ' 月没有 ' + num('qm_day') + ' 号');
-    return;
-  }
-  if (_qmLunar && _badRange('qm_day', 1, 30)) {
-    _failField('qm_day', 'qmResult', '农历的日填 1–30'); return;
-  }
-  /* R3348（审-中-2）：农历月界同桃花——13 月前端先拦。 */
-  if (_qmLunar && _badRange('qm_month', 1, 12)) {
-    _failField('qm_month', 'qmResult', '农历的月填 1–12'); return;
-  }
-  /* R2350e（R101-P2-1/2-2）：年份/时辰同界前端先拦，免一轮 422。 */
-  if (_badRange('qm_year', 1900, 2100)) {
-    _failField('qm_year', 'qmResult', '年份要在 1900–2100 之间'); return;
-  }
-  if (_badRange('qm_hour', 0, 23)) {
-    _failField('qm_hour', 'qmResult', '时辰填 0–23，不知道就留空'); return;
-  }
+  if (_optionalIntRangeFail('qm_hour', 'qmResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
   if (!_genderCn(val('qm_gender'))) {
     _failField('qm_gender', 'qmResult', '性别会影响排盘和名字风格，先选一个');
     return;
@@ -12011,34 +12246,9 @@ var _TH_GEN = 0;   /* R2502：桃花在途代际（同 _LY_GEN） */
 async function doTaohua() {
   var _gen = ++_TH_GEN;
   /* R233k（R45-§3）：同批预检——空字段/非法日前端先拦。 */
-  if (num('th_year') == null || num('th_month') == null || num('th_day') == null) {
-    _failField(num('th_year') == null ? 'th_year'
-      : (num('th_month') == null ? 'th_month' : 'th_day'),
-      'thResult', '年月日先填上再算哦');
-    return;
-  }
+  if (_ymdFailCheck('th_year', 'th_month', 'th_day', 'thResult', { calId: 'th_cal' })) return;
   var _thLunar = val('th_cal') === 'lunar';
-  var _tb = _thLunar ? null : _badYmdField('th_year', 'th_month', 'th_day');
-  if (_tb) {
-    _failField(_tb, 'thResult',
-      '这一天不存在。' + num('th_month') + ' 月没有 ' + num('th_day') + ' 号');
-    return;
-  }
-  if (_thLunar && _badRange('th_day', 1, 30)) {
-    _failField('th_day', 'thResult', '农历的日填 1–30'); return;
-  }
-  /* R3348（审-中-2）：农历月只有 1–12——此前 13 月一路发到后端
-   * 才报，与公历月界前端同口径先拦。 */
-  if (_thLunar && _badRange('th_month', 1, 12)) {
-    _failField('th_month', 'thResult', '农历的月填 1–12'); return;
-  }
-  /* R2350e（R101-P2-1/2-2）：同界预检。 */
-  if (_badRange('th_year', 1900, 2100)) {
-    _failField('th_year', 'thResult', '年份要在 1900–2100 之间'); return;
-  }
-  if (_badRange('th_hour', 0, 23)) {
-    _failField('th_hour', 'thResult', '时辰填 0–23，不知道就留空'); return;
-  }
+  if (_optionalIntRangeFail('th_hour', 'thResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
   if (!_genderCn(val('th_gender'))) {
     _failField('th_gender', 'thResult', '性别会影响排盘和桃花走势，先选一个');
     return;
@@ -13950,41 +14160,11 @@ async function doHehun() {
        ['hh_b_year','hh_b_month','hh_b_day','TA 的','hh_b_cal']];
   for (var _hi = 0; _hi < _hs.length; _hi++) {
     var _hp = _hs[_hi];
-    if (num(_hp[0]) == null || num(_hp[1]) == null || num(_hp[2]) == null) {
-      _failField(num(_hp[0]) == null ? _hp[0]
-        : (num(_hp[1]) == null ? _hp[1] : _hp[2]),
-        'hhResult', _hp[3] + '年月日先填上哦');
-      return;
-    }
-    /* R3206：农历侧跳过公历日检（农历月 29/30 天），改界 1-30。 */
-    var _hLun = val(_hp[4]) === 'lunar';
-    var _hb = _hLun ? null : _badYmdField(_hp[0], _hp[1], _hp[2]);
-    if (_hb) {
-      _failField(_hb, 'hhResult',
-        _hp[3] + '日期不存在。' + num(_hp[1]) + ' 月没有 ' + num(_hp[2]) + ' 号');
-      return;
-    }
-    if (_hLun && _badRange(_hp[2], 1, 30)) {
-      _failField(_hp[2], 'hhResult', _hp[3] + '农历的日填 1–30');
-      return;
-    }
-    /* R3348（审-中-2）：农历月界双侧同拦（13 月此前漏到后端）。 */
-    if (_hLun && _badRange(_hp[1], 1, 12)) {
-      _failField(_hp[1], 'hhResult', _hp[3] + '农历的月填 1–12');
-      return;
-    }
-    /* R2350e（R101-P2-1/2-2）：年份/时辰同界预检（双侧）。 */
-    if (_badRange(_hp[0], 1900, 2100)) {
-      _failField(_hp[0], 'hhResult', _hp[3] + '年份要在 1900–2100 之间');
-      return;
-    }
+    if (_ymdFailCheck(_hp[0], _hp[1], _hp[2], 'hhResult',
+        { calId: _hp[4], prefix: _hp[3] })) return;
   }
-  if (_badRange('hh_a_hour', 0, 23)) {
-    _failField('hh_a_hour', 'hhResult', '时辰填 0–23，不知道就留空'); return;
-  }
-  if (_badRange('hh_b_hour', 0, 23)) {
-    _failField('hh_b_hour', 'hhResult', '时辰填 0–23，不知道就留空'); return;
-  }
+  if (_optionalIntRangeFail('hh_a_hour', 'hhResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
+  if (_optionalIntRangeFail('hh_b_hour', 'hhResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
   if (!_genderCn(val('hh_a_gender'))) {
     _failField('hh_a_gender', 'hhResult', '你的排盘性别会决定大运顺逆，先选一个');
     return;
@@ -18439,27 +18619,8 @@ function doOracle() {
 async function doRenge() {
   var box = el('rgResult');
   if (!box) return;
+  if (_ymdFailCheck('rg_year', 'rg_month', 'rg_day', 'rgResult')) return;
   var y = num('rg_year'), m = num('rg_month'), d = num('rg_day');
-  if (y == null || m == null || d == null) {
-    /* R3320-P2：人格此前空字段只 toast——与兄弟视图同口径
-     * 改就地红框+聚焦+就地区提示。 */
-    _failField(y == null ? 'rg_year'
-      : (m == null ? 'rg_month' : 'rg_day'),
-      'rgResult', '年月日都填上才能看型哦');
-    return;
-  }
-  /* R3320-P2：rg_* 无任何本地日期校验——32 号/13 月直达后端
-   * 422。与 bazi 同口径前端先拦。 */
-  var _rb = _badYmdField('rg_year', 'rg_month', 'rg_day');
-  if (_rb) {
-    _failField(_rb, 'rgResult',
-      '这一天不存在。' + m + ' 月没有 ' + d + ' 号');
-    return;
-  }
-  if (_badRange('rg_year', 1900, 2100)) {
-    _failField('rg_year', 'rgResult', '年份要在 1900–2100 之间');
-    return;
-  }
   var _rgMe = _meGet('me') || {};
   var _rgG = _genderCn(val('rg_gender')) || _genderCn(_rgMe.g);
   if (!_rgG) {
@@ -22150,51 +22311,49 @@ function init() {
     function _bad(k, tip) {
       var f = node.querySelector('[data-k="' + k + '"]');
       if (f) {
-        f.setAttribute('aria-invalid', 'true');
-        var clr = function () {
-          f.removeAttribute('aria-invalid');
-          f.removeEventListener('input', clr);
-          f.removeEventListener('change', clr);
-        };
-        f.addEventListener('input', clr);
-        f.addEventListener('change', clr);
+        /* R190：首用生日错误也贴字段；toast 只是补充通知，不是唯一指示。 */
+        _markFieldError(f, tip, 'dailyAsk_' + k);
         /* R3320-P3：红框但不聚焦——软键盘收起后用户看不见错在哪。 */
         try { f.focus(); } catch (eFoc) {}
       }
       showToast(tip, 'warn');
     }
-    var y = Number(_daVal('y')), m = Number(_daVal('m')), d = Number(_daVal('d'));
+    var yraw = _daVal('y'), mraw = _daVal('m'), draw = _daVal('d');
+    var y = Number(yraw), m = Number(mraw), d = Number(draw);
     var hraw = _daVal('h'), h = (hraw === '' ? null : Number(hraw));
     var calEl = node.querySelector('.da-cal');
     var cal = calEl ? calEl.value : 'solar';
     var leapEl = node.querySelector('.da-leap');
     var leap = !!(leapEl && leapEl.checked);
-    if (!y || y < 1900 || y > 2100 || !/^\d+$/.test(_daVal('y'))) {
+    if (yraw === '') { _bad('y', '出生年先填上哦'); return; }
+    if (!y || y < 1900 || y > 2100 || !/^\d+$/.test(yraw)) {
       _bad('y', '出生年填 1900–2100 的整数'); return;
     }
-    if (!m || m < 1 || m > 12 || !/^\d+$/.test(_daVal('m'))) {
+    if (mraw === '') { _bad('m', '月份先填上哦'); return; }
+    if (!m || m < 1 || m > 12 || !/^\d+$/.test(mraw)) {
       _bad('m', '月份填 1–12'); return;
     }
+    if (draw === '') { _bad('d', '出生日先填上哦'); return; }
     var _dmax = (cal === 'lunar') ? 30 : 31;
-    if (!d || d < 1 || d > _dmax || !/^\d+$/.test(_daVal('d'))) {
+    if (!d || d < 1 || d > _dmax || !/^\d+$/.test(draw)) {
       _bad('d', cal === 'lunar' ? '农历的日填 1–30' : '日填 1–31'); return;
     }
     if (h !== null && (!(h >= 0 && h <= 23) || !/^\d+$/.test(hraw))) {
       _bad('h', '时辰填 0–23，不知道就留空'); return;
     }
-    var _gEl0 = node.querySelector('.da-gender');
-    var _gc0 = _genderCn(_gEl0 && _gEl0.value);
-    if (!_gc0) {
-      _bad('g', '性别会决定大运顺逆，先选一个'); return;
-    }
     /* 公历存在性校验——2/31、4/31 这类「范围合法但不存在」的日
-     * 此前直接落档，me 存进不存在的生日。Date 往返比对分量。 */
+     * 此前直接落档，me 存进不存在的生日。按表单顺序先于性别拦。 */
     if (cal !== 'lunar') {
       var _dt = new Date(y, m - 1, d);
       if (_dt.getFullYear() !== y || _dt.getMonth() !== m - 1 ||
           _dt.getDate() !== d) {
-        _bad('d', '这个日子不存在——再看看哪天'); return;
+        _bad('d', m + '月没有' + d + '号'); return;
       }
+    }
+    var _gEl0 = node.querySelector('.da-gender');
+    var _gc0 = _genderCn(_gEl0 && _gEl0.value);
+    if (!_gc0) {
+      _bad('g', '性别会决定大运顺逆，先选一个'); return;
     }
     _askBusy = true;
     var _btn = node.querySelector('.da-btn');
@@ -38134,34 +38293,19 @@ function baziPersonaCard(j) {
   async function doBirthReading() {
     var out = document.getElementById('birthResult');
     if (!out) return;
-    var y = Number((document.getElementById('b_year') || {}).value);
-    var m = Number((document.getElementById('b_month') || {}).value);
-    var d = Number((document.getElementById('b_day') || {}).value);
+    if (_ymdFailCheck('b_year', 'b_month', 'b_day', 'birthResult', { calId: 'b_cal' })) return;
+    var y = num('b_year'), m = num('b_month'), d = num('b_day');
     var hv = (document.getElementById('b_hour') || {}).value;
     var g = _genderCn((document.getElementById('b_gender') || {}).value);
-    if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) {
-      _failField(!y || y < 1900 || y > 2100 ? 'b_year'
-        : (m < 1 || m > 12 ? 'b_month' : 'b_day'),
-        'birthResult', '日期看起来不太对，检查一下年月日再试～');
-      return;
-    }
     if (!g) {
       _failField('b_gender', 'birthResult', '排盘性别会决定大运顺逆，先选一个');
       return;
     }
     var _bLunar = val('b_cal') === 'lunar';
-    var _brb = _bLunar ? null : _badYmdField('b_year', 'b_month', 'b_day');
-    if (_brb) {
-      _failField(_brb, 'birthResult',
-        '这一天不存在。' + m + ' 月没有 ' + d + ' 号');
-      return;
-    }
-    if (_bLunar && (d < 1 || d > 30)) {
-      _failField('b_day', 'birthResult', '农历的日填 1–30'); return;
-    }
-    /* R9：时辰格写着 0–23，本地先拦，不让错值白跑一轮后端。 */
-    if (hv !== '' && (Number(hv) < 0 || Number(hv) > 23)) {
-      _failField('b_hour', 'birthResult', '小时是 0–23 之间的数字');
+    /* R9/R190：时辰格写着 0–23，本地先拦，脏整数也不白跑后端。 */
+    var _bhst = _numInputState('b_hour');
+    if (!_bhst.blank && (!_bhst.integer || _bhst.n < 0 || _bhst.n > 23)) {
+      _failField('b_hour', 'birthResult', '时辰填 0–23，不知道就留空');
       return;
     }
     busy('birthResult', '正在排你的本命盘…');

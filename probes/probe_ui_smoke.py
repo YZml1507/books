@@ -186,6 +186,10 @@ FILL = {
     "hehun":         {"#hh_a_year": "1990", "#hh_a_month": "5",
                       "#hh_a_day": "15", "#hh_b_year": "1992",
                       "#hh_b_month": "8", "#hh_b_day": "20"},
+    # R190 回归修正：wipe 后不再依赖前案残留/草稿；起名必填姓氏+生日
+    # 与真人输入路径一样显式填，性别在 SELECT_FILL 补。
+    "qiming":        {"#qm_surname": "李", "#qm_year": "1990",
+                      "#qm_month": "5", "#qm_day": "15"},
     # 读书三子功能：书 ID + scheme + 地址（固定值，实测 KR1a0001 卦1 有内容）
     "bookstudy.structure": {"#bswork": "KR1a0001"},
     "bookstudy.chapter":   {"#bswork": "KR1a0001", "#bsaddr1": "1"},

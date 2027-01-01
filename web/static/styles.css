@@ -5471,6 +5471,11 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 /* R9（第九轮表单）：字段旁错误——错误说明贴着出错格，不再只藏在
  * 屏外结果区。小字但保持 12px+暖红，深棕纸面可读。 */
 .field-error{margin:4px 0 0;color:#A15B3F;font-size:12px;line-height:1.35;}
+/* R190：首页生日礼物表单是紧凑网格。字段内错误保留贴格关系但再小半档；
+ * 性别/历法这类直接挂在网格下的错误整行占位，不把后续按钮挤歪。 */
+.da-cell .field-error{margin-top:1px;font-size:10.5px;line-height:1.25;}
+.compact-row-error{grid-column:1/-1;width:100%;margin:2px 0 4px;font-size:11.5px;line-height:1.3;}
+.da-row > .field-error{grid-column:1/-1;margin:0;}
 .field-error:empty{display:none;}
 html[data-theme="dark"] .field-error{color:#E8A08D;}
 .func-card:active,.work-card:active,#dailyCover:active{transform:scale(.96)}
@@ -8273,7 +8278,7 @@ html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}
 /* R188：生辰表单必填口径贴字段说明。字号压低但不隐身；
  * 320px 下只多一行，主按钮仍留在底部导航上方。 */
 .birth-req-note{margin:3px 0 6px; color:var(--muted); font-size:11.5px;
-  line-height:1.35;}
+  line-height:1.35; grid-column:1/-1;}
 
 /* R16：真太阳时校正控件与计算收据 */
 .check-field{align-self:start;}

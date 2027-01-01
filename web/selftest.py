@@ -6417,6 +6417,31 @@ def _run_inner() -> list[str]:
     ), "R189主任务空态紧凑化：结构/文案/短屏规则钉扎缺一"
     ok.append("frontend.round189_form_empty_compact")
 
+    # R190：生辰数字失焦 inline validation + 提交错误具体化。
+    # 输入中途/空着探索不报；有错贴字段但不抢焦点；首页首用生日
+    # 也不再只有 toast+红框。
+    assert (
+        'function _markFieldError(f, text, key)' in _appsrc2 and
+        'function _ymdFailCheck(yId, mId, dId, boxId, opt)' in _appsrc2 and
+        'function _optionalIntRangeFail(fid, boxId, min, max, text)' in _appsrc2 and
+        "document.addEventListener('focusout', function (ev)" in _appsrc2 and
+        "_ymdFailCheck('year', 'month', 'day', 'result', { calId: 'calendar_type' })" in _appsrc2 and
+        "_ymdFailCheck('qm_year', 'qm_month', 'qm_day', 'qmResult', { calId: 'qm_cal' })" in _appsrc2 and
+        "_ymdFailCheck('th_year', 'th_month', 'th_day', 'thResult', { calId: 'th_cal' })" in _appsrc2 and
+        "_ymdFailCheck('rg_year', 'rg_month', 'rg_day', 'rgResult')" in _appsrc2 and
+        "_ymdFailCheck('b_year', 'b_month', 'b_day', 'birthResult', { calId: 'b_cal' })" in _appsrc2 and
+        "_markFieldError(f, tip, 'dailyAsk_' + k)" in _appsrc2 and
+        "mst.n + '月没有' + st.n + '号'" in _appsrc2 and
+        "m + '月没有' + d + '号'" in _appsrc2 and
+        ' compact-row-error' in _appsrc2 and
+        "var daCells = daRow.querySelectorAll('.da-cell');" in _appsrc2 and
+        '.compact-row-error{grid-column:1/-1;' in _csssrc2 and
+        '.da-cell .field-error{margin-top:1px;font-size:10.5px;' in _csssrc2 and
+        'line-height:1.35; grid-column:1/-1;}' in _csssrc2 and
+        '日期看起来不太对，检查一下年月日再试～' not in _appsrc2
+    ), "R190生辰数字校验：失焦贴字段/提交具体化/首用生日inline错误钉扎缺一"
+    ok.append("frontend.round190_birth_numeric_validation")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
