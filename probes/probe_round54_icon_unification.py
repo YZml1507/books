@@ -1,7 +1,7 @@
 """probe_round54_icon_unification.py — 第五十四轮首页图标统一回归闸。
 
 用户可见口径：
-  1. 首页 19 个功能入口统一为圆角徽章 + 本地 SVG 描边图标，不再拼贴混源位图。
+  1. 首页 18 个功能入口统一为圆角徽章 + 本地 SVG 描边图标，不再拼贴混源位图。
   2. 图标语义与功能对应，且保留文字标签；更多玩法展开后全部可见。
   3. 深浅色主题下图标本体与徽章底保持可读对比。
   4. 账号/聊天也用同一图标语言；大插画只留在叙事/空态，不做入口拼贴。
@@ -39,7 +39,6 @@ EXPECTED = {
     "mantra": "#i-feat-mantra",
     "qiming": "#i-feat-nametag",
     "liuyao": "#i-feat-yao",
-    "account": "#i-user",
     "oracle": "#i-feat-jiao",
     "mochi": "#i-feat-mochi",
     "qian": "#i-feat-qian",
@@ -120,6 +119,7 @@ def main() -> int:
               color:cs&&cs.color,bg:cs&&cs.backgroundColor,border:cs&&cs.borderTopColor,
               contrast:(fg&&bg)?contrast(fg,bg):0,
               w:r&&r.width,h:r&&r.height,sw:sr&&sr.width,sh:sr&&sr.height,
+              more:c.classList.contains('func-more'),
               label:(c.querySelector('.func-name')||{}).textContent||''};
           });
         }"""
@@ -141,7 +141,7 @@ def main() -> int:
                 page.goto(base + "/", wait_until="domcontentloaded")
                 page.wait_for_timeout(1500)
                 before = page.evaluate(collect_js)
-                if len(before) != 19:
+                if len(before) != 18:
                     failures.append(f"{label} 首页功能卡数量异常：{len(before)}")
                 if sum(1 for x in before if x["vis"]) != 5:
                     failures.append(f"{label} 首层可见入口不是 5 个：{[x for x in before if x['vis']]}")
@@ -153,11 +153,13 @@ def main() -> int:
                 page.evaluate("document.getElementById('funcMoreBtn').click()")
                 page.wait_for_timeout(260)
                 data = page.evaluate(collect_js)
-                if sum(1 for x in data if x["vis"]) != 19:
-                    failures.append(f"{label} 展开更多玩法后可见入口不是 19 个：{sum(1 for x in data if x['vis'])}")
+                if sum(1 for x in data if x["vis"]) != 18:
+                    failures.append(f"{label} 展开更多玩法后可见入口不是 18 个：{sum(1 for x in data if x['vis'])}")
                 for x in data:
-                    if abs(x["w"] - expect_w) > 1 or abs(x["h"] - expect_w) > 1:
-                        failures.append(f"{label} {x['view']} 徽章尺寸异常：{x['w']}x{x['h']}")
+                    short_primary = vp["width"] <= 560 and vp["height"] <= 640 and not x["more"]
+                    exp_w = 28 if short_primary else expect_w
+                    if abs(x["w"] - exp_w) > 1 or abs(x["h"] - exp_w) > 1:
+                        failures.append(f"{label} {x['view']} 徽章尺寸异常：{x['w']}x{x['h']} expect={exp_w}")
                     if abs(x["sw"] - expect_sw) > 1 or abs(x["sh"] - expect_sw) > 1:
                         failures.append(f"{label} {x['view']} SVG 尺寸异常：{x['sw']}x{x['sh']}")
                     if x["contrast"] < 4.5:

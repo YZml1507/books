@@ -1201,6 +1201,19 @@ def main() -> int:
                     page.wait_for_selector("#view-history.active",
                                            timeout=5000)
                     return
+                if view == "account" and card.count() == 0:
+                    # R169：重复的「我的」功能卡退役，真实入口是底部导航
+                    #（移动端）或品牌行账号钮（桌面/兜底）。探针也走真入口。
+                    _bnav = page.locator('[data-bnav="account"]').first
+                    _acct = page.locator('#dailyAcct').first
+                    if _bnav.is_visible():
+                        _bnav.click()
+                    elif _acct.is_visible():
+                        _acct.click()
+                    else:
+                        page.evaluate("() => showView('account')")
+                    page.wait_for_selector("#view-account.active", timeout=5000)
+                    return
                 if card.count() > 1:
                     # 同名卡多处（隐藏簇页 + 可见相关功能区）：过滤出可见者
                     card = page.locator(

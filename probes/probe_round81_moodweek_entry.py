@@ -4,7 +4,7 @@
 
 判据：
 1. 心情周记作为次级入口登记在「更多玩法」里，收合态仍只露 5 个主入口。
-2. 键盘展开后 19 个入口完整，moodweek 位于 dream 后、mantra 前（R85 后），使用本地 i-feat-mood。
+2. 键盘展开后 18 个入口完整，moodweek 位于 dream 后、mantra 前（R85 后），使用本地 i-feat-mood。
 3. 点击/键盘入口直达 `#view-moodweek`；desktop/mobile/narrow/dark 无横向溢出、无 JS 错误。
 """
 import http.client
@@ -25,8 +25,8 @@ except Exception:
 from probes.probe_round27_chat_hierarchy import free_port  # noqa: E402
 
 EXPECTED = ["renge", "tarot", "bazi", "huangli", "chat",
-            "taohua", "hehun", "xingzuo", "dream", "moodweek", "mantra", "qiming",
-            "liuyao", "account", "oracle", "mochi", "qian", "ansb", "muyu"]
+            "taohua", "hehun", "mochi", "xingzuo", "dream", "moodweek", "mantra",
+            "qian", "ansb", "oracle", "liuyao", "muyu", "qiming"]
 VPS = (
     ("desktop1280", {"width": 1280, "height": 800}, ""),
     ("mobile390", {"width": 390, "height": 844}, ""),
@@ -95,7 +95,7 @@ def main() -> int:
                     failures.append(f"{label} 收合态横向溢出 {closed['ox']}")
                 if closed["visible"] != EXPECTED[:5] or closed["mood"]:
                     failures.append(f"{label} 收合态渐进披露回归：{closed}")
-                if "还有14个玩法" not in closed["btnText"] or "还有 14 个" not in closed["btnAria"]:
+                if "还有13个玩法" not in closed["btnText"] or "还有 13 个" not in closed["btnAria"]:
                     failures.append(f"{label} 更多玩法数量文案未更新：{closed}")
 
                 page.focus("#funcMoreBtn")
@@ -113,10 +113,10 @@ def main() -> int:
                   };
                 }""")
                 if opened["visible"] != EXPECTED:
-                    failures.append(f"{label} 展开 19 入口顺序/完整性回归：{opened['visible']}")
+                    failures.append(f"{label} 展开 18 入口顺序/完整性回归：{opened['visible']}")
                 if opened["visible"].index("dream") + 1 != opened["visible"].index("moodweek") or \
                         opened["visible"].index("moodweek") + 1 != opened["visible"].index("mantra") or \
-                        opened["visible"].index("mantra") + 1 != opened["visible"].index("qiming"):
+                        opened["visible"].index("mantra") >= opened["visible"].index("qiming"):
                     failures.append(f"{label} moodweek/mantra/qiming 顺序回归：{opened['visible']}")
                 if not opened["moodVis"] or opened["moodHref"] != "#i-feat-mood" or \
                         "心情周记" not in opened["moodText"] or "7天心情点" not in opened["moodText"]:

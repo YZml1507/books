@@ -5,7 +5,7 @@
 判据：
 1. 五个场景 chip 在移动端不再横向藏；窄屏全部可见且容器无横向滚动。
 2. 「更多玩法」是明确的本地图标功能展开卡，不再像透明说明文字。
-3. DOM/视觉渐进披露顺序为常用 5 入口 → 开关 → 次级 14 入口；展开后开关留在内容前面。
+3. DOM/视觉渐进披露顺序为常用 5 入口 → 开关 → 分组后的 13 个次级入口；展开后开关留在内容前面。
 4. 键盘可开可收，aria 状态与文案同步，深浅色/窄屏无横向溢出。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -29,9 +29,8 @@ except Exception:
     pass
 
 EXPECTED_VISIBLE = ["renge", "tarot", "bazi", "huangli", "chat"]
-EXPECTED_HIDDEN = ["taohua", "hehun", "xingzuo", "dream", "moodweek", "mantra", "qiming",
-                   "liuyao", "account", "oracle", "mochi", "qian",
-                   "ansb", "muyu"]
+EXPECTED_HIDDEN = ["taohua", "hehun", "mochi", "xingzuo", "dream", "moodweek", "mantra",
+                   "qian", "ansb", "oracle", "liuyao", "muyu", "qiming"]
 
 
 def free_port(p: int) -> bool:
@@ -165,7 +164,7 @@ def main() -> int:
                 if not opened["open"] or opened["aria"] != "true" or "收起玩法" not in opened["text"]:
                     failures.append(f"{label} 键盘展开状态/文案回归：{opened}")
                 if opened["visible"] != EXPECTED_VISIBLE + EXPECTED_HIDDEN:
-                    failures.append(f"{label} 展开后 19 入口顺序/完整性回归：{opened['visible']}")
+                    failures.append(f"{label} 展开后 18 入口顺序/完整性回归：{opened['visible']}")
                 if abs(opened["btn"]["docY"] - y0) > 2:
                     failures.append(f"{label} 展开后开关被挤移位：{y0}->{opened['btn']['docY']}")
                 fh = opened["firstHidden"]

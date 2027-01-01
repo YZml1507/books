@@ -5,7 +5,7 @@
 判据：
 1. ≤560px 收合态首层是 3×2 服务宫格：五个主入口+更多玩法，不再是五行全宽紧行。
 2. 320×568/280×568 六格都完整落在底部导航前；触控目标 ≥44px，短注不横向裁切。
-3. 展开的 14 个次级玩法仍是全宽文本行并跟在更多按钮后；桌面大卡网格不受污染。
+3. 展开的 13 个次级玩法仍是全宽文本行并跟在更多按钮后；桌面大卡网格不受污染。
 4. 键盘展开、点击直达、深色、无横向溢出和无页面 JS 错误保持。
 """
 import http.client
@@ -179,8 +179,8 @@ def main() -> int:
                 }""")
                 if not opened["open"] or opened["aria"] != "true" or opened["active"] != "funcMoreBtn":
                     failures.append(f"{label} 键盘展开更多玩法失败：{opened}")
-                if len(opened["visible"]) != 19 or len(opened["rows"]) != 14:
-                    failures.append(f"{label} 展开后 19 入口完整性回归：visible={len(opened['visible'])} rows={len(opened['rows'])}")
+                if len(opened["visible"]) != 18 or len(opened["rows"]) != 13:
+                    failures.append(f"{label} 展开后 18 入口完整性回归：visible={len(opened['visible'])} rows={len(opened['rows'])}")
                 first_row = opened["rows"][0] if opened["rows"] else None
                 if first_row and mobile:
                     if first_row["y"] < opened["btn"]["b"] - 1:

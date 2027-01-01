@@ -247,10 +247,11 @@ body{
     radial-gradient(360px 360px at 78% 78%, rgba(255,230,150,.16), transparent 70%);
   background-size:cover;
 }
-/* R91：用户实测整体“有点素”。调研后不采用高饱和全屏跑动渐变
- * （NN/g：持续外围动效会抢注意；WebKit/web.dev：大面积重绘耗电），
- * 只给店里两团低透明灯光做 28s/36s 慢呼吸。伪元素内部是静态径向
- * 渐变，动画只动 transform/opacity；reduced-motion 默认不开。 */
+/* R91：用户实测整体“有点素”。R169：用户要的“动态感”属于整体氛围，
+ * 不属于每个控件的彩色柔影。调研后不采用高饱和全屏跑动渐变（NN/g：持续外围动效
+ * 会抢注意；WebKit/web.dev：大面积重绘耗电），只给店里两团低透明
+ * 灯光做 38s/48s 慢漂移。伪元素内部是静态径向渐变，动画只动
+ * transform/opacity；reduced-motion 默认不开。 */
 .page-glow::before,.page-glow::after{
   content:""; position:absolute; border-radius:50%; pointer-events:none;
   will-change:transform,opacity;
@@ -258,24 +259,24 @@ body{
 .page-glow::before{
   width:clamp(340px,52vw,560px); height:clamp(340px,52vw,560px);
   right:-150px; top:-150px;
-  background:radial-gradient(circle,rgba(255,143,171,.22),rgba(255,143,171,0) 68%);
+  background:radial-gradient(circle,rgba(255,143,171,.28),rgba(255,143,171,0) 68%);
 }
 .page-glow::after{
   width:clamp(390px,58vw,620px); height:clamp(390px,58vw,620px);
   left:-180px; bottom:-190px;
-  background:radial-gradient(circle,rgba(167,139,250,.17),rgba(167,139,250,0) 70%);
+  background:radial-gradient(circle,rgba(167,139,250,.23),rgba(167,139,250,0) 70%);
 }
 @media (prefers-reduced-motion:no-preference){
-  .page-glow::before{animation:pageGlowDriftA 28s ease-in-out infinite alternate;}
-  .page-glow::after{animation:pageGlowDriftB 36s ease-in-out infinite alternate;}
+  .page-glow::before{animation:pageGlowDriftA 38s ease-in-out infinite alternate;}
+  .page-glow::after{animation:pageGlowDriftB 48s ease-in-out infinite alternate;}
 }
 @keyframes pageGlowDriftA{
-  from{transform:translate3d(0,0,0) scale(1); opacity:.78;}
-  to{transform:translate3d(-26px,18px,0) scale(1.045); opacity:1;}
+  from{transform:translate3d(0,0,0) scale(1); opacity:.82;}
+  to{transform:translate3d(-44px,28px,0) scale(1.055); opacity:1;}
 }
 @keyframes pageGlowDriftB{
-  from{transform:translate3d(0,0,0) scale(1); opacity:.72;}
-  to{transform:translate3d(24px,-18px,0) scale(1.035); opacity:.94;}
+  from{transform:translate3d(0,0,0) scale(1); opacity:.78;}
+  to{transform:translate3d(36px,-28px,0) scale(1.045); opacity:.96;}
 }
 
 /* ── R197b：webfont 接入（本地切片，零外链）──────────────────────
@@ -1434,7 +1435,7 @@ html[data-theme="dark"] .daily-mantra b{
 }
 @media (max-width:560px){
   /* R90：用户实测首屏下半部分“全是紧密的一行行”。首层 5 个主入口+
-   * 更多按钮改成 3×2 服务宫格，用结构分组而不是继续拉行距；14 个次级
+   * 更多按钮改成 3×2 服务宫格，用结构分组而不是继续拉行距；次级
    * 玩法展开后仍是全宽文本行，保留 NN/g 所说的列表检索效率。 */
   .func-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:24px;}
   .func-grid > .func-card,
@@ -1465,24 +1466,24 @@ html[data-theme="dark"] .daily-mantra b{
     min-height:80px; padding:9px 5px 7px; border-radius:var(--radius);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:2px; text-align:center;
-    /* R91：第一眼“素”的主因是六张首层卡几乎全是白卡。用既有
-     * --card-accent 做约 15% 浅洗层和柔边，让五个主入口各有记忆点；
-     * 仍保留实色卡底与正文对比，不把次级清单染色。 */
+    /* R91：第一眼“素”的主因是六张首层卡几乎全是白卡；
+     * R169：但 15% 浅洗 + 34% 彩边 + 彩色柔影叠加后，用户实测像一排
+     * “发光按钮”。保留低饱和分色识别，柔影主调回到中性哑光。 */
     background:var(--card);
     background:linear-gradient(180deg,
-      color-mix(in srgb,var(--card-accent,var(--primary)) 15%,var(--card)) 0%,
+      color-mix(in srgb,var(--card-accent,var(--primary)) 9%,var(--card)) 0%,
       var(--card) 72%);
     background-color:var(--card);
     border-color:var(--surface-line);
-    border-color:color-mix(in srgb,var(--card-accent,var(--primary)) 34%,var(--surface-line));
-    box-shadow:0 7px 20px color-mix(in srgb,var(--card-accent,var(--primary)) 15%,transparent),
-      0 1px 5px rgba(74,63,53,.06);
+    border-color:color-mix(in srgb,var(--card-accent,var(--primary)) 22%,var(--surface-line));
+    box-shadow:0 6px 16px color-mix(in srgb,var(--card-accent,var(--primary)) 6%,transparent),
+      0 1px 5px rgba(74,63,53,.07);
   }
   .func-grid > .func-card:not(.func-more)::after,
-  .func-grid > .func-more-btn::after{height:5px; opacity:.78;}
+  .func-grid > .func-more-btn::after{height:3px; opacity:.42;}
   .func-grid > .func-card:not(.func-more) .func-icon-badge,
   .func-grid > .func-more-btn .fmb-icon{
-    box-shadow:0 3px 10px color-mix(in srgb,var(--card-accent,var(--primary)) 24%,transparent),
+    box-shadow:0 3px 9px color-mix(in srgb,var(--card-accent,var(--primary)) 10%,transparent),
       inset 0 0 0 1px rgba(255,255,255,.58);
     transition:transform .18s ease;
   }
@@ -1518,7 +1519,7 @@ html[data-theme="dark"] .daily-mantra b{
 }
 .func-card::after{
   content:""; position:absolute; top:0; left:0; right:0; height:4px;
-  background:var(--card-accent, var(--primary));
+  background:var(--card-accent, var(--primary)); opacity:.48;
 }
 .func-card:hover{
   transform:translateY(-5px) rotate(-1deg);
@@ -1563,8 +1564,18 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
  * 默认收合，一次点开展全（不删功能、不藏深抽屉）。 */
 .func-more{display:none;}
 .func-grid.more-open .func-more{display:block;}
+/* R169：次级入口分组标签只占一行信息，不是额外按钮；收起时不占高。 */
+.func-group-label{display:none;}
+.func-grid.more-open > .func-group-label{
+  display:block; grid-column:1/-1; margin:10px 3px -4px;
+  font-size:12px; line-height:1.25; font-weight:600;
+  color:var(--secondary); letter-spacing:.04em;
+}
+@media (max-width:560px){
+  .func-grid.more-open > .func-group-label{margin:8px 4px -2px; font-size:11.5px;}
+}
 .func-more-btn{
-  /* R59：这是“进入 14 个功能”的门，不是说明文字。保持功能卡同族，
+  /* R59/R169：这是“进入次级玩法”的门，不是说明文字。保持功能卡同族，
    * 但用本地网格图标 + 明确数量提示 + 状态箭头表达可展开。
    * R60：必须吃掉全局 button 的 margin-top——它排在 grid 单元里，
    * 20px 外边距会让它和同排功能卡错位，并恰好跌到底部导航后面。 */
@@ -1578,7 +1589,7 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
 }
 .func-more-btn::after{
   content:""; position:absolute; top:0; left:0; right:0; height:4px;
-  background:var(--card-accent); opacity:.5;
+  background:var(--card-accent); opacity:.38;
 }
 .func-more-btn:hover{border-color:var(--primary); color:var(--text);
   background:var(--accent-soft); transform:none; box-shadow:var(--shadow);}
@@ -4494,9 +4505,9 @@ html[data-theme="dark"] #ckAcctCareGo{border-color:var(--rose); color:var(--rose
   width:56px;height:56px;border-radius:16px;display:inline-flex;
   align-items:center;justify-content:center;vertical-align:middle;
   color:var(--primary-ink); background:var(--accent-soft);
-  background:color-mix(in srgb,var(--card-accent,var(--primary)) 22%,var(--card));
+  background:color-mix(in srgb,var(--card-accent,var(--primary)) 18%,var(--card));
   border:1px solid var(--border);
-  border-color:color-mix(in srgb,var(--card-accent,var(--primary)) 46%,var(--border));
+  border-color:color-mix(in srgb,var(--card-accent,var(--primary)) 32%,var(--border));
   box-shadow:0 3px 12px rgba(74,58,64,.12);
 }
 .func-icon-svg{width:30px;height:30px;display:block;}

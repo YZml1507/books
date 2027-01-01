@@ -18746,8 +18746,8 @@ function initViews() {
     var _nm = _fmb.querySelector('.func-name');
     var _ds = _fmb.querySelector('.func-desc');
     if (_nm) _nm.textContent = open ? '收起玩法' : '更多玩法';
-    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有14个玩法';
-    _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 14 个，点开看看');
+    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有13个玩法';
+    _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 13 个，点开看看');
   });
   /* R200b（US3）→R97：顶层返回条是真 Back，不是伪装成 Back 的
    * Home。旧实现 showView('home') 会再推一颗首页历史，用户随后按
@@ -35063,16 +35063,28 @@ function baziPersonaCard(j) {
         if (_g !== _PH_OPEN_GEN) return;
         const detailEl = document.getElementById('historyDetail');
         /* R230z（R36-P1-1）：按品类回放对应渲染器 */
-        var _builder = _PH_BUILDERS[rec.type || 'bazi'] || _PH_BUILDERS.bazi;
+        var _type = rec.type || 'bazi';
+        var _builder = _PH_BUILDERS[_type] || _PH_BUILDERS.bazi;
         if (detailEl && _builder) {
+          /* R169：历史详情不是塔罗视图，manifest 可能尚未惰性拉取；
+           * 先确保图档目录，再渲染。回看是查证据，不是重新抽牌，
+           * 渲染后直接亮正面——此前漏补 flipped，用户只看到牌背。 */
+          if (_type === 'tarot' && !TAROT_MANIFEST &&
+              typeof _ensureTarotManifest === 'function') {
+            try { await _ensureTarotManifest(); } catch (eTM2) {}
+          }
           /* 六个 build*Result 渲染器内部全量 esc()，与闸白名单里的
            * buildBaziResult( 同等信任级——间接调用只为按 type 分发 */
           detailEl.innerHTML = _builder(rec.result || {});   // esc-reviewed
+          if (_type === 'tarot') {
+            detailEl.querySelectorAll('.tarot-card-inner').forEach(function (n) {
+              n.classList.add('flipped');
+            });
+          }
           /* R231d（R37-F16）：复看里的分享钮此前是死钮/缺位——原视图
            * 的 on() 绑定按 id 命中首个元素，复看副本永远点不动；
            * tarot/liuyao 则根本没钮。统一在复看卡顶部补一个真钮，
            * 走存档的 rec.result 直接出海报（内嵌死钮由 CSS 隐藏）。 */
-          var _type = rec.type || 'bazi';
           /* R232a（R40-A6）：复看回显「当时问的是什么/给谁算的」——
            * name/question/ts 一直存着但从前不回显，复看卡光秃秃。 */
           var _meta = [];

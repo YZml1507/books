@@ -124,7 +124,7 @@ def main() -> int:
                 else:
                     if d["a"] != "pageGlowDriftA" or d["b"] != "pageGlowDriftB":
                         failures.append(f"{label} 环境光动画未接线：{d['a']}/{d['b']}")
-                    if d["ad"] not in ("28s", "28.0s") or d["bd"] not in ("36s", "36.0s"):
+                    if d["ad"] not in ("38s", "38.0s") or d["bd"] not in ("48s", "48.0s"):
                         failures.append(f"{label} 环境光时长漂移：{d['ad']}/{d['bd']}")
                 if len(d["items"]) != 6:
                     failures.append(f"{label} 首层入口数量回归：{len(d['items'])}")
@@ -152,8 +152,8 @@ def main() -> int:
                     bg:cs.backgroundImage,w:r.width,h:r.height,gridW:document.getElementById('funcGrid').getBoundingClientRect().width,
                     ox:document.documentElement.scrollWidth-document.documentElement.clientWidth};
                 }""")
-                if opened["count"] != 19:
-                    failures.append(f"{label} 展开 19 入口完整性回归：{opened}")
+                if opened["count"] != 18:
+                    failures.append(f"{label} 展开 18 入口完整性回归：{opened}")
                 if mobile and ("linear-gradient" in opened["bg"] or abs(opened["w"] - opened["gridW"]) > 2):
                     failures.append(f"{label} 次级文本行被首层洗层/宫格污染：{opened}")
                 if opened["ox"] > 0:

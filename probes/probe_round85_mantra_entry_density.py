@@ -3,8 +3,8 @@
 """R85 咒语册入口/窄屏空格密度回归。
 
 判据：
-1. 咒语册作为第 14 个次级入口登记在「更多玩法」里，收合态仍只露 5 个主入口。
-2. 展开后 19 个入口完整，mantra 位于 moodweek 后、qiming 前，使用本地 i-feat-mantra。
+1. 咒语册作为次级入口登记在「更多玩法」里，收合态仍只露 5 个主入口。
+2. 展开后 18 个入口完整，mantra 位于 moodweek 后、qiming 前，使用本地 i-feat-mantra。
 3. 点击/键盘入口直达 `#view-mantra`；desktop/mobile/narrow/dark 无横向溢出、无 JS 错误。
 4. ≤360px 实句整行、待收空格两列成 3 行；空册/已攒 2 句 body 不再竖排拖长。
 """
@@ -26,8 +26,8 @@ except Exception:
 from probes.probe_round27_chat_hierarchy import free_port  # noqa: E402
 
 EXPECTED = ["renge", "tarot", "bazi", "huangli", "chat",
-            "taohua", "hehun", "xingzuo", "dream", "moodweek", "mantra", "qiming",
-            "liuyao", "account", "oracle", "mochi", "qian", "ansb", "muyu"]
+            "taohua", "hehun", "mochi", "xingzuo", "dream", "moodweek", "mantra",
+            "qian", "ansb", "oracle", "liuyao", "muyu", "qiming"]
 VPS = (
     ("desktop1280", {"width": 1280, "height": 800}, ""),
     ("mobile390", {"width": 390, "height": 844}, ""),
@@ -99,7 +99,7 @@ def main() -> int:
                     failures.append(f"{label} 收合态横向溢出 {closed['ox']}")
                 if closed["visible"] != EXPECTED[:5] or closed["mantra"]:
                     failures.append(f"{label} 收合态渐进披露回归：{closed}")
-                if "还有14个玩法" not in closed["btnText"] or "还有 14 个" not in closed["btnAria"]:
+                if "还有13个玩法" not in closed["btnText"] or "还有 13 个" not in closed["btnAria"]:
                     failures.append(f"{label} 更多玩法数量文案未更新：{closed}")
 
                 page.focus("#funcMoreBtn")
@@ -117,10 +117,10 @@ def main() -> int:
                   };
                 }""")
                 if opened["visible"] != EXPECTED:
-                    failures.append(f"{label} 展开 19 入口顺序/完整性回归：{opened['visible']}")
+                    failures.append(f"{label} 展开 18 入口顺序/完整性回归：{opened['visible']}")
                 order = opened["visible"]
                 if not (order.index("moodweek") + 1 == order.index("mantra") and
-                        order.index("mantra") + 1 == order.index("qiming")):
+                        order.index("mantra") < order.index("qiming")):
                     failures.append(f"{label} moodweek/mantra/qiming 顺序回归：{order}")
                 if not opened["vis"] or opened["href"] != "#i-feat-mantra" or \
                         "咒语册" not in opened["text"] or "收来的好句子" not in opened["text"]:
