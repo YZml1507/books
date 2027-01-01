@@ -15933,7 +15933,8 @@ def daily(date_str: str | None = None,
             # R152：cv=8——日卡 summary/personal 讲解文案成批改写，
             # cv≤7 的旧句缓存一律重算覆盖。
             # R160：cv=9——daily_card 新增首屏 hint；cv≤8 缓存只有裸关键词。
-            if _c.get("cv") == 9 and (not _want or _c.get("noble") == _want):
+            # R167：cv=10——日签情绪后缀文案成批改写，cv≤9 继续吃旧句。
+            if _c.get("cv") == 10 and (not _want or _c.get("noble") == _want):
                 # R2349k（R72-A2）：festival 是派生字段不入缓存语义——
                 # 现算随包回（旧缓存行也能拿到节日行）。
                 _r = {"date": date_str, **_c, "cached": True,
@@ -16070,7 +16071,7 @@ def daily(date_str: str | None = None,
         _lunar_str = _daily_lunar_str(d)
         result = {
             "date": date_str,
-            "cv": 9,                     # R160：今日牌首屏 hint 入缓存口径
+            "cv": 10,                    # R167：日签情绪后缀文案代际
             "level": level,
             "lunar": _lunar_str,
             "summary": summary,

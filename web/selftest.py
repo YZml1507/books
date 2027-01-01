@@ -8789,6 +8789,36 @@ def _run_inner() -> list[str]:
     ), "R166日运/节日提示：语气池/拼接句/镜像钉扎缺一"
     ok.append("frontend.round166_daily_voice_copy")
 
+    # R167：日签/打卡/今日咒语是复访闭环的高频语气层。它们可以
+    # 保留轻松陪伴感，但不能靠过期网梗、虚构承诺或预设生活撑粘性；
+    # 池长/键名/哈希分发不变，daily_cache 代际抬到 10。
+    _cbsrc = open("src/guji/copy_bank.json", encoding="utf-8").read()
+    assert (
+        '适合记账或补一条记录，心里更有数' in _cbsrc and
+        '想求财就先看清账，今天适合做点实在整理' in _cbsrc and
+        '围观图个乐，手里的正事留点位置' in _cbsrc and
+        '生日签收好，今天的愿望认真写下来' in _cbsrc and
+        '先把今天过好' in _appsrc2 and
+        '把烦恼放下一点' in _appsrc2 and
+        '小满未满，慢慢就好' in _appsrc2 and
+        '明天想来时再挑一张' in _appsrc2 and
+        '明天再来挑一个' not in _appsrc2 and
+        '好运搭子' not in _appsrc2 and
+        '签筒一直在' not in _appsrc2 and
+        '平淡里藏着小确幸' not in _cbsrc and
+        '今天的小确幸要自己找' not in _cbsrc and
+        '今天的功课是「放过自己」' not in _cbsrc and
+        '冲鸭' not in _cbsrc and '冲鸭' not in _appsrc2 and
+        '财神今天站你这边' not in _cbsrc and '财神今天站你这边' not in _appsrc2 and
+        '上岸稳了' not in _cbsrc and '上岸稳了' not in _appsrc2 and
+        '有人正在偷偷想你' not in _cbsrc and '有人正在偷偷想你' not in _appsrc2 and
+        '好运充值成功' not in _appsrc2 and
+        '今天的我是限量版' not in _appsrc2 and
+        '小确幸浓度拉满' not in _appsrc2 and
+        '"cv": 10' in _svcsrc and 'if _c.get("cv") == 10' in _svcsrc
+    ), "R167日签/打卡/咒语：高频语气池/镜像/缓存代际钉扎缺一"
+    ok.append("frontend.round167_daily_checkin_voice")
+
     return ok
 
 
