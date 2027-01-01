@@ -6397,6 +6397,26 @@ def _run_inner() -> list[str]:
     ), "R188生辰表单必填透明：说明/语义/空态/缺性别文案钉扎缺一"
     ok.append("frontend.round188_birth_form_transparency")
 
+    # R189：主任务未提交空态紧凑化——合婚/起名/桃花/六爻/筊杯/人格/
+    # 星座本命小卡不再是 96px 插画+强制换行的 193px 假结果卡。
+    # 只覆盖明确任务表单，不把古籍/塔罗范围外空态误收掉。
+    assert (
+        _idxsrc.count('ph-empty form-empty') == 7 and
+        '<span class="form-empty-copy">填好两个人的生日和性别，点「合一下」</span>' in _idxsrc and
+        '<span class="form-empty-copy">填好姓氏、生日和性别，点「起一个名」</span>' in _idxsrc and
+        '<span class="form-empty-copy">填好生日和性别，点「测测桃花」</span>' in _idxsrc and
+        '<span class="form-empty-copy">想好要问的事，点「摇一卦」～</span>' in _idxsrc and
+        '<span class="form-empty-copy">拿不定的时候，掷一次筊杯，听听另一种回答。</span>' in _idxsrc and
+        '<span class="form-empty-copy">填完生日点一下——一分钟看清你是哪一型～</span>' in _idxsrc and
+        '<span class="form-empty-copy">挑完生日，看你的本命小卡～</span>' in _idxsrc and
+        '<br>填好两个人的生日和性别' not in _idxsrc and
+        '<br>想好要问的事，点「摇一卦」' not in _idxsrc and
+        '.bazi-form-note,\n.form-empty{' in _csssrc2 and
+        '.form-empty-copy{min-width:0;}' in _csssrc2 and
+        '.form-empty .ph-empty-img{width:28px; height:28px; border-radius:8px;}' in _csssrc2
+    ), "R189主任务空态紧凑化：结构/文案/短屏规则钉扎缺一"
+    ok.append("frontend.round189_form_empty_compact")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

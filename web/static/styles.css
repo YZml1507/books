@@ -4780,11 +4780,22 @@ html[data-theme="dark"] #ckAcctCareGo{border-color:var(--rose); color:var(--rose
 @media (prefers-reduced-motion:reduce){.ph-skel-row{animation:none}}
 /* R230x（P2-6）：空态配小满插画——图缺时 onerror 自移除，纯文字兜底 */
 .ph-empty-img{display:block;margin:0 auto 10px;border-radius:18px;opacity:.95;}
-.bazi-form-note{
+.bazi-form-note,
+.form-empty{
   display:flex; align-items:center; gap:8px; padding:8px 0 0;
   font-size:13px; line-height:1.5; text-align:start;
 }
-.bazi-form-note .ph-empty-img{width:36px; height:36px; margin:0; border-radius:9px;}
+.bazi-form-note .ph-empty-img,
+.form-empty .ph-empty-img{width:36px; height:36px; margin:0; border-radius:9px;}
+.form-empty-copy{min-width:0;}
+/* R189：短屏主任务空态只是“还没提交”的提示，不是结果 hero；
+ * 小图再降一档，避免底部导航把它切成半张卡。 */
+@media (max-width:480px) and (max-height:640px){
+  .bazi-form-note,
+  .form-empty{padding-top:6px; font-size:12.5px; line-height:1.4;}
+  .bazi-form-note .ph-empty-img,
+  .form-empty .ph-empty-img{width:28px; height:28px; border-radius:8px;}
+}
 .ph-detail{margin-top:16px;}
 /* S6：历史日期分组标签 + 加载更多 */
 .ph-group-label{font-size:13px;font-weight:600;color:var(--muted);
