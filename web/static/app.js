@@ -27781,12 +27781,21 @@ function renderCheckin(dateKey) {
     var _bfj = JSON.parse(
       localStorage.getItem('checkinBuff:' + (dateKey || '')) || 'null');
     var _bfn2 = parseInt(_bfj && _bfj.n, 10) || 0;
-    if (_bfj && _bfj.d && _bfn2 >= 1 && _bfn2 <= 9) {
+    if (_bfj && ['感情', '做事', '钱袋'].indexOf(_bfj.d) >= 0 &&
+        _bfn2 >= 1 && _bfn2 <= 9) {
       _buffNow = {d: _bfj.d, n: _bfn2};
     }
   } catch (eBf) {}
+  /* R178：签力是状态指示，不能依赖系统 emoji 字体；牌面和即时
+   * 回执都用本地 SVG。 */
   var _buffIc = _buffNow
-    ? (_buffNow.d === '感情' ? '💗' : _buffNow.d === '做事' ? '💼' : '💰')
+    ? (_buffNow.d === '感情' ? 'i-heart' :
+       _buffNow.d === '做事' ? 'i-briefcase' : 'i-money')
+    : '';
+  var _buffFxHtml = _buffNow
+    ? '<span class="ck-buff-fx">' + _uiSvg(_buffIc) +
+      '签力 +' + String(_buffNow.n) + ' 已加到「' +
+      esc(_buffNow.d) + '」</span>'
     : '';
   const opts = _todays.map(function (o) {
     /* R2349t（R87-P1-1）：saved 是 localStorage 原始串——词表外脏值
@@ -27819,7 +27828,7 @@ function renderCheckin(dateKey) {
         : esc(o)) +
       (_isP && _buffNow
         ? '<i class="ck-buff">签力 +' + String(_buffNow.n) + ' ' +
-          _buffIc + '</i>'
+          _uiSvg(_buffIc) + '</i>'
         : '') + '</button>';
   }).join('');
   /* R229z续23（R10-#17）：选项组补 role=group + 问题文本锚点，
@@ -28733,7 +28742,7 @@ function renderCheckin(dateKey) {
      * 首页不再把目标、功课、倒数、节日、七八枚分享钮和签册一次性
      * 垂成五千像素的信息瀑布。 */
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
-    (saved ? pickCheckinFeedback(saved, dateKey) +
+    (saved ? pickCheckinFeedback(saved, dateKey) + _buffFxHtml +
       /* R108：身份奖励 inline。它是抽签动作的即时反馈，不是系统通知；
        * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
        * 在动作附近有对应表达。 */

@@ -7088,6 +7088,19 @@ def _run_inner() -> list[str]:
         '.daily-card:not(.mini-compact).dim-bar.dim-track{flex:10100%;order:5;width:100%;min-width:0;}' in _cssflat176, \
         "R177签力：窄屏两行彩条/说明样式缺一"
     ok.append("frontend.round177_checkin_buff_readability")
+    # R178：签力即时回执贴近动作。三维区说明保留作受影响元素的
+    # 近场指示；牌面/奖励句旁同样用本地 SVG，不再靠系统 emoji 猜。
+    assert 'var _buffFxHtml = _buffNow' in _appsrc2 and \
+        "'签力 +' + String(_buffNow.n) + ' 已加到「'" in _appsrc2 and \
+        'pickCheckinFeedback(saved, dateKey) + _buffFxHtml' in _appsrc2 and \
+        "_buffNow.d === '感情' ? 'i-heart'" in _appsrc2 and \
+        "_buffNow.d === '做事' ? 'i-briefcase'" in _appsrc2 and \
+        "_uiSvg(_buffIc) + '</i>'" in _appsrc2, \
+        "R178签力：即时回执/本地 SVG 缺一"
+    assert '.ck-buff-fx{display:block;margin-top:3px;' in _cssflat176 and \
+        '.checkin-opt.ck-buff{display:inline-flex;align-items:center;gap:2px;' in _cssflat176, \
+        "R178签力：即时回执/牌面图标样式缺一"
+    ok.append("frontend.round178_checkin_buff_immediate")
     # R31：提示层减负与关键图标本地化。toast 语义图标、首屏问候、
     # 查看完整解读、聊聊这件事都走本地 SVG；toast 不再继承按钮 margin，
     # 移动端也不固定拉成 360px 宽条。

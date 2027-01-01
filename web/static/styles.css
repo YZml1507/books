@@ -4100,10 +4100,11 @@ html[data-theme="dark"] .tr-xfest-strip{
   to{transform:perspective(400px) rotateY(0) scale(1);}}
 @media (prefers-reduced-motion:reduce){
   .checkin-opt.just-picked{animation:none;}}
-.checkin-opt .ck-buff{display:inline-block; font-style:normal;
-  font-size:10px; font-weight:700; color:#fff;
+.checkin-opt .ck-buff{display:inline-flex; align-items:center; gap:2px;
+  font-style:normal; font-size:10px; font-weight:700; color:#fff;
   background:rgba(0,0,0,.35); border-radius:99px;
-  padding:1px 7px; margin-top:5px;}
+  padding:1px 7px; margin-top:5px; line-height:1.35;}
+.checkin-opt .ck-buff .ui-icon{width:10px; height:10px; flex:none;}
 /* R3251（用户实测「翻牌后不可以再更换」）：抽中即锁——
  * 未选中的签 disabled+压暗，今天的缘分定格。 */
 .checkin-opt.ck-lock{opacity:.45; filter:saturate(.6);
@@ -4378,6 +4379,12 @@ html[data-theme="dark"] .dim-bar .dim-track{background:rgba(255,255,255,.12);}
  * 小一号、贴近主回执，刷新后仍能在同一上下文读到。 */
 .ck-identity{display:block; margin-top:3px; font-size:12px; line-height:1.45;
   color:var(--secondary); font-weight:600;}
+/* R178：签力影响的即时回执紧跟抽签奖励句；三维区另保留完整说明，
+ * 一个贴近动作、一个贴近受影响的彩条。 */
+.ck-buff-fx{display:block; margin-top:3px; font-size:12px; line-height:1.45;
+  color:var(--accent-ink); font-weight:700;}
+.ck-buff-fx .ui-icon{width:13px; height:13px; vertical-align:-2px;
+  margin-right:3px;}
 /* R110：抽卡后的“一记心情”是接续动作，不是又一张卡。胶囊钮
  * 保持在奖励上下文里，44px 触控下限；真实输入仍在手账心情行。 */
 .ck-mood-next{display:inline-flex; align-items:center; justify-content:center;
