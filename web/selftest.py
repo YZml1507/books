@@ -8705,6 +8705,20 @@ def _run_inner() -> list[str]:
     ), "R147跨年季密度：节日短提示/完整解释分层/零记录心情历收口缺一"
     ok.append("frontend.round147_seasonal_density")
 
+    # R163：聊天空态首屏可读性——问候必须是自然完整句；夜间/清晨
+    # 梦入口用短标签完整显示，完整第一人称问题留在 data-ask。 chip 不在
+    # 所有宽度靠省略号表达核心行动，浏览器截断矩阵由 probe_round163 把关。
+    assert (
+        "'早啊，先看看今天的运势'" in _appsrc2 and
+        "'生日快乐，今天先讨个好彩头'" in _appsrc2 and
+        "chips[0].textContent = '讲讲这个梦';" in _appsrc2 and
+        "chips[0].setAttribute('data-ask', '我刚做了个梦，想讲给你听');" in _appsrc2 and
+        '新的一天先看看运' not in _appsrc2 and
+        '占个彩头' not in _appsrc2 and
+        '做了个梦，讲给你听' not in _appsrc2
+    ), "R163聊天空态：自然问候/短梦入口/完整data-ask缺一"
+    ok.append("frontend.round163_chat_empty_state")
+
     return ok
 
 

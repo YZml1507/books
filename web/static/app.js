@@ -30315,13 +30315,13 @@ function _chatChipsPersonalize() {
   var _bday = false;
   try { _bday = _isMyBirthday(); } catch (eB) {}
   if (_bday) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '生日快乐，今天先给你占个彩头';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '生日快乐，今天先讨个好彩头';
     _hiIco = 'i-gift';
   } else if (_hh2 >= 23 || _hh2 < 5) {
     _hiTxt = (_nn2 ? _nn2 + '，' : '') + '夜深了，睡不着的话我在这儿';
     _hiIco = 'i-moon';
   } else if (_hh2 >= 5 && _hh2 < 10) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '早啊，新的一天先看看运';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '早啊，先看看今天的运势';
     _hiIco = 'i-sun';
   } else if (_gap2 > 3) {
     _hiTxt = (_nn2 ? _nn2 + '，' : '') + '好久没来了，最近怎么样';
@@ -30787,7 +30787,7 @@ function _chatChipsPersonalize() {
    * 占用时换成梦的入口。 */
   if (chips[0] && (_hh2 >= 22 || _hh2 < 9) &&
       chips[0].textContent === '今天运势') {
-    chips[0].textContent = '做了个梦，讲给你听';
+    chips[0].textContent = '讲讲这个梦';
     chips[0].setAttribute('data-ask', '我刚做了个梦，想讲给你听');
   }
   /* R3259（UX-STRATEGY-NEXT N4）：小满记忆——上次聊过的事由桶

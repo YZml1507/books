@@ -5,7 +5,7 @@
 判据：
 1. 侧栏宽度为 min(400px, 100vw-24px)，不再把 320px 手机压成 262px。
 2. 输入行随之增宽且仍在视口内；无横向溢出、无 JS 错误。
-3. 桌面 FAB 开栏后移到 400px 侧栏外侧；≤839px 仍由底部导航承担入口。
+3. 桌面 FAB 开栏后贴到 400px 侧栏右侧陪伴位；≤839px 仍由底部导航承担入口。
 4. ×/遮罩/Esc 关闭路径不回退；reduced-motion 下侧栏无过渡。
 5. 空态问候不再依赖系统 emoji，尾部图标必须是本地 SVG。
 """
@@ -141,8 +141,8 @@ def main() -> int:
                 if w >= 840:
                     if d["fabDisplay"] == "none":
                         failures.append(f"{label} 桌面 FAB 丢失：{d['fabDisplay']}")
-                    elif abs(d["fab"]["x"] - 416) > 3:
-                        failures.append(f"{label} 桌面 FAB 未移到 400px 侧栏外侧：{d['fab']}")
+                    elif abs(d["fab"]["x"] - 392) > 3:
+                        failures.append(f"{label} 桌面 FAB 未贴到 400px 侧栏右侧陪伴位：{d['fab']}")
                 else:
                     if d["fabDisplay"] != "none":
                         failures.append(f"{label} 底部导航视口 FAB 未隐藏：{d['fabDisplay']}")
