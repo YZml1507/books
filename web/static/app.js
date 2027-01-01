@@ -11609,7 +11609,7 @@ function buildDreamResult(j) {
     html += '<div class="dm-mood" id="dmMoodRow">' +
       '<span class="mood-q">看完这个梦，心里松点了吗？</span>' +
       _dmBtns +
-      '<span class="mood-ans" id="dmMoodAns" aria-live="polite" hidden></span></div>';
+      '<span class="mood-ans" id="dmMoodAns" role="status" aria-live="polite" hidden></span></div>';
   }
   /* R46：分享图已作为次级动作提前到安抚行后；这里不再重复落地。 */
   /* R3260（R9 延伸）：深夜解梦（多是噩梦/放不下的梦）卡尾多一颗
@@ -11678,6 +11678,8 @@ async function doDream() {
               '记下了——松了点就好，梦替你消化掉了。',
               '记下了——今晚带着它睡个好觉吧 🌙'][+mv] || '记下了。';
             _ans.hidden = false;
+            /* R184：梦后感受回执也不能刚好被底栏吞掉。 */
+            _ensureNodeAboveNavSoon('dmMoodAns');
           }
           /* 心情历那边色点跟着亮（首页在 DOM 里，静默刷） */
           try { _renderMoodRow(); } catch (eMR) {}
@@ -23430,8 +23432,13 @@ function _moodIcon(i, cls) {
   return _uiSvg(ids[+i] || 'i-mood-meh', cls || 'mood-face');
 }
 function _moodBtnFace(i) {
+  /* R184：心情/梦后感受不是通用图标语义。四个圆脸仅靠表情细节
+   * 会让用户猜档位；NN/g 图标研究要求非通用图标配文字。可见
+   * 文本仍对读屏隐藏，因为按钮 aria-label 已给出同一名称。 */
+  var _mt = (_MOOD_META[i] && _MOOD_META[i].t) || '';
   return '<span class="mood-face-wrap" aria-hidden="true">' +
-    _moodIcon(i) + '</span>';
+    _moodIcon(i) + '</span>' +
+    '<span class="mood-txt" aria-hidden="true">' + esc(_mt) + '</span>';
 }
 /* R3262（R17）：心情罐子——每攒满 7 个色点解锁一张小满场景图，
  * 不惩罚断签，只讲「收下了多少」。场景表长即封顶（现 6 张），
@@ -27009,6 +27016,37 @@ function _xmShopLine() {
     h < 22 ? '小满在灯下理签' : '小满还醒着，灯给你留着';
 }
 
+/* R184：轻量操作回执常长在按钮下一行；固定底栏会刚好压住它。
+ * 首页心情与解梦感受共用这段短窗补偿：每次现查节点，用户自己
+ * 滚动/触摸/按键后立即停手，不和用户抢页面。 */
+function _ensureNodeAboveNavSoon(id) {
+  try {
+    var _navUserMoved = false;
+    var _navStop = function () { _navUserMoved = true; };
+    window.addEventListener('wheel', _navStop, { passive: true, once: true });
+    window.addEventListener('touchmove', _navStop, { passive: true, once: true });
+    window.addEventListener('keydown', _navStop, { passive: true, once: true });
+    var _ensureNavClear = function () {
+      if (_navUserMoved) return;
+      var _nodeNow = el(id);
+      if (!_nodeNow || _nodeNow.hidden || !document.body.contains(_nodeNow)) return;
+      var _navNow = document.querySelector('.bottom-nav');
+      var _navNowOn = !!(_navNow &&
+        getComputedStyle(_navNow).display !== 'none');
+      var _limitNow = _navNowOn ? _navNow.getBoundingClientRect().top
+                                : window.innerHeight;
+      var _nrNow = _nodeNow.getBoundingClientRect();
+      var _ndNow = (_nrNow.bottom + 14) - _limitNow;
+      if (_ndNow > 1) {
+        window.scrollBy({ top: _ndNow + 8, behavior: 'auto' });
+      }
+    };
+    requestAnimationFrame(_ensureNavClear);
+    setTimeout(_ensureNavClear, 260);
+    setTimeout(_ensureNavClear, 800);
+  } catch (eNC) {}
+}
+
 function _moodShowAnswer(m, lv) {
   var ans = el('moodAns');
   if (!ans) return;
@@ -27070,13 +27108,24 @@ function _renderMoodRow(lv) {
       '" aria-label="' + mm.t + '" title="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
   });
   /* R3321-P2：回执 span 挂 aria-live——「记下了」读得出。 */
-  html += '<span class="mood-ans" id="moodAns" aria-live="polite"' +
+  html += '<span class="mood-ans" id="moodAns" role="status" aria-live="polite"' +
     (picked === '' ? ' hidden' : '') + '></span>';
   html += '<details class="mood-history" id="moodHistory"><summary>' +
     _uiSvg('i-feat-mood', 'disclosure-icon') +
     '<span class="mood-history-copy"><span>心情历与周复盘</span>' +
     '<span class="mood-history-sub" id="moodHistorySub">先点一个心情，开始攒这周</span></span>' +
     '</summary><span class="mood-cal" id="moodCal"></span></details>';
+  /* R184：loadDaily 与点选后的重渲都会替换整行。心情钮是用户
+   * 正在操作的控件，按 data-m/data-d 记住等价目标，渲完归还焦点。 */
+  var _moodFocusPlan = null;
+  try {
+    var _aeMood = document.activeElement;
+    if (_aeMood && row.contains(_aeMood) && _aeMood.dataset &&
+        _aeMood.dataset.m != null) {
+      _moodFocusPlan = {
+        m: String(_aeMood.dataset.m), d: _aeMood.dataset.d || '' };
+    }
+  } catch (eMF) {}
   row.innerHTML = html;
   /* 心情历：近 14 天由远到近色点 */
   var cal = '', has = false;
@@ -27211,12 +27260,17 @@ function _renderMoodRow(lv) {
       if (_bf) {
         var _bw = _bf.closest('.mood-week-link-wrap');
         if (_bw) {
-          var _bh = '<span class="mood-q">昨天呢？</span>';
+          var _bh = '<span class="mood-backfill-grid">' +
+            '<span class="mood-q">昨天呢？</span>';
           _MOOD_META.forEach(function (mm, i) {
             _bh += '<button type="button" class="mood-b mood-bf-b" ' +
               'data-m="' + i + '" data-d="' + _bf.dataset.d +
               '" aria-label="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
           });
+          _bh += '</span>';
+          _bw.classList.add('has-mood-grid');
+          var _btools = _bw.closest('.mood-tools');
+          if (_btools) _btools.classList.add('has-mood-grid');
           _bw.innerHTML = _bh;
         }
         return;
@@ -27251,8 +27305,38 @@ function _renderMoodRow(lv) {
        * 心情刚落下的这一帧就重算奖励区，账号保留提示才不会等到
        * 下次刷新才出现；renderCheckin 会保留手账抽屉开合态。 */
       try { renderCheckin(todayIso()); } catch (eRC126) {}
+      /* R184：回执 span 在按钮下一行；320px 底栏会盖住大半段文字。 */
+      _ensureNodeAboveNavSoon('moodAns');
     });
   }
+  try {
+    if (_moodFocusPlan) {
+      var _moodBtns = row.querySelectorAll('.mood-b[data-m]');
+      var _moodFocusBack = null;
+      for (var _mfi = 0; _mfi < _moodBtns.length; _mfi++) {
+        if (String(_moodBtns[_mfi].dataset.m) === _moodFocusPlan.m &&
+            (_moodBtns[_mfi].dataset.d || '') === _moodFocusPlan.d) {
+          _moodFocusBack = _moodBtns[_mfi];
+          break;
+        }
+      }
+      /* 补记昨天后，补记钮会因目的达成而消失；把焦点移到同档今日钮，
+       * 比丢回 body 更符合“控件完成后的逻辑下一站”。 */
+      if (!_moodFocusBack && _moodFocusPlan.d) {
+        for (var _mfi2 = 0; _mfi2 < _moodBtns.length; _mfi2++) {
+          if (String(_moodBtns[_mfi2].dataset.m) === _moodFocusPlan.m &&
+              !(_moodBtns[_mfi2].dataset.d || '')) {
+            _moodFocusBack = _moodBtns[_mfi2];
+            break;
+          }
+        }
+      }
+      if (_moodFocusBack && _moodFocusBack.focus) {
+        try { _moodFocusBack.focus({ preventScroll: true }); }
+        catch (eMFO) { _moodFocusBack.focus(); }
+      }
+    }
+  } catch (eMFR) {}
 }
 
 /* R3336（审-P1）：_dailyMetaItem/_dailyMetaCap 提模块级——此前定义

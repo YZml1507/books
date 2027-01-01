@@ -82,10 +82,12 @@ try:
                 failures.append(f"{label} 布局/锁定异常：{state}")
             # 冷回访（本页面会话顺序已消失）两次 reload 仍应 deterministic 稳定。
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_timeout(1000)
+            page.wait_for_selector("#dailyCheckin .checkin-opt", timeout=8000)
+            page.wait_for_timeout(200)
             once = order_list(page.evaluate(ORDER))
             page.reload(wait_until="domcontentloaded")
-            page.wait_for_timeout(1000)
+            page.wait_for_selector("#dailyCheckin .checkin-opt", timeout=8000)
+            page.wait_for_timeout(200)
             twice = order_list(page.evaluate(ORDER))
             if once != twice:
                 failures.append(f"{label} 已打卡冷回访顺序不稳定：{once} -> {twice}")

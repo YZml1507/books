@@ -655,19 +655,36 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
 /* R3259（N3）：心情回路——打卡行+小满回一句+心情历色点 */
 .mood-row{display:flex; align-items:center; gap:6px; flex-wrap:wrap;
   margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);}
-/* R12：label+4×44px = 320px > 269px 栏——第 4 枚心情钮掉行
- * 成孤儿。问句独占一行（与 mood-cal/mood-week 同 flex-basis:100%
- * 模式），4 钮 194px 稳居一行。 */
+/* R12：label+按钮行曾经让第 4 枚心情钮掉行成孤儿。问句独占一行
+ *（与 mood-cal/mood-week 同 flex-basis:100% 模式）；R184 后 4 枚
+ * 56px 标签钮加间距约 242px，仍稳居 320px 内容栏同一行。 */
 .mood-q{font-size:12px; color:var(--secondary); margin-right:2px;
   flex-basis:100%;}
-/* R3368（审-P1-3）：34px 宽破 44 触控下限——补足外框 */
-.mood-b{width:44px; height:44px; border-radius:50%; border:1.5px solid var(--border);
-  background:var(--card); font-size:17px; line-height:1; cursor:pointer;
-  transition:transform .15s ease, border-color .15s ease; padding:0;}
+/* R3368（审-P1-3）：34px 宽破 44 触控下限——补足外框。
+ * R184：四个心情脸不是通用图标，情绪档位必须配可见短标签；
+ * 56×56 圆角小块仍满足触控，4 枚在 320px 内容栏同一行。 */
+.mood-b{width:56px; height:56px; border-radius:16px; border:1.5px solid var(--border);
+  background:var(--card); font-size:11px; line-height:1.2; cursor:pointer;
+  transition:transform .15s ease, border-color .15s ease; padding:3px 2px;
+  display:inline-flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:2px;}
 .mood-b:hover{border-color:var(--accent); background:var(--accent-soft);
   transform:none; box-shadow:none;}
-.mood-b.on{border-color:var(--accent); transform:scale(1.15);
+.mood-b.on{border-color:var(--accent); transform:scale(1.06);
   box-shadow:0 0 0 3px rgba(201,145,74,.18);}
+.mood-txt{font-size:11px; line-height:1.2; white-space:nowrap;
+  color:inherit; font-weight:500;}
+.mood-b .mood-face-wrap{width:22px; height:22px;}
+.mood-b .mood-face-wrap .mood-face{width:22px; height:22px;}
+/* R184：补记昨天的临时选盘嵌在心情历工具行里，宽度比首页按钮行
+ * 更窄；带文字后必须显式 2×2，不能靠 inline-flex 碰运气换行。 */
+.mood-backfill-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px; width:100%; margin-top:6px;}
+.mood-backfill-grid .mood-q{grid-column:1 / -1;}
+.mood-backfill-grid .mood-b{width:100%; height:54px;}
+.mood-tools.has-mood-grid{flex-basis:100%; justify-content:flex-end;}
+.mood-week-link-wrap.has-mood-grid{width:min(100%,238px); flex-basis:auto;
+  text-align:left;}
 .mood-ans{flex-basis:100%; font-size:13px; color:var(--text);
   line-height:1.7; margin-top:4px;}
 /* R12：月点阵 30 枚 446px 在 269px 栏里横溢 46px 出卡
@@ -853,10 +870,19 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
 @media (max-width:380px){
   .mw-sub-kind{display:none;}
 }
-/* R3260：解梦卡内的心情行——与首页 mood-row 同款件，浅上缘分隔 */
-.dm-mood{display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+/* R3260：解梦卡内的心情行——与首页 mood-row 同款件，浅上缘分隔。
+ * R184：解梦结果嵌卡比首页手账窄，带文字后四枚硬挤会掉出孤儿；
+ * 窄屏显式 2×2，宽屏再回一排。 */
+.dm-mood{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:center; gap:6px;
   margin-top:14px; padding-top:12px;
   border-top:1px dashed var(--border);}
+.dm-mood .mood-q,.dm-mood .mood-ans{grid-column:1 / -1;}
+.dm-mood .mood-b{width:100%; height:54px;}
+@media (min-width:640px){
+  .dm-mood{grid-template-columns:repeat(4,56px);}
+  .dm-mood .mood-b{width:56px;}
+}
 /* R21（用户直报）：全站登录墙——未登录时 #accountCard 提到这里当全屏
  * 登录面板，主区被 JS inert + body 锁滚。登录成功即隐藏并归位。 */
 .auth-wall{position:fixed; inset:0; z-index:99999; display:flex;

@@ -6304,6 +6304,29 @@ def _run_inner() -> list[str]:
     ), "R183锁定签：可读压暗/not-allowed视觉态缺一"
     ok.append("frontend.round183_checkin_lock_clarity")
 
+    # R184：心情记录不是纯图标猜谜。四个情绪档位必须有可见文字，
+    # 回执是可程序化 status；整行重渲后焦点还给等价按钮，选后短窗
+    # 补滚让回执完整高于底部导航。解梦嵌卡窄处显式 2×2，避免孤儿钮。
+    assert (
+        "var _mt = (_MOOD_META[i] && _MOOD_META[i].t) || '';" in _appsrc2 and
+        '<span class="mood-txt" aria-hidden="true">' in _appsrc2 and
+        'role="status" aria-live="polite"' in _appsrc2 and
+        'var _moodFocusPlan = null;' in _appsrc2 and
+        'function _ensureNodeAboveNavSoon(id) {' in _appsrc2 and
+        "_ensureNodeAboveNavSoon('moodAns');" in _appsrc2 and
+        "_ensureNodeAboveNavSoon('dmMoodAns');" in _appsrc2 and
+        "window.addEventListener('wheel', _navStop" in _appsrc2 and
+        'setTimeout(_ensureNavClear, 800);' in _appsrc2
+    ), "R184心情记录：可见标签/status/焦点恢复/回执补滚缺一"
+    assert (
+        '.mood-txt{font-size:11px;' in _csssrc2 and
+        '.dm-mood{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));' in _csssrc2 and
+        '.mood-backfill-grid{display:grid' in _csssrc2 and
+        '.mood-tools.has-mood-grid{flex-basis:100%;' in _csssrc2 and
+        '@media (min-width:640px)' in _csssrc2
+    ), "R184心情记录：标签样式/解梦2×2布局缺一"
+    ok.append("frontend.round184_mood_record_clarity")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
