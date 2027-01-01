@@ -789,6 +789,7 @@ function buildHehunResult(j) {
     'title="复制邀请链接发给 TA">' + _uiSvg('i-link') + '<span>喊 TA 来对盘</span></button></div>';
   /* R2349l（R73-P1-6）：合拍指数——小红书传播形态是数字，
    * 定性标签没法晒；分数是大字素材。 */
+  var _qr = (j.warm && j.warm.quick_read) || null;
   if (j.match_score != null) {
     /* R3252（用户实测「可以加一些表盘」）：合拍指数上仪表盘——
      * 半圆弧形 SVG 表盘，分数坐在盘心；R173 起颜色、插画、
@@ -864,23 +865,33 @@ function buildHehunResult(j) {
     /* R2349t（R88-6）：高分稀有度——85+ 和 60 分不该同一张脸，
      * 多一个截图动机。 */
     var _msN = Number(j.match_score);
-    if (_msN >= 90) {
+    /* R174：新响应的 quick_read 已覆盖「这是什么档/要留神什么」，
+     * 旧的 hh-tier 只给历史缓存兜底，避免同屏复述三遍。 */
+    if (!_qr && _msN >= 90) {
       html += '<p class="hh-tier">' + _uiSvg('i-trophy') + '<span>百里挑一款合拍，这一分值得晒</span></p>';
-    } else if (_msN >= 85) {
+    } else if (!_qr && _msN >= 85) {
       html += '<p class="hh-tier">' + _uiSvg('i-heart') + '<span>高分合拍，这缘分不多见</span></p>';
-    } else if (_bandKey === 'low') {
+    } else if (!_qr && _bandKey === 'low') {
       /* R3087（specs/010）：低分此前裸数零解读——判词层说偏不合适
        * 时卡面也不能装看不见。与 warm 判词档同口径。 */
       /* R3448（审-P2）：「判定不客气」「把成本摆出来」工具腔/交易
        * 腔——谈婚配低分对齐下一档口吻。 */
       html += '<p class="hh-tier hh-tier-low">' + _uiSvg('i-alert') + '<span>下面直说磨在哪，先把成本看清楚再决定</span></p>';
-    } else if (_bandKey === 'friction') {
+    } else if (!_qr && _bandKey === 'friction') {
       html += '<p class="hh-tier hh-tier-mid">' + _uiSvg('i-moon') + '<span>要花力气磨合，下面直说磨在哪</span></p>';
     }
   }
+  if (_qr && (_qr.base || _qr.watch || _qr.action)) {
+    html += '<section class="hh-quick" aria-label="先读三句">' +
+      '<h3>先读三句</h3><ul>' +
+      (_qr.base ? '<li><span>底色</span><p>' + esc(_qr.base) + '</p></li>' : '') +
+      (_qr.watch ? '<li><span>留神</span><p>' + esc(_qr.watch) + '</p></li>' : '') +
+      (_qr.action ? '<li><span>先做</span><p>' + esc(_qr.action) + '</p></li>' : '') +
+      '</ul></section>';
+  }
   // R187b：人话视图置顶（specs/005 US4）
   if (j.warm) {
-    html += '<div class="warm-wrap"><div class="warm-l0">' +
+    html += '<div class="warm-wrap"><div class="hh-detail-cap">细看为什么这么判</div><div class="warm-l0">' +
       /* R3319-P2：「牌·正：」内部编码出屏——与海报同款转顺读。 */
       esc(String(j.warm.one_liner || '').replace(/·\s*([正逆])\s*：/, '（$1位）：')) +
         '</div><div class="warm-reply">';

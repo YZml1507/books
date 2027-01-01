@@ -1854,6 +1854,11 @@ def _run_inner() -> list[str]:
                      and j.get("match_scale") == {"min": 35, "max": 99}
                      and isinstance((j.get("match_reasons") or {}).get("plus"), list)
                      and isinstance((j.get("match_reasons") or {}).get("minus"), list)
+                     # R174：扫读摘要常驻且完整判词不缩水。
+                     and isinstance((j.get("warm") or {}).get("quick_read"), dict)
+                     and all((j["warm"]["quick_read"].get(k) or "")
+                             for k in ("base", "watch", "action"))
+                     and len((j.get("warm") or {}).get("reply") or []) >= 2
                      # R2350b（R98-P2-13）：a_bazi.render 常驻——
                      # pro 模式「A 四柱」pill 与甲乙卡悬停都读它
                      and j.get("a_bazi", {}).get("render")
@@ -6100,6 +6105,23 @@ def _run_inner() -> list[str]:
         os.path.exists(os.path.join(_ROOT, 'web/static/cream/hehun-bear-friction.jpg'))
     ), "R173合拍指数视觉同口径：统一分档/真实分域/动态插画/原因句缺一"
     ok.append("frontend.round173_hehun_score_visual")
+
+    # R174：长结果扫读摘要——后端 warm.quick_read + 前端三行结构 +
+    # 旧 hh-tier 只作历史缓存兜底；完整判词保留并标明细看区。
+    assert (
+        'out["quick_read"]' in open(os.path.join(_ROOT, 'src/guji/voice.py'), encoding='utf-8').read() and
+        'def _hehun_quick_watch' in open(os.path.join(_ROOT, 'src/guji/voice.py'), encoding='utf-8').read() and
+        'def _hehun_quick_action' in open(os.path.join(_ROOT, 'src/guji/voice.py'), encoding='utf-8').read() and
+        'j.warm.quick_read' in _appsrc2 and
+        'hh-quick' in _appsrc2 and
+        '先读三句' in _appsrc2 and
+        '细看为什么这么判' in _appsrc2 and
+        'if (!_qr && _msN >= 90)' in _appsrc2 and
+        '.hh-quick' in _csssrc2 and
+        '.hh-detail-cap' in _csssrc2 and
+        'html[data-theme="dark"] .hh-quick h3' in _csssrc2
+    ), "R174合婚扫读摘要：quick_read/三行结构/完整判词保留/深色可读缺一"
+    ok.append("frontend.round174_hehun_quick_read")
 
     # R142：首访墙只先给账号选择，不把昵称/口令表单默认摊开。
     # details 原生可键盘/读屏操作；卡回「我的」后自动展开。

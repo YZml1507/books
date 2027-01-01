@@ -3,7 +3,7 @@
 """probe_round101_hehun_reading_column.py — 第一百零一轮合婚桌面阅读栏回归。
 
 判据：
-1. ≥900px 合婚 warm 正文/行动/提示/交叉引用/尾钩/聊天入口/品牌尾 ≤640px 且居中。
+1. ≥900px 合婚 quick-read/warm 正文/行动/提示/交叉引用/尾钩/聊天入口/品牌尾 ≤640px 且居中。
 2. hero 保持中央视觉焦点；calc-grid、pill-row、干支/技术/大运折叠保留宽数据区。
 3. 899px 以下、移动和深色窄屏不套桌面 cap，真实合婚无横向溢出/JS 错误。
 4. 分享/存这对/邀请/聊聊行动仍可见可达，技术折叠展开不溢出。
@@ -32,7 +32,7 @@ MEASURE = r"""() => {
   sw:n.scrollWidth,cw:n.clientWidth}};
  const s=q=>R(document.querySelector(q));
  const read={};
- ['.hh-tier','.warm-wrap','.result-actions','.hh-notes','.cross-ref',
+ ['.hh-quick','.warm-wrap','.result-actions','.hh-notes','.cross-ref',
   '.tail-hook','.card > .chat-entry','.card-brand'].forEach(q=>read[q]=s('#hhResult '+q));
  const tech={};
  ['.calc-grid','.pill-row','.hh-coord','.paipan-fold','.hh-dayun-fold'].forEach(q=>tech[q]=s('#hhResult '+q));

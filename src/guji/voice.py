@@ -2733,6 +2733,55 @@ def hehun_match_assessment(h: dict) -> dict:
             "minus": hehun_negative_signals(h)}
 
 
+def _hehun_quick_watch(dz_script: str, wx_ke, clash: bool,
+                       hard: list[str], band: int) -> str:
+    """从已有剧本/硬伤提炼一句“要留神”，不新增盘面事实。"""
+    if dz_script:
+        for key in ("爆点多是", "爆点多在"):
+            if key in dz_script:
+                bit = dz_script.split(key, 1)[1].split("。", 1)[0]
+                return "容易为" + bit.strip("「」") + "起急"
+        return dz_script.split("。", 1)[0]
+    if wx_ke:
+        return f"容易磨在「{wx_ke[0]}」上"
+    if clash:
+        return "容易卡在两家衔接和现实安排上"
+    if hard:
+        h0 = hard[0]
+        if h0 == "本命五行相克":
+            return "本命节奏互顶，是最要留神的磕绊"
+        if h0 == "年支六冲":
+            return "两家根基和现实安排容易顶在一起"
+        if "相刑" in h0:
+            return "小刺容易卡在心里，别靠猜"
+        if "相害" in h0:
+            return "误会容易暗着积累，要早点说开"
+        if "相破" in h0:
+            return "小事容易掉链子，约定要说细"
+        return f"{h0}是最要留神的磕绊"
+    if band == 0:
+        return "没有单一硬伤；别把好底子处成惯性"
+    return "没有单一硬伤；平淡局更怕懒得说开"
+
+
+def _hehun_quick_action(rx: str, band: int, hard: list[str]) -> str:
+    """从处方三段的第一段提炼“先做”，没有处方时沿用收口口径。"""
+    if rx:
+        first = rx
+        for prefix in ("处方三段：先做，", "处方三段：先做"):
+            if first.startswith(prefix):
+                first = first[len(prefix):]
+                break
+        first = first.split("；", 1)[0].strip("，。")
+        if first:
+            return first
+    if band == 0:
+        return "每隔一阵主动做一件你们俩没做过的小事"
+    if hard:
+        return "把上面点名的那处磨提前说清，先定一个小规矩"
+    return "把重要期待提前说清，不等问题堆起来"
+
+
 def warm_hehun(h: dict, viewer: str = "a") -> dict:
     """合婚人话视图（R3087/specs/010 判词引擎版）。
 
@@ -2990,13 +3039,30 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
     # 至多取 4 条 + 收口恒在。R3087：判词报告行数上限 4→7（结论/
     # 证据/剧本/处方/地图链不再被裁）。
     _body, _close = lines[:-1][:7], lines[-1:]
-    return _wrap(
+    out = _wrap(
         l0[:_L0_MAX],
         None,
         _body + _close,
         _render_details(h.get("render", "")),
         [],
     )
+    # R174：移动端长判词的扫读摘要。三行全部由上方已生成的
+    # 分档/剧本/处方提炼，不新算命、不暴露权重；完整 reply 原样保留。
+    _sc = h.get("match_score")
+    _score_bit = f"{_sc}/99 · " if isinstance(_sc, int) else ""
+    _base_meaning = {
+        0: "底子顺，合拍支点不少",
+        1: "底子能处，后面更看日常怎么走",
+        2: "不是没有缘分，是要花的力气比一般组合多",
+        3: "成本明标偏高，先看清再决定",
+    }[_band]
+    out["quick_read"] = {
+        "base": f"{_score_bit}{_assess['label']}：{_base_meaning}",
+        "watch": _hehun_quick_watch(_dz_script, _wx_ke, bool(h.get("clash")),
+                                    _hard, _band),
+        "action": _hehun_quick_action(_rx, _band, _hard),
+    }
+    return out
 
 
 def warm_qiming(out: dict, surname: str = "", gender: str = "") -> dict:
