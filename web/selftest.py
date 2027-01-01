@@ -6272,6 +6272,21 @@ def _run_inner() -> list[str]:
         "R181抽签回执：收口短语未禁止拆行"
     ok.append("frontend.round181_checkin_feedback_continuity")
 
+    # R182：新打开时四签仍可随机洗牌，但同一页面会话内因点击或
+    # loadDaily/状态刷新重渲时必须沿用同一排列。空间记忆比“每次
+    # 都重新洗”的虚假随机感更重要；已打卡冷回访无会话顺序时仍
+    # 走原确定性顺序，不新增持久键。
+    assert (
+        'var _ckPoolKey = String(dateKey || \'\') + \'|\'' in _appsrc2 and
+        'window.__ckOrderKey === _ckPoolKey' in _appsrc2 and
+        'Array.isArray(window.__ckOrder)' in _appsrc2 and
+        '_ckSessionOrder = window.__ckOrder.slice();' in _appsrc2 and
+        'if (_ckSessionOrder) {' in _appsrc2 and
+        '} else if (!saved) {' in _appsrc2 and
+        'window.__ckOrder = _todays.slice();' in _appsrc2
+    ), "R182抽签位置：会话洗牌顺序未固定"
+    ok.append("frontend.round182_checkin_position_stability")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

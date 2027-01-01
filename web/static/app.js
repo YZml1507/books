@@ -27748,13 +27748,39 @@ function renderCheckin(dateKey) {
   /* R3251（用户实测「四张牌顺序每次打开应该都不一样」）：
    * 未打卡的扣牌态按 Math.random 现场洗牌——签池今日是哪些
    * 仍由 _dayPickN 定死（确定性），但四张扣牌的摆放顺序每次
-   * 开页都不同，「抽」的随机感成立。已打卡亮面态不打乱
-   * （picked 位置漂移会让回访者找不到自己那张）。 */
-  if (!saved) {
+   * 开页都不同，「抽」的随机感成立。
+   * R182：随机感只该发生在“新打开”这一刻；同一页面会话里
+   * 点击翻面、loadDaily 重拉或其他状态重渲都必须沿用同一排列。
+   * 否则用户点左上，牌面却跳到右下，空间记忆被当场打断。
+   * 已打卡冷回访没有会话顺序时仍走原确定性顺序，不新增存储键。 */
+  var _ckPoolKey = String(dateKey || '') + '|' +
+    _todays.slice().sort().join('|');
+  var _ckSessionOrder = null;
+  try {
+    if (window.__ckOrderKey === _ckPoolKey &&
+        Array.isArray(window.__ckOrder) &&
+        window.__ckOrder.length === _todays.length) {
+      var _ckOrderOk = true;
+      for (var _coi = 0; _coi < window.__ckOrder.length; _coi++) {
+        if (_todays.indexOf(window.__ckOrder[_coi]) < 0) {
+          _ckOrderOk = false;
+          break;
+        }
+      }
+      if (_ckOrderOk) _ckSessionOrder = window.__ckOrder.slice();
+    }
+  } catch (eCO) {}
+  if (_ckSessionOrder) {
+    _todays = _ckSessionOrder;
+  } else if (!saved) {
     for (var _sf = _todays.length - 1; _sf > 0; _sf--) {
       var _sj = Math.floor(Math.random() * (_sf + 1));
       var _st = _todays[_sf]; _todays[_sf] = _todays[_sj]; _todays[_sj] = _st;
     }
+    try {
+      window.__ckOrderKey = _ckPoolKey;
+      window.__ckOrder = _todays.slice();
+    } catch (eCW) {}
   }
   /* R2350f（R102-P2-8 消费侧）：开了「明天提醒我」且今天还没打——
    * 每天首渲提醒一次（标记当天已提醒，防同天复读）。 */

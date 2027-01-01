@@ -1676,21 +1676,26 @@ def main() -> int:
                 results.append({"name": "ui:checkin.click", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
-            # R3251b：扣牌洗牌——用未来日期键渲染未打卡态，重渲至
-            # 顺序变化为止（同日签池确定性不变，仅摆放序随开页洗牌）。
-            # 24 种排列，最多 6 次仍同序才判假（P≈4%⁶）。
+            # R3251b/R182：扣牌洗牌只发生在“新打开”这一刻；同一页面
+            # 会话内重渲必须保持顺序。这里用未来日期键渲染未打卡态，
+            # 先断言重渲稳定，再清掉会话洗牌缓存模拟新打开，最多 6 次
+            # 仍完全同序才判假（24 种排列，偶合同序概率极低）。
             try:
                 _sh = page.evaluate("""(() => {
                     const cap = () => [...document.querySelectorAll(
                         '.checkin-opt')].map(b => b.dataset.opt).join(',');
                     renderCheckin('2099-06-15');
                     const first = cap();
+                    renderCheckin('2099-06-15');
+                    const stable = cap() === first;
                     for (let i = 0; i < 6; i++) {
+                        window.__ckOrderKey = '';
+                        window.__ckOrder = null;
                         renderCheckin('2099-06-15');
                         if (cap() !== first)
-                            return {diff: true, tries: i + 2};
+                            return {stable, diff: true, tries: i + 1};
                     }
-                    return {diff: false, order: first};
+                    return {stable, diff: false, order: first};
                 })()""")
                 page.evaluate(
                     "try { renderCheckin((function(){const d=new Date();"
@@ -1698,7 +1703,8 @@ def main() -> int:
                     ".padStart(2,'0')+'-'+String(d.getDate())"
                     ".padStart(2,'0');})()); } catch(e) {}")
                 results.append({
-                    "name": "ui:checkin.shuffle", "ok": bool(_sh.get("diff")),
+                    "name": "ui:checkin.shuffle",
+                    "ok": bool(_sh.get("stable") and _sh.get("diff")),
                     "detail": f"{_sh}"})
             except Exception as exc:
                 results.append({"name": "ui:checkin.shuffle", "ok": False,
