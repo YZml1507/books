@@ -1010,14 +1010,15 @@ try {
              高级字段（农历/推算范围/问事日期地点）收进「更多设置」折叠。 -->
         <div class="row compact-birth compact-birth-4">
           <div class="field" id="f_year"><label for="year">出生年份</label>
-            <input id="year" type="text" inputmode="numeric" required autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+            <input id="year" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
           <div class="field" id="f_month"><label for="month">月</label>
-            <input id="month" type="text" inputmode="numeric" required autocomplete="bday-month" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+            <input id="month" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-month" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
           <div class="field" id="f_day"><label for="day">日</label>
-            <input id="day" type="text" inputmode="numeric" required autocomplete="bday-day" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+            <input id="day" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-day" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
           <div class="field"><label for="gender">性别</label>
-            <select id="gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
+            <select id="gender" required aria-required="true" title="性别决定大运顺逆" aria-label="性别，决定大运顺逆"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
         </div>
+        <p class="birth-req-note">年月日和性别必填；其余可空。性别决定大运顺逆。</p>
         <!-- R4939（外部评测）：出生地留在主表单——排盘记录里它就是出生地，
              藏抽屉里没人填。R16 起候选地名可参与真太阳时校正。R65 起时辰/问句
              这两个可选项进下方选填抽屉，不再把主按钮压出窄屏首屏。 -->
@@ -1396,16 +1397,17 @@ try {
           <!-- R230t（R33-P3-13）：后端恰好单字，前端 maxlength=8 放行复姓
              撞 400——对齐到 1。 -->
           <!-- R2350e（R101-P1-1）：后端已支持 1-2 字复姓，前端 maxlength=1 把欧阳拦死 -->
-          <input id="qm_surname" type="text" maxlength="2" autocomplete="family-name"></div>
+          <input id="qm_surname" type="text" maxlength="2" required aria-required="true" autocomplete="family-name"></div>
         <div class="field"><label for="qm_year">年</label>
-          <input id="qm_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+          <input id="qm_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
         <div class="field"><label for="qm_month">月</label>
-          <input id="qm_month" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+          <input id="qm_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
         <div class="field"><label for="qm_day">日</label>
-          <input id="qm_day" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+          <input id="qm_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
         <div class="field"><label for="qm_gender">性别</label>
-            <select id="qm_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
+            <select id="qm_gender" required aria-required="true" title="性别影响排盘和名字风格" aria-label="性别，影响排盘和名字风格"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
+      <p class="birth-req-note">姓氏、年月日和性别必填；性别影响排盘和名字风格。</p>
       <!-- R66：时辰/历法/避讳字都是可选项，收进明确命名的抽屉；
            主表单先让姓氏、性别、年月日和「起一个名」完整进窄屏首屏。
            ID、回填键与提交 payload 不变。 -->
@@ -1427,7 +1429,7 @@ try {
       <!-- R66：主行动先于心水名单；♡ 过的名字仍在提交按钮下方固定，换一批不丢。 -->
       <button id="qmSubmit" type="button">起一个名</button>
       <div id="qmFavRow" class="fav-row" hidden></div>
-      <div id="qmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好姓氏和生日，点「起一个名」</div></div>
+      <div id="qmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好姓氏、生日和性别，点「起一个名」</div></div>
     </div>
   </div>
 
@@ -1437,14 +1439,15 @@ try {
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg> 桃花运 <span class="card-sub">看桃花 · 知缘分</span></h2>
       <div class="row compact-birth compact-birth-4 th-main-row">
         <div class="field"><label for="th_year">年</label>
-          <input id="th_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+          <input id="th_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
         <div class="field"><label for="th_month">月</label>
-          <input id="th_month" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+          <input id="th_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
         <div class="field"><label for="th_day">日</label>
-          <input id="th_day" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+          <input id="th_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
         <div class="field"><label for="th_gender">性别</label>
-            <select id="th_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
+            <select id="th_gender" required aria-required="true" title="性别影响排盘和桃花走势" aria-label="性别，影响排盘和桃花走势"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
+      <p class="birth-req-note">年月日和性别必填；性别影响排盘和桃花走势。</p>
       <!-- R69：时辰/历法是可增强项，不再把「测测桃花」压出 320px 首屏；
            ID、草稿键、payload 与算法不变。 -->
       <details class="pro-drawer" id="thMore">
@@ -1685,28 +1688,29 @@ try {
         <legend>我</legend>
         <div class="row compact-birth compact-birth-4">
           <div class="field"><label for="hh_a_year">出生年</label>
-            <input id="hh_a_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+            <input id="hh_a_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
           <div class="field"><label for="hh_a_month">月</label>
-            <input id="hh_a_month" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+            <input id="hh_a_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
           <div class="field"><label for="hh_a_day">日</label>
-            <input id="hh_a_day" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+            <input id="hh_a_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
           <div class="field"><label for="hh_a_gender">性别</label>
-            <select id="hh_a_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
+            <select id="hh_a_gender" required aria-required="true" title="性别决定大运顺逆" aria-label="我的性别，决定大运顺逆"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
         </div>
       </fieldset>
       <fieldset class="hh-person">
         <legend>TA</legend>
         <div class="row compact-birth compact-birth-4">
           <div class="field"><label for="hh_b_year">出生年</label>
-            <input id="hh_b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+            <input id="hh_b_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
           <div class="field"><label for="hh_b_month">月</label>
-            <input id="hh_b_month" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+            <input id="hh_b_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
           <div class="field"><label for="hh_b_day">日</label>
-            <input id="hh_b_day" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+            <input id="hh_b_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
           <div class="field"><label for="hh_b_gender">性别</label>
-            <select id="hh_b_gender"><option value="" disabled selected>性别</option><option>男</option><option>女</option></select></div>
+            <select id="hh_b_gender" required aria-required="true" title="性别决定大运顺逆" aria-label="TA 的性别，决定大运顺逆"><option value="" disabled selected>性别</option><option>男</option><option>女</option></select></div>
         </div>
       </fieldset>
+      <p class="birth-req-note">两人年月日和性别必填；性别决定大运顺逆。</p>
       <!-- R63：问句/时辰/昵称/农历同为选填。320px 首屏先保证必填生辰
            可读和「合一下」可达；打开抽屉后问句仍排在最前。 -->
       <details class="pro-drawer hh-more" style="margin-top:8px;">
@@ -1760,7 +1764,7 @@ try {
       <div id="celebPicked" class="celeb-picked" hidden></div>
       <div id="hhFavRow" class="fav-row" hidden></div>
       <div id="hhDailyBox" class="hh-daily" hidden></div>
-      <div id="hhResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好两个人的生日，点「合一下」</div></div>
+      <div id="hhResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填好两个人的生日和性别，点「合一下」</div></div>
     </div>
   </div>
 

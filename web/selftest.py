@@ -6374,6 +6374,29 @@ def _run_inner() -> list[str]:
     ), "R187个性化来源透明：能量标签/明日分层/零新增请求钉扎缺一"
     ok.append("frontend.round187_personalization_provenance")
 
+    # R188：生辰表单必填透明——八字/合婚/起名/桃花都在提交前
+    # 贴字段讲清性别必填与用途；required/aria 是机器可读事实，
+    # 缺性别错误按功能语境说话，不套错「大运顺逆」。
+    assert (
+        _idxsrc.count('class="birth-req-note"') == 4 and
+        '年月日和性别必填；其余可空。性别决定大运顺逆。' in _idxsrc and
+        '两人年月日和性别必填；性别决定大运顺逆。' in _idxsrc and
+        '姓氏、年月日和性别必填；性别影响排盘和名字风格。' in _idxsrc and
+        '年月日和性别必填；性别影响排盘和桃花走势。' in _idxsrc and
+        'id="gender" required aria-required="true"' in _idxsrc and
+        'id="hh_a_gender" required aria-required="true"' in _idxsrc and
+        'id="hh_b_gender" required aria-required="true"' in _idxsrc and
+        'id="qm_gender" required aria-required="true"' in _idxsrc and
+        'id="th_gender" required aria-required="true"' in _idxsrc and
+        'id="qm_surname" type="text" maxlength="2" required aria-required="true"' in _idxsrc and
+        '填好两个人的生日和性别，点「合一下」' in _idxsrc and
+        '填好姓氏、生日和性别，点「起一个名」' in _idxsrc and
+        '.birth-req-note{margin:3px 0 6px;' in _csssrc2 and
+        '性别会影响排盘和名字风格，先选一个' in _appsrc2 and
+        '性别会影响排盘和桃花走势，先选一个' in _appsrc2
+    ), "R188生辰表单必填透明：说明/语义/空态/缺性别文案钉扎缺一"
+    ok.append("frontend.round188_birth_form_transparency")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
@@ -8527,14 +8550,14 @@ def _run_inner() -> list[str]:
             '不知道就留空，自动来' not in _hsrc and
             '传统命理图个参考；大事仍由你自己决定。' in _hsrc), \
         "R74默认界面文案：机制话术/工程黑话残留"
-    assert ('<input id="year" type="text" inputmode="numeric" required autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
-            '<input id="qm_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
-            '<input id="th_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+    assert ('<input id="year" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="qm_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="th_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
             '<input id="rg_year" type="text" inputmode="numeric" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
-            '<input id="hh_a_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
-            '<input id="hh_b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="hh_a_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="hh_b_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
             '<input id="b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
-            '<input id="qm_surname" type="text" maxlength="2" autocomplete="family-name">' in _hsrc and
+            '<input id="qm_surname" type="text" maxlength="2" required aria-required="true" autocomplete="family-name">' in _hsrc and
             'value="1990"' not in _hsrc and 'value="1992"' not in _hsrc and
             'value="2000"' not in _hsrc and 'value="李"' not in _hsrc and
             'value="無爲"' not in _hsrc and 'value="九二"' not in _hsrc), \
@@ -8622,7 +8645,8 @@ def _run_inner() -> list[str]:
             '>只存 TA 生日</button>' in _hsrc and
             'title="只在本地记下 TA 生日：只给你一个人看，不提交、不测"' in _hsrc and
             '<select id="rg_gender"><option value="" disabled selected>性别</option>' in _hsrc and
-            '<select id="th_gender"><option value="" disabled selected>性别</option>' in _hsrc and
+            '<select id="th_gender" required aria-required="true"' in _hsrc and
+            '<select id="th_gender" required aria-required="true" title="性别影响排盘和桃花走势" aria-label="性别，影响排盘和桃花走势"><option value="" disabled selected>性别</option>' in _hsrc and
             '<select id="b_gender"><option value="" disabled selected>性别</option>' in _hsrc and
             'disabled selected>排盘性别</option>' not in _hsrc and
             '先存 TA 生日（不测）' not in _hsrc), \

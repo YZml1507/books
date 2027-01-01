@@ -8259,6 +8259,10 @@ html[data-theme="dark"] .back-top{background:#352E33; border-color:#4E4348;}
   border:1px solid var(--line); border-radius:12px; background:var(--accent-soft);
 }
 .field-hint{display:block; margin-top:1px; color:var(--muted); font-size:11px; line-height:1.25;}
+/* R188：生辰表单必填口径贴字段说明。字号压低但不隐身；
+ * 320px 下只多一行，主按钮仍留在底部导航上方。 */
+.birth-req-note{margin:3px 0 6px; color:var(--muted); font-size:11.5px;
+  line-height:1.35;}
 
 /* R16：真太阳时校正控件与计算收据 */
 .check-field{align-self:start;}

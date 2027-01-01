@@ -11880,7 +11880,7 @@ async function doQiming() {
     _failField('qm_hour', 'qmResult', '时辰填 0–23，不知道就留空'); return;
   }
   if (!_genderCn(val('qm_gender'))) {
-    _failField('qm_gender', 'qmResult', '排盘性别会决定大运顺逆，先选一个');
+    _failField('qm_gender', 'qmResult', '性别会影响排盘和名字风格，先选一个');
     return;
   }
   _qmBusy = true;
@@ -12040,7 +12040,7 @@ async function doTaohua() {
     _failField('th_hour', 'thResult', '时辰填 0–23，不知道就留空'); return;
   }
   if (!_genderCn(val('th_gender'))) {
-    _failField('th_gender', 'thResult', '排盘性别会决定大运顺逆，先选一个');
+    _failField('th_gender', 'thResult', '性别会影响排盘和桃花走势，先选一个');
     return;
   }
   busy('thResult', '计算中…');
