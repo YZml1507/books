@@ -27830,7 +27830,7 @@ function renderCheckin(dateKey) {
     var _lb = CHECKIN_LABEL[o];
     var _isP = (saved === o);
     /* R3251（用户实测「翻牌后就不可以再更换了」）：抽中即锁——
-     * 其余签 disabled 不再可点（也不再走 handler 覆写 saved），
+     * 其余签不可再换（R183 起用 aria-disabled 保留可发现性），
      * 视觉上压暗标明「今天的缘分已定格」。 */
     var _lock = (saved && !_isP);
     /* R3252：翻过来的签带小插画——亮面态每张签顶一张签面熊，
@@ -27840,15 +27840,21 @@ function renderCheckin(dateKey) {
         '.jpg" alt="" loading="lazy" decoding="async" ' +
         'onerror="this.remove()">'
       : '';
+    /* R183：锁定不是“消失的可点件”。aria-disabled 让它仍可被键盘
+     * 发现/聚焦，动作在点击委托里手动拦截并解释；原生 disabled
+     * 会让 Tab 直接跳过，手机端点了也毫无回声。 */
+    var _ariaCk = _lb
+      ? ((!saved ? '抽一张签——' : '') + _lb[0] + '，' + _lb[1] +
+        (_lock ? '；今天已锁定，明天再翻' : ''))
+      : '';
     return '<button type="button" class="checkin-opt' +
       (_isP ? ' picked' : '') +
       (!saved ? ' ck-back' : '') +
       (_lock ? ' ck-lock' : '') +
       (_just === o ? ' just-picked' : '') + '" data-opt="' + esc(o) + '" ' +
-      (_lock ? 'disabled ' : '') +
+      (_lock ? 'aria-disabled="true" ' : '') +
       'aria-pressed="' + _isP + '"' +
-      (_lb ? ' aria-label="' + (!saved ? '抽一张签——' : '') +
-        esc(_lb[0]) + '，' + esc(_lb[1]) + '"' : '') +
+      (_lb ? ' aria-label="' + esc(_ariaCk) + '"' : '') +
       '>' + _art + (_lb
         ? '<b>' + esc(_lb[0]) + '</b><i>' + esc(_lb[1]) + '</i>'
         : esc(o)) +
@@ -28758,8 +28764,8 @@ function renderCheckin(dateKey) {
           var _aeOpts = box.querySelectorAll('.checkin-opts .checkin-opt');
           for (var _aei = 0; _aei < _aeOpts.length; _aei++) {
             if (_aeOpts[_aei] === _aeOpt) {
-              /* 未打卡牌背每次现场洗牌，打卡后亮面态按确定顺序排；
-               * 只记序号会在第一次重渲时对错牌，data-opt 才是同一签。 */
+              /* 未打卡牌背新打开时会洗牌；R182 起同页会话翻面/重渲
+               * 沿用同一排列。只记序号仍可能对错牌，data-opt 才是同一签。 */
               _ckFocusPlan = { optIndex: _aei, opt: _aeOpt.dataset.opt || '' };
               break;
             }
@@ -28768,16 +28774,20 @@ function renderCheckin(dateKey) {
       }
     }
   } catch (eCF) {}
+  /* R183：问句只在“还能挑”时是问句；抽完后同一位置改说状态，
+   * 不再让界面看起来还等着用户从四张里选。 */
+  var _ckQuestion = saved ? '今天收下的签：' : _dayPick([
+    '挑一个今天想要的：', '想求点什么：',
+    /* R3249c（A3）：问句从「哪张签」改成「想要什么」——
+     * 选项已是「攒好运/求顺利」心愿语义，问句对齐。 */
+    '许个愿，挑张签带走：', '今天想求点什么：',
+    /* R2500（R142-P2-3）：四签全亮是「选」不是「抽」——
+     * 文案对齐机制，新客不再误以为点了是随机。 */
+    '挑一个陪你过今天：', '今天的幸运签是哪一个：'], 'ckq');
   box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
     /* R2349g（R68-P1-1）：打卡问句 3→6。 */
-    esc(_dayPick(['挑一个今天想要的：', '想求点什么：',
-                  /* R3249c（A3）：问句从「哪张签」改成「想要什么」——
-                   * 选项已是「攒好运/求顺利」心愿语义，问句对齐。 */
-                  '许个愿，挑张签带走：', '今天想求点什么：',
-                  /* R2500（R142-P2-3）：四签全亮是「选」不是「抽」——
-                   * 文案对齐机制，新客不再误以为点了是随机。 */
-                  '挑一个陪你过今天：', '今天的幸运签是哪一个：'], 'ckq')) + ' ' +
+    esc(_ckQuestion) + ' ' +
     '<span class="checkin-dots" aria-hidden="true">' + _dots + '</span>' +
     (_meta ? '<span class="checkin-meta">' + _meta + '</span>' : '') + '</div>' +
     /* R3250c：扣牌态给一句操作提示——「抽一张」是互动钩子，
@@ -29518,6 +29528,12 @@ function renderCheckin(dateKey) {
        * 皮相的按钮（无 data-opt）不能被当成打卡签重渲。 */
       const btn = e.target.closest('.checkin-opts .checkin-opt');
       if (!btn || !dateKey || !btn.dataset.opt || btn.disabled) return;
+      /* R183：aria-disabled 保持可聚焦/可询问，但必须手动拦住动作。
+       * 用户点锁定签时给出“为什么/什么时候能再翻”，不是无声死亡。 */
+      if (btn.getAttribute('aria-disabled') === 'true') {
+        showToast('今天这张已经定下了，其余的明天会重新翻开', 'info');
+        return;
+      }
       /* R230n（R25-P2-1）：dateKey 是渲染时刻闭包——挂过零点的陈旧 tab
        * 绑定着昨天，点击会把「昨天」写进去、清理循环再把「今天」误删。
        * 点击时重算今天：变了就先整卡重渲成今天，再接着写今日键。

@@ -1641,10 +1641,11 @@ def main() -> int:
                     "!!document.querySelector('.checkin-opt.picked')")
                 _ckkeys = page.evaluate(
                     "Object.keys(localStorage).filter(k=>k.startsWith('checkin:'))")
-                # R3251a：抽中即锁——其余签 disabled 不可再换；
+                # R3251a/R183：抽中即锁——其余签 aria-disabled 不可再换，
+                # 但仍可被键盘/读屏发现；
                 # 判词圆盘应是心情熊图（不是文字圆框）
                 _locked = page.evaluate(
-                    "document.querySelectorAll('.checkin-opt[disabled]')"
+                    "document.querySelectorAll('.checkin-opt[aria-disabled=\"true\"]')"
                     ".length >= 3")
                 _bear = page.evaluate(
                     "!!document.querySelector('#dailyLevel img.lv-b')")
@@ -1710,7 +1711,7 @@ def main() -> int:
                 results.append({"name": "ui:checkin.shuffle", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
-            # R3251c：锁死持久化——刷新后 picked 保留 + 其余仍 disabled
+            # R3251c/R183：锁死持久化——刷新后 picked 保留 + 其余仍 aria-disabled
             try:
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_selector('.checkin-opt', timeout=15000)
@@ -1722,7 +1723,7 @@ def main() -> int:
                 _pk2 = page.evaluate(
                     "!!document.querySelector('.checkin-opt.picked')")
                 _lk2 = page.evaluate(
-                    "document.querySelectorAll('.checkin-opt[disabled]')"
+                    "document.querySelectorAll('.checkin-opt[aria-disabled=\"true\"]')"
                     ".length >= 3")
                 results.append({
                     "name": "ui:checkin.persist",

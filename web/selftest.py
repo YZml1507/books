@@ -6287,6 +6287,23 @@ def _run_inner() -> list[str]:
     ), "R182抽签位置：会话洗牌顺序未固定"
     ok.append("frontend.round182_checkin_position_stability")
 
+    # R183：锁定签不能无声消失。问句在已收签后改说状态；其余签
+    # 用 aria-disabled 保留键盘/读屏可发现性，动作手动拦截并解释，
+    # 视觉压暗但仍可读。绝不能回到原生 disabled 的“点了没反应”。
+    assert (
+        "var _ckQuestion = saved ? '今天收下的签：'" in _appsrc2 and
+        '(_lock ? \'aria-disabled="true" \' : \'\')' in _appsrc2 and
+        "_lock ? '；今天已锁定，明天再翻' : ''" in _appsrc2 and
+        "btn.getAttribute('aria-disabled') === 'true'" in _appsrc2 and
+        '今天这张已经定下了，其余的明天会重新翻开' in _appsrc2
+    ), "R183锁定签：状态句/aria-disabled/解释动作缺一"
+    assert (
+        '.checkin-opt.ck-lock{opacity:.62;' in _csssrc2 and
+        '.checkin-opt.ck-lock i{opacity:.86;}' in _csssrc2 and
+        'cursor:not-allowed' in _csssrc2
+    ), "R183锁定签：可读压暗/not-allowed视觉态缺一"
+    ok.append("frontend.round183_checkin_lock_clarity")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

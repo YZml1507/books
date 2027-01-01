@@ -4108,9 +4108,12 @@ html[data-theme="dark"] .tr-xfest-strip{
   padding:1px 7px; margin-top:5px; line-height:1.35;}
 .checkin-opt .ck-buff .ui-icon{width:10px; height:10px; flex:none;}
 /* R3251（用户实测「翻牌后不可以再更换」）：抽中即锁——
- * 未选中的签 disabled+压暗，今天的缘分定格。 */
-.checkin-opt.ck-lock{opacity:.45; filter:saturate(.6);
+ * 未选中的签压暗，今天的缘分定格。R183：压暗不能压到读不清；
+ * NN/g 禁用态口径是“较低对比但仍可读”，否则用户连为什么不能点
+ * 都看不见。 */
+.checkin-opt.ck-lock{opacity:.62; filter:saturate(.58);
   cursor:not-allowed; transform:none;}
+.checkin-opt.ck-lock i{opacity:.86;}
 .checkin-opt.ck-lock:hover{transform:none; border-color:var(--line,#E8D5CC);}
 /* R3252：签面小插画——亮面态卡顶的奶油熊小图，翻过来是图不是字 */
 .checkin-opt .ck-art{display:block; width:52px; height:52px;
