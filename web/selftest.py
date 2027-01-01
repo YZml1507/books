@@ -6236,8 +6236,10 @@ def _run_inner() -> list[str]:
                                      "narrow_lxgw_unicode_ranges.py"),
                         encoding="utf-8").read()
     assert (
-        './lxgw/lxgwwenkai-home-r132.woff2' in _lxcss132 and
+        './lxgw/lxgwwenkai-home-r169.woff2' in _lxcss132 and
         'unicode-range 已收窄到' in _lxcss132 and
+        os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
+                                    'lxgwwenkai-home-r169.woff2')) and
         os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
                                     'lxgwwenkai-home-r132.woff2')) and
         os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
@@ -6249,7 +6251,7 @@ def _run_inner() -> list[str]:
         'declared & cmap' in _lxnarrow132 and
         'fonttools==4.65.0' in _req_ci104 and
         'fonttools==' not in _req_rt104
-    ), "R132 LXGW：home-r132/补丁清单/构建脚本/range收窄/CI依赖缺一"
+    ), "R132/R169 LXGW：home-r169/补丁清单/构建脚本/range收窄/CI依赖缺一"
     ok.append("frontend.round132_lxgw_font_chain")
 
     # R133：年月日 memorable-date 用 text+数字键盘语义；粘贴只分发值，

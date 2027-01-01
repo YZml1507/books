@@ -469,11 +469,13 @@
    字形来源即作者分片本身，渲染像素级一致（已用单字并排对比验证：0 像素差异）。
    R132：库存漂移补丁——home-r132 增补首页/年度日运/现有 UI 字符，
    源字体本缺的 ☾/✕/讳 等仍走原系统回退；上列分片 unicode-range 已收窄到
-   各自真实 cmap，缺字形码点不再触发整份切片空下载。 */
+   各自真实 cmap，缺字形码点不再触发整份切片空下载。
+   R169：年度 daily 文案再次漂移后补入 15 字；激活版本切到 home-r169，
+   home-r132 仍保留给旧缓存/旧壳重叠期，后续库存变更必须再开新版本名。 */
 @font-face {
   font-family: 'LXGW WenKai';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('./lxgw/lxgwwenkai-home-r132.woff2') format('woff2');
+  src: url('./lxgw/lxgwwenkai-home-r169.woff2') format('woff2');
 }

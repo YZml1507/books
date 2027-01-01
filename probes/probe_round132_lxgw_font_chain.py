@@ -3,8 +3,8 @@
 """R132 LXGW 首页字体链回归。
 
 判据：
-1. lxgw.css 指向版本化 home-r132；50 个切片的 unicode-range 已收窄到真实 cmap。
-2. home-r132 覆盖 R132 补丁清单，补入字形轮廓/前进量与同源切片一致。
+1. lxgw.css 指向版本化 home-r169；50 个切片的 unicode-range 已收窄到真实 cmap。
+2. 激活 home-r169 覆盖 R132/R169 补丁清单，补入字形轮廓/前进量与同源切片一致。
 3. 年度 /api/daily 不再引入 home 缺失汉字。
 4. 浏览器首访墙 → 游客进铺 → 展开更多玩法/留存抽屉，全程不下载 regular 切片；
    只下载新版本化 home 字体，不再因 ☾/✕/逛 等触发 82KB 空/低效切片。
@@ -35,31 +35,31 @@ from scripts.build_lxgw_home_supplement import read_inventory  # noqa: E402
 from scripts.narrow_lxgw_unicode_ranges import narrowed_css  # noqa: E402
 from web.app import app  # noqa: E402
 
-FONT = Path(ROOT) / "web/static/fonts/lxgw/lxgwwenkai-home-r132.woff2"
+FONT = Path(ROOT) / "web/static/fonts/lxgw/lxgwwenkai-home-r169.woff2"
 CSS = Path(ROOT) / "web/static/fonts/lxgw.css"
 INV = Path(ROOT) / "assets-src/fonts/lxgw-home-extra-r132.txt"
 
 
 def static_checks(failures: list[str]) -> set[int]:
     css = CSS.read_text(encoding="utf-8")
-    if "./lxgw/lxgwwenkai-home-r132.woff2" not in css:
-        failures.append("lxgw.css 未指向 home-r132")
+    if "./lxgw/lxgwwenkai-home-r169.woff2" not in css:
+        failures.append("lxgw.css 未指向 home-r169")
     narrowed, stats = narrowed_css(css)
     if narrowed != css or stats["removed"] != 0:
         failures.append(f"unicode-range 未收窄到真实 cmap：{stats}")
     if not FONT.exists():
-        failures.append("home-r132 字体不存在")
+        failures.append("home-r169 字体不存在")
         return set()
     size = FONT.stat().st_size
     if not 376000 < size < 395000:
-        failures.append(f"home-r132 体积异常：{size}")
+        failures.append(f"home-r169 体积异常：{size}")
 
     cps = read_inventory(INV)
     home = TTFont(FONT)
     hcmap = home.getBestCmap()
     missing = [cp for cp in cps if cp not in hcmap]
     if missing:
-        failures.append("home-r132 缺补丁字符：" +
+        failures.append("home-r169 缺补丁字符：" +
                         " ".join(f"U+{cp:04X}" for cp in missing))
 
     # 补字形必须就是同一作者切片里的原字形；轮廓/前进量逐字相等。
@@ -159,17 +159,17 @@ def browser_checks(failures: list[str]) -> None:
             print("font-browser", json.dumps({"rows": rows, "state": state},
                                              ensure_ascii=False))
             names = [r["name"] for r in rows]
-            if not any("lxgwwenkai-home-r132.woff2" in n for n in names):
-                failures.append("浏览器未加载 home-r132")
-            if any("lxgwwenkai-home.woff2" in n and "home-r132" not in n
+            if not any("lxgwwenkai-home-r169.woff2" in n for n in names):
+                failures.append("浏览器未加载 home-r169")
+            if any("lxgwwenkai-home.woff2" in n and "home-r169" not in n
                    for n in names):
                 failures.append("浏览器仍加载旧 home 字体")
             if any("regular-subset" in n for n in names):
                 failures.append("首页真实路径仍触发 regular 切片：" + ",".join(names))
             encoded = [r["encoded"] for r in rows
-                       if "lxgwwenkai-home-r132.woff2" in r["name"]]
+                       if "lxgwwenkai-home-r169.woff2" in r["name"]]
             if encoded and encoded[0] != FONT.stat().st_size:
-                failures.append(f"home-r132 encoded 字节异常：{encoded[0]}")
+                failures.append(f"home-r169 encoded 字节异常：{encoded[0]}")
             if state["wall"] != "none" or not state["grid"] or state["more"] != "true" or not state["retention"]:
                 failures.append(f"首页展开路径未到位：{state}")
             if errors:
