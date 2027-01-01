@@ -4073,39 +4073,55 @@ html[data-theme="dark"] .tr-xfest-strip{
 .checkin-opt.ck-lock .ck-art{filter:saturate(.5) opacity(.8);}
 
 /* R3252（用户实测「加一些表盘」）：合拍指数仪表盘——
- * 半圆 SVG 弧 + 盘心分数，档位色随分数走；双熊插画置顶。 */
+ * 半圆 SVG 弧 + 弧下分数，档位色随统一分档走；双熊插画作旁侧情绪锚。 */
 /* R3304（审-P3）：合婚昵称对独立行——自 h2<small> 孤行拆出 */
 .hh-pair{margin:-4px 0 8px; font-size:15px; font-weight:600;
   color:var(--primary-ink); letter-spacing:.5px;}
-.hh-hero{position:relative; margin:10px auto 4px; width:280px; max-width:100%;}
-.hh-bear{display:block; width:220px; height:220px; object-fit:cover;
-  border-radius:26px; margin:0 auto; border:2px solid rgba(255,255,255,.9);
-  box-shadow:0 10px 32px rgba(160,90,110,.20);}
-.hh-gauge{position:relative; width:190px; margin:-30px auto 0;
-  --hh-band:#E8A25C; --hh-band-soft:rgba(232,162,92,.13);}
-.hh-gauge svg{display:block; width:190px; height:114px;}
-.hh-g-tr{stroke:#F3E4D8; stroke-width:11; fill:none;
+/* R175：合拍指数收成一张横向分数卡。调研口径：小屏仪表盘
+ * 数字不与弧线争同一层；插画只是情绪锚点，不再做成巨大孤立方块。 */
+.hh-hero{
+  --hh-hero:rgba(232,162,92,.09);
+  box-sizing:border-box;
+  display:grid; grid-template-columns:92px minmax(0,1fr);
+  align-items:center; gap:8px;
+  width:min(100%,320px); margin:10px auto 8px; padding:9px;
+  border:1px solid color-mix(in srgb, var(--c-hehun) 24%, var(--border));
+  border-radius:24px;
+  background:linear-gradient(145deg,rgba(255,255,255,.78),var(--hh-hero));
+  box-shadow:0 10px 30px rgba(160,90,110,.12);
+}
+.hh-hero.band-high{--hh-hero:rgba(232,93,143,.09);}
+.hh-hero.band-steady{--hh-hero:rgba(232,162,92,.10);}
+.hh-hero.band-friction{--hh-hero:rgba(201,133,93,.10);}
+.hh-hero.band-low{--hh-hero:rgba(155,141,128,.11);}
+.hh-bear{display:block; width:92px; height:92px; object-fit:cover;
+  border-radius:20px; margin:0; border:1px solid rgba(255,255,255,.86);
+  box-shadow:none;}
+.hh-gauge{width:min(100%,158px); margin:0 auto;
+  --hh-track:#F3E4D8;
+  --hh-band:#E8A25C; --hh-band-ink:#C66A22; --hh-band-soft:rgba(232,162,92,.13);}
+.hh-gauge svg{display:block; width:100%; height:auto;}
+.hh-g-tr{stroke:var(--hh-track); stroke-width:11; fill:none;
   stroke-linecap:round;}
 .hh-g-fl{stroke:var(--hh-band); stroke-width:11; fill:none;
   stroke-linecap:round; transition:stroke-dashoffset .7s ease;}
-.hh-gauge.band-high{--hh-band:#E85D8F; --hh-band-soft:rgba(232,93,143,.13);}
-.hh-gauge.band-steady{--hh-band:#E8A25C; --hh-band-soft:rgba(232,162,92,.14);}
-.hh-gauge.band-friction{--hh-band:#C9855D; --hh-band-soft:rgba(201,133,93,.14);}
-.hh-gauge.band-low{--hh-band:#9B8D80; --hh-band-soft:rgba(155,141,128,.15);}
-.hh-g-num{position:absolute; left:0; right:0; top:42px;
-  text-align:center; line-height:1;}
-.hh-g-num strong{font-size:44px; font-weight:800;
-  color:var(--primary-ink); letter-spacing:.01em;}
-.hh-g-sub{font-size:16px; color:var(--secondary); margin-left:2px;}
-.hh-g-cap{text-align:center; font-size:12px; color:var(--secondary);
-  margin-top:0; letter-spacing:.08em;}
-.hh-g-band{width:max-content; max-width:100%; margin:4px auto 0;
-  padding:2px 9px; border-radius:999px; background:var(--hh-band-soft);
-  color:var(--hh-band); font-size:12px; font-weight:800; line-height:1.5;}
+.hh-gauge.band-high{--hh-band:#E85D8F; --hh-band-ink:#C94076; --hh-band-soft:rgba(232,93,143,.13);}
+.hh-gauge.band-steady{--hh-band:#E8A25C; --hh-band-ink:#C66A22; --hh-band-soft:rgba(232,162,92,.14);}
+.hh-gauge.band-friction{--hh-band:#C9855D; --hh-band-ink:#A9653F; --hh-band-soft:rgba(201,133,93,.14);}
+.hh-gauge.band-low{--hh-band:#9B8D80; --hh-band-ink:#6F665D; --hh-band-soft:rgba(155,141,128,.15);}
 .hh-g-scale{display:flex; align-items:center; justify-content:space-between;
-  gap:6px; margin-top:1px; color:var(--secondary); font-size:9.5px;
+  gap:6px; margin:-1px 2px 0; color:var(--secondary); font-size:9.5px;
   line-height:1.35; white-space:nowrap;}
-.hh-g-scale span:nth-child(2){font-size:9px; opacity:.86;}
+.hh-g-num{margin-top:1px; text-align:center; line-height:1;}
+.hh-g-num strong{font-size:34px; font-weight:800;
+  color:var(--hh-band-ink); letter-spacing:.01em;}
+.hh-g-sub{font-size:14px; color:var(--secondary); margin-left:2px;}
+.hh-g-meta{display:flex; align-items:center; justify-content:center;
+  gap:6px; margin-top:5px;}
+.hh-g-cap{font-size:11px; color:var(--secondary); letter-spacing:.04em;}
+.hh-g-band{width:max-content; max-width:100%;
+  padding:2px 8px; border-radius:999px; background:var(--hh-band-soft);
+  color:var(--hh-band-ink); font-size:11px; font-weight:800; line-height:1.5;}
 .hh-why{max-width:310px; margin:4px auto 8px; color:var(--secondary);
   font-size:12px; line-height:1.55; text-align:center;}
 .hh-why span{display:inline;}
@@ -4135,6 +4151,16 @@ html[data-theme="dark"] .hh-quick li+li{border-top-color:rgba(255,107,138,.22);}
 html[data-theme="dark"] .hh-quick h3,
 html[data-theme="dark"] .hh-quick li span{color:#FFD6E1;}
 html[data-theme="dark"] .hh-quick li span{background:rgba(255,107,138,.18);}
+html[data-theme="dark"] .hh-hero{
+  background:linear-gradient(145deg,rgba(55,43,49,.82),rgba(48,39,42,.72));
+  border-color:color-mix(in srgb, var(--c-hehun) 28%, transparent);
+  box-shadow:0 10px 28px rgba(0,0,0,.20);}
+html[data-theme="dark"] .hh-bear{border-color:rgba(255,255,255,.28);}
+html[data-theme="dark"] .hh-gauge{--hh-track:#594B44;}
+html[data-theme="dark"] .hh-gauge.band-high{--hh-band:#FF89AC; --hh-band-ink:#FFB0C4; --hh-band-soft:rgba(255,137,172,.18);}
+html[data-theme="dark"] .hh-gauge.band-steady{--hh-band:#F2B56E; --hh-band-ink:#F5C98E; --hh-band-soft:rgba(242,181,110,.18);}
+html[data-theme="dark"] .hh-gauge.band-friction{--hh-band:#D69A72; --hh-band-ink:#E5B694; --hh-band-soft:rgba(214,154,114,.18);}
+html[data-theme="dark"] .hh-gauge.band-low{--hh-band:#B7AA9B; --hh-band-ink:#D0C5B8; --hh-band-soft:rgba(183,170,155,.18);}
 @media (prefers-reduced-motion:reduce){.hh-g-fl{transition:none;}}
 
 /* R39：合婚主任务/结果层级——性别占位不再被 76px 挤没；
@@ -4185,23 +4211,23 @@ html[data-theme="dark"] .hh-quick li span{background:rgba(255,107,138,.18);}
   .hh-more{padding:4px 8px;}
   .hh-more .hh-question>label{margin-top:2px;}
   #hhSubmit{margin-top:8px;}
+  .hh-hero{grid-template-columns:78px minmax(0,1fr); gap:6px; padding:7px;}
+  .hh-bear{width:78px; height:78px; border-radius:17px;}
+  .hh-gauge{max-width:146px;}
+  .hh-g-num strong{font-size:31px;}
+  .hh-g-meta{gap:4px;}
 }
 #view-hehun h2 .ui-icon,#hhResult h2 .ui-icon{width:18px;height:18px;vertical-align:-3px;}
 .hit-cite:has(.ui-icon){display:flex;align-items:flex-start;gap:5px;}
 .hit-cite:has(.ui-icon)>span{flex:1;min-width:0;}
 .hit-cite .ui-icon{width:14px;height:14px;flex:none;margin-top:2px;}
-.hh-hero{width:250px;}
-.hh-bear{width:200px;height:200px;}
-.hh-gauge{width:178px;margin-top:-30px;}
-.hh-gauge svg{width:178px;height:107px;}
-.hh-g-num strong{font-size:40px;}
-@media (max-width:520px){
-  .hh-hero{width:216px;}
-  .hh-bear{width:168px;height:168px;border-radius:22px;}
-  .hh-gauge{width:166px;margin-top:-26px;}
-  .hh-gauge svg{width:166px;height:100px;}
-  .hh-g-num{top:36px;}
-  .hh-g-num strong{font-size:36px;}
+@media (min-width:900px){
+  .hh-hero{grid-template-columns:132px minmax(0,1fr);
+    width:400px; gap:14px; padding:12px 14px;}
+  .hh-bear{width:132px; height:132px; border-radius:23px;}
+  .hh-gauge{width:100%; max-width:190px;}
+  .hh-g-num strong{font-size:40px;}
+  .hh-g-sub{font-size:16px;}
 }
 .hh-tier{display:flex;align-items:center;justify-content:center;gap:5px;}
 .hh-tier .ui-icon{width:15px;height:15px;flex:none;}

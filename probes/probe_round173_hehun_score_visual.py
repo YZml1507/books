@@ -138,6 +138,7 @@ def main():
                   img:document.querySelector('#hhResult .hh-bear')?.getAttribute('src'),
                   why:document.querySelector('#hhResult .hh-why')?.textContent || '',
                   scale:document.querySelector('#hhResult .hh-g-scale')?.innerText || '',
+                  aria:document.querySelector('#hhResult .hh-gauge')?.getAttribute('aria-label') || '',
                   off:Number(document.querySelector('#hhResult .hh-g-fl')?.getAttribute('stroke-dashoffset')),
                   stroke:getComputedStyle(document.querySelector('#hhResult .hh-g-fl')).stroke,
                   ox:document.documentElement.scrollWidth-document.documentElement.clientWidth
@@ -153,8 +154,8 @@ def main():
                     failures.append(f"{key} 颜色未随档切换：{st['stroke']} != {case['stroke']}")
                 if case["reason"] not in st["why"]:
                     failures.append(f"{key} 原因句缺失：{st['why']}")
-                if "指数最低35、最高99" not in st["scale"]:
-                    failures.append(f"{key} 分域披露缺失：{st['scale']}")
+                if "35" not in st["scale"] or "99" not in st["scale"] or "范围35到99" not in st["aria"]:
+                    failures.append(f"{key} 分域披露缺失：{st}")
                 expect = math.pi * 55 * (1 - (case["score"] - 35) / 64)
                 if abs(st["off"] - expect) > 0.15:
                     failures.append(f"{key} 弧度未按35-99映射：off={st['off']} expect={expect:.1f}")

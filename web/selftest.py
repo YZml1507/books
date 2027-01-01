@@ -6095,7 +6095,7 @@ def _run_inner() -> list[str]:
         'j.match_reasons' in _appsrc2 and
         '/static/cream/hehun-bear-steady.jpg' in _appsrc2 and
         '/static/cream/hehun-bear-friction.jpg' in _appsrc2 and
-        '指数最低35、最高99' in _appsrc2 and
+        '范围35到99' in _appsrc2 and
         'hh-g-scale' in _appsrc2 and
         'hh-why' in _appsrc2 and
         '.hh-gauge.band-high' in _csssrc2 and
@@ -6122,6 +6122,21 @@ def _run_inner() -> list[str]:
         'html[data-theme="dark"] .hh-quick h3' in _csssrc2
     ), "R174合婚扫读摘要：quick_read/三行结构/完整判词保留/深色可读缺一"
     ok.append("frontend.round174_hehun_quick_read")
+
+    # R175：合拍指数视觉重构——数字在弧线下方静态排版，颜色随档；
+    # 插画/仪表盘合并为横向分数卡，端点只保留 35/99。
+    assert (
+        '范围35到99' in _appsrc2 and
+        'hh-g-meta' in _appsrc2 and
+        '<span>35</span><span>99</span>' in _appsrc2 and
+        '指数最低35、最高99' not in _appsrc2 and
+        'grid-template-columns:92px minmax(0,1fr)' in _csssrc2 and
+        '--hh-band-ink' in _csssrc2 and
+        '.hh-g-num{margin-top:1px' in _csssrc2 and
+        'position:absolute' not in _csssrc2.split('.hh-g-num{', 1)[1].split('}', 1)[0] and
+        'html[data-theme="dark"] .hh-gauge.band-friction' in _csssrc2
+    ), "R175合拍指数视觉：弧下数字/横向分数卡/同档深色/端点简化缺一"
+    ok.append("frontend.round175_hehun_score_layout")
 
     # R142：首访墙只先给账号选择，不把昵称/口令表单默认摊开。
     # details 原生可键盘/读屏操作；卡回「我的」后自动展开。
@@ -7305,8 +7320,6 @@ def _run_inner() -> list[str]:
         "R39合婚：结果重排/人物标识/本地动作图标逻辑缺一"
     _cssflat39 = "".join(_csssrc2.split())
     assert '#view-hehun.compact-birth-4{grid-template-columns:1.05fr.65fr.65fr1.2fr;}' in _cssflat39 and \
-        '.hh-bear{width:200px;height:200px;}' in _cssflat39 and \
-        '.hh-bear{width:168px;height:168px;' in _cssflat39 and \
         '#shareHehun,#hhSavePair,#hhInvite{display:inline-flex;' in _cssflat39 and \
         '.hh-coord>summary,.hh-dayun-fold>summary{display:flex;' in _cssflat39 and \
         '.hh-daily-share{margin-top:10px;min-height:44px;}' in _cssflat39, \

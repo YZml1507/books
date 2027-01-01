@@ -833,17 +833,17 @@ function buildHehunResult(j) {
       'alt="合拍指数插画：' + esc(_bandLabel) + '" loading="lazy" decoding="async" ' +
       'onerror="this.remove()">' +
       '<div class="hh-gauge band-' + _bandKey + '" role="img" aria-label="合拍指数 ' +
-      esc(String(j.match_score)) + '/99，' + esc(_bandLabel) + '">' +
+      esc(String(j.match_score)) + '/99，范围35到99，' + esc(_bandLabel) + '">' +
       '<svg viewBox="0 0 120 72" aria-hidden="true">' +
       '<path class="hh-g-tr" d="M10 66 A55 55 0 0 1 110 66"/>' +
       '<path class="hh-g-fl" d="M10 66 A55 55 0 0 1 110 66" ' +
       'stroke-dasharray="' + _arcL + '" stroke-dashoffset="' + _arcOff +
       '"/></svg>' +
+      '<div class="hh-g-scale" aria-hidden="true"><span>35</span><span>99</span></div>' +
       '<div class="hh-g-num"><strong>' + esc(String(j.match_score)) +
       '</strong><span class="hh-g-sub">/99</span></div>' +
-      '<div class="hh-g-cap">合拍指数</div>' +
-      '<div class="hh-g-band">' + esc(_bandLabel) + '</div>' +
-      '<div class="hh-g-scale" aria-hidden="true"><span>35</span><span>指数最低35、最高99</span><span>99</span></div>' +
+      '<div class="hh-g-meta"><span class="hh-g-cap">合拍指数</span>' +
+      '<span class="hh-g-band">' + esc(_bandLabel) + '</span></div>' +
       '</div></div>';
     var _mrs = j.match_reasons || {};
     var _plus = Array.isArray(_mrs.plus) ? _mrs.plus.slice(0, 2) : [];
