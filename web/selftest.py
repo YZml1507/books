@@ -8177,7 +8177,7 @@ def _run_inner() -> list[str]:
     # 大众占卜/高级牌阵/牌册仍保留可见入口；只改顺序与间距，不改抽牌算法。
     _css71 = open("web/static/styles.css", encoding="utf-8").read()
     assert (_hsrc.find('id="tr_question"') < _hsrc.find('class="tr-quick"') <
-            _hsrc.find('id="pileBlock"') < _hsrc.find('懂牌阵？展开自己选') <
+            _hsrc.find('id="pileBlock"') < _hsrc.find('<summary>自定义牌阵') <
             _hsrc.find('id="trPickPanel"') < _hsrc.find('id="tarotAlbumDrawer"') <
             _hsrc.find('id="trResult"') and
             "R71：大众占卜移到快捷抽牌后" in _css71 and
@@ -8734,6 +8734,23 @@ def _run_inner() -> list[str]:
         '.tarot-preview-copy{display:block;' in _css71
     ), "R164塔罗参考牌：自然分层/关键词退层/样式钉扎缺一"
     ok.append("frontend.round164_tarot_reference_copy")
+
+    # R165：参考牌图文一致与塔罗首屏微文案——既然牌名/正逆位已亮出，
+    # 图像就该是同一张真实牌面（逆位倒置）；首层入口不用网络语言或
+    # 含混的“高级设置”冒充功能名。浏览器矩阵由 probe_round165 把关。
+    assert (
+        'R165：既然已经亮明是哪张参考牌' in _appsrc2 and
+        "tarotImg(d.name) || '/static/tarot/card-back.jpg'" in _appsrc2 and
+        'return _ensureTarotManifest().then(function () { return tj; });' in _appsrc2 and
+        '.tarot-preview-img.is-reversed{transform:rotate(180deg);}' in _css71 and
+        '<b>自己抽</b><i>点牌背，亲手选</i></button>' in _hsrc and
+        '<summary>大众占卜<span class="pile-sub">凭直觉选一叠</span></summary>' in _hsrc and
+        '<summary>自定义牌阵<span class="pile-sub">牌阵、张数、编号</span></summary>' in _hsrc and
+        '仪式感拉满' not in _hsrc and
+        '凭直觉选一堆' not in _hsrc and
+        '懂牌阵？展开自己选' not in _hsrc
+    ), "R165塔罗首屏：真实牌面/逆位/微文案钉扎缺一"
+    ok.append("frontend.round165_tarot_landing_visual_copy")
 
     return ok
 

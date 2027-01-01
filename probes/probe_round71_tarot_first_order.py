@@ -116,7 +116,7 @@ def main() -> int:
                     failures.append(f"{label} 快捷抽牌入口可见性/触控回归：{state}")
                 if not all([state["pile"]["vis"], state["advanced"]["vis"], state["album"]["vis"]]):
                     failures.append(f"{label} 次级塔罗入口被隐藏：{state}")
-                if "大众占卜" not in state["pileSummary"] or "懂牌阵" not in state["advSummary"] or "我的牌册" not in state["albumSummary"]:
+                if "大众占卜" not in state["pileSummary"] or "自定义牌阵" not in state["advSummary"] or "我的牌册" not in state["albumSummary"]:
                     failures.append(f"{label} 塔罗次级入口命名回归：{state}")
                 if label == "narrow320":
                     if any(x["b"] >= state["navY"] for x in state["quickBtns"][:3]):

@@ -8201,6 +8201,7 @@ html[data-theme="dark"] .ink-hero{background:#352E33;border-color:#4E4348;}
 .tarot-preview{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:center;}
 .tarot-preview-img{width:48px;aspect-ratio:2/3;height:auto;object-fit:cover;
   border-radius:7px;box-shadow:0 3px 9px rgba(0,0,0,.18);}
+.tarot-preview-img.is-reversed{transform:rotate(180deg);}
 .tarot-preview-head{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
 .tarot-preview-head strong{margin-bottom:0;}
 .sign-card .tarot-preview-pos{font-size:12px;color:var(--accent-ink);}

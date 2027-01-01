@@ -12265,14 +12265,24 @@ function _tarotLandingCard() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ seed: _seed, n: 1, client_date: todayIso() }) })
     .then(function (tj) {
+      return _ensureTarotManifest().then(function () { return tj; });
+    })
+    .then(function (tj) {
       var d = tj && tj.card;
       if (!d || !d.name) return;
       /* 用户已抽（ph-empty 被结果顶掉）就不覆盖。 */
       if (!box.querySelector('.ph-empty')) return;
       /* R164：参考牌首层不是字段 dump——牌名/正逆位与自然牌意分层；
-       * 压缩关键词仍属于真实抽牌卡面/深层，不进这段邀请式说明。 */
+       * 压缩关键词仍属于真实抽牌卡面/深层，不进这段邀请式说明。
+       * R165：既然已经亮明是哪张参考牌，图像也必须说同一件事——
+       * 显示真实牌面（逆位倒置），不再用通用牌背制造图文矛盾。 */
+      var _img = tarotImg(d.name) || '/static/tarot/card-back.jpg';
+      var _revCls = (!d.upright && _img.indexOf('card-back.jpg') < 0)
+        ? ' is-reversed' : '';
       box.innerHTML = '<div class="ph-empty tarot-landing">' +
-        '<div class="sign-card tarot-preview"><img class="tarot-preview-img" src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">' +
+        '<div class="sign-card tarot-preview"><img class="tarot-preview-img' + _revCls +
+        '" src="' + esc(_img) + '" alt="" loading="lazy" decoding="async" ' +
+        'onerror="this.onerror=null;this.src=\'/static/tarot/card-back.jpg\'">' +
         '<div><span class="sign-card-tag">今日参考牌</span>' +
         '<div class="tarot-preview-head"><strong>' + esc(d.name) + '</strong>' +
         '<span class="tarot-preview-pos">' + esc(d.upright ? '正位' : '逆位') +

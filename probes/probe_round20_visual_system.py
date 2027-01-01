@@ -211,7 +211,7 @@ def main() -> int:
             if landing["quick"] < 3 or landing["pickBtn"]:
                 failures.append(f"塔罗重复入口未合并：{landing}")
             if not landing["submitInDrawer"] or landing["drawerOpen"]:
-                failures.append("自定义抽牌按钮未收进高级设置")
+                failures.append("自定义抽牌按钮未收进自定义牌阵折叠层")
             # R21：移动端正式由底部导航接管聊天入口，叶页也不再恢复 FAB；
             # 桌面 FAB 的留存由本文件后面的 1280px 段继续钉住。
             if landing["fab"] != "none":

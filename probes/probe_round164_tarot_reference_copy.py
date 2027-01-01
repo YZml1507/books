@@ -4,6 +4,7 @@
 1. 参考牌标签不再写自相矛盾的「还没抽」。
 2. 首层说明不再把正逆位、压缩关键词、meaning 拼成一行字段 dump。
 3. 牌名/正逆位/自然牌意分层显示；meaning 与后端同文，关键词不进这段文案。
+   Round165 进一步要求真实牌面，本闸只保留“有预览图”的兼容断言。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
 """
@@ -137,8 +138,8 @@ def main() -> int:
                         failures.append(f"{label} 旧字段拼接痕迹仍在: {got['text']!r}")
                     if '想好要问的事，再点「抽一张」' not in got['invite']:
                         failures.append(f"{label} 底部行动邀请丢失: {got['invite']!r}")
-                    if 'card-back.jpg' not in got['img'] or not got['noX']:
-                        failures.append(f"{label} 牌背/横向溢出异常: img={got['img']} noX={got['noX']}")
+                    if not got['img'] or not got['noX']:
+                        failures.append(f"{label} 预览图/横向溢出异常: img={got['img']} noX={got['noX']}")
                     if errors:
                         failures.append(label + ' 浏览器异常：' + errors[0][:180])
                     ctx.close()
