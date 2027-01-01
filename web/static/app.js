@@ -8171,7 +8171,8 @@ async function loadDaily() {
       /* n 是 localStorage 脏值——钳成 1-9 整数再进 HTML，
        * 不 coerce 的话脏串直拼是存储型 XSS。 */
       var _bfn = parseInt(_bf && _bf.n, 10) || 0;
-      if (_bf && _bf.d && _bfn >= 1 && _bfn <= 9) {
+      if (_bf && ['感情', '做事', '钱袋'].indexOf(_bf.d) >= 0 &&
+          _bfn >= 1 && _bfn <= 9) {
         _buff = {d: _bf.d, n: _bfn};
       }
     } catch (eBf) {}
@@ -8197,10 +8198,19 @@ async function loadDaily() {
         '<span class="dim-track"><i style="width:' + _dv + '%"></i></span>' +
         '<b class="dim-num">' + _dv + '</b>' +
         (_buff && _buff.d === dm
-          ? '<i class="dim-buff" title="翻牌签加持">+' +
+          ? '<i class="dim-buff" role="note" title="翻牌签加持" ' +
+            'aria-label="翻牌签加持，给' + dm + '加' + String(_buff.n) +
+            '点">+' +
             String(_buff.n) + '</i>' : '') +
         '</span>';
     });
+    /* R177：+n 角标本身不是完整反馈。手机上没有 hover tooltip，
+     * 必须用一行 visible text 说清“哪张签、加到哪儿、加多少”；
+     * 无 buff 时不渲染，不制造假状态。 */
+    if (_buff) {
+      _dims += '<div class="dim-buff-note">这张签给今天的「' +
+        esc(_buff.d) + '」加了 ' + String(_buff.n) + ' 点签力</div>';
+    }
     var _dimEl = el('dailyDims');
     if (!_dimEl && _scEl && _scEl.parentElement) {
       _dimEl = document.createElement('div');

@@ -1397,6 +1397,8 @@ html[data-theme="dark"] .daily-mantra b{
 .dim-bar .dim-buff{font-style:normal; font-size:10px; font-weight:700;
   color:var(--accent-ink); background:rgba(232,106,138,.14);
   border-radius:99px; padding:0 5px; line-height:1.6;}
+.dim-buff-note{width:100%; margin-top:2px; color:var(--secondary);
+  font-size:11px; line-height:1.45;}
 .dim-bar.d-love .dim-track i{background:linear-gradient(90deg,#f5a8bd,#e87a98);}
 .dim-bar.d-work .dim-track i{background:linear-gradient(90deg,#f2c48f,#e8a763);}
 .dim-bar.d-money .dim-track i{background:linear-gradient(90deg,#efd58a,#ddb84e);}
@@ -2744,6 +2746,7 @@ table.works td.num{text-align:right; font-family:var(--font-mono);}
   }
   .daily-card:not(.mini-compact) .daily-dims .dim-bar:nth-child(3){grid-column:1/-1;}
   .daily-card:not(.mini-compact) .dim-bar .dim-track{flex:1; width:auto; min-width:34px;}
+  .daily-card:not(.mini-compact) .dim-buff-note{grid-column:1/-1;}
   .daily-card:not(.mini-compact) .daily-stars{
     font-size:22px; letter-spacing:4px; line-height:36px; min-height:36px;
   }
@@ -3918,6 +3921,17 @@ html[data-theme="dark"] .tr-xfest-strip{
   .scene-chip i{display:none;}
 }
 @media (max-width:360px){
+  /* R177：签力角标加入后，320px 半栏已经放不下「图标+维度名+
+   * 长条+数字++n」。窄屏改成上行读数、下行整宽彩条；文字和数字
+   * 永不折行，条轨缩到下一行仍保留长度判断。 */
+  .daily-card:not(.mini-compact) .dim-bar{flex-wrap:wrap; row-gap:3px;}
+  .daily-card:not(.mini-compact) .dim-ic,
+  .daily-card:not(.mini-compact) .dim-name,
+  .daily-card:not(.mini-compact) .dim-num,
+  .daily-card:not(.mini-compact) .dim-buff{flex-shrink:0; white-space:nowrap;}
+  .daily-card:not(.mini-compact) .dim-bar .dim-track{
+    flex:1 0 100%; order:5; width:100%; min-width:0;
+  }
   /* R176：320×568 第一签底边原与底部导航 0px 相贴。只在窄屏
    * 收掉问句/提示/牌背的冗余空隙，触控高度仍远高于 44px。 */
   .daily-card:not(.mini-compact) .daily-checkin{margin-top:8px; padding-top:8px;}

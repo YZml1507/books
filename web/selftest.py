@@ -7075,6 +7075,19 @@ def _run_inner() -> list[str]:
         '.daily-card:not(.mini-compact).daily-checkin{grid-column:1/-1;order:3;min-width:0;}' in _cssflat176, \
         "R176首签：整行结构/窄屏收紧/移动排序样式缺一"
     ok.append("frontend.round176_first_quick_win")
+    # R177：签力反馈可读。+n 角标必须带可访问名称；移动无 hover，
+    # 三维区要有 visible text 说明加到哪个维度。320px 半栏放不下时，
+    # 彩条换到整宽下一行，维度名/数字/角标永不折行。脏维度白名单拦截。
+    assert "['感情', '做事', '钱袋'].indexOf(_bf.d) >= 0" in _appsrc2 and \
+        'class="dim-buff" role="note" title="翻牌签加持"' in _appsrc2 and \
+        'aria-label="翻牌签加持，给' in _appsrc2 and \
+        '这张签给今天的「' in _appsrc2 and '点签力</div>' in _appsrc2, \
+        "R177签力：白名单/aria/visible note 缺一"
+    assert '.dim-buff-note{width:100%;margin-top:2px;' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).dim-bar{flex-wrap:wrap;row-gap:3px;}' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).dim-bar.dim-track{flex:10100%;order:5;width:100%;min-width:0;}' in _cssflat176, \
+        "R177签力：窄屏两行彩条/说明样式缺一"
+    ok.append("frontend.round177_checkin_buff_readability")
     # R31：提示层减负与关键图标本地化。toast 语义图标、首屏问候、
     # 查看完整解读、聊聊这件事都走本地 SVG；toast 不再继承按钮 margin，
     # 移动端也不固定拉成 360px 宽条。
