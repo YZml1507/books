@@ -57,8 +57,11 @@ def unwrap(page) -> None:
     if page.locator("#dailyJournal > summary").count():
         page.locator("#dailyJournal > summary").click()
         page.wait_for_timeout(160)
+    if page.locator("#djTodayMore").count():
+        page.evaluate("() => { document.getElementById('djTodayMore').open = true; }")
     page.locator(".ck-journal > summary").click()
     page.wait_for_timeout(180)
+    page.evaluate("() => { const d=document.querySelector('.ck-share-more'); if(d)d.open=true; }")
 
 
 def measure_hover(page, selector: str) -> dict:
@@ -156,14 +159,17 @@ def main() -> int:
                     if got["drift"] >= 0.5 or got["after"]["c"]["transform"] != "none" or got["after"]["c"]["shadow"] != "none":
                         failures.append(f"{label} {name} hover 仍位移/缩放/粉影：{got}")
 
-                # 禁用提示片：hover 不得重新冒影或跳动。
-                if page.locator(".checkin-share:disabled").count():
-                    dis = measure_hover(page, ".checkin-share:disabled")
-                    print(label, "hover disabled-share", dis)
-                    if dis["drift"] >= 0.5 or dis["after"]["c"]["transform"] != "none" or dis["after"]["c"]["shadow"] != "none":
-                        failures.append(f"{label} 禁用分享片 hover 仍有动效/阴影：{dis}")
-                else:
-                    failures.append(f"{label} 缺少禁用月报/年报提示片")
+                # R170：未解锁报告不再是禁用按钮；只保留二级层里的安静
+                # 进度说明，避免 dead-end 控件抢占分享首层。
+                report_state = page.evaluate("""() => ({
+                  disabled:document.querySelectorAll('.ck-share-row .checkin-share:disabled').length,
+                  note:(document.querySelector('.ck-report-note')||{textContent:''}).textContent,
+                  noteVisible:!!document.querySelector('.ck-report-note')?.checkVisibility()
+                })""")
+                print(label, "report-progress", report_state)
+                if report_state["disabled"] != 0 or not report_state["noteVisible"] or \
+                        "月报还差" not in report_state["note"] or "年报还差" not in report_state["note"]:
+                    failures.append(f"{label} 报告进度提示形态错误：{report_state}")
 
                 # 抽屉分组、视觉排序与移动端宽度。
                 hierarchy = page.evaluate("""() => {
@@ -179,7 +185,7 @@ def main() -> int:
                     display:body ? getComputedStyle(body).display : '',
                     labels:qa('.ck-group-label').map(e=>e.textContent.trim()),
                     y:{rhythm:y('.ck-group-rhythm'), quest:y('.ck-quest'),
-                       journal:y('.ck-group-journal'), album:y('.ck-album'),
+                       journal:y('.ck-group-journal'), album:y('.ck-group-journal ~ .ck-album'),
                        wish:y('.ck-wish'), future:y('.ck-fl'),
                        share:y('.ck-group-share'), row:y('.ck-share-row')},
                     questTotal:quests.reduce((a,b)=>a+b,0), questCount:quests.length,
@@ -200,8 +206,8 @@ def main() -> int:
                     failures.append(f"{label} 四条节奏行仍占高过多：{hierarchy['questTotal']}")
 
                 # summary 行：hover 有底色反馈但零移动。
-                if page.locator(".ck-album > summary").count():
-                    sm = measure_hover(page, ".ck-album > summary")
+                if page.locator(".ck-group-journal ~ .ck-album > summary").count():
+                    sm = measure_hover(page, ".ck-group-journal ~ .ck-album > summary")
                     print(label, "hover album-summary", sm)
                     bg_changed = sm["before"]["c"]["background"] != sm["after"]["c"]["background"]
                     if not bg_changed or sm["drift"] >= 0.5:

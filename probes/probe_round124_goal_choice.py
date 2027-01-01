@@ -148,7 +148,7 @@ def main() -> int:
                 failures.append(f"无目标键 320px 横向溢出 {st['ox']}")
             if any(x["active"] or x["pressed"] != "false" for x in st["opts"]):
                 failures.append(f"未选目标却有 active/pressed：{st['opts']}")
-            if "不定也没关系" not in st["goalText"] or "已达成" in st["goalText"]:
+            if "未定；选一个，小满帮你记着" not in st["goalText"] or "已达成" in st["goalText"]:
                 failures.append(f"未选目标文案/假庆祝错误：{st['goalText']}")
             if st["clear"] is not None:
                 failures.append(f"未选目标不该有退出钮：{st['clear']}")
@@ -159,6 +159,8 @@ def main() -> int:
             # 2) 亲手选择/退出：写偏好、显示进度；退出不清打卡历史。
             ctx, page, errors = open_page(browser, base, seed, width=390, height=700)
             page.click(".ck-journal > summary")
+            page.click('.ck-goal-edit')
+            page.wait_for_selector('.ck-goal-opts:not([hidden])', timeout=3000)
             page.click('.ck-goal-opt[data-g="5"]')
             page.wait_for_timeout(500)
             st = page.evaluate(AUDIT)
@@ -170,10 +172,12 @@ def main() -> int:
                 failures.append(f"选中态/aria 未同步：{st['opts']}")
             if not st["clear"] or "先不定" not in st["clear"]["txt"]:
                 failures.append(f"已选目标缺退出钮：{st['clear']}")
-            if "本周目标 5 天" not in st["goalText"]:
+            if "5 天 · 已达成" not in st["goalText"]:
                 failures.append(f"已选目标进度文案错误：{st['goalText']}")
             before_keys = st["checkinKeys"]
             if st["clear"]:
+                page.click('.ck-goal-edit')
+                page.wait_for_selector('.ck-goal-opts:not([hidden])', timeout=3000)
                 page.click(".ck-goal-clear")
                 page.wait_for_timeout(500)
                 st2 = page.evaluate(AUDIT)

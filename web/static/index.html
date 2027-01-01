@@ -730,16 +730,29 @@ try {
               <div class="daily-meta-item dm-pair" data-group="yiji" title="天乙贵人按今天的天干推成属相；合拍是今天最合得来的属相"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>今日贵人</span><strong id="dailyNoble">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>合拍</span><strong id="dailyPal">—</strong></span></div>
               <div class="daily-meta-item dm-yiji" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>宜试试</span><strong id="dailyDo">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span>先缓缓</span><strong id="dailyDont">—</strong></span></div>
             </div>
-            <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
-            <div class="daily-xingzuo" id="dailyXingzuo" hidden>
-              <span class="dx-label" id="dxLabel">—</span>
-              <span class="dx-note" id="dxNote">—</span>
-            </div>
+            <!-- R170：卦签、值宫和情绪接应是今日线索，不该和心情/宜忌
+                 同时抢首层；标题直接说明内容，不用空泛“更多”。 -->
+            <details class="dj-today-more dj-fold" id="djTodayMore">
+              <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="dj-inline-title">今日线索</span><span class="dj-fold-sub">卦签、值宫和聊聊</span></summary>
+              <div class="dj-today-more-body" id="djTodayMoreBody">
+                <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
+                <div class="daily-xingzuo" id="dailyXingzuo" hidden>
+                  <span class="dx-label" id="dxLabel">—</span>
+                  <span class="dx-note" id="dxNote">—</span>
+                </div>
+              </div>
+            </details>
           </div>
         </section>
         <details class="dj-section dj-fold" id="djPersonalFold" aria-labelledby="djPersonalTitle">
           <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="dj-section-title" id="djPersonalTitle">给你的专属提醒</span><span class="dj-fold-sub">能量、明天和铺子动态</span></summary>
-          <div class="dj-section-body" id="djPersonalBody"></div>
+          <div class="dj-section-body" id="djPersonalBody">
+            <div class="dj-personal-main" id="djPersonalMain"></div>
+            <details class="dj-shop-fold dj-fold" id="djShopFold">
+              <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-jar"/></svg><span class="dj-inline-title">铺子动态与收集</span><span class="dj-fold-sub">月相、罐子、咒语册和铺子足迹</span></summary>
+              <div class="dj-shop-body" id="djShopBody"></div>
+            </details>
+          </div>
         </details>
         <details class="dj-section dj-fold" id="djLuckyFold" aria-labelledby="djLuckyTitle">
           <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-gem"/></svg><span class="dj-section-title" id="djLuckyTitle">开运小物与分享</span><span class="dj-fold-sub">壁纸、穿搭和分享图</span></summary>

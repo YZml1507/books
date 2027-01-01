@@ -96,7 +96,7 @@ def main() -> int:
                 st = page.evaluate(r"""() => {
                   const q=s=>document.querySelector(s);const rr=e=>e?Math.round(e.getBoundingClientRect().height):0;
                   return {ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-                    flH:rr(q('.ck-fl')),sumH:rr(q('.ck-fl-sum')),albumH:rr(q('.ck-album')),
+                    flH:rr(q('.ck-fl')),sumH:rr(q('.ck-fl-sum')),albumH:rr(q('.ck-group-journal ~ .ck-album')),
                     pend:getComputedStyle(q('.fl-pend')).display,
                     theme:document.documentElement.dataset.theme||'aa'};
                 }""")
@@ -109,10 +109,10 @@ def main() -> int:
                 if dark and st["theme"] != "dark":
                     failures.append(f"{label} 深色主题未应用：{st}")
 
-                page.evaluate("() => { const a=document.querySelector('.ck-album>summary'); if(a) a.scrollIntoView({block:'center'}); }")
-                page.hover(".ck-album>summary")
+                page.evaluate("() => { const a=document.querySelector('.ck-group-journal ~ .ck-album>summary'); if(a) a.scrollIntoView({block:'center'}); }")
+                page.hover(".ck-group-journal ~ .ck-album>summary")
                 page.wait_for_timeout(100)
-                alb = page.evaluate(r"""() => { const cs=getComputedStyle(document.querySelector('.ck-album>summary'));
+                alb = page.evaluate(r"""() => { const cs=getComputedStyle(document.querySelector('.ck-group-journal ~ .ck-album>summary'));
                   return {color:cs.color,bg:cs.backgroundColor,border:cs.borderColor,transform:cs.transform,shadow:cs.boxShadow}; }""")
                 page.mouse.move(4, 4)
                 page.wait_for_timeout(100)
@@ -184,7 +184,7 @@ def main() -> int:
                 failures.append("写信弹层 JS 错误：" + " | ".join(errors[:2]))
             ctx.close()
 
-            # 日夜间/系统主题切换：展开 19 张功能卡后不得出现整行空白。
+            # 日夜间/系统主题切换：展开 18 张功能卡后不得出现整行空白。
             ctx = browser.new_context(viewport={"width": 390, "height": 844})
             ctx.add_init_script("localStorage.setItem('xmguest','1');")
             page = ctx.new_page()
@@ -202,7 +202,7 @@ def main() -> int:
                       const r=e.getBoundingClientRect(),cs=getComputedStyle(e);
                       return {w:r.width,h:r.height,op:cs.opacity,vis:cs.visibility,txt:(e.innerText||'').trim()};})""")
                     bad = [r for r in rows if r["w"] < 20 or r["h"] < 20 or r["op"] == "0" or r["vis"] != "visible" or not r["txt"]]
-                    if len(rows) != 19 or bad:
+                    if len(rows) != 18 or bad:
                         failures.append(f"主题切换 cycle{cycle}-{tag} 功能卡空白：n={len(rows)} bad={bad[:3]}")
             if errors:
                 failures.append("主题切换 JS 错误：" + " | ".join(errors[:2]))

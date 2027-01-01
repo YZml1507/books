@@ -3475,10 +3475,21 @@ def _run_inner() -> list[str]:
     assert any("不是她的本命星座" in f for f in _dfx), \
         ("chat.dailyfacts.sign_scope", _dfx)
     assert _svc_dm.chat_daily_facts("我睡不着") == []
-    # 咒语与服务端镜像池同哈希：两遍一致 + 属于池中成员。
+    # 咒语与服务端镜像池同哈希：两遍一致 + 前后端整池逐字同序。
+    # R170 回归修虫：只测“属于池中成员”看不见服务端仍滞留旧网梗池。
     from datetime import date as _dt_for_mantra
+    import re as _re_mantra
     _iso = _dt_for_mantra.today().isoformat()
     assert _svc_dm._day_mantra(_iso) in _svc_dm._MANTRA_POOL
+    _app_mantra_src = open("web/static/app.js", encoding="utf-8").read()
+    _pool_match = _re_mantra.search(
+        r"var _MANTRA_POOL = \[(.*?)\];", _app_mantra_src, _re_mantra.S)
+    assert _pool_match, "chat.dailyfacts.mantra_pool_frontend_missing"
+    _frontend_mantra_pool = _re_mantra.findall(
+        r"'([^']*)'", _pool_match.group(1))
+    assert _frontend_mantra_pool == list(_svc_dm._MANTRA_POOL), (
+        "chat.dailyfacts.mantra_pool_mirror",
+        len(_frontend_mantra_pool), len(_svc_dm._MANTRA_POOL))
     ok.append("chat.dailyfacts")
     # ------------------------------------------------------------------
     # R81：历史窗口 + 「前情提要」折叠
@@ -5988,7 +5999,7 @@ def _run_inner() -> list[str]:
     assert (
         'var _weekGoal = 0, _hasGoal = false, _goalOff = false;' in _appsrc2 and
         '_goalV === 0' in _appsrc2 and
-        '选一个，小满帮你记着；不定也没关系' in _appsrc2 and
+        '未定；选一个，小满帮你记着' in _appsrc2 and
         '_hasGoal && g === _weekGoal' in _appsrc2 and
         'if (_hasGoal && _goalGap <= 0)' in _appsrc2 and
         '_goalNextHtml' in _appsrc2 and
@@ -6472,7 +6483,7 @@ def _run_inner() -> list[str]:
         "showToast('日签每天更新：点第一张卡看今天的'" not in _appsrc2 and \
         "var _grp = _META_GROUP_OF[id] || '';" in _appsrc2 and \
         "_host = el('djLuckyBody');" in _appsrc2 and \
-        "_host = el('djPersonalBody');" in _appsrc2 and \
+        "_host = el('djPersonalMain') || el('djPersonalBody');" in _appsrc2 and \
         "dailyWeekHint: 'life'" in _appsrc2 and \
         "_uiSvg('i-scroll')" in _appsrc2 and \
         "_uiSvg('i-hanger', 'subfeature-icon')" in _appsrc2 and \
@@ -6486,7 +6497,8 @@ def _run_inner() -> list[str]:
         '.mood-face{width:24px; height:24px;}' in _csssrc2 and \
         '.mood-b{color:var(--secondary);}' in ''.join(_csssrc2.split()) and \
         '.dm-yiji{flex-direction:column;}' in ''.join(_csssrc2.split()) and \
-        '#djLuckyBody>.daily-meta-item,#djPersonalBody>.daily-meta-item{display:block;' in ''.join(_csssrc2.split()), \
+        '#djLuckyBody>.daily-meta-item,#djPersonalMain>.daily-meta-item,' in ''.join(_csssrc2.split()) and \
+        '#djShopBody>.daily-meta-item{display:block;' in ''.join(_csssrc2.split()), \
         "R52首页手账：紧凑横幅/二级summary/心情脸/宜忌换行/自然文本流缺一"
     ok.append("frontend.round52_home_journal")
     # R53：桌面首页圆形聊天入口恢复。用户直报它“不见了”——Round20
@@ -8815,9 +8827,10 @@ def _run_inner() -> list[str]:
         '财神今天站你这边' not in _cbsrc and '财神今天站你这边' not in _appsrc2 and
         '上岸稳了' not in _cbsrc and '上岸稳了' not in _appsrc2 and
         '有人正在偷偷想你' not in _cbsrc and '有人正在偷偷想你' not in _appsrc2 and
-        '好运充值成功' not in _appsrc2 and
-        '今天的我是限量版' not in _appsrc2 and
-        '小确幸浓度拉满' not in _appsrc2
+        '把烦恼放下一点' in _svcsrc and
+        '好运充值成功' not in _appsrc2 and '好运充值成功' not in _svcsrc and
+        '今天的我是限量版' not in _appsrc2 and '今天的我是限量版' not in _svcsrc and
+        '小确幸浓度拉满' not in _appsrc2 and '小确幸浓度拉满' not in _svcsrc
     ), "R167日签/打卡/咒语：高频语气池/镜像/缓存代际钉扎缺一"
     ok.append("frontend.round167_daily_checkin_voice")
 
@@ -8871,6 +8884,38 @@ def _run_inner() -> list[str]:
         "n.classList.add('flipped');" in _appsrc2
     ), "R169氛围/入口/历史回看：哑光控件/分组/13入口/塔罗翻面钉扎缺一"
     ok.append("frontend.round169_ambient_ia_history")
+
+    # R170：手账抽屉按频率与心智分层。目标编辑、分享/提醒、卦签/值宫/
+    # 情绪接应、铺子动态都走有信息 scent 的渐进披露；未解锁报告不再做
+    # 禁用死按钮，聊天路标必须展开整条祖先 details 链。
+    assert (
+        '<details class="dj-today-more dj-fold" id="djTodayMore">' in _idxsrc and
+        '卦签、值宫和聊聊' in _idxsrc and
+        'id="djPersonalMain"' in _idxsrc and
+        'id="djShopBody"' in _idxsrc and
+        '铺子动态与收集' in _idxsrc and
+        '_clueHost170' in _appsrc2 and
+        '_clueHost171' in _appsrc2 and
+        '<span class="mood-tools">' in _appsrc2 and
+        "_host = el('djShopBody') || el('djPersonalBody');" in _appsrc2 and
+        'ck-goal-edit' in _appsrc2 and
+        'ck-goal-opts' in _appsrc2 and
+        '_ckSharePrimaryHtml' in _appsrc2 and
+        '更多分享与提醒' in _appsrc2 and
+        '_ckReportNoteHtml' in _appsrc2 and
+        'checkin-share" disabled' not in _appsrc2 and
+        'weeklyLuckyRow' in _appsrc2 and
+        'while (_det)' in _appsrc2 and
+        '_go124.hidden = false;' in _appsrc2 and
+        '.ck-goal-opts[hidden]{display:none;}' in _css71 and
+        '.ck-dday{order:11;}' in _css71 and
+        '.ck-share-more{order:22;}' in _css71 and
+        '.ck-report-note{' in _css71 and
+        '.dj-today-more{' in _css71 and
+        '.dj-shop-fold{' in _css71 and
+        '.mood-tools{' in _css71
+    ), "R170手账减负：线索/铺子动态/目标编辑/分享二级/死按钮/路标展开钉扎缺一"
+    ok.append("frontend.round170_journal_density")
 
     return ok
 

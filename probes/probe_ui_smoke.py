@@ -1066,10 +1066,13 @@ def main() -> int:
                 page.evaluate(
                     "() => { window.__origCS = window.chatSend;"
                     " window.chatSend = function(){}; }")
-                # R21：情绪接应行收进「今日手账小卡」抽屉；先按用户路径展开。
+                # R21/R170：情绪接应行收进「今日手账小卡 > 今日线索」；
+                # 先按用户路径展开两层有标题的渐进披露。
                 page.evaluate(
                     "var j=document.getElementById('dailyJournal');"
-                    "if(j)j.open=true")
+                    "if(j)j.open=true;"
+                    "var c=document.getElementById('djTodayMore');"
+                    "if(c)c.open=true")
                 page.wait_for_selector('#dailyMood', state='visible', timeout=8000)
                 page.click('#dailyMood')
                 page.wait_for_timeout(600)
@@ -1774,13 +1777,15 @@ def main() -> int:
                 _n2 = page.evaluate(
                     "JSON.parse(localStorage.getItem('mantraFav')"
                     "||'[]').length")
-                # R21/R56：meta 小链先进外层「今日手账小卡」，再进
-                # 「给你的专属提醒」二层抽屉（真实路径同）。
+                # R21/R56/R170：meta 小链依次在「今日手账小卡 >
+                # 给你的专属提醒 > 铺子动态与收集」（真实路径同）。
                 page.evaluate(
                     "var j=document.getElementById('dailyJournal');"
                     "if(j)j.open=true;"
                     "var pf=document.getElementById('djPersonalFold');"
-                    "if(pf)pf.open=true")
+                    "if(pf)pf.open=true;"
+                    "var sf=document.getElementById('djShopFold');"
+                    "if(sf)sf.open=true")
                 # meta 小链在 +N 折叠里的话先展开再点（真实路径同）
                 _gvisible = page.evaluate(
                     "(() => { const g = document.getElementById("

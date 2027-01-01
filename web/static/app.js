@@ -3488,7 +3488,14 @@ function _chatActChip(bubble, action) {
       if (_tgt) {
         var _det = _tgt.tagName === 'DETAILS'
           ? _tgt : _tgt.closest('details');
-        if (_det) _det.open = true;
+        /* R170：二级折叠不能只开最近一层——否则 share-more/手账件
+         * 开了，外层 ck-journal/dailyJournal 仍关着，路标仍落到隐形
+         * 内容。沿祖先链全部展开，仍不代点、不代交。 */
+        while (_det) {
+          _det.open = true;
+          _det = _det.parentElement
+            ? _det.parentElement.closest('details') : null;
+        }
         setTimeout(function () {
           _tgt.scrollIntoView({ behavior: 'smooth', block: 'center' });
           /* R151a：打卡路标的最后一寸——不替用户抽，只把焦点交到
@@ -8161,7 +8168,10 @@ async function loadDaily() {
       _mood.id = 'dailyMood';
       _mood.className = 'daily-mood';
       var _mr3 = document.querySelector('#dailyCard .daily-meta');
-      if (_mr3 && _mr3.parentNode) {
+      var _clueHost170 = el('djTodayMoreBody');
+      if (_clueHost170) {
+        _clueHost170.appendChild(_mood);
+      } else if (_mr3 && _mr3.parentNode) {
         _mr3.parentNode.insertBefore(_mood, _mr3.nextSibling);
       }
       _mood.addEventListener('click', function () {
@@ -8208,8 +8218,13 @@ async function loadDaily() {
       _swrap = document.createElement('div');
       _swrap.id = 'signBlock';
       _swrap.className = 'sign-block';
-      var _host = _mrow0.parentNode || _mrow0;
-      _host.insertBefore(_swrap, _mrow0.nextSibling);
+      var _clueHost171 = el('djTodayMoreBody');
+      if (_clueHost171) {
+        _clueHost171.insertBefore(_swrap, _clueHost171.firstChild);
+      } else {
+        var _host = _mrow0.parentNode || _mrow0;
+        _host.insertBefore(_swrap, _mrow0.nextSibling);
+      }
     }
     var _sg = el('dailySignNo');
     if (!_sg) {
@@ -9082,7 +9097,7 @@ async function loadDaily() {
       _tmrEl.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _tmrGo(); }
       });
-      var _personalBox = el('djPersonalBody');
+      var _personalBox = el('djPersonalMain') || el('djPersonalBody');
       var _metaBox = document.querySelector('#dailyCard .daily-meta');
       if (_personalBox) {
         _personalBox.appendChild(_tmrEl);
@@ -26874,6 +26889,24 @@ function _renderMoodRow(lv) {
   }
   var picked = '';
   try { picked = localStorage.getItem('mood:' + today) || ''; } catch (ePK) {}
+  /* R15-L1/R170：周记/补记仍是心情行内链，但整行已迁入「今日线索」。
+   * 桌面端跟在四个心情钮后成工具栏，不再新增一整行；手机端自然换行。 */
+  var _moodLinkHtml = '<span class="mood-week-link-wrap mood-links-lead">' +
+    '<button type="button" class="mood-week-link">' +
+    _uiSvg('i-book') + '<span>打开心情周记</span></button></span>';
+  try {
+    var _yd0 = new Date(); _yd0.setDate(_yd0.getDate() - 1);
+    var _yIso0 = _yd0.getFullYear() + '-' +
+      String(_yd0.getMonth() + 1).padStart(2, '0') + '-' +
+      String(_yd0.getDate()).padStart(2, '0');
+    var _yV0 = null;
+    try { _yV0 = localStorage.getItem('mood:' + _yIso0); } catch (eYV0) {}
+    if (_yV0 === null || _yV0 === '') {
+      _moodLinkHtml += '<span class="mood-week-link-wrap">' +
+        '<button type="button" class="mood-backfill" data-d="' +
+        _yIso0 + '">补记昨天 →</button></span>';
+    }
+  } catch (eBF0) {}
   var html = '<span class="mood-q">今天心里怎么样？</span>';
   _MOOD_META.forEach(function (mm, i) {
     /* R3321-P2：选中态只切 .on 不进无障碍树——补 aria-pressed
@@ -26952,8 +26985,10 @@ function _renderMoodRow(lv) {
   }
   if (mc) {
     var _calHtml = has
-      ? '<span class="mood-cal-tag">心情历</span>' + cal
-      : '<span class="mood-empty-note">还没有色点。先点上面一个心情，记 2 天后小满帮你看这周。</span>';
+      ? '<span class="mood-cal-tag">心情历</span>' + cal +
+        '<span class="mood-tools">' + _moodLinkHtml + '</span>'
+      : '<span class="mood-empty-note">还没有色点。先点上面一个心情，记 2 天后小满帮你看这周。</span>' +
+        '<span class="mood-tools">' + _moodLinkHtml + '</span>';
     /* R3260（N3 尾巴）：心情历周复盘——近 7 天打卡 ≥2 天就给一句
      * 「小满回头看」：统计心情分布，累日子撞上缓签就点破
      * 「不怪你」。全本地数据，隐私口径不破。 */
@@ -27000,30 +27035,7 @@ function _renderMoodRow(lv) {
       _calHtml += '<span class="mood-journey">' + _uiSvg('i-jar') +
         '<span>' + esc(_mtxt) + '</span></span>';
     }
-    /* 心情周记入口——R15-L1（用户实测「这一块很影响用户体验」）：
-     * 两颗链串出心情历，桌面端与问题/表情钮收成一条工具栏（右侧成组，
-     * 不再被两个 auto 边距撑到整行两端）；手机端 order:1 归位，仍排
-     * 心情历之后，阅读顺序不变。首链挂 mood-links-lead 供 CSS 推右。 */
-    var _linkHtml = '<span class="mood-week-link-wrap mood-links-lead">' +
-      '<button type="button" class="mood-week-link">' +
-      _uiSvg('i-book') + '<span>打开心情周记</span></button></span>';
-    /* R3607：补记昨天（Lunary backfill 同构）——昨天没记过
-     * 心情才出现；点开就地换昨天档小选盘，不制造追记压力。 */
-    try {
-      var _yd = new Date(); _yd.setDate(_yd.getDate() - 1);
-      var _yIso = _yd.getFullYear() + '-' +
-        String(_yd.getMonth() + 1).padStart(2, '0') + '-' +
-        String(_yd.getDate()).padStart(2, '0');
-      var _yV = null;
-      try { _yV = localStorage.getItem('mood:' + _yIso); } catch (eYV) {}
-      if (_yV === null || _yV === '') {
-        _linkHtml += '<span class="mood-week-link-wrap">' +
-          '<button type="button" class="mood-backfill" data-d="' +
-          _yIso + '">补记昨天 →</button></span>';
-      }
-    } catch (eBF) {}
     mc.innerHTML = _calHtml;
-    if (_linkHtml) (el('moodAns') || mc).insertAdjacentHTML('beforebegin', _linkHtml);
   }
   if (picked !== '') _moodShowAnswer(+picked, lv);
   /* R110：今日心情一旦有效落档，抽签奖励区里的接续钮即时退场；
@@ -27195,16 +27207,17 @@ function _dailyMetaItem(id, html) {
   /* R52：三段标题原本名实不符——lucky/life 粒名义分组，实际仍全塞进
    * 第一段药丸流，靠 +N 收纳，导致首层仍是一堵胶囊墙。这里按信息
    * 架构真正归位：开运件进「开运小物与分享」，生活/足迹/月相进
-   * 「给你的专属提醒」；yiji 仍留在今日第一段。DOM/事件/算法不动。 */
+   * 「铺子动态与收集」，专属提醒留在提醒主层；yiji 仍留在今日第一段。
+   * DOM/事件/算法不动。 */
   var _host = null;
   var _before = null;
   if (id === 'dailyPersonal' || id === 'dailyQianWin') {
-    _host = el('djPersonalBody');
+    _host = el('djPersonalMain') || el('djPersonalBody');
   } else if (_grp === 'lucky') {
     _host = el('djLuckyBody');
     _before = el('wapBanner');
   } else if (_grp === 'life') {
-    _host = el('djPersonalBody');
+    _host = el('djShopBody') || el('djPersonalBody');
   }
   if (!n) {
     n = document.createElement('div');
@@ -27813,12 +27826,19 @@ function renderCheckin(dateKey) {
   } catch (eW) {}
   var _goalGap = _hasGoal ? _weekGoal - _weekHits : 0;
   var _goalTxt = !_hasGoal
-    ? '选一个，小满帮你记着；不定也没关系'
+    ? '未定；选一个，小满帮你记着'
     : (_goalGap <= 0
-      ? '本周目标 ' + _weekGoal + ' 天已达成，给自己放个假 🌱'
-      : '本周目标 ' + _weekGoal + ' 天 · 已完成 ' + _weekHits + ' · 还差 ' + _goalGap);
+      ? _weekGoal + ' 天 · 已达成'
+      : _weekGoal + ' 天 · 已完成 ' + _weekHits + '/' + _weekGoal);
+  /* R170：目标状态首层一行讲清；3/5/7/先不定只在用户点
+   *「选择/调整」后出现。显式承诺和可逆退出不变，只是不再常驻
+   * 四枚编辑按钮。 */
   var _goalHtml = '<div class="ck-goal" role="group" aria-label="本周打卡目标">' +
-    '<span>' + (_hasGoal ? '目标' : '轻目标') + '</span>' +
+    '<span class="ck-goal-state">' + (_hasGoal ? '目标' : '轻目标') + '</span>' +
+    '<span class="ck-goal-txt">' + esc(_goalTxt) + '</span>' +
+    '<button type="button" class="ck-goal-edit" aria-expanded="false">' +
+    (_hasGoal ? '调整' : '选择') + '</button>' +
+    '<span class="ck-goal-opts" hidden>' +
     [3, 5, 7].map(function (g) {
       /* R3321-P2：周目标选中态补 aria-pressed。 */
       var _on = _hasGoal && g === _weekGoal;
@@ -27826,9 +27846,8 @@ function renderCheckin(dateKey) {
         (_on ? ' active' : '') + '" data-g="' + g +
         '" aria-pressed="' + _on + '">' + g + '天</button>';
     }).join('') +
-    '<span class="ck-goal-txt">' + esc(_goalTxt) + '</span>' +
     (_hasGoal ? '<button type="button" class="ck-goal-clear">先不定</button>' : '') +
-    '</div>';
+    '</span></div>';
   /* R3497 本周小功课（Lunary weekly challenge 同构周更仪式件）：
    * 周更一件够得着的小事——周一换题、凭「做到了」盖戳。
    * wq:<周一ISO>='1' 日期后缀键（周更件不逐日攒，52键/年），
@@ -28496,12 +28515,44 @@ function renderCheckin(dateKey) {
         '</span></span>';
     }
   } catch (eAC126) {}
+  /* R170：未解锁月报/年报不做禁用按钮——死按钮是视觉噪音；
+   * 二级层只留真实差距，解锁后才出现可点海报钮。 */
+  var _ckReportNoteHtml = '';
+  try {
+    var _rnMm = dateKey.slice(0, 7), _rnMonth = 0, _rnYear = 0;
+    Object.keys(_ckAll).forEach(function (k) {
+      if (!_ckAll[k] || k > dateKey) return;
+      if (k.slice(0, 7) === _rnMm) _rnMonth++;
+      if (k.slice(0, 4) === dateKey.slice(0, 4)) _rnYear++;
+    });
+    var _rnMd = +dateKey.slice(5, 7) * 100 + +dateKey.slice(8, 10);
+    var _rnMin = (_rnMd >= 1215 || _rnMd <= 131) ? 3 : 8;
+    var _rnBits = [];
+    if (_rnMonth < 5) _rnBits.push('月报还差 ' + (5 - _rnMonth) + ' 天');
+    if (_rnYear < _rnMin) _rnBits.push('年报还差 ' + (_rnMin - _rnYear) + ' 天');
+    if (_rnBits.length) {
+      _ckReportNoteHtml = '<div class="ck-report-note">' +
+        esc(_rnBits.join(' · ')) + '</div>';
+    }
+  } catch (eRN) {}
+  /* R170：分享首层只放和“此刻这张签/刚达成称号”直接相关的动作；
+   * 其余社交、报告、提醒进明确命名的二级折叠。 */
+  var _ckSharePrimaryHtml =
+    ((_streak >= 3 || saved) ? '<button type="button" class="checkin-share" id="checkinShare" ' +
+      'title="生成分享图">' + (saved ? '晒这张签' : '晒连签') +
+      '</button>' : '') +
+    (_msNew ? '<button type="button" class="checkin-share" id="ckMsShare" ' +
+      'title="生成称号达成海报">晒「' + esc(_msNew[1]) +
+      '」</button>' : '');
   /* R124：在目标抽屉里点选项会引发整卡重渲；用户已亲手摊开的状态
    * 必须跟过去，否则刚选完抽屉当场合上，退出钮也被埋回去。 */
   var _ckJournalOpen = false;
+  var _ckShareMoreOpen = false;
   try {
     var _oldCj = box.querySelector('.ck-journal');
     _ckJournalOpen = !!(_oldCj && _oldCj.open);
+    var _oldShareMore = box.querySelector('.ck-share-more');
+    _ckShareMoreOpen = !!(_oldShareMore && _oldShareMore.open);
   } catch (eCJ) {}
   box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
@@ -28542,19 +28593,22 @@ function renderCheckin(dateKey) {
     '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
     '</span></summary><div class="ck-journal-body">' +
     '<div class="ck-group-label ck-group-rhythm">本周节奏</div>' +
-    _goalHtml + _wqHtml + _wluHtml +
-    _ckPattern(dateKey) + _ddayHtml +
+    _goalHtml + _wqHtml +
+    _ckPattern(dateKey) +
     /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
      * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
     '<div class="ck-group-label ck-group-share">晒一晒与提醒</div>' +
-    '<div class="ck-share-row">' +
-    /* R231d（R37-F15）：连签 ≥3 天给「晒连签」出口——里程碑文案不外溢
-     * 就没拉新价值。 */
-    /* R233n（R47-Top5-2）：打卡签首日即可晒——原来要等连签 ≥3 天，
-     * 第 1-2 天（拉新最猛的窗口）没有分享出口。 */
-    ((_streak >= 3 || saved) ? '<button type="button" class="checkin-share" id="checkinShare" ' +
-      'title="生成分享图">' + (saved ? '晒这张签' : '晒连签') +
-      '</button>' : '') +
+    (_ckSharePrimaryHtml
+      ? '<div class="ck-share-row ck-share-primary">' +
+        _ckSharePrimaryHtml + '</div>'
+      : '') +
+    '<details class="ck-album ck-share-more"' +
+    (_ckShareMoreOpen ? ' open' : '') + '><summary>' +
+    _uiSvg('i-camera', 'subfeature-icon') +
+    '<span>更多分享与提醒' +
+    '<span class="ck-share-more-sub">比连签、递好运、报告和提醒</span>' +
+    '</span></summary><div class="ck-album-body">' +
+    '<div class="ck-share-row ck-share-secondary">' +
     /* R3542：连签对擂——链上带自己的天数，喊 TA 来比（群排名
      * 玩法的轻量版：无服务端，受邀方读自己的本机天数对决）。 */
     (_streak >= 1 ? '<button type="button" class="checkin-share" id="ckDuel" ' +
@@ -28563,11 +28617,6 @@ function renderCheckin(dateKey) {
      * （不比赛，纯送一句顺遂；受邀方落地收一句好运）。 */
     '<button type="button" class="checkin-share" id="ckHug" ' +
       'title="复制链接给 TA 递个好运">递个好运给 TA</button>' +
-    /* R3547：新称号达成当天挂庆祝晒图钮——海报题头换「达成」
-     * 口径（j.msTitle 传给 app_poster 的 checkin 分支）。 */
-    (_msNew ? '<button type="button" class="checkin-share" id="ckMsShare" ' +
-      'title="生成称号达成海报">「' + esc(_msNew[1]) +
-      '」达成，晒一下</button>' : '') +
     /* R233q（R47-P2 续）：周报海报——近 7 天打卡 ≥2 天才显示 */
     (function () {
       var _w = 0;
@@ -28588,14 +28637,9 @@ function renderCheckin(dateKey) {
          * 两侧同按 truthy 值口径。 */
         if (k.slice(0, 7) === _mm && k <= dateKey && _ckAll[k]) _m++;
       });
-      /* R3304（审-P3）：月初 1-4 号按钮整月消失——零反馈死区。
-       * 未满 5 天给「还差 N 天」占位提示（按钮禁用态）。 */
       return (_m >= 5 ?
         '<button type="button" class="checkin-share" id="checkinMonth" ' +
-        'title="生成本月签运图">本月签运</button>' :
-        '<button type="button" class="checkin-share" disabled ' +
-        'title="本月再打卡 ' + (5 - _m) + ' 天就能出月报">' +
-        '月报还差 ' + (5 - _m) + ' 天</button>');
+        'title="生成本月签运图">本月签运</button>' : '');
     })() +
     /* R3342：年度小满报告——Wrapped 式回顾。全年打卡 ≥8 天出报；
      * 12/15–1/31 跨年档降到 ≥3 天（晒感最强窗）。未满给占位提示。 */
@@ -28608,10 +28652,7 @@ function renderCheckin(dateKey) {
       var _min = (_md >= 1215 || _md <= 131) ? 3 : 8;
       return (_yn >= _min ?
         '<button type="button" class="checkin-share" id="checkinYear" ' +
-        'title="生成年度小满报告">小满年报</button>' :
-        '<button type="button" class="checkin-share" disabled ' +
-        'title="今年再打卡 ' + (_min - _yn) + ' 天就能出年报">' +
-        '年报还差 ' + (_min - _yn) + ' 天</button>');
+        'title="生成年度小满报告">小满年报</button>' : '');
     })() +
     /* R2350f（R102-P2-8/P2-13）→R3420：「每天开张喊我」纯 in-app
      * toast（零 Notification 依赖，布防不再过权限）；「安利铺子」
@@ -28624,11 +28665,15 @@ function renderCheckin(dateKey) {
       })() ? '每天来都喊你' : '每天开张喊我') + '</button>' +
     '<button type="button" class="checkin-share" id="shopShare" ' +
       'title="把这铺子发给闺蜜">安利铺子</button></div>' +
+    _ckReportNoteHtml + '</div></details>' +
     /* R233p（R47-P2）：签册——存量 checkin:* 渲成可回看的迷你签墙
      * （details 懒渲染，点开才算 DOM；集齐感是小红书留存钩子）。
      * R2350f（R102-P2-9）：零打卡用户也渲染——集齐线首日就得亮相，
      * 否则新客不知道有这条收集线在等她。 */
     '<div class="ck-group-label ck-group-journal">我的手账件</div>' +
+    /* R170：要紧日子是低频个人设置，不是每周打卡动作；放到
+     *「我的手账件」开头，与收藏/回看类内容同组。 */
+    _ddayHtml +
     '<details class="ck-album"><summary>' + _uiSvg('i-feat-qian', 'subfeature-icon') + '<span>' +
       (Object.keys(_ckAll).length
         ? '小满替你收着的签册（' + Object.keys(_ckAll).length + '）'
@@ -28661,6 +28706,22 @@ function renderCheckin(dateKey) {
        * 前，入口不消失，且与它真正的「回访时机」（信到日）分开。 */
       _flEntryHtml + _flDoneHtml +
       '</div></details>';
+  /* R170：本周旺运是开运小物，不是打卡节奏。打卡卡仍负责产出
+   * 同一行内容，但视觉归位到「今日手账小卡 > 开运小物与分享」。 */
+  try {
+    var _wlHost170 = el('djLuckyBody');
+    var _wlOld170 = el('weeklyLuckyRow');
+    if (_wlOld170) _wlOld170.remove();
+    if (_wlHost170 && _wluHtml) {
+      var _wlWrap170 = document.createElement('div');
+      _wlWrap170.innerHTML = _wluHtml;   // esc-reviewed
+      var _wlNode170 = _wlWrap170.firstElementChild;
+      if (_wlNode170) {
+        _wlNode170.id = 'weeklyLuckyRow';
+        _wlHost170.insertBefore(_wlNode170, el('wapBanner'));
+      }
+    }
+  } catch (eWL170) {}
   /* R3379：周记信晒图——取卡片里真实渲染的小记文本进海报。 */
   var _wls = box.querySelector('#wlShare');
   if (_wls && !_wls.dataset.bound) {
@@ -28917,7 +28978,11 @@ function renderCheckin(dateKey) {
       _flrc.remove();
     });
   }
-  var _alb = box.querySelector('.ck-album');
+  /* R170：分享二级折叠也用 ck-album 视觉壳；签册绑定必须按
+   * #checkinAlbum 反查真宿主，不能误抓到文档序更早的分享折叠。 */
+  var _albBody170 = box.querySelector('#checkinAlbum');
+  var _alb = _albBody170 && _albBody170.closest
+    ? _albBody170.closest('.ck-album') : null;
   if (_alb && !_alb.dataset.bound) {
     _alb.dataset.bound = '1';
     _alb.addEventListener('toggle', function () {
@@ -29200,6 +29265,10 @@ function renderCheckin(dateKey) {
         if (_cj124) _cj124.open = true;
         var _gr124 = box.querySelector('.ck-goal');
         if (_gr124) {
+          var _go124 = _gr124.querySelector('.ck-goal-opts');
+          var _ge124 = _gr124.querySelector('.ck-goal-edit');
+          if (_go124) _go124.hidden = false;
+          if (_ge124) _ge124.setAttribute('aria-expanded', 'true');
           var _gb124 = _gr124.querySelector('.ck-goal-opt');
           try {
             if (_gb124) {
@@ -29270,6 +29339,18 @@ function renderCheckin(dateKey) {
               if (_mb110) _mb110.focus({ preventScroll: true });
             } catch (eF110) {}
           }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
+      /* R170：编辑入口只展开/收起选项，不替用户选择；真正承诺仍必须
+       * 亲手点 3/5/7，退出仍必须亲手点「先不定」。 */
+      var _goalEdit = e.target.closest('.ck-goal-edit');
+      if (_goalEdit) {
+        var _goalOpts = box.querySelector('.ck-goal-opts');
+        if (_goalOpts) {
+          _goalOpts.hidden = !_goalOpts.hidden;
+          _goalEdit.setAttribute('aria-expanded',
+            _goalOpts.hidden ? 'false' : 'true');
         }
         return;
       }

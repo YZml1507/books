@@ -136,7 +136,7 @@ def main() -> int:
 
         def open_layers(page) -> None:
             page.evaluate("""() => {
-              ['dailyJournal','djPersonalFold','djLuckyFold'].forEach(id=>{
+              ['dailyJournal','djPersonalFold','djShopFold','djLuckyFold'].forEach(id=>{
                 const d=document.getElementById(id); if(d) d.open=true;
               });
               const ck=document.querySelector('.ck-journal'); if(ck) ck.open=true;
@@ -204,11 +204,11 @@ def main() -> int:
                 audit(page, label, with_data)
 
                 # 键盘开合签册：二层 details 也必须可读屏/键盘操作。
-                page.evaluate("document.querySelector('.ck-album').open=false")
-                page.focus(".ck-album>summary")
+                page.evaluate("() => { const a=document.getElementById('checkinAlbum').closest('.ck-album'); a.open=false; }")
+                page.evaluate("() => { const a=document.getElementById('checkinAlbum').closest('.ck-album'); a.querySelector('summary').focus(); }")
                 page.keyboard.press("Enter")
                 page.wait_for_timeout(140)
-                if not page.evaluate("document.querySelector('.ck-album').open"):
+                if not page.evaluate("document.getElementById('checkinAlbum').closest('.ck-album').open"):
                     failures.append(f"{label} 键盘 Enter 不能展开签册")
 
                 # 咒语册胶囊真实进入完整空册/收藏册页，而不是只当说明文字。

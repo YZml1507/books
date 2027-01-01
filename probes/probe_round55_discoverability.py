@@ -125,10 +125,13 @@ def main() -> int:
         }"""
 
         def audit(page, label: str, expect_empty: bool, expect_open: bool) -> None:
-            page.evaluate("document.querySelector('#dailyJournal').open=true")
+            page.evaluate("""() => {
+              document.querySelector('#dailyJournal').open=true;
+              const p=document.getElementById('djPersonalFold'); if(p)p.open=true;
+            }""")
             page.wait_for_timeout(120)
             data = page.evaluate(audit_js)
-            if len(data["rows"]) != 5:
+            if len(data["rows"]) != 7:
                 failures.append(f"{label} 功能展开行数量异常：{data['rows']}")
             for row in data["rows"]:
                 if not row["vis"] or row["h"] < 44 or row["bw"] < 1 or row["br"] < 10:
@@ -140,6 +143,15 @@ def main() -> int:
                 if (row["chev"]["w"] or 0) < 5 or (row["chev"]["h"] or 0) < 5:
                     failures.append(f"{label} 展开行缺少可见 chevron：{row}")
             mood = data["mood"]
+            # R170：周记/补记入口收在心情历内部。先记录默认披露态，
+            # 再按真实用户路径展开后测量胶囊样式。
+            if not mood["open"]:
+                page.evaluate("document.querySelector('#moodHistory').open=true")
+                page.wait_for_timeout(80)
+                expanded0 = page.evaluate(audit_js)
+                for key in ("link", "linkText", "lw", "lh", "linkBg", "linkBw",
+                            "backfill", "bh", "bBg", "bBw"):
+                    data[key] = expanded0[key]
             if mood["hidden"]:
                 failures.append(f"{label} 心情历仍被整行隐藏：{mood}")
             if bool(mood["empty"]) != expect_empty:

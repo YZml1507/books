@@ -86,7 +86,7 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base, wait_until="domcontentloaded")
                 page.wait_for_timeout(1400)
-                page.evaluate("() => { document.querySelector('#dailyJournal').open = true; document.querySelector('#djPersonalFold').open = true; }")
+                page.evaluate("() => { document.querySelector('#dailyJournal').open = true; document.querySelector('#djPersonalFold').open = true; const c=document.getElementById('djTodayMore'); if(c)c.open=true; }")
                 page.wait_for_timeout(250)
                 info = page.evaluate("""() => {
                   const q=s=>document.querySelector(s);
