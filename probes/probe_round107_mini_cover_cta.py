@@ -3,8 +3,8 @@
 """R107 二访 mini 礼物缎带 CTA 回归。
 
 判据：
-1. 二访且档案完整时 mini 缎带仍有实体「拆开」CTA、动作型 aria-label、
-   整条 role=button/tabindex=0，目标高≥44px。
+1. 二访且档案完整时 mini 缎带仍有实体「拆开」视觉 CTA、动作型 aria-label；
+   R172 起键盘语义落在内部真实拆开按钮上，整条目标高≥44px。
 2. 280/320/390/桌面/深色/reduced-motion 下 CTA 在缎带内不溢出、不压文案；
    整卡封套不误显这个额外 CTA。
 3. 点击/Enter 仍按原路径拆封，mini-compact 解除，四签仪式重新可见。
@@ -122,7 +122,7 @@ def main() -> int:
                 if not cov or not cov["vis"] or "mini" not in cov["cls"]:
                     failures.append(f"{label} mini 缎带缺失：{cov}")
                     continue
-                if cov["role"] != "button" or cov["tab"] != "0" or \
+                if cov["role"] != "group" or cov["tab"] is not None or \
                         not cov["aria"].startswith("拆开今日礼物"):
                     failures.append(f"{label} 动作语义缺失：{cov}")
                 if cov["h"] < 44:
@@ -136,6 +136,8 @@ def main() -> int:
                         failures.append(f"{label} CTA溢出缎带：cta={cta} cover={cov}")
                     if txt and cta["x"] < txt["r"] - 0.5 and cta["y"] < txt["b"] and cta["b"] > txt["y"]:
                         failures.append(f"{label} CTA压住承接文案：cta={cta} txt={txt}")
+                if not txt or not txt["text"] or txt["h"] <= 0:
+                    failures.append(f"{label} 内部真实拆开按钮不可见：{txt}")
                 if errors:
                     failures.append(f"{label} JS错误：{errors[:2]}")
 
@@ -155,7 +157,7 @@ def main() -> int:
                 p2 = ctx2.new_page()
                 p2.goto(base + "/", wait_until="domcontentloaded")
                 p2.wait_for_selector(".daily-cover.mini", timeout=10000)
-                p2.locator(".daily-cover.mini").focus()
+                p2.locator("#dailyGenericReveal").focus()
                 p2.keyboard.press("Enter")
                 p2.wait_for_timeout(900)
                 kb = p2.evaluate(audit_js)

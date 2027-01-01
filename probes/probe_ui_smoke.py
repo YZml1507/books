@@ -451,7 +451,10 @@ def main() -> int:
                  "acctSyncNow", "acctPull",
                  # 功能打磨批：acctGuest 由 ui:guest_entry 覆盖；
                  # acctHistoryLink 由 ui:account.history_entry 覆盖。
+                 # R172：礼物双路径由 ui:daily_ask_gift 与
+                 # ui:daily_ask_repeat_funnel 真点覆盖。
                  "acctGuest", "acctHistoryLink",
+                 "dailyGenericReveal", "dailyBirthOpen",
                  # R4947：冲突出口需要双设备/云端状态编排，超出单页冒烟；
                  # probes/probe_round4_continuity.py 覆盖出现、点选、回读。
                  "acctUseCloud", "acctUseLocal",
@@ -844,31 +847,21 @@ def main() -> int:
                     if "/api/" in r.url else None)
 
             page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
-            # 游客入口：登录墙仍默认在，但新用户必须能先逛——点
-            # 「先逛逛」后墙收、主区脱离 inert，账号卡回到「我的」。
+            # R172：首访默认就是游客进店——不再先消耗一次「先进铺逛逛」。
+            # 登录墙应立即隐藏、主区不 inert，账号卡仍在「我的」里可登录。
             try:
-                before = page.evaluate(
-                    "() => ({wall: getComputedStyle("
-                    "document.getElementById('authWall')).display,"
-                    " inert: document.querySelector('.wrap').inert})")
-                page.click('#acctGuest')
-                page.wait_for_function(
-                    "() => { const w = document.getElementById('authWall');"
-                    " return !w || getComputedStyle(w).display === 'none'; }",
-                    timeout=6000)
-                page.wait_for_timeout(100)
-                after = page.evaluate(
+                st = page.evaluate(
                     "() => ({wall: getComputedStyle("
                     "document.getElementById('authWall')).display,"
                     " inert: document.querySelector('.wrap').inert,"
+                    " guest: localStorage.getItem('xmguest'),"
                     " cardInAcct: !!document.querySelector("
                     "'#acctSlot #accountCard')})")
-                ok = (before["wall"] != "none" and before["inert"]
-                      and after["wall"] == "none" and not after["inert"]
-                      and after["cardInAcct"])
+                ok = (st["wall"] == "none" and not st["inert"]
+                      and st["guest"] == "1" and st["cardInAcct"])
                 results.append({
                     "name": "ui:guest_entry", "ok": ok,
-                    "detail": f"before={before} after={after}"})
+                    "detail": f"first_visit={st}"})
                 page.evaluate("() => localStorage.removeItem('xmguest')")
             except Exception as exc:
                 results.append({"name": "ui:guest_entry", "ok": False,
@@ -931,11 +924,18 @@ def main() -> int:
             # 必须跑在 daily_retention_hooks（会写 me）之前。
             errors.clear()
             try:
-                # R127：生辰表单按需展开——先像用户一样点封面，
-                # 等真实表单出现后再填写。
+                # R172：先像零门槛用户一样点封面，通用签应立即拆开；
+                # 生日表单再通过价值交付后的轻提示进入。此处同时钉住
+                # 封面上的「填生日，拆更准的」旁路确实存在。
+                _birth_path = page.evaluate(
+                    "() => !!document.getElementById('dailyBirthOpen')")
                 page.click('#dailyCover')
+                page.wait_for_selector('#dailyPersonalize', timeout=10000)
+                page.click('#dailyPersonalizeGo')
                 page.wait_for_selector(
                     '#dailyAsk:not([hidden])', timeout=10000)
+                if not _birth_path:
+                    raise RuntimeError("封面缺少填生日增强入口")
                 _ask0 = page.evaluate(
                     "() => !!document.getElementById('dailyAsk')")
                 if not _ask0:
@@ -1011,9 +1011,9 @@ def main() -> int:
                     " localStorage.setItem('visits', JSON.stringify("
                     " [_iso(_y)])); }")
                 page.reload(wait_until="load")
-                # R127：未建档回访也先保持收起；像用户一样点封面后
-                # 才验证副卡与提交链路。
-                page.click('#dailyCover')
+                # R172：未建档回访点封面会先给通用签；本用例要验证
+                # 明确的生日增强旁路，直接点「填生日，拆更准的」。
+                page.click('#dailyBirthOpen')
                 try:
                     page.wait_for_selector(
                         '#dailyAsk:not([hidden])', timeout=10000)
@@ -2679,9 +2679,25 @@ def main() -> int:
                     "  .innerText.length > 40",
                     timeout=15000)
                 _bt = page.inner_text('#birthResult')[:50]
+                # R172（用户实测）：参数改过后再点「看我的本命解读」，
+                # 成功落地必须摘掉「参数改过了」角标。本命盘直写
+                # innerHTML，曾绕过 paint() 的摘标链。
+                page.fill('#b_month', '6')
+                _stale_marked = page.evaluate(
+                    "document.getElementById('birthResult')"
+                    ".classList.contains('is-stale')")
+                page.click('#birthSubmit')
+                page.wait_for_function(
+                    "document.getElementById('birthResult')"
+                    " && document.getElementById('birthResult')"
+                    "  .innerText.length > 40"
+                    " && !document.getElementById('birthResult')"
+                    "  .classList.contains('is-stale')",
+                    timeout=15000)
+                _stale_cleared = True
                 results.append({
-                    "name": "ui:birth.submit", "ok": True,
-                    "detail": f"本命解读出字 {_bt[:30]!r}"})
+                    "name": "ui:birth.submit", "ok": _stale_marked and _stale_cleared,
+                    "detail": f"本命解读出字 {_bt[:30]!r}；过期标={_stale_marked}→清除"})
             except Exception as exc:
                 results.append({"name": "ui:birth.submit", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -2847,9 +2863,12 @@ def main() -> int:
                     "   _p.then(r => window.__regPushes.push(r.status));"
                     " return _p; }; }")
                 page.wait_for_timeout(1500)
-                # R142：首访墙账号表单按需披露；真人路径先打开
-                # 「登录或注册」details，再选注册分段。
-                page.click('#acctEntry summary')
+                # R142/R172：首访墙退役后，账号卡直接在「我的」
+                # 且 details 自动展开；真人路径进账号视图后选注册分段。
+                goto_view('account')
+                page.evaluate(
+                    "() => { const e = document.getElementById('acctEntry');"
+                    " if (e) e.open = true; }")
                 page.click('#acctTabReg')
                 page.wait_for_timeout(300)
                 # R4：昵称加毫秒+进程随机——时间戳 5 位 27h 循环，

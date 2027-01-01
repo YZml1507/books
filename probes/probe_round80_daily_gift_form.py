@@ -102,8 +102,8 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base + "/", wait_until="domcontentloaded")
                 page.wait_for_timeout(1000)
-                # R127：表单布局仍按真实用户路径验收——先点封面展开。
-                page.click('#dailyCover')
+                # R172：表单布局仍按真实用户路径验收——点封面的生日增强旁路展开。
+                page.click('#dailyBirthOpen')
                 page.wait_for_selector('#dailyAsk:not([hidden])', timeout=5000)
                 page.wait_for_timeout(250)
                 d = page.evaluate(audit)

@@ -2,7 +2,7 @@
 
 用户可见口径：
   1. 首屏关键功能图标走内联 SVG，不再依赖系统 emoji 字体。
-  2. 未建档首页礼物封面与生日表单是一组连续任务，封面先导向填生日。
+  2. 未建档首页礼物封面与生日表单是一组连续任务；封面主路径先给通用签，生日旁路按需展开。
   3. 塔罗落地页明示「今日参考牌」并保留抽自己的牌的邀请，重复抽牌入口合并。
   4. 移动端八字主 CTA 全宽；三牌牌义全宽展开且不压总论。
   5. 移动端首页不由 FAB 遮功能卡；桌面首页/叶页 FAB 可达；登录墙深色模式可读。
@@ -117,14 +117,14 @@ def main() -> int:
             initial_gift = page.evaluate("""() => ({
               hidden: document.getElementById('dailyAsk')?.hidden,
               coverText: document.querySelector('.daily-cover-label')?.textContent || '',
-              sub: document.querySelector('.daily-cover-sub')?.textContent || ''
+              sub: document.querySelector('.daily-cover-subtxt')?.textContent || ''
             })""")
             print("未建档礼物初始披露：", initial_gift)
             if not initial_gift["hidden"]:
                 failures.append(f"R127 生辰表单未默认按需收起：{initial_gift}")
-            if initial_gift["coverText"] != "拆开今天的小礼物" or initial_gift["sub"] != "第一次要先写下生日":
-                failures.append(f"R127 初始封面未透明说明生日门槛：{initial_gift}")
-            page.click('#dailyCover')
+            if initial_gift["coverText"] != "先看今天的通用小签" or initial_gift["sub"] != "不用生日也能先看 ·":
+                failures.append(f"R172 初始封面未透明说明通用签/生日旁路：{initial_gift}")
+            page.click('#dailyBirthOpen')
             page.wait_for_selector('#dailyAsk:not([hidden])', timeout=5000)
             page.wait_for_timeout(250)
             gift = page.evaluate("""() => {
@@ -138,7 +138,7 @@ def main() -> int:
               return {
                 gap: Math.abs(cr.bottom - ar.top),
                 coverText: document.querySelector('.daily-cover-label')?.textContent || '',
-                sub: document.querySelector('.daily-cover-sub')?.textContent || '',
+                sub: document.querySelector('.daily-cover-subtxt')?.textContent || '',
                 border: cs.borderTopWidth,
                 fab: getComputedStyle(document.getElementById('recentToggle')).display,
                 rect: {x: gr.x, y: gr.y, w: gr.width, h: gr.height},
@@ -149,10 +149,10 @@ def main() -> int:
               };
             }""")
             print("礼物组：", gift)
-            if gift["coverText"] != "填好生日，拆开今天":
-                failures.append(f"未建档封面未先导向生日：{gift['coverText']}")
-            if gift["sub"] != "填完就能拆":
-                failures.append(f"礼物副标题未说明下一步：{gift['sub']}")
+            if gift["coverText"] != "先看今天的通用小签":
+                failures.append(f"未建档封面通用签主路径漂移：{gift['coverText']}")
+            if gift["sub"] != "填生日只用于排盘，也可以先看通用签":
+                failures.append(f"礼物副标题未说明生日用途/可跳过：{gift['sub']}")
             if gift["gap"] > 2 or gift["childX"] > 2 or gift["childW"] > 2:
                 failures.append(f"礼物封面/表单未合成连续组：{gift}")
             if gift["fab"] != "none":
@@ -173,9 +173,9 @@ def main() -> int:
             print("未建档回访礼物初始态：", revisit)
             if revisit["mini"] or not revisit["hidden"]:
                 failures.append(f"未建档回访礼物初始披露错误：{revisit}")
-            if revisit["text"] != "拆开今天的小礼物":
+            if revisit["text"] != "先看今天的通用小签":
                 failures.append(f"未建档回访封面被回访文案抢走：{revisit['text']}")
-            page.click('#dailyCover')
+            page.click('#dailyBirthOpen')
             page.wait_for_selector('#dailyAsk:not([hidden])', timeout=5000)
             page.wait_for_timeout(200)
             revisit_open = page.evaluate("""() => ({
@@ -188,8 +188,8 @@ def main() -> int:
             print("未建档回访礼物展开组：", revisit_open)
             if revisit_open["mini"] or revisit_open["gap"] > 2:
                 failures.append(f"未建档回访礼物组退回分裂态：{revisit_open}")
-            if revisit_open["text"] != "填好生日，拆开今天":
-                failures.append(f"未建档回访展开封面未导向生日：{revisit_open['text']}")
+            if revisit_open["text"] != "先看今天的通用小签":
+                failures.append(f"未建档回访展开封面主路径漂移：{revisit_open['text']}")
 
             # 2) 塔罗空态、入口合并、三牌牌义全宽面板。
             page.evaluate("() => showView('tarot')")
@@ -302,49 +302,38 @@ def main() -> int:
                 failures.append(f"桌面 FAB 常驻气泡未收起：{tip0}->{tip1}")
             ctx.close()
 
-            # 5) 深色登录墙：价值说明可读、胶囊无 28px 顶部死区、主按钮深红。
+            # 5) 深色首访：R172 起不再出现全屏账号墙；游客态直接进店，
+            # 深色 ink-hero 同时保持深色而不是白底贴片。
             dctx = browser.new_context(viewport={"width": 390, "height": 844})
-            dctx.add_init_script("localStorage.setItem('uiTheme','dark');")
+            dctx.add_init_script(
+                "localStorage.clear();localStorage.setItem('uiTheme','dark');")
             dp = dctx.new_page()
             dp.goto(base + "/", wait_until="networkidle")
             dp.wait_for_timeout(500)
             auth = dp.evaluate("""() => {
-              const tab = document.querySelector('.acct-tab');
-              const tabs = document.querySelector('.acct-tabs');
-              const av = document.querySelector('.auth-value');
-              const go = document.querySelector('.acct-go');
-              const guest = document.querySelector('.acct-guest');
+              const wall = document.getElementById('authWall');
+              const cover = document.getElementById('dailyCover');
               return {
-                margin: getComputedStyle(tab).marginTop,
-                offset: tab.getBoundingClientRect().top - tabs.getBoundingClientRect().top,
-                valueGone: !av,
-                valueBg: av ? getComputedStyle(av).backgroundColor : '',
-                valueColor: av ? getComputedStyle(av).color : '',
-                goBg: getComputedStyle(go).backgroundImage,
-                goColor: getComputedStyle(go).color,
-                guestBg: getComputedStyle(guest).backgroundImage,
-                guestColor: getComputedStyle(guest).color,
-                wallBg: getComputedStyle(document.getElementById('authWall')).backgroundImage
+                wallDisplay: wall ? getComputedStyle(wall).display : 'missing',
+                wallHidden: wall ? wall.hidden : true,
+                guest: localStorage.getItem('xmguest'),
+                inert: !!(document.querySelector('.wrap') || {}).inert,
+                coverVisible: cover ? cover.getBoundingClientRect().height > 40 : false,
+                acctVisible: (() => {
+                  const a = document.getElementById('dailyAcct');
+                  return a ? a.getBoundingClientRect().height > 20 : false;
+                })(),
+                inkBg: getComputedStyle(document.querySelector('.ink-hero')).backgroundColor,
+                ox: document.documentElement.scrollWidth - document.documentElement.clientWidth
               };
             }""")
-            print("深色登录墙：", auth)
-            if auth["margin"] != "0px" or auth["offset"] > 8:
-                failures.append(f"登录/注册胶囊仍错位：{auth}")
-            if not auth["valueGone"]:
-                failures.append(f"登录墙机制说明块应按 R74 退场：{auth}")
-            # R126：墙内第一优先动作是游客入口；账号提交退为清晰的
-            # 次强按钮。深色下应检查 guest 渐变可读、acctGo 不再抢层级。
-            if ("linear-gradient" not in auth["guestBg"] or auth["guestColor"] != "rgb(255, 255, 255)" or
-                    auth["goBg"] != "none" or "rgba(34, 29, 32" not in auth["wallBg"]):
-                failures.append(f"登录墙深色游客主行动/背景未修复：{auth}")
-            dp.evaluate("() => localStorage.setItem('xmguest','1')")
-            dp.reload(wait_until="networkidle")
-            dp.wait_for_timeout(400)
-            ink_bg = dp.evaluate(
-                "() => getComputedStyle(document.querySelector('.ink-hero')).backgroundColor")
-            print("深色 ink-hero：", ink_bg)
-            if ink_bg != "rgb(53, 46, 51)":
-                failures.append(f"深色 ink-hero 仍是白底贴片：{ink_bg}")
+            print("深色首访零门槛：", auth)
+            if (auth["wallDisplay"] != "none" or not auth["wallHidden"] or
+                    auth["guest"] != "1" or auth["inert"] or
+                    not auth["coverVisible"] or not auth["acctVisible"] or auth["ox"] != 0):
+                failures.append(f"深色首访仍被账号墙/位移阻断：{auth}")
+            if auth["inkBg"] != "rgb(53, 46, 51)":
+                failures.append(f"深色 ink-hero 仍是白底贴片：{auth['inkBg']}")
             dctx.close()
             browser.close()
 

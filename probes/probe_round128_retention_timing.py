@@ -83,8 +83,12 @@ def start_server():
 
 
 def enter_guest(page):
-    page.wait_for_selector('#authWall', timeout=10000)
-    page.click('#acctGuest')
+    # R172：首访默认已是游客态；老逻辑只在异常旧壳/慢脚本下兜底。
+    try:
+        if page.locator('#authWall').is_visible():
+            page.click('#acctGuest')
+    except Exception:
+        pass
     page.wait_for_function(
         "() => { const w = document.getElementById('authWall');"
         " return !w || !w.checkVisibility(); }", timeout=8000)

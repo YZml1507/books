@@ -21608,28 +21608,50 @@ function init() {
       return !!(_m && _m.y && _m.m && _m.d);
     } catch (eHB) { return false; }
   }
+  function _syncGenericRevealAria() {
+    var _cov = el('dailyCover');
+    if (!_cov) return;
+    var _g = _cov.querySelector('.daily-cover-txt');
+    var _ct = _cov.querySelector('.daily-cover-label');
+    if (_g && _ct) {
+      _g.setAttribute('aria-label',
+        '拆开今日礼物：' + (_ct.textContent || '看看今天的运'));
+    }
+  }
   function _syncDailyAskCover() {
     var _cov = el('dailyCover'), _ask = el('dailyAsk');
     if (!_cov || !_ask || _hasBirthProfile()) return;
     var _open = !_ask.hidden;
     var _ct = _cov.querySelector('.daily-cover-label');
-    var _cs = _cov.querySelector('.daily-cover-sub');
-    if (_ct) {
-      _ct.textContent = _open ? '填好生日，拆开今天' : '拆开今天的小礼物';
-    }
+    var _cs = _cov.querySelector('.daily-cover-subtxt');
+    var _bp = el('dailyBirthOpen');
+    /* R172：封面主行动固定给零门槛通用签；生日是旁边的增强路径，
+     * 表单展开状态只反映在生日按钮上，不再把整个封面变成表单开关。 */
+    if (_ct) _ct.textContent = '先看今天的通用小签';
     if (_cs) {
-      _cs.textContent = _open ? '填完就能拆' : '第一次要先写下生日';
+      _cs.textContent = _open
+        ? '填生日只用于排盘，也可以先看通用签'
+        : '不用生日也能先看 ·';
     }
-    _cov.setAttribute('aria-label', _open
-      ? '填写生日后拆开今日礼物'
-      : '展开生日表单，准备拆开今日礼物');
-    _cov.setAttribute('aria-controls', 'dailyAsk');
-    _cov.setAttribute('aria-expanded', _open ? 'true' : 'false');
+    if (_bp) {
+      /* 档案被清除/云端空档覆盖时，生日增强入口必须回来。 */
+      _bp.hidden = false;
+      _bp.setAttribute('aria-controls', 'dailyAsk');
+      _bp.setAttribute('aria-expanded', _open ? 'true' : 'false');
+    }
+    _syncGenericRevealAria();
   }
   function _setDailyAskOpen(open, focusFirst) {
     var _ask = el('dailyAsk');
     if (!_ask) return;
     _ask.hidden = !open;
+    try {
+      var _col = _ask.querySelector('.da-collapse');
+      if (_col) {
+        var _rv = !!localStorage.getItem('dailyRevealed:' + todayIso());
+        _col.textContent = _rv ? '稍后再填' : '先看通用小签';
+      }
+    } catch (eCL) {}
     _syncDailyAskCover();
     if (open && focusFirst) {
       setTimeout(function () {
@@ -21653,23 +21675,52 @@ function init() {
   };
   /* 云端档案晚到时，封面不能再继续说“第一次要先写生日”。 */
   function _resetCoverAfterBirth() {
+    /* 封面可能已经因通用签先拆而不存在；清补生日提示不能依附封面。 */
+    var _np0 = el('dailyPersonalize');
+    if (_np0) _np0.remove();
     var _cov = el('dailyCover');
     if (!_cov) return;
     var _ct = _cov.querySelector('.daily-cover-label');
-    var _cs = _cov.querySelector('.daily-cover-sub');
-    if (_ct && (_ct.textContent === '拆开今天的小礼物' ||
-        _ct.textContent === '填好生日，拆开今天')) {
+    var _cs = _cov.querySelector('.daily-cover-subtxt');
+    /* 只把“未建档通用签”的初始话术换回普通礼物话术；二访 mini
+     * 缎带已经写好的「第 N 次开铺/好久不见」必须保留。 */
+    if (_ct && ['先看今天的通用小签', '拆开今天的小礼物',
+        '填好生日，拆开今天'].indexOf(_ct.textContent) >= 0) {
       _ct.textContent = '点开看看，今天你的玄学搭子运';
     }
-    if (_cs && (_cs.textContent === '第一次要先写下生日' ||
-        _cs.textContent === '填完就能拆')) {
+    if (_cs && ['不用生日也能先看 ·', '填生日只用于排盘，也可以先看通用签',
+        '第一次要先写下生日', '填完就能拆'].indexOf(_cs.textContent) >= 0) {
       _cs.textContent = '每天的礼物都不一样';
     }
-    if (_cov.getAttribute('aria-label') === '展开生日表单，准备拆开今日礼物' ||
-        _cov.getAttribute('aria-label') === '填写生日后拆开今日礼物') {
-      _cov.setAttribute('aria-label', '点开查看今日运势');
-      _cov.removeAttribute('aria-controls');
-      _cov.removeAttribute('aria-expanded');
+    var _bp = el('dailyBirthOpen');
+    if (_bp) _bp.hidden = true;
+    _syncGenericRevealAria();
+  }
+  /* R172：通用签不是终点。拆开后给一条可跳过的补生日提示，
+   * 把信息收集移到价值已经交付之后；提示本身不挡内容。 */
+  function _mountPersonalizeNudge() {
+    if (_hasBirthProfile()) return;
+    try {
+      if (!localStorage.getItem('dailyRevealed:' + todayIso())) return;
+    } catch (eDR) { return; }
+    if (el('dailyPersonalize')) return;
+    var _card = el('dailyCard'), _anchor = el('dailyCheckin');
+    if (!_card || !_anchor || !_card.contains(_anchor)) return;
+    var _box = document.createElement('div');
+    _box.className = 'daily-personalize';
+    _box.id = 'dailyPersonalize';
+    _box.innerHTML = '<span>今天先看的是通用小签。补生日后，结果会更贴近你的盘；生日只用于排盘。</span>' +
+      '<button type="button" id="dailyPersonalizeGo">补生日</button>';
+    _card.insertBefore(_box, _anchor);
+    var _go = el('dailyPersonalizeGo');
+    if (_go) {
+      _go.addEventListener('click', function () {
+        _setDailyAskOpen(true, true);
+        try {
+          var _ask = el('dailyAsk');
+          if (_ask) _ask.scrollIntoView({ block: 'center', behavior: _rmBehavior() });
+        } catch (eSA) {}
+      });
     }
   }
   /* R39-P1-3：第 N 次开铺——来访日集合存 localStorage（cap 400），
@@ -21733,9 +21784,10 @@ function init() {
         _cov.setAttribute('aria-label',
           '拆开今日礼物：' + (_ct.textContent || '看看今天的运'));
       }
+      _syncGenericRevealAria();
     }
-    /* R127：未建档封面不受回访文案影响；它先是一份可浏览的礼物，
-     * 点开才切换成生辰表单引导。 */
+    /* R127/R172：未建档封面不受回访文案影响；它承诺先给通用签，
+     * 生日只作为旁边可选择的增强路径。 */
     _syncDailyAskCover();
     /* R3243（用户实测·重构）：表单挪出封套成独立副卡——绑定移到
      * _bindDailyAsk（判档显隐+提交+历法联动），封面只管拆开。 */
@@ -21791,16 +21843,9 @@ function init() {
       if (_cov.parentNode) _cov.remove();
     };
     window.__dailyCoverCleanup = _cleanup;
-    /* R151a：聊天路标进打卡区/许愿瓶/粉碎机前，先过同一个真实
-     * 礼物门。未建档只打开生日表单（绝不代填代交）；已建档则走
-     * 封面自己的点击路径拆开。返回态供调用方决定等待或改聚焦。 */
+    /* R151a/R172：聊天路标进打卡区/许愿瓶/粉碎机前，只需要拆开
+     * 今日内容；未建档同样先看通用签，不再被生日表单截停。 */
     window.__openDailyForAction = function () {
-      var _meGate = null;
-      try { _meGate = _meGet('me'); } catch (eMG151) {}
-      if (!(_meGate && _meGate.y && _meGate.m && _meGate.d)) {
-        _setDailyAskOpen(true, false);
-        return 'birth';
-      }
       var _covGate = el('dailyCover');
       if (_covGate && !_covGate.classList.contains('open')) {
         _covGate.click();
@@ -21849,6 +21894,7 @@ function init() {
       catch (e) {}
       setTimeout(function () {
         _cleanup();
+        _mountPersonalizeNudge();
         /* R38-P3-3：开封后焦点移交内容区，不再丢回 body 从头爬。
          * R21：不能落在「完整解读」按钮上——它现在位于两层手账抽屉之后，
          * 浏览器为聚焦它会直接跳过今日结论和四签仪式。 */
@@ -21880,53 +21926,32 @@ function init() {
         }
       }, 500);
     };
-    /* R3243（用户实测）：封套点开前的表单门——
-     * · 年月日填全 → 当点了「包好我的礼物」（存档→专属→自拆）；
-     * · 填了一半 → 不拆，提示补完并聚焦首个空格（手误点开不再
-     *   直接糊一个通版结果）；
-     * R3248（用户实测）：全空也不拆了——礼物必须照着你的盘包，
-     * 年月日填全才开（时辰可空）。每人拆出来的签才真正不一样。 */
+    /* R172（首访重构）：封面主动作不再兼作生辰表单门。
+     * 未建档也先给通用小签；想更准的人走旁边的生日增强路径，
+     * 表单内仍做完整校验，绝不代填/代交。 */
     var _tryReveal = function () {
-      /* 已存完整档案 → 直接拆（表单显隐只是陈旧 DOM，不拦主人）。 */
-      var _meR = _meGet('me');
-      if (_meR && _meR.y && _meR.m && _meR.d) { _reveal(); return; }
-      var _af = el('dailyAsk');
-      if (_af) {
-        /* R127：表单未受邀展开时，第一次点封面只是表达“我想拆”。
-         * 这里打开表单并移交焦点；绝不能落到下面的通版 _reveal。 */
-        if (_af.hidden) { _setDailyAskOpen(true, true); return; }
-        var _need = ['y', 'm', 'd'], _filled = 0;
-        _need.forEach(function (k) {
-          var f = _af.querySelector('[data-k="' + k + '"]');
-          if (f && String(f.value).trim()) _filled++;
-        });
-        var _hF = _af.querySelector('[data-k="h"]');
-        var _hHas = !!(_hF && String(_hF.value).trim());
-        if (_filled === 3) { _dailyAskGo(_af); return; }
-        showToast((_filled > 0 || _hHas)
-          ? '生日填了一半呢，补完再拆更准哦'
-          : '先填好你的生辰，小满才能把礼物包成你的 🎁', 'info');
-        var _fe = _need.map(function (k) {
-          return _af.querySelector('[data-k="' + k + '"]');
-        }).filter(function (f) {
-          return f && !String(f.value).trim();
-        })[0];
-        if (_fe) {
-          try {
-            _fe.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            _fe.focus();
-          } catch (eFc) {}
-        }
-        return;
-      }
+      /* 已存完整档案 → 直接拆。未建档也先给通用签：R172 起生日只负责
+       * 增强排盘，不再站在「第一次能否看到今日内容」的门口。 */
       _reveal();
     };
+    var _generic = el('dailyGenericReveal');
+    if (_generic && !_generic.dataset.bound) {
+      _generic.dataset.bound = '1';
+      _generic.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        _tryReveal();
+      });
+    }
+    var _birthPath = el('dailyBirthOpen');
+    if (_birthPath && !_birthPath.dataset.bound) {
+      _birthPath.dataset.bound = '1';
+      _birthPath.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (_hasBirthProfile()) { _reveal(); return; }
+        _setDailyAskOpen(true, true);
+      });
+    }
     _cov.addEventListener('click', _tryReveal);
-    _cov.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault(); _tryReveal();
-      }
-    });
     /* R109：封面真实处理器已挂上；head click-ahead 捕获器自此让位。 */
     window.__dailyCoverReady = true;
   }
@@ -21992,7 +22017,9 @@ function init() {
         _setDailyAskOpen(false, false);
         try {
           var _cov = el('dailyCover');
-          if (_cov) _cov.focus({ preventScroll: true });
+          /* R172：「先看通用小签」必须真的给出内容，不能像旧版
+           * 「先不填」一样只是把用户退回封面。 */
+          if (_cov) _cov.click();
         } catch (eC127) {}
       });
     }
@@ -22528,6 +22555,11 @@ function init() {
        * 不能走重填（早退后字段仍留旧生辰，再提交即复活）——
        * 清掉本 tab 里档案代入的字段。 */
       if (e.newValue === null) {
+        /* R172：清档必须同时清会话内存档；否则 _meGet 回落旧对象，
+         * 另一 tab 删除生日后本页仍以为档案存在。 */
+        try {
+          if (window.__meSessionMap) delete window.__meSessionMap[e.key];
+        } catch (eMSM) {}
         ['year', 'month', 'day', 'hour', 'gender',
          'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
          'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
@@ -23247,7 +23279,8 @@ function init() {
       } else if (_etq.kind === 'chatfab') {
         _ett = el('recentToggle');
       } else if (_etq.kind === 'auth' || _etq.kind === 'more' ||
-                 _etq.kind === 'theme' || _etq.kind === 'acctentry') {
+                 _etq.kind === 'theme' || _etq.kind === 'acctentry' ||
+                 _etq.kind === 'birthpath') {
         _ett = el(_etq.key);
       } else if (_etq.kind === 'scene') {
         Array.prototype.forEach.call(
@@ -23273,7 +23306,8 @@ function init() {
           try {
             /* 账号模块在 init() 之后的脚本尾段才同步绑定；ready
              * 必须放到整脚本跑完后的这一拍再判。 */
-            var _ok = (_etq.kind === 'cover' && !!window.__dailyCoverReady) ||
+            var _ok = (((_etq.kind === 'cover' || _etq.kind === 'birthpath') &&
+                !!window.__dailyCoverReady)) ||
               (_etq.kind === 'auth' && !!window.__acctReady) ||
               (_etq.kind === 'view' && !!window.__funcCardsReady) ||
               (_etq.kind === 'scene' && !!window.__funcCardsReady) ||
@@ -30015,8 +30049,27 @@ function _authGate() {
     c = (_cj && _cj.n && _cj.p) ? _cj : null;
   } catch (eC) {}
   var guest = false;
-  try { guest = localStorage.getItem('xmguest') === '1'; } catch (eG) {}
+  try {
+    guest = localStorage.getItem('xmguest') === '1';
+    /* R172：游客是默认首访状态。没账号时直接进铺，不再先消耗一次
+     * 「先进铺逛逛」；登录/注册仍从右上角与「我的」可达。 */
+    if (!c && !guest) {
+      localStorage.setItem('xmguest', '1');
+      window.__xmAutoGuest = true;
+      guest = true;
+    }
+  } catch (eG) {
+    /* localStorage 被禁用时账号能力不可用，但不能因此把首访
+     * 反退回账号墙；仍按本会话游客放行。 */
+    guest = true;
+  }
   var open = !!c || guest;
+  /* R172：自动游客进店没有一次可见点击作反馈；给读屏一条
+   * 不可见短播报，但不弹视觉 toast。只在自动放行的这一页报一次。 */
+  if (open && window.__xmAutoGuest) {
+    try { window.__xmAutoGuest = false; } catch (eAG0) {}
+    try { _srSay('已进到铺子首页'); } catch (eAG) {}
+  }
   var _ae = el('acctEmpty');
   var _gb = el('acctGuest');
   if (_gb && !_gb.dataset.bound) {
@@ -37851,6 +37904,9 @@ function baziPersonaCard(j) {
        * （唯一绕过 paint() 的 busy 流）——整卡恒半透且子元素
        * pointer-events:none，分享钮/聊聊都是假的。 */
       out.classList.remove('is-working');
+      /* R172（用户实测）：本命盘直写 innerHTML 绕过 paint()，
+       * 参数改动留下的 is-stale 角标在成功重算后仍挂着。 */
+      out.classList.remove('is-stale');
       out.innerHTML = html;
       attachChatEntry(out);   /* R230k（R23-P2-1）：本命盘卡挂聊天入口 */
       pollAiPolish('birthResult', j.ai_task_id);   /* R3164 */
@@ -37866,6 +37922,7 @@ function baziPersonaCard(j) {
     } catch (err) {
       /* R2349j（R71-P1-18）：非 API 异常（TypeError 等）裸英文先过人话化。 */
       out.classList.remove('is-working');   /* R2350d：同 P0-1，失败路径也摘 */
+      out.classList.remove('is-stale');     /* 旧结果已被错误态替换，过期角标不再适用 */
       out.innerHTML = '<div class="ph-empty">网络开小差了：' + esc(_humanizeErr(err.message)) + '，稍后再试～</div>';
     }
   }
@@ -38000,11 +38057,6 @@ function humanCite(citation) {
       var _v = String(localStorage.getItem('visits') || '')
         .split(',').filter(Boolean).length;
       var cv = document.querySelector('.daily-cover-label');
-      var _askOpen = false;
-      try {
-        var _askEl = document.getElementById('dailyAsk');
-        _askOpen = !!(_askEl && !_askEl.hidden);
-      } catch (eAO) {}
       /* R2349g（R68-P1-1）：拆礼封面句 4→8。R127：未建档游客的
        * 封面已由按需生辰披露接管，不再被日轮换句覆盖；已建档首访
        * 仍保留这份小变化。 */
@@ -38013,9 +38065,9 @@ function humanCite(citation) {
         var _mb127 = _meGet('me');
         _hasBirth127 = !!(_mb127 && _mb127.y && _mb127.m && _mb127.d);
       } catch (eHB127) {}
-      if (cv && _v <= 1 && (_askOpen || _hasBirth127)) cv.textContent = _askOpen
-        ? '填好生日，拆开今天'
-        : _dayPick([
+      /* R172：未建档游客的封面固定承诺“通用小签”，生日不再被包装成
+       * 必答题；只有已建档首访仍保留每日轮换的小惊喜句。 */
+      if (cv && _v <= 1 && _hasBirth127) cv.textContent = _dayPick([
         '点开看看，今天你的玄学搭子运',
         '今天的小包裹，拆开看看',
         '今日运势已打包，等你来拆',

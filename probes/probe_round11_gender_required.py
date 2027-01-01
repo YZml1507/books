@@ -117,21 +117,21 @@ def main() -> int:
             browser = pw.chromium.launch()
             base = f"http://127.0.0.1:{app_port}"
 
-            # 首访登录墙：先有看得见的价值说明，再决定登不登。
+            # R172 首访零门槛：不再先撞登录墙；注册性别仍必须无默认。
             first_ctx = browser.new_context(viewport={"width": 390, "height": 667})
             first_page = first_ctx.new_page()
             first_page.goto(base + "/", wait_until="load")
             first_page.wait_for_timeout(800)
             wall = first_page.evaluate("""() => ({
               hidden: document.getElementById('authWall').hidden,
-              value: (document.querySelector('.auth-value') || {}).textContent || '',
-              browse: (document.getElementById('acctGuest') || {}).textContent || '',
+              guest: localStorage.getItem('xmguest'),
+              cover: !!document.getElementById('dailyCover')?.checkVisibility(),
               fPressed: document.getElementById('acctGF').getAttribute('aria-pressed'),
               mPressed: document.getElementById('acctGM').getAttribute('aria-pressed')
             })""")
-            print("首访登录墙：", wall)
-            if wall["hidden"] or wall["value"] or "先进铺逛逛" not in wall["browse"]:
-                failures.append(f"首访解释块/游客入口异常：{wall}")
+            print("首访零门槛：", wall)
+            if not wall["hidden"] or wall["guest"] != "1" or not wall["cover"]:
+                failures.append(f"首访零门槛异常：{wall}")
             if wall["fPressed"] != "false" or wall["mPressed"] != "false":
                 failures.append(f"注册性别仍带默认：{wall}")
             first_ctx.close()

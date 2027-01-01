@@ -3,7 +3,7 @@
 """R126 渐进式账号转化回归。
 
 判据：
-1. 首访墙对新客说“欢迎来到小满”，游客路径在账号表单之前且具主行动重量。
+1. R172 起首访不再撞全屏账号墙：默认游客进店，账号从右上角/「我的」可达。
 2. 游客第一次打卡且今日心情已记时，奖励区出现一次账号保留提示；
    心情未记、非首次打卡、已登录或已关闭时均不出现。
 3. “先不了”可逆地尊重用户退出权（写入关闭偏好并不再出现）；
@@ -143,7 +143,7 @@ def open_page(browser, base, seed, width=320, height=568, wait_care=False):
     if wait_care:
         page.wait_for_selector("#checkinFx", state="attached", timeout=10000)
     else:
-        page.wait_for_selector("#authWall", state="visible", timeout=10000)
+        page.wait_for_selector("#dailyCover", state="visible", timeout=10000)
     page.wait_for_timeout(800)
     return ctx, page, errors
 
@@ -164,34 +164,29 @@ def main() -> int:
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
 
-            # 1) 首访墙：不是“欢迎回铺子”；游客路径在账号表单之前且是主行动。
+            # 1) R172 首访零门槛：默认游客进店，无全屏墙；账号入口可达。
             ctx, page, errors = open_page(browser, base, "localStorage.clear();", width=320, height=568)
             st = page.evaluate(AUDIT_WALL)
-            print("first-wall", json.dumps(st, ensure_ascii=False))
+            print("first-zero-gate", json.dumps(st, ensure_ascii=False))
             if errors:
-                failures.append(f"首访墙 JS错误：{errors[:2]}")
-            if not st["wallVisible"]:
-                failures.append("首访墙未显示")
-            if st["title"] != "欢迎来到小满" or "先逛逛也可以" not in st["sub"]:
-                failures.append(f"首访欢迎文案错误：{st['title']} / {st['sub']}")
-            if "欢迎回铺子" in st["title"]:
-                failures.append("首访仍说欢迎回铺子")
-            if not st["domGuestBeforeLogin"] or not st["guest"] or not st["login"] or st["guest"]["y"] >= st["login"]["y"]:
-                failures.append(f"游客路径未先于账号表单：{st}")
-            if not st["guest"] or "gradient" not in st["guest"]["bg"] or float(st["guest"]["h"]) < 44:
-                failures.append(f"游客路径主行动重量/触控不足：{st['guest']}")
-            if not st["go"] or "gradient" in st["go"]["bg"]:
-                failures.append(f"账号提交在墙内仍抢主行动层级：{st['go']}")
-            if not st["note"] or "换手机" not in st["note"]["txt"]:
-                failures.append(f"账号收益说明缺失：{st['note']}")
+                failures.append(f"首访零门槛 JS错误：{errors[:2]}")
+            if st["wallVisible"]:
+                failures.append(f"首访仍显示全屏账号墙：{st}")
+            if st["xmguest"] != "1":
+                failures.append(f"首访未自动进入游客态：{st['xmguest']}")
             if st["ox"] > 0:
-                failures.append(f"首访墙 320px 横向溢出 {st['ox']}")
-            page.click("#acctGuest")
-            page.wait_for_timeout(500)
-            st2 = page.evaluate(AUDIT_WALL)
-            print("guest-enter", json.dumps(st2, ensure_ascii=False))
-            if st2["xmguest"] != "1" or st2["wallVisible"]:
-                failures.append(f"游客进入失败：{st2}")
+                failures.append(f"首访 320px 横向溢出 {st['ox']}")
+            page.click("#dailyAcct")
+            page.wait_for_timeout(700)
+            acct = page.evaluate("""() => ({
+              active:!!document.querySelector('#view-account.active'),
+              entryOpen:!!document.getElementById('acctEntry')?.open,
+              loginVisible:!!document.getElementById('acctTabLogin')?.checkVisibility(),
+              note:(document.querySelector('.acct-choice-note')||{textContent:''}).textContent
+            })""")
+            print("account-entry", json.dumps(acct, ensure_ascii=False))
+            if not (acct["active"] and acct["entryOpen"] and acct["loginVisible"] and "换手机" in acct["note"]):
+                failures.append(f"首访后账号入口/说明不可达：{acct}")
             ctx.close()
 
             # 2) 游客首次打卡+心情已记：奖励区出现账号保留提示，且无其他 investment CTA。
@@ -290,17 +285,17 @@ def main() -> int:
                     failures.append(f"{name} 账号提示优先级/门禁错误：{st}")
                 ctx.close()
 
-            # 6) 桌面深色下首访墙无溢出且结构保留。
+            # 6) 桌面深色下首访同样零门槛且无溢出。
             ctx = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block", timezone_id="Asia/Shanghai", locale="zh-CN", color_scheme="dark")
             ctx.add_init_script("localStorage.clear();")
             page = ctx.new_page()
             page.goto(base + "/", wait_until="domcontentloaded")
-            page.wait_for_selector("#authWall", state="visible", timeout=10000)
+            page.wait_for_selector("#dailyCover", state="visible", timeout=10000)
             page.wait_for_timeout(700)
             st = page.evaluate(AUDIT_WALL)
-            print("desktop-dark-wall", json.dumps(st, ensure_ascii=False))
-            if st["ox"] > 0 or not st["domGuestBeforeLogin"]:
-                failures.append(f"桌面深色首访墙布局错误：{st}")
+            print("desktop-dark-zero-gate", json.dumps(st, ensure_ascii=False))
+            if st["ox"] > 0 or st["wallVisible"] or st["xmguest"] != "1":
+                failures.append(f"桌面深色首访零门槛布局错误：{st}")
             ctx.close()
             browser.close()
     finally:

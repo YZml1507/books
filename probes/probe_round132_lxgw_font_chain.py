@@ -140,7 +140,9 @@ def browser_checks(failures: list[str]) -> None:
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{port}/", wait_until="load", timeout=30000)
             page.wait_for_timeout(2200)
-            page.click("#acctGuest")
+            # R172：首访已自动游客进店；只在异常旧壳下兜底点游客钮。
+            if page.locator("#authWall").is_visible():
+                page.click("#acctGuest")
             page.wait_for_timeout(1300)
             page.click("#funcMoreBtn")
             page.wait_for_timeout(400)

@@ -5750,14 +5750,16 @@ def _run_inner() -> list[str]:
     ok.append("frontend.round160_daily_card_hint")
     # R109：首屏交互就绪——老客/游客墙在 HTML 解析阶段即按同一
     # localStorage 资格收起；绑定前点击封面/宫格/底部导航/桌面聊天 FAB/
-    # 登录墙关键按钮必须有 queued 反馈并在脚本就绪后重放。浏览器慢网/深链/双击
+    # 登录墙关键按钮必须有 queued 反馈并在脚本就绪后重放；R172 起生日旁路与通用签主路径也分开重放。浏览器慢网/深链/双击
     # 细节由 probe_round109_click_ahead 把关。
     assert (
         'R109：老客/游客的进入资格' in _idxsrc and
         '#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM' in _idxsrc and
         'window.__earlyTap = { kind: q.kind' in _idxsrc and
+        "kind: 'birthpath'" in _idxsrc and
         "kind: 'chatfab'" in _idxsrc and
         "_etq.kind === 'chatfab'" in _appsrc2 and
+        "_etq.kind === 'birthpath'" in _appsrc2 and
         'window.__funcCardsReady = true' in _appsrc2 and
         'window.__bottomNavReady = true' in _appsrc2 and
         'window.__dailyCoverReady = true' in _appsrc2 and
@@ -6059,6 +6061,20 @@ def _run_inner() -> list[str]:
     ), "R126渐进式账号转化：首访层级/延迟提示/关闭偏好/数据链路缺一"
     ok.append("frontend.round126_progressive_account")
 
+    # R172：首访不再先过全屏账号墙。无账号时进店即游客态，
+    # 登录/注册仍保留在右上角与「我的」；这是价值优先的默认路径，
+    # 不是删掉账号能力。
+    assert (
+        "if (!ok && localStorage.getItem('xmguest') !== '1')" in _idxsrc and
+        "localStorage.setItem('xmguest', '1');" in _idxsrc and
+        'R172：首访不再先过账号墙' in _idxsrc and
+        'if (!c && !guest) {' in _appsrc2 and
+        'R172：游客是默认首访状态' in _appsrc2 and
+        'window.__xmAutoGuest = true;' in _idxsrc and
+        "if (slot && card.parentNode !== slot) slot.appendChild(card);" in _appsrc2
+    ), "R172首访零门槛：自动游客态/账号卡归位/内联收墙缺一"
+    ok.append("frontend.round172_zero_gate_first_visit")
+
     # R142：首访墙只先给账号选择，不把昵称/口令表单默认摊开。
     # details 原生可键盘/读屏操作；卡回「我的」后自动展开。
     assert (
@@ -6108,24 +6124,33 @@ def _run_inner() -> list[str]:
     ), "R145明日钩子：折叠态副标题必须补水为具体摘要"
     ok.append("frontend.round145_tomorrow_scent")
 
-    # R127：生辰表单按需展开——未建档游客先能逛，点封面才进入
-    # 真实生日表单；收起可逆，且空档案永远不得落回通版拆礼物。
+    # R127/R172：生辰表单保持按需展开，但生日不再挡住第一份今日价值。
+    # 未建档游客可直接拆通用小签；补生日是拆开后/封面旁的增强路径，
+    # 表单里明确说明生日只用于排盘，「先看通用小签」必须真的揭示内容。
     assert (
-        'class="da-collapse" type="button">先不填</button>' in _idxsrc and
-        '.da-collapse' in _csssrc2 and
+        'class="da-collapse" type="button">先看通用小签</button>' in _idxsrc and
+        '生日只用于排盘' in _idxsrc and
+        'id="dailyGenericReveal"' in _idxsrc and
+        'id="dailyBirthOpen"' in _idxsrc and
+        '先看今天的通用小签' in _idxsrc and
+        '.daily-cover-birth' in _csssrc2 and
+        '.daily-personalize' in _csssrc2 and
         'function _setDailyAskOpen(open, focusFirst)' in _appsrc2 and
         'function _syncDailyAskCover()' in _appsrc2 and
         'function _resetCoverAfterBirth()' in _appsrc2 and
-        "_cov.setAttribute('aria-expanded', _open ? 'true' : 'false');" in _appsrc2 and
-        '拆开今天的小礼物' in _appsrc2 and
-        '第一次要先写下生日' in _appsrc2 and
-        'if (_af.hidden) { _setDailyAskOpen(true, true); return; }' in _appsrc2 and
+        'function _mountPersonalizeNudge()' in _appsrc2 and
+        "_bp.setAttribute('aria-expanded', _open ? 'true' : 'false');" in _appsrc2 and
+        '_bp.hidden = false;' in _appsrc2 and
+        'delete window.__meSessionMap[e.key];' in _appsrc2 and
+        "out.classList.remove('is-stale');" in _appsrc2 and
+        '今天先看的是通用小签。补生日后' in _appsrc2 and
+        'if (_cov) _cov.click();' in _appsrc2 and
         'if (_hasMe) {' in _appsrc2 and
         '      _resetCoverAfterBirth();' in _appsrc2 and
         'if (_ask.dataset.bound) return;' in _appsrc2 and
         '_hasBirth127' in _appsrc2 and
-        "if (cv && _v <= 1 && (_askOpen || _hasBirth127))" in _appsrc2
-    ), "R127渐进式生辰披露：默认收起/封面触发/可逆收起/通版护栏缺一"
+        'if (cv && _v <= 1 && _hasBirth127)' in _appsrc2
+    ), "R172生辰按需增强：通用签/生日旁路/后置提示/排盘用途说明缺一"
     ok.append("frontend.round127_progressive_birth_ask")
 
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，

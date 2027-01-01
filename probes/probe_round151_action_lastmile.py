@@ -7,6 +7,7 @@
    不代填、不代交、不写 me。
 2. 已建档时点同一路标进八字排盘页并聚焦生日字段，不打开 dailyAsk。
 3. 点「去打卡」滚到打卡区后焦点落到第一张可点签/按钮；不替用户打卡。
+   R172 起未建档也先看通用签，生日不再是打卡前置门槛。
 """
 import asyncio
 import json
@@ -124,17 +125,27 @@ async def run():
                 failures.append(f"已建档生日路标溢出/JS错误：{st['ox']} {errors[:2]}")
             await ctx.close()
 
-            # 未建档点打卡：礼物门先诚实地落到生日表单，
-            # 不把用户送进不可见/inert 的打卡区。
+            # 未建档点打卡：R172 起礼物门直接拆通用签并落到打卡区；
+            # 生日表单不再截停行动，也绝不自动建档/自动打卡。
             ctx, page, errors = await new_page(browser, base, seed_guest(False))
             await page.wait_for_selector("#dailyCheckin .checkin-opt", state="attached", timeout=10000)
-            await mount_chip(page, {"view": "home", "label": "✅ 去打卡", "anchor": "checkin"})
-            st = await birth_state(page)
+            await mount_chip(page, {"view": "home", "label": "✅ 去打卡", "anchor": "checkin"}, wait_ms=1150)
+            st = await page.evaluate("""() => ({
+              activeCheckin:document.activeElement?.classList.contains('checkin-opt') || false,
+              askVisible:!!document.getElementById('dailyAsk')?.checkVisibility(),
+              me:localStorage.getItem('me'),
+              checkinKeys:Object.keys(localStorage).filter(k=>k.startsWith('checkin:20')),
+              checkinVisible:!!document.getElementById('dailyCheckin')?.checkVisibility(),
+              coverGone:!document.getElementById('dailyCover'),
+              ox:document.documentElement.scrollWidth-document.documentElement.clientWidth
+            })""")
             report["checkin_guest_gate"] = st
-            if not st["askVisible"] or st["activeKey"] != "y":
-                failures.append(f"未建档打卡路标未落到生日门：{st}")
-            if st["me"] is not None:
-                failures.append(f"未建档打卡路标疑似自动建档：{st}")
+            if not st["checkinVisible"] or not st["activeCheckin"] or not st["coverGone"]:
+                failures.append(f"未建档打卡路标未拆通用签/落到签到卡：{st}")
+            if st["askVisible"]:
+                failures.append(f"未建档打卡路标仍被生日表单截停：{st}")
+            if st["me"] is not None or st["checkinKeys"]:
+                failures.append(f"未建档打卡路标疑似自动建档/打卡：{st}")
             if st["ox"] != 0 or errors:
                 failures.append(f"未建档打卡路标溢出/JS错误：{st['ox']} {errors[:2]}")
             await ctx.close()

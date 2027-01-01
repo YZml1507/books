@@ -313,6 +313,10 @@ try {
       if (sc) {
         return { kind: 'scene', key: sc.getAttribute('data-scene') || '', node: sc };
       }
+      var bp = t.closest('#dailyBirthOpen');
+      /* R172：生日旁路与封面主路径已经是两个不同动作；慢网预绑定点击
+       * 不能只记“封面”，否则想填生日的人会被重放成通用签。 */
+      if (bp) return { kind: 'birthpath', key: 'dailyBirthOpen', node: bp };
       var cov = t.closest('#dailyCover');
       if (cov) return { kind: 'cover', key: 'cover', node: cov };
       var au = t.closest('#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM');
@@ -329,7 +333,7 @@ try {
     };
     var _ready109 = function (q) {
       if (!q) return true;
-      if (q.kind === 'cover') return !!window.__dailyCoverReady;
+      if (q.kind === 'cover' || q.kind === 'birthpath') return !!window.__dailyCoverReady;
       if (q.kind === 'auth') return !!window.__acctReady;
       if (q.kind === 'view') return !!window.__funcCardsReady;
       if (q.kind === 'bnav') return !!window.__bottomNavReady;
@@ -380,9 +384,8 @@ try {
 </head>
 <body>
 <script>document.body.dataset.view = 'home';</script>
-<!-- R21（用户直报）：全站登录墙——「必须要登录才可以进入到网站里面，
-     然后才有他的个人信息」。默认可见，只有 JS 确认已登录才隐藏
-     （fail-closed：脚本挂了用户看到的也是登录面板，不是裸站）。
+<!-- R21/R172：账号卡初始宿主。R172 起首访默认游客进店，
+     下方内联脚本会立即收墙；登录/注册改由右上角和「我的」按需进入。
      登录成功后 #accountCard 归位回排盘历史的 #acctSlot。 -->
 <div class="auth-wall" id="authWall">
       <!-- R8x：登录墙专属背景店招——图片背景（cream/auth-wall-bg.jpg，
@@ -502,7 +505,17 @@ try {
       var cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
       ok = !!(cj && cj.n && cj.p);
     } catch (eC) {}
-    try { ok = ok || localStorage.getItem('xmguest') === '1'; } catch (eG) {}
+    try {
+      /* R172：首访不再先过账号墙。没登录也没明确游客标记时，直接按
+       * 游客进店；账号仍留在右上角/「我的」，不再用一整屏换登录理解成本。 */
+      if (!ok && localStorage.getItem('xmguest') !== '1') {
+        localStorage.setItem('xmguest', '1');
+        window.__xmAutoGuest = true;
+      }
+    } catch (eG) {}
+    /* 存储被隐私模式禁用也不该反退回整屏账号墙：账号本来就是
+     * 可选增强，首访仍按游客进店。 */
+    ok = true;
     if (ok) {
       var w = document.getElementById('authWall');
       if (w) w.hidden = true;
@@ -793,17 +806,17 @@ try {
     <!-- #dailyMore 的落点：原来只有按钮没有处理器也没有容器（R000a-03） -->
     <!-- R229z续23（R10-#22）：异步装入的解读正文要能被朗读 -->
     <div class="daily-detail" id="dailyDetail" hidden></div>
-    <!-- R231c（R36-P3-4）：每日卡「拆礼物」仪式——封面只挡视线不改数据，
-         点开即拆；每天一张新封（localStorage 记当日已拆）。 -->
-    <div class="daily-cover" id="dailyCover" role="button" tabindex="0"
-         aria-label="点开查看今日运势">
+    <!-- R231c/R172：每日卡「拆礼物」仪式——封面只挡视线不改数据；
+         未建档也能先拆通用小签，生日是旁边按需增强路径。 -->
+    <div class="daily-cover" id="dailyCover" role="group"
+         aria-label="今日礼物入口">
       <!-- R2350g（R105-P1-3）：窄屏弱网下这张封套图是真 LCP 元素
            （实测 4.78s）——提优先级 + 去掉 lazy（视口内本来也立刻拉）。 -->
       <img src="/static/cream/daily-gift-bear.png" alt=""
            fetchpriority="high" onerror="this.parentNode.remove()">
-      <p class="daily-cover-txt"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span class="daily-cover-label">点开看看，今天你的玄学搭子运</span></p>
+      <button class="daily-cover-txt" id="dailyGenericReveal" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span class="daily-cover-label">先看今天的通用小签</span></button>
       <span class="daily-cover-cta" aria-hidden="true">拆开</span>
-      <p class="daily-cover-sub">每天的礼物都不一样</p>
+      <p class="daily-cover-sub"><span class="daily-cover-subtxt">不用生日也能先看 ·</span><button class="daily-cover-birth" id="dailyBirthOpen" type="button">填生日，拆更准的</button></p>
     </div>
   </div>
 
@@ -831,7 +844,7 @@ try {
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
       <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
-    <div class="da-note"><span>年月日要填；不知道时辰可以空着，性别会影响排盘</span><button class="da-collapse" type="button">先不填</button></div>
+    <div class="da-note"><span>年月日必填；时辰可空；生日只用于排盘</span><button class="da-collapse" type="button">先看通用小签</button></div>
   </div>
   </div>
 

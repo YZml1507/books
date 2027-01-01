@@ -3,10 +3,10 @@
 """R109 首屏 click-ahead / 交互就绪回归。
 
 判据：
-1. 老客/游客资格不等 app.js：HTML 解析到登录墙后即收墙，slow4G 回访
-   可直接看到首页壳；未登录新客的登录墙仍保持。
-2. app.js 绑定前点击首屏主动作（礼物封面、功能宫格、底部导航、登录墙
-   关键按钮）会立刻得到 `.early-tap` 反馈并记录最后一次；脚本就绪后
+1. 老客/游客/新客资格都不等 app.js：R172 起 HTML 解析到登录墙后
+   即按游客进店收墙，slow4G 首访也直接看到首页壳。
+2. app.js 绑定前点击首屏主动作（礼物封面、功能宫格、底部导航、顶部
+   账号入口）会立刻得到 `.early-tap` 反馈并记录最后一次；脚本就绪后
    无需第二次点击即走原有处理器。
 3. 已绑定后的正常点击不再进入队列；显式 view 深链不重放首屏壳误触点。
 """
@@ -207,45 +207,30 @@ async def browser_checks(base, failures):
                        '.bottom-nav-btn[data-bnav="account"]', "/",
                        account_check, failures, "bnav", "account")
 
-        async def guest_check(page):
+        # R172：首访自动游客进店，登录墙按钮不再是首屏慢加载路径。
+        # 需要账号的人仍能在静态壳阶段点右上角入口；就绪后重放到账号页。
+        await run_case(pw, base, "new-account-entry", SEED_NEW,
+                       "#dailyAcct", "/", account_check, failures,
+                       "acctentry", "dailyAcct")
+
+        async def birthpath_check(page):
             ok = await poll_eval(
-                page, "document.getElementById('authWall').hidden===true")
+                page, "!!document.querySelector('#dailyAsk:not([hidden])')")
             out = await page.evaluate(
-                "({guest:localStorage.getItem('xmguest'),"
-                "wallHidden:document.getElementById('authWall').hidden})")
+                "({ask:!!document.querySelector('#dailyAsk:not([hidden])'),"
+                "cover:!!document.getElementById('dailyCover'),"
+                "revealed:(()=>{for(let i=0;i<localStorage.length;i++){"
+                "const k=localStorage.key(i);if(k&&k.indexOf('dailyRevealed:')===0)return true;"
+                "}return false})()})")
             out["poll"] = ok
-            assert ok and out["guest"] == "1" and out["wallHidden"]
+            assert ok and out["ask"] and out["cover"] and not out["revealed"]
             return out
 
-        await run_case(pw, base, "new-guest", SEED_NEW, "#acctGuest", "/",
-                       guest_check, failures, "auth", "acctGuest")
-
-        async def reg_check(page):
-            ok = await poll_eval(
-                page, "!document.getElementById('acctBirthBox').hidden")
-            out = await page.evaluate(
-                "({birthHidden:document.getElementById('acctBirthBox').hidden,"
-                "go:document.getElementById('acctGo').textContent})")
-            out["poll"] = ok
-            assert ok and not out["birthHidden"] and out["go"] == "注册"
-            return out
-
-        await run_case(pw, base, "new-register-tab", SEED_NEW, "#acctTabReg", "/",
-                       reg_check, failures, "auth", "acctTabReg",
-                       pre_selector="#acctEntry summary")
-
-        async def go_check(page):
-            ok = await poll_eval(
-                page, "document.body.innerText.includes('先给自己起个名')")
-            out = await page.evaluate(
-                "({toast:document.body.innerText.includes('先给自己起个名')})")
-            out["poll"] = ok
-            assert ok and out["toast"]
-            return out
-
-        await run_case(pw, base, "new-login-action", SEED_NEW, "#acctGo", "/",
-                       go_check, failures, "auth", "acctGo",
-                       pre_selector="#acctEntry summary")
+        # R172：慢网预绑定点「填生日」必须重放成生日旁路，
+        # 不能被合并成封面主路径的通用签。
+        await run_case(pw, base, "birthpath-click-ahead", SEED_NEW,
+                       "#dailyBirthOpen", "/", birthpath_check, failures,
+                       "birthpath", "dailyBirthOpen")
 
         # 深链：view=tarot 时首页壳短暂可见，封面误触点不得抢深链。
         browser = await pw.chromium.launch()
