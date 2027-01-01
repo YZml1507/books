@@ -8141,6 +8141,9 @@ button.nr-retry{min-height:44px;padding:8px 14px;margin:0 0 0 6px;}
 .bottom-nav-btn:active{transform:none;}
 .bottom-nav-btn:focus-visible{outline:2px solid var(--primary-ink); outline-offset:2px;}
 @media (max-width:839px){
+  /* R180：固定底栏也是视口遮挡物。浏览器自己的 scrollIntoView/焦点
+   * 滚动要知道底部 58px 不可用，否则控件会“刚好”停在导航后面。 */
+  html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom, 0px));}
   .bottom-nav{display:flex;}
   .wrap{padding-bottom:84px;
     padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px));}

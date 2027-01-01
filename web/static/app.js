@@ -29607,23 +29607,51 @@ function renderCheckin(dateKey) {
       if (_pk) { try { _pk.focus(); } catch (ef) {} }
       /* R108：抽中后签面会展开，反馈行可能被挤到底部导航外。
        * 必须先让 picked 焦点滚动落定再补偿，否则 focus 的自动滚动
-       * 会截断 smooth scroll，反馈看似已滚其实仍压在导航后。 */
+       * 会截断程序滚动，反馈看似已滚其实仍压在导航后。
+       * R180：LXGW swap/牌面异步长高会在点击后数百 ms 把反馈再次
+       * 往下挤；只量点击当下一帧不够。按 revealResult 的口径做短窗
+       * 复校正，并用 ResizeObserver 接住实际重排；用户滚轮/触摸/
+       * 按键后立即停手，不与用户抢滚动。 */
       try {
         var _fxNow = box.querySelector('#checkinFx');
         if (_fxNow) {
-          var _navCk = document.querySelector('.bottom-nav');
-          var _navCkOn = !!(_navCk && getComputedStyle(_navCk).display !== 'none');
-          var _limitCk = _navCkOn ? _navCk.getBoundingClientRect().top
-                                  : window.innerHeight;
-          var _fxr = _fxNow.getBoundingClientRect();
-          var _fxDelta = (_fxr.bottom + 14) - _limitCk;
-          if (_fxDelta > 1) {
-            if (_fxDelta > window.innerHeight * 0.6) {
-              _fxNow.scrollIntoView({ behavior: _rmBehavior(), block: 'center' });
-            } else {
-              window.scrollBy({ top: _fxDelta + 10, behavior: _rmBehavior() });
+          var _fxUserMoved = false;
+          var _fxStop = function () { _fxUserMoved = true; };
+          window.addEventListener('wheel', _fxStop, { passive: true, once: true });
+          window.addEventListener('touchmove', _fxStop, { passive: true, once: true });
+          window.addEventListener('keydown', _fxStop, { passive: true, once: true });
+          var _fxEnsure = function () {
+            if (_fxUserMoved || !document.body.contains(_fxNow)) return;
+            var _navCk = document.querySelector('.bottom-nav');
+            var _navCkOn = !!(_navCk && getComputedStyle(_navCk).display !== 'none');
+            var _limitCk = _navCkOn ? _navCk.getBoundingClientRect().top
+                                    : window.innerHeight;
+            var _fxr = _fxNow.getBoundingClientRect();
+            var _fxDelta = (_fxr.bottom + 14) - _limitCk;
+            if (_fxDelta > 1) {
+              /* 只补“露出反馈”所需的最小滚动量；居中会把已翻开的签
+               * 推出视口，慢字体场景下还会在底栏上方留下近百像素空档。 */
+              window.scrollBy({ top: _fxDelta + 10, behavior: 'auto' });
             }
+          };
+          var _fxRO = null;
+          if (window.ResizeObserver) {
+            try {
+              _fxRO = new ResizeObserver(_fxEnsure);
+              _fxRO.observe(box);
+            } catch (eRO) { _fxRO = null; }
           }
+          _fxEnsure();
+          requestAnimationFrame(function () { requestAnimationFrame(_fxEnsure); });
+          setTimeout(_fxEnsure, 260);
+          setTimeout(_fxEnsure, 900);
+          setTimeout(_fxEnsure, 1600);
+          setTimeout(function () {
+            if (_fxRO) { try { _fxRO.disconnect(); } catch (eRD) {} }
+            window.removeEventListener('wheel', _fxStop);
+            window.removeEventListener('touchmove', _fxStop);
+            window.removeEventListener('keydown', _fxStop);
+          }, 2400);
         }
       } catch (eFX) {}
       /* R231h（R39-P3-2）：已装为 PWA 时把连签数打到 app 角标——

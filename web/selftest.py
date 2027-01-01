@@ -6234,6 +6234,23 @@ def _run_inner() -> list[str]:
     ), "R179生日表单：必填/可空/性别用途/aria 透明化缺一"
     ok.append("frontend.round179_birth_form_transparency")
 
+    # R180：抽签反馈可见性不能只量点击当下一帧。慢字体 swap/牌面
+    # 异步长高会把 #checkinFx 再推到底部导航后；自动补偿必须在短窗内
+    # 随真实重排复校正，同时用户手动滚动后立即停手。移动端浏览器
+    # 自身的 scrollIntoView/焦点滚动也要知道固定底栏占位。
+    assert (
+        'var _fxEnsure = function () {' in _appsrc2 and
+        'new ResizeObserver(_fxEnsure)' in _appsrc2 and
+        '_fxRO.observe(box);' in _appsrc2 and
+        "window.addEventListener('wheel', _fxStop, { passive: true, once: true });" in _appsrc2 and
+        "window.addEventListener('touchmove', _fxStop, { passive: true, once: true });" in _appsrc2 and
+        'setTimeout(_fxEnsure, 900);' in _appsrc2 and
+        'setTimeout(_fxEnsure, 1600);' in _appsrc2 and
+        'window.scrollBy({ top: _fxDelta + 10, behavior: \'auto\' });' in _appsrc2 and
+        'html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom, 0px));}' in _csssrc2
+    ), "R180抽签反馈：重排复校正/用户滚动意图/底栏scroll-padding缺一"
+    ok.append("frontend.round180_feedback_clear_nav")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
