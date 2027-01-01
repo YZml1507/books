@@ -15598,57 +15598,71 @@ def fortune_level(calc_out: dict, day: "datetime | None" = None) -> str:
 
 
 # R3314（R3311-中5）：判词首句同质化——整月由日干五行驱动，
-# 「火气比较足」连开 21 天。每行各备两句、按日子轮换（10 个变体，
+# 旧版元素句连开 21 天。每行各备两句、按日子轮换（10 个变体，
 # ≥8），强元素句挪到关系事实段之后——日子不同先说的先变。
+# R168：强元素不再作为关系事实后的第三层信息；只在无关系事实时
+# 作 fallback 纹理，措辞保留必要术语但先给白话含义。
 _STRONG_LEAD: dict[str, tuple[str, str]] = {
-    "木": ("木气比较足：今天想推进、想向外伸展的劲头更明显",
-         "木气今天偏旺：适合往外舒展，别把自己排太满"),
-    "火": ("火气比较足：今天反应快，情绪也更容易被点燃",
-         "火气今天偏旺：冲劲足，但也更容易急"),
-    "土": ("土气比较足：今天更适合稳住、收尾、把事落实",
-         "土气今天偏旺：稳是稳，只是别太固执"),
-    "金": ("金气比较足：今天更适合做取舍、把边界说清楚",
-         "金气今天偏旺：利落是利落，话别说得太硬"),
-    "水": ("水气比较足：今天更会转弯，也更容易找到退路",
-         "水气今天偏旺：灵活是优点，别想太多绕太远"),
+    "木": ("盘里木气偏旺：想推进、想拓展的劲头更明显",
+         "盘里木气偏旺：适合向外舒展，别把自己排太满"),
+    "火": ("盘里火气偏旺：反应快，情绪也更容易急",
+         "盘里火气偏旺：行动力足，说话做事别太急"),
+    "土": ("盘里土气偏旺：更适合稳住、收尾、把事落实",
+         "盘里土气偏旺：稳是稳，只是别太固执"),
+    "金": ("盘里金气偏旺：更适合做取舍、把边界说清楚",
+         "盘里金气偏旺：利落是利落，话别说得太硬"),
+    "水": ("盘里水气偏旺：思路更灵活，也更容易想太多",
+         "盘里水气偏旺：会转弯是优点，别绕太远"),
 }
+
+# R168：首屏 summary 不报“有N处”的内部坐标计数。计数不是用户可
+# 理解的严重程度（实测 1 处阻力也可落在吉/平/小吉），专业明细留在
+# relmap/排盘层；首屏只翻译阻力与借力并存的形状。三池按日轮换，
+# 同一形状不换事实、不粉饰。
+_FACT_MIXED_LEAD = (
+    "今天有卡点，也有能借力的地方",
+    "今天有些事需要核对，另一些可以顺势推进",
+    "今天有些事需要放慢，另一些可以照常推进",
+)
+_FACT_GOOD_LEAD = (
+    "今天有可以借力的地方",
+    "今天有可以顺势推进的地方",
+    "今天有能借力的支点",
+)
+_FACT_BAD_LEAD = (
+    "今天容易卡在细节上",
+    "今天做事更容易遇到小卡点",
+    "今天容易有小磕绊，重要的事先核对",
+)
 
 
 def fortune_summary(calc_out: dict, day: "datetime | None" = None) -> str:
-    """从运算事实转述运势一句话（纯坐标转述，不新增结论）。
+    """从运算事实转述运势一句话（纯坐标转译，不新增结论）。
 
-    R2349g（R68-P2）：copy_bank 的 levels 四档恒在时 daily() 不会走这里
-    ——仅当 copy_bank 缺失/损坏时的兜底路径，保留勿删。
+    R168：首页大卡不是后端字段 dump。关系事实只保留用户能扫读的
+    “形状”（卡点/借力是否并存），不裸报坐标计数；五行强元素降级为
+    无关系事实时的 fallback，避免一句话同时塞三套信息。
     """
     if not calc_out:
         return "今天的运势卡没算出来，稍后再看看～"
-    # R216b 续3（UX 队列 U-010）：原版「五行中火土偏旺；有1处地支自刑，
-    # 宜稳不宜争；今日日运：庚午」术语裸抛——每条跟一句人话短注。
-    parts = []
     rels = calc_out.get("relations") or []
     bad = [r for r in rels if r.get("type") in _BAD_RELS]
     good = [r for r in rels if r.get("type") in _GOOD_RELS]
-    # R3314：关系事实段先行——逐日变化度高于五行行。
-    if bad:
-        # R3316（审-P2）：术语括号（相害/自刑）是内部盘语——summary
-        # 是上海报 headline 的最大传播面，受众读不懂。人话段保留，
-        # 术语明细留在 relmap 专业层。
-        parts.append(f"有{len(bad)}处小阻力，事情容易卡在细节上，稳一点就好")
+    _dk = day.date().isoformat() if day else ""
+    if bad and good:
+        return _pick(_FACT_MIXED_LEAD, _dk, "relmix") + "。"
     if good:
-        parts.append(f"有{len(good)}处助力，适合把事情往前推")
+        return _pick(_FACT_GOOD_LEAD, _dk, "relgood") + "。"
+    if bad:
+        return _pick(_FACT_BAD_LEAD, _dk, "relbad") + "。"
     strong = (calc_out.get("five_elements") or {}).get("strong") or []
     if strong:
-        _pick = ((day.toordinal() if day else 0)
-                 % len(_STRONG_LEAD["木"]))
-        parts.append("；".join(
-            _STRONG_LEAD.get(e, (f"{e}气比较足：这方面的特质今天更明显",) * 2)[_pick]
-            for e in strong))
-    # R231a（R36 口播残留）：「今天的干支是丁酉」是纯坐标转述，
-    # 对普通用户无意义且日期词不随查询日漂移——整行删除，不补假锚点。
-    if not parts:
-        return "今天五行平和，无大冲大合，平平稳稳就是福 ✨"
-    return "；".join(parts) + "。"
-
+        _pick_i = ((day.toordinal() if day else 0)
+                   % len(_STRONG_LEAD["木"]))
+        return "；".join(
+            _STRONG_LEAD.get(e, (f"盘里{e}气偏旺：这方面的特质今天更明显",) * 2)[_pick_i]
+            for e in strong) + "。"
+    return "今天盘面比较平和，按自己的节奏来就好。"
 
 def daily(date_str: str | None = None,
           # R2349l（R73-P1-3）：bday=YYYY-MM-DD 用户生日——
@@ -15934,7 +15948,8 @@ def daily(date_str: str | None = None,
             # cv≤7 的旧句缓存一律重算覆盖。
             # R160：cv=9——daily_card 新增首屏 hint；cv≤8 缓存只有裸关键词。
             # R167：cv=10——日签情绪后缀文案成批改写，cv≤9 继续吃旧句。
-            if _c.get("cv") == 10 and (not _want or _c.get("noble") == _want):
+            # R168：cv=11——日签事实转译层成批改写，cv≤10 继续吃旧句。
+            if _c.get("cv") == 11 and (not _want or _c.get("noble") == _want):
                 # R2349k（R72-A2）：festival 是派生字段不入缓存语义——
                 # 现算随包回（旧缓存行也能拿到节日行）。
                 _r = {"date": date_str, **_c, "cached": True,
@@ -16040,7 +16055,8 @@ def daily(date_str: str | None = None,
             else ""
         _fact_sum = fortune_summary(calc_out, _dq_dt)
         if _fact_sum and not _fact_sum.startswith("今天的运势卡") \
-                and not _fact_sum.startswith("今天五行平和"):
+                and not _fact_sum.startswith("今天五行平和") \
+                and not _fact_sum.startswith("今天盘面比较平和"):
             summary = (_fact_sum.rstrip("。")
                        + ("；" + _mood if _mood else "。"))
         else:
@@ -16071,7 +16087,7 @@ def daily(date_str: str | None = None,
         _lunar_str = _daily_lunar_str(d)
         result = {
             "date": date_str,
-            "cv": 10,                    # R167：日签情绪后缀文案代际
+            "cv": 11,                    # R168：日签事实转译文案代际
             "level": level,
             "lunar": _lunar_str,
             "summary": summary,

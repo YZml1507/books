@@ -8814,10 +8814,31 @@ def _run_inner() -> list[str]:
         '有人正在偷偷想你' not in _cbsrc and '有人正在偷偷想你' not in _appsrc2 and
         '好运充值成功' not in _appsrc2 and
         '今天的我是限量版' not in _appsrc2 and
-        '小确幸浓度拉满' not in _appsrc2 and
-        '"cv": 10' in _svcsrc and 'if _c.get("cv") == 10' in _svcsrc
+        '小确幸浓度拉满' not in _appsrc2
     ), "R167日签/打卡/咒语：高频语气池/镜像/缓存代际钉扎缺一"
     ok.append("frontend.round167_daily_checkin_voice")
+
+    # R168：日签前半段是事实转译层，不是后端坐标 dump。裸计数会
+    # 被用户误读成严重程度（实测不线性），五行强元素也不再作为
+    # 第三层信息挤进同一行；专业明细仍留在排盘/relmap 深层。
+    assert (
+        '今天有些事需要放慢，另一些可以照常推进' in _svcsrc and
+        '今天有可以借力的地方' in _svcsrc and
+        '今天做事更容易遇到小卡点' in _svcsrc and
+        '今天盘面比较平和，按自己的节奏来就好' in _svcsrc and
+        '盘里火气偏旺：反应快，情绪也更容易急' in _svcsrc and
+        '_FACT_MIXED_LEAD' in _svcsrc and
+        '_FACT_GOOD_LEAD' in _svcsrc and
+        '_FACT_BAD_LEAD' in _svcsrc and
+        '处小阻力' not in _svcsrc and
+        '处助力' not in _svcsrc and
+        '稳一点就好' not in _svcsrc and
+        '适合把事情往前推' not in _svcsrc and
+        '火气比较足' not in _svcsrc and
+        '五行平和，无大冲大合' not in _svcsrc and
+        '"cv": 11' in _svcsrc and 'if _c.get("cv") == 11' in _svcsrc
+    ), "R168日签事实转译：形状文案/计数退场/缓存代际钉扎缺一"
+    ok.append("frontend.round168_daily_fact_summary")
 
     return ok
 

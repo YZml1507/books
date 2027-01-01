@@ -7,7 +7,7 @@
    与前端 CHECKIN_FEEDBACK 键/序/逐字完全镜像。
 2. 高频文案不再回潮到过期网梗、虚构承诺或预设生活：小确幸/撸猫/冲鸭/
    薅羊毛/财神站你这边/上岸稳了/有人偷偷想你/好运充值成功/限量版等。
-3. daily_cache cv 读写同抬 10；当日 API summary 使用新池且与首页同文。
+3. daily_cache cv 读写至少为 10（后续文案代际可继续抬高）；当日 API summary 使用新池且与首页同文。
 4. 390 浅色/320 深色首页：日签 summary、今日咒语、真实点击后的打卡回执
    都来自新池，且无横向溢出/JS 错误。
 
@@ -123,8 +123,11 @@ def static_checks() -> tuple[list[str], dict, list[str]]:
     for bad in BANNED:
         if bad in joined:
             failures.append("高频日签/打卡/咒语旧语气回潮：" + bad)
-    if '"cv": 10' not in svc or 'if _c.get("cv") == 10' not in svc:
-        failures.append("daily_cache cv 未读写同抬 10")
+    _cv_write = re.search(r'"cv": (\d+)', svc)
+    _cv_read = re.search(r'if _c\.get\("cv"\) == (\d+)', svc)
+    if not (_cv_write and _cv_read and int(_cv_write.group(1)) >= 10
+            and int(_cv_read.group(1)) >= 10):
+        failures.append("daily_cache cv 未保持至少 10")
     return failures, cb, mantra
 
 
@@ -180,8 +183,8 @@ def main() -> int:
                 f"http://127.0.0.1:{port}/api/daily?date={today}", timeout=15) as r:
             dj = json.loads(r.read().decode("utf-8"))
         print("api-daily", {"date": today, "cv": dj.get("cv"), "level": dj.get("level"), "summary": dj.get("summary")})
-        if dj.get("cv") != 10:
-            failures.append("/api/daily cv 未抬 10")
+        if not isinstance(dj.get("cv"), int) or dj.get("cv") < 10:
+            failures.append("/api/daily cv 未保持至少 10")
         mood = pick((cb["daily"]["levels"] or {}).get(dj.get("level") or "平") or [], today, "sum")
         if mood and mood not in (dj.get("summary") or ""):
             failures.append(f"/api/daily summary 未使用新池：{mood} :: {dj.get('summary')}")
