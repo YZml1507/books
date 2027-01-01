@@ -6358,6 +6358,22 @@ def _run_inner() -> list[str]:
     ), "R186解梦空态：compact/短屏降级样式缺一"
     ok.append("frontend.round186_dream_empty_compact")
 
+    # R187：个性化来源透明。首屏能量不能让游客误以为已按生日算；
+    # 明日预告复用主 daily 响应里的 personal.tomorrow_energy，不新增
+    # 请求，并把个人分与通用 level/宜忌用明确口径分层。
+    assert (
+        "(_hasPersonalEnergy ? '你的今日能量' : '今日通用能量')" in _appsrc2 and
+        '未存生日时的今日通用估算' in _appsrc2 and
+        '按你的生日和今天的对位估算' in _appsrc2 and
+        'var _tmrPersonal = (j.personal && j.personal.tomorrow_energy' in _appsrc2 and
+        "var _tmHead = '明天通用「' + _tmLevel + '」';" in _appsrc2 and
+        "_tmHead = '明天' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';" in _appsrc2 and
+        'var _subPersonalOnly = !!_tmPersonalBit;' in _appsrc2 and
+        "var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })" in _appsrc2 and
+        "postJSON('/api/daily', Object.assign({}, _bdayPost, {date:_isoShift" not in _appsrc2
+    ), "R187个性化来源透明：能量标签/明日分层/零新增请求钉扎缺一"
+    ok.append("frontend.round187_personalization_provenance")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

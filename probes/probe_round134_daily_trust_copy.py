@@ -91,7 +91,7 @@ def main() -> int:
                 if page.locator("#authWall").is_visible():
                     page.click("#acctGuest")
                     page.wait_for_timeout(180)
-                page.click("#dailyCover")
+                page.click("#dailyBirthOpen")
                 page.wait_for_timeout(120)
                 page.fill('.da-in[data-k="y"]', "1996")
                 page.fill('.da-in[data-k="m"]', "02")
@@ -178,7 +178,7 @@ def main() -> int:
                       cta:q('#dailyPersonalCta')?.innerText||'', all:q('#dailyJournal')?.innerText||''};
             }""")
             print("guest", json.dumps(guest, ensure_ascii=False))
-            if "今日能量" not in guest["text"] or "你的今日能量" in guest["text"]:
+            if "今日通用能量" not in guest["text"] or "你的今日能量" in guest["text"]:
                 fail(failures, "游客通用分标签异常：" + guest["text"])
             if "今日通用估算" not in guest["title"]:
                 fail(failures, "游客通用分 title 未说明口径：" + guest["title"])

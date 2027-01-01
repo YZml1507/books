@@ -5,11 +5,12 @@
 判据：
 1. 拆开礼物后，外层「今日手账小卡」副标题在抽屉关闭时给出具体明日摘要；
 2. 真实 #dailyTomorrow 仍按 Round21/52 层级藏在两层详情里，不破坏降噪；
-3. 普通日分支包含「明天「等级」 · 穿颜色 · 宜……」；
+3. 普通日游客分支包含「明天通用「等级」 · 穿颜色 · 宜……」；
 4. 390/320px 无横向溢出，页面无 JS 错误。
 """
 import asyncio
 import datetime as _dt
+from zoneinfo import ZoneInfo
 import json
 import os
 import sys
@@ -29,14 +30,16 @@ from probes.probe_round126_progressive_account import start_server  # noqa: E402
 GENERIC = "心情、贵人、明日和开运小物都收在这里"
 
 
-def seed_script():
-    me = json.dumps({"y": 1990, "m": 5, "d": 15, "h": 8, "g": "女", "n": "阿宁"}, ensure_ascii=False)
-    return (
+def seed_script(include_me=True):
+    base = (
         "localStorage.clear();"
         "localStorage.setItem('xmguest','1');"
         "localStorage.setItem('welcomed','1');"
-        "localStorage.setItem('me'," + json.dumps(me) + ");"
     )
+    if not include_me:
+        return base
+    me = json.dumps({"y": 1990, "m": 5, "d": 15, "h": 8, "g": "女", "n": "阿宁"}, ensure_ascii=False)
+    return base + "localStorage.setItem('me'," + json.dumps(me) + ");"
 
 
 async def open_revealed(page, base):
@@ -81,11 +84,11 @@ async def run_real_case(browser, base, width, dark=False):
 async def run_normal_fixture(browser, base):
     ctx = await browser.new_context(
         viewport={"width": 390, "height": 844}, timezone_id="Asia/Shanghai", locale="zh-CN")
-    await ctx.add_init_script(seed_script())
+    await ctx.add_init_script(seed_script(False))
     page = await ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    tomorrow = (_dt.date.today() + _dt.timedelta(days=1)).isoformat()
+    tomorrow = (_dt.datetime.now(ZoneInfo("Asia/Shanghai")).date() + _dt.timedelta(days=1)).isoformat()
 
     async def normal_tomorrow(route):
         u = urlsplit(route.request.url)
@@ -156,7 +159,7 @@ async def run():
         if case["errors"]:
             failures.append(label + " JS错误：" + " | ".join(case["errors"][:2]))
     ns = report["normal"]["snap"]
-    want = "明天「小吉」 · 穿鹅黄色 · 宜整理桌面"
+    want = "明天通用「小吉」 · 穿鹅黄色 · 宜整理桌面"
     if ns["sub"] != want:
         failures.append(f"普通日摘要不符：{ns['sub']!r} != {want!r}")
     if report["normal"]["errors"]:

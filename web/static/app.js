@@ -7935,7 +7935,7 @@ async function loadDaily() {
         ? '开运色' + _lc + (_ln ? '，幸运数' + _ln : '') : '';
       _scEl.innerHTML = '<svg class="ui-icon energy-icon" aria-hidden="true">' +
         '<use href="#i-bolt"/></svg> ' +
-        (_hasPersonalEnergy ? '你的今日能量' : '今日能量') +
+        (_hasPersonalEnergy ? '你的今日能量' : '今日通用能量') +
         ' <strong>' + _energy + '</strong>' +
         '<span class="energy-track" aria-hidden="true"><i style="width:' +
           _energy + '%"></i></span>' +
@@ -9238,6 +9238,17 @@ async function loadDaily() {
         /* R145：NN/g accordion 指南要求标题传达内容 gist。明日行
          * 仍在两层渐进披露里，但折叠态副标题要先给出具体回访理由；
          * 否则用户只看见“明日……收在这里”，钩子等于没上场。 */
+        /* R187：明日钩子里的“个人能量”和“通用宜忌”必须分口径。
+         * personal.tomorrow_energy 已随主 daily 响应返回，不需要再发
+         * 请求；有档案时折叠态优先给这个最贴人的回访理由，展开行再
+         * 明确把 level/do/color 标成通用。无档案则直接写“通用”。 */
+        var _tmrPersonal = (j.personal && j.personal.tomorrow_energy &&
+          j.personal.tomorrow_energy.score) ? j.personal.tomorrow_energy : null;
+        var _tmrPTag = _tmrPersonal ? (_TEN_GOD_TAG[_tmrPersonal.god] || '') : '';
+        var _tmLevel = (tm && tm.level === '凶' ? '缓' : ((tm && tm.level) || '平'));
+        var _tmPersonalBit = _tmrPersonal
+          ? '你的 ' + _tmrPersonal.score + ' 分' +
+            (_tmrPTag ? '·' + _tmrPTag + '日' : '') : '';
         var _djSub = el('dailyJournalSub');
         if (_djSub && tm && (tm.level || tm.do)) {
           var _subDo = String(tm.do || '').replace(/^宜[:：]?\s*/, '');
@@ -9247,19 +9258,28 @@ async function loadDaily() {
             var _spv = String(_subParts0[_spi] || '').trim();
             if (_spv) { _subFirst = _spv; break; }
           }
-          var _subHead = '明天「' +
-            (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」';
-          if (tm.festival && tm.festival[0]) {
+          var _subFest = !!(tm.festival && tm.festival[0]);
+          var _subHead = '明天通用「' + _tmLevel + '」';
+          if (_subFest) {
             var _subTip = String(_festTip(tm.festival[0]) || '')
               .split(/[：:，,。；;]/)[0];
             _subHead = '明天' + tm.festival[0] +
               (_subTip ? '·' + _subTip : '');
+            if (_tmPersonalBit) _subHead += '｜' + _tmPersonalBit;
+          } else if (_tmPersonalBit) {
+            _subHead = '明天' + _tmPersonalBit;
           }
           var _subParts = [_subHead];
-          if (tm.lucky && tm.lucky.color) _subParts.push('穿' + tm.lucky.color);
+          /* 个人分本身就是足够具体的钩子；若继续无标注地接通用色/宜忌，
+           * 用户会把后两件也误读成按生日算。游客/无个人分仍保留原来的
+           * 色彩与宜做 scent。 */
+          var _subPersonalOnly = !!_tmPersonalBit;
+          if (!_subPersonalOnly && tm.lucky && tm.lucky.color) {
+            _subParts.push('穿' + tm.lucky.color);
+          }
           /* 节日头的钩子已经足够强；节日宜忌常是成年礼/祭祖这类
            * 仪式项，塞进 11px 摘要反而像误配。普通日再带第一件宜做。 */
-          if (_subFirst && !(tm.festival && tm.festival[0])) {
+          if (!_subPersonalOnly && _subFirst && !_subFest) {
             _subParts.push('宜' + _subFirst);
           }
           _djSub.textContent = _subParts.join(' · ');
@@ -9270,18 +9290,25 @@ async function loadDaily() {
              * 前缀态渲成「宜 宜：」叠词。剥掉后端自带前缀再拼。 */
             var _tdo = String(tm.do || '平常心').replace(/^宜[:：]?\s*/, '');
             /* R3314（R3311-低）：明天是节日时预告先报节——「明天七夕」
-             * 比「明天小吉」更能把人钩回来。 */
-            var _tmFest = (tm.festival && tm.festival[0])
-              ? ' 明天' + tm.festival[0] +
-                (_festTip(tm.festival[0]) ? '·' + _festTip(tm.festival[0]) : '') + '｜'
-              : '';
+             * 比「明天小吉」更能把人钩回来；R187 起不再复制第二个
+             * “明天”，节日头、个人分和通用档位用竖线分层。 */
+            var _tmHead = '明天通用「' + _tmLevel + '」';
+            if (tm.festival && tm.festival[0]) {
+              _tmHead = '明天' + tm.festival[0] +
+                (_festTip(tm.festival[0]) ? '·' + _festTip(tm.festival[0]) : '');
+              if (_tmPersonalBit) {
+                _tmHead += '｜' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';
+              } else {
+                _tmHead += '｜通用「' + _tmLevel + '」';
+              }
+            } else if (_tmPersonalBit) {
+              _tmHead = '明天' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';
+            }
             /* R3384：幸运色钩——「明天穿什么色」是穿搭场景的最短回访
              * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
             var _tmc = (tm.lucky && tm.lucky.color)
               ? ' · 穿' + tm.lucky.color : '';
-            _tmrEl.textContent = '明天「' +
-              (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」' + _tmFest +
-              _tmc + ' · 宜 ' + _tdo + ' ' +
+            _tmrEl.textContent = _tmHead + _tmc + ' · 宜 ' + _tdo + ' ' +
               /* R2349g（R68-P1-1）：明天预告导引 3→6。 */
               _dayPick(['点我看明天', '记得来拆明天的礼物', '明天再来找我玩',
                         '明天的运先睹为快', '明天也请多关照', '提前看看明天'], 'tmr') + ' →';
