@@ -29621,12 +29621,15 @@ function renderCheckin(dateKey) {
           window.addEventListener('touchmove', _fxStop, { passive: true, once: true });
           window.addEventListener('keydown', _fxStop, { passive: true, once: true });
           var _fxEnsure = function () {
-            if (_fxUserMoved || !document.body.contains(_fxNow)) return;
+            /* loadDaily() 会异步重跑 renderCheckin 并替换 #checkinFx；
+             * 复校正必须每次重查当前节点，不能抱着点击那一刻的旧节点。 */
+            var _fxEl = box.querySelector('#checkinFx');
+            if (_fxUserMoved || !_fxEl || !document.body.contains(_fxEl)) return;
             var _navCk = document.querySelector('.bottom-nav');
             var _navCkOn = !!(_navCk && getComputedStyle(_navCk).display !== 'none');
             var _limitCk = _navCkOn ? _navCk.getBoundingClientRect().top
                                     : window.innerHeight;
-            var _fxr = _fxNow.getBoundingClientRect();
+            var _fxr = _fxEl.getBoundingClientRect();
             var _fxDelta = (_fxr.bottom + 14) - _limitCk;
             if (_fxDelta > 1) {
               /* 只补“露出反馈”所需的最小滚动量；居中会把已翻开的签

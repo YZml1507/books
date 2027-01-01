@@ -6240,6 +6240,7 @@ def _run_inner() -> list[str]:
     # 自身的 scrollIntoView/焦点滚动也要知道固定底栏占位。
     assert (
         'var _fxEnsure = function () {' in _appsrc2 and
+        "var _fxEl = box.querySelector('#checkinFx');" in _appsrc2 and
         'new ResizeObserver(_fxEnsure)' in _appsrc2 and
         '_fxRO.observe(box);' in _appsrc2 and
         "window.addEventListener('wheel', _fxStop, { passive: true, once: true });" in _appsrc2 and
