@@ -129,7 +129,10 @@ def main() -> int:
                 heights = [o["h"] for o in v["opts"]]
                 if len(v["opts"]) != 4 or any(o["mt"] != 0 for o in v["opts"]):
                     failures.append(f"{label} 四签继承 margin 未清：{v['opts']}")
-                if any(abs(h - 66) > 0.6 for h in heights):
+                # R176：窄屏首签要完整露出，320px 牌背收紧为 62px；
+                # 其他视口仍保持 66px。关键不变量是四张同档等高。
+                expected_h = 62 if label == "narrow568" else 66
+                if any(abs(h - expected_h) > 0.6 for h in heights):
                     failures.append(f"{label} 扣牌高度未统一：{heights}")
                 if len(v["opts"]) == 4:
                     row_gap = v["opts"][2]["y"] - v["opts"][0]["b"]

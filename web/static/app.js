@@ -21771,7 +21771,9 @@ function init() {
     _box.id = 'dailyPersonalize';
     _box.innerHTML = '<span>今天先看的是通用小签。补生日后，结果会更贴近你的盘；生日只用于排盘。</span>' +
       '<button type="button" id="dailyPersonalizeGo">补生日</button>';
-    _card.insertBefore(_box, _anchor);
+    /* R176：打卡区现在在 daily-main 里；提示跟在它后面，不能再
+     * 插在首签前把第一次 quick win 往下推。 */
+    _anchor.parentNode.insertBefore(_box, _anchor.nextSibling);
     var _go = el('dailyPersonalizeGo');
     if (_go) {
       _go.addEventListener('click', function () {

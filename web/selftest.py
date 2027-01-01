@@ -7061,6 +7061,20 @@ def _run_inner() -> list[str]:
         '.daily-card:not(.mini-compact).checkin-opt.ck-back{height:66px;box-sizing:border-box;' in _cssflat30, \
         "R30四签：margin 清除/桌面限宽/扣牌等高样式缺一"
     ok.append("frontend.round30_tarot_checkin_grid")
+    # R176：首拆 quick win 前置。真实四签必须在 DOM 中位于小满主答案
+    # 之后、三维/咒语/今日牌次要读数之前；补生日提示插到打卡之后。
+    # 这同时钉住视觉顺序与键盘/读屏顺序，不用 CSS order 制造错觉。
+    assert _idxsrc.index('class="xm-say"') < _idxsrc.index('id="dailyCheckin"') < \
+        _idxsrc.index('class="daily-flow-lines"'), \
+        "R176首签：DOM 顺序不是 主答案→抽签→次要读数"
+    assert '_anchor.parentNode.insertBefore(_box, _anchor.nextSibling)' in _appsrc2, \
+        "R176首签：补生日提示未后置到打卡后"
+    _cssflat176 = "".join(_csssrc2.split())
+    assert '.daily-main>.daily-flow-lines{flex:00100%;box-sizing:border-box;min-width:0;}' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).checkin-opt.ck-back{height:62px;}' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).daily-checkin{grid-column:1/-1;order:3;min-width:0;}' in _cssflat176, \
+        "R176首签：整行结构/窄屏收紧/移动排序样式缺一"
+    ok.append("frontend.round176_first_quick_win")
     # R31：提示层减负与关键图标本地化。toast 语义图标、首屏问候、
     # 查看完整解读、聊聊这件事都走本地 SVG；toast 不再继承按钮 margin，
     # 移动端也不固定拉成 360px 宽条。

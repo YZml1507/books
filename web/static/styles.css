@@ -563,7 +563,7 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
 .daily-label{font-size:14px; color:var(--secondary); letter-spacing:.1em; font-weight:600; white-space:nowrap;
   min-width:0; overflow:hidden; text-overflow:ellipsis;}
 .daily-date{font-size:14px; color:var(--muted); font-family:ui-monospace,var(--font-wenkai),monospace; flex-shrink:0; min-width:90px; text-align:right;}
-.daily-main{display:flex; align-items:center; gap:24px; margin-top:18px; flex-wrap:wrap;}
+.daily-main{display:flex; align-items:center; column-gap:24px; row-gap:0; margin-top:18px; flex-wrap:wrap;}
 .daily-level{
   width:160px; height:108px; border-radius:22px;
   display:flex; align-items:center; justify-content:center;
@@ -2721,8 +2721,20 @@ table.works td.num{text-align:right; font-family:var(--font-mono);}
     font-size:10.5px; gap:2px; padding:2px 6px; white-space:nowrap;
   }
   .daily-card:not(.mini-compact) .lucky-chip .lc-k{font-size:10px;}
+  /* R176：首拆 quick win 前置。行一仍是插图+能量主读数，行二给
+   * 小满留言这个主答案；真实四签紧随其后可直接点。补生日提示和
+   * 三维/咒语/今日牌等次要读数都退到仪式后，不再把第一签推出首屏。 */
+  .daily-card:not(.mini-compact) .xm-say{
+    grid-column:1/-1; order:2; min-width:0;
+  }
+  .daily-card:not(.mini-compact) .daily-checkin{
+    grid-column:1/-1; order:3; min-width:0;
+  }
+  .daily-card:not(.mini-compact) .daily-personalize{
+    grid-column:1/-1; order:4; min-width:0;
+  }
   .daily-card:not(.mini-compact) .daily-flow-lines{
-    grid-column:1/-1; grid-row:2; min-width:0;
+    grid-column:1/-1; order:5; min-width:0;
   }
   .daily-card:not(.mini-compact) .daily-dims{
     display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
@@ -3645,11 +3657,22 @@ button:active{transform:scale(.96);}
   box-shadow:0 4px 16px rgba(160,120,200,.25); margin-bottom:8px;}
 
 /* ── R214b：「今日玄学搭子」打卡互动 ── */
-.daily-checkin{margin:12px 14px 2px; padding-top:10px;
+.daily-checkin{--ck-inline:14px; margin:12px var(--ck-inline) 2px; padding-top:10px;
   border-top:1px dashed var(--border);}
+/* R176：打卡区进了 .daily-main，DOM/视觉/键盘顺序同为
+ * 主答案 → 抽签 → 次要读数。桌面 flex 中独占一整行，位置与原来
+ * 直接挂在卡下一致。 */
+.daily-main>.daily-checkin{flex:0 0 calc(100% - var(--ck-inline) - var(--ck-inline));}
+.daily-main>.daily-personalize{flex:0 0 100%;}
+.daily-main>.daily-flow-lines{flex:0 0 100%; box-sizing:border-box; min-width:0;}
+@media (min-width:561px){
+  /* 桌面仍让次要读数对齐右侧文本列；行本身独占整行，保证 DOM
+   * 顺序与视觉/键盘顺序一致。 */
+  .daily-main>.daily-flow-lines{padding-left:184px;}
+}
 @media (max-width:600px){
   /* 基础规则在后面，移动端 inset 收口必须同 specificity 后写才生效。 */
-  .daily-checkin{margin-left:10px; margin-right:10px;}
+  .daily-checkin{--ck-inline:10px;}
 }
 .checkin-q{font-size:13px; color:var(--secondary); margin-bottom:8px;}
 /* R230y（R36-P1-3）：连签元信息 + 近 7 天点阵 */
@@ -3895,6 +3918,11 @@ html[data-theme="dark"] .tr-xfest-strip{
   .scene-chip i{display:none;}
 }
 @media (max-width:360px){
+  /* R176：320×568 第一签底边原与底部导航 0px 相贴。只在窄屏
+   * 收掉问句/提示/牌背的冗余空隙，触控高度仍远高于 44px。 */
+  .daily-card:not(.mini-compact) .daily-checkin{margin-top:8px; padding-top:8px;}
+  .daily-card:not(.mini-compact) .checkin-q{margin-bottom:5px; line-height:1.45;}
+  .daily-card:not(.mini-compact) .ck-hint{margin-bottom:5px; line-height:1.35;}
   .scene-chip{padding:5px 6px; min-height:44px;}
   .scene-chip b{font-size:12px; gap:4px;}
   .scene-chip .ui-icon{width:13px;height:13px;}
@@ -4031,6 +4059,9 @@ html[data-theme="dark"] .tr-xfest-strip{
  * 翻开后仍按签面内容自然增高。mini-compact 继续走自己的紧凑尺寸。 */
 .daily-card:not(.mini-compact) .checkin-opt.ck-back{
   height:66px; box-sizing:border-box; padding-top:0; padding-bottom:0;}
+@media (max-width:360px){
+  .daily-card:not(.mini-compact) .checkin-opt.ck-back{height:62px;}
+}
 .checkin-opt.ck-back b,.checkin-opt.ck-back i{visibility:hidden;}
 /* R28：牌背不再把 🐻 交给系统 emoji 字体——无 emoji 的 Linux/旧机
  * 会落成空框，四张签看起来像没加载完的占位。暖纹仍由 CSS 画，

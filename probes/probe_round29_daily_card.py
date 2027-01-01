@@ -92,6 +92,7 @@ def main() -> int:
                   const main=q('.daily-main'),lv=q('.daily-level'),copy=q('.daily-copy');
                   const hero=q('.daily-hero-lines'),flow=q('.daily-flow-lines');
                   const score=q('#dailyScore'),dims=q('#dailyDims'),stars=q('#dailyStars');
+                  const checkin=q('#dailyCheckin');
                   const bars=qa('.dim-bar').map(n=>R(n));
                   const use=(sel)=>{const n=document.querySelector(sel);
                     return n?n.getAttribute('href'):'';};
@@ -99,7 +100,7 @@ def main() -> int:
                     iw:innerWidth,
                     mainDisplay:getComputedStyle(main).display,
                     copyDisplay:getComputedStyle(copy).display,
-                    main:R(main),lv:R(lv),hero:R(hero),flow:R(flow),score:R(score),dims:R(dims),stars:R(stars),
+                    main:R(main),lv:R(lv),hero:R(hero),flow:R(flow),score:R(score),dims:R(dims),stars:R(stars),checkin:R(checkin),
                     bars,
                     dimGrid:getComputedStyle(dims).display,
                     dimUses:qa('.dim-ic use').map(n=>n.getAttribute('href')),
@@ -148,8 +149,11 @@ def main() -> int:
                             failures.append(f"{label} 第三维未跨整行：{visual}")
                     if visual["starFont"] != "22px" or visual["starLine"] != "36px":
                         failures.append(f"{label} 星级未降级：{visual}")
-                    if label in ("mobile844", "mobile667") and visual["main"]["h"] > 560:
-                        failures.append(f"{label} daily-main 仍过高：{visual['main']['h']}")
+                    # R176：daily-main 现在故意拥有「主答案→抽签→次要读数」
+                    # 完整流，旧 560px 容器天花板已失去意义。真正要守的是
+                    # quick win 在次要读数前，且不牺牲 R29 的 hero 并排。
+                    if not (visual["checkin"] and visual["checkin"]["t"] < visual["flow"]["t"]):
+                        failures.append(f"{label} 抽签 quick win 未排在次要读数前：{visual}")
                 if visual["dimUses"] != ["#i-heart", "#i-briefcase", "#i-money"] or \
                         any(t.strip() for t in visual["dimIconText"]):
                     failures.append(f"{label} 三维图标未走本地 SVG：{visual}")
