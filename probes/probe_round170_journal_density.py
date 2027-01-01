@@ -4,7 +4,8 @@
 
 用户可见口径：
   1. 「目标、签册与分享」默认展开压回约一屏：目标只露状态，分享只露当下
-     相关动作；未解锁月报/年报不再是禁用死按钮。
+     相关动作；未解锁月报/年报不再是禁用死按钮。R171 继续把寒暄/拉新
+     社交钮从主界面撤掉，只留明确提醒。
   2. 「今日手账小卡」首层只留心情/贵人/宜忌；卦签、值宫和情绪接应收进
      明确命名的「今日线索」。
   3. 所有原功能仍可到达：目标编辑、解签、签册懒渲染、分享二级、心情周记、
@@ -218,9 +219,13 @@ def main() -> int:
                     print(f"签册/分享二级：cells={cells} {share}")
                     if cells <= 0:
                         failures.append("签册展开后没有懒渲染签格")
-                    for req in ("ckHug", "checkinRemind", "shopShare"):
-                        if req not in share["ids"]:
-                            failures.append(f"分享二级缺少 {req}：{share}")
+                    # R171：寒暄/拉新式社交钮退出主界面；只保留有明确
+                    # 回报的提醒，其余分享走当下签图/称号主按钮。
+                    if "checkinRemind" not in share["ids"]:
+                        failures.append(f"分享二级缺少 checkinRemind：{share}")
+                    for gone in ("ckDuel", "ckHug", "shopShare"):
+                        if gone in share["ids"]:
+                            failures.append(f"分享二级仍放 noisy 社交钮 {gone}：{share}")
                 if errors:
                     failures.append(f"{width}/{theme} 页面 JS 错误：" + " | ".join(errors[:3]))
                 ctx.close()

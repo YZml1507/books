@@ -6539,7 +6539,7 @@ function _wapTheme(j) {
 /* R8y（用户直报续）：wap-16..23 图生图重绘后就地换文件——壁纸 URL 此前
  * 无版本号，静态图 max-age=86400 下老客会无限期看旧图（与塔罗图同病）。
  * 全部壁纸 URL 收口到 _wapUrl：换图只改 _WAP_IMG_V。 */
-var _WAP_IMG_V = 'r135';
+var _WAP_IMG_V = 'r171';
 function _wapUrl(nm) {
   return '/static/wallpapers/' + nm + '.jpg?v=' + _WAP_IMG_V;
 }
@@ -6662,6 +6662,42 @@ function _wapBannerBind(j) {
   }
   if (_dailyRevealedNow()) _wapBannerPaint(window._wapPickNm);
 }
+/* R171（用户实测「不知道哪个箭头收起哪部分」）：手账/签册里同级
+ * 收藏件一次只展开一个。原生 details 默认彼此独立，嵌套全开后箭头
+ * 会排成一列；排他展开不删内容、不改键盘语义，只把视觉上下文压回
+ * 「一个标题对应一个展开体」。 */
+(function _bindExclusiveDisclosure() {
+  if (window.__exclusiveDisclosureBound) return;
+  window.__exclusiveDisclosureBound = '1';
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target;
+    if (!d || d.tagName !== 'DETAILS' || !d.open) return;
+    var root = null;
+    if (d.classList.contains('ck-album')) {
+      root = d.closest('.ck-journal-body');
+      if (root) {
+        Array.prototype.forEach.call(
+          root.querySelectorAll(':scope > details.ck-album[open]'),
+          function (other) { if (other !== d) other.open = false; });
+      }
+      return;
+    }
+    if (d.id === 'djPersonalFold' || d.id === 'djLuckyFold') {
+      Array.prototype.forEach.call(
+        document.querySelectorAll('#djPersonalFold[open],#djLuckyFold[open]'),
+        function (other) { if (other !== d) other.open = false; });
+      return;
+    }
+    if (d.id === 'djTodayMore' || d.classList.contains('mood-history')) {
+      root = d.closest('#djTodayBody');
+      if (root) {
+        Array.prototype.forEach.call(
+          root.querySelectorAll('#djTodayMore[open],.mood-history[open]'),
+          function (other) { if (other !== d) other.open = false; });
+      }
+    }
+  }, true);
+})();
 /* R218a-巡2（N-02）：海报浮层——背景遮罩 + 中央海报图 + 关闭按钮 +
  * 长按保存提示。点遮罩/ESC 关闭，多次调用只重建内容。 */
 /* R76：换海报预览图（开运图切比例用）。旧 blob 先回收，避免弹层
@@ -9514,9 +9550,20 @@ async function loadDailyDetail() {
       /* R3258：与八字页同构——renderVoice 出人话层+散铺小节+引文树，
        * _proFold 出唯一原表折叠；原「想看专业依据？」与「排盘坐标原表」
        * 两个三角实为同源三段重复（用户实测），收口为一。 */
-      html += '<details class="daily-full pro-drawer"><summary>展开完整解读 ▾</summary>' +
+      /* R171（用户实测「开头内容一样」）：外层已经常显 one-liner 和
+       * 前三条要点，展开层只补剩余推演，不把同一批开头再播一遍；信息
+       * 不丢，因为被省略的句子就在同一卡上半层。 */
+      var _fullJ = j;
+      if (_w && Array.isArray(_w.reply) && _w.reply.length && _pts.length) {
+        _fullJ = Object.assign({}, j);
+        _fullJ.warm = Object.assign({}, _w);
+        _fullJ.warm.reply = _w.reply.filter(function (ln) {
+          return _pts.indexOf(ln) < 0;
+        });
+      }
+      html += '<details class="daily-full pro-drawer"><summary>展开剩余解读 ▾</summary>' +
         '<div class="daily-full-body">' +
-        renderVoice(j, '📖 小满的解读', ['evidence']) +
+        renderVoice(_fullJ, '📖 小满的解读', ['evidence'], true) +
         _proFold(j) + '</div>' +
         '</details>';
     }
@@ -19520,7 +19567,7 @@ function _remindSyncToggles() {
     nb.title = on ? '再点一次关掉开张提醒' : '每天你打开铺子时提醒你领今日签';
   }
   var cr = el('checkinRemind');
-  if (cr) cr.textContent = on ? '每天来都喊你' : '每天开张喊我';
+  if (cr) cr.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';
   _retentionDrawerSync();
 }
 function _remindTimeSyncUi() {
@@ -28597,7 +28644,7 @@ function renderCheckin(dateKey) {
     _ckPattern(dateKey) +
     /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
      * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
-    '<div class="ck-group-label ck-group-share">晒一晒与提醒</div>' +
+    '<div class="ck-group-label ck-group-share">分享与提醒</div>' +
     (_ckSharePrimaryHtml
       ? '<div class="ck-share-row ck-share-primary">' +
         _ckSharePrimaryHtml + '</div>'
@@ -28605,18 +28652,12 @@ function renderCheckin(dateKey) {
     '<details class="ck-album ck-share-more"' +
     (_ckShareMoreOpen ? ' open' : '') + '><summary>' +
     _uiSvg('i-camera', 'subfeature-icon') +
-    '<span>更多分享与提醒' +
-    '<span class="ck-share-more-sub">比连签、递好运、报告和提醒</span>' +
+    '<span>提醒与报告' +
+    '<span class="ck-share-more-sub">周期报告和打开提醒</span>' +
     '</span></summary><div class="ck-album-body">' +
     '<div class="ck-share-row ck-share-secondary">' +
     /* R3542：连签对擂——链上带自己的天数，喊 TA 来比（群排名
      * 玩法的轻量版：无服务端，受邀方读自己的本机天数对决）。 */
-    (_streak >= 1 ? '<button type="button" class="checkin-share" id="ckDuel" ' +
-      'title="复制链接喊 TA 来比连签">喊 TA 比连签</button>' : '') +
-    /* R3567：递好运链——跟对擂的「比」互补的温柔社交件
-     * （不比赛，纯送一句顺遂；受邀方落地收一句好运）。 */
-    '<button type="button" class="checkin-share" id="ckHug" ' +
-      'title="复制链接给 TA 递个好运">递个好运给 TA</button>' +
     /* R233q（R47-P2 续）：周报海报——近 7 天打卡 ≥2 天才显示 */
     (function () {
       var _w = 0;
@@ -28654,17 +28695,15 @@ function renderCheckin(dateKey) {
         '<button type="button" class="checkin-share" id="checkinYear" ' +
         'title="生成年度小满报告">小满年报</button>' : '');
     })() +
-    /* R2350f（R102-P2-8/P2-13）→R3420：「每天开张喊我」纯 in-app
-     * toast（零 Notification 依赖，布防不再过权限）；「安利铺子」
-     * 产出 文案+链 一键复制给闺蜜。 */
+    /* R171（用户实测「按钮很多很杂」）：拉新/寒暄式社交钮退出主界面，
+     * 只保留有明确回报的签运图与提醒。提醒仍是纯 in-app toast，不收
+     * Notification 权限；文案直接说明触发时机，不再用「喊我」黑话。 */
     '<button type="button" class="checkin-share" id="checkinRemind" ' +
       'title="每天你打开铺子时提醒你抽新签">' +
       ((function () {
         try { return localStorage.getItem('remind:1') === '1'; }
         catch (e) { return false; }
-      })() ? '每天来都喊你' : '每天开张喊我') + '</button>' +
-    '<button type="button" class="checkin-share" id="shopShare" ' +
-      'title="把这铺子发给闺蜜">安利铺子</button></div>' +
+      })() ? '打开提醒已开' : '打开铺子时提醒我') + '</button></div>' +
     _ckReportNoteHtml + '</div></details>' +
     /* R233p（R47-P2）：签册——存量 checkin:* 渲成可回看的迷你签墙
      * （details 懒渲染，点开才算 DOM；集齐感是小红书留存钩子）。
@@ -29028,71 +29067,6 @@ function renderCheckin(dateKey) {
       showToast('本周目标达成啦——给自己放个假也是分 🌱', 'ok');
     }
   }
-  /* R3542：喊 TA 比连签——复制钩子文案+对擂链。 */
-  var _ckd = box.querySelector('#ckDuel');
-  if (_ckd) _ckd.addEventListener('click', function () {
-    /* R3549/53：群擂续链——受邀方再晒时把自己的天数续进
-     * duel 列表（去重、封顶 7 人），链随转发长成群榜。 */
-    var _duChain = _duList.concat([_streak]).filter(function (n, i, a) {
-      return a.indexOf(n) === i;
-    }).slice(0, 7);
-    var _du = location.origin + location.pathname +
-      '?view=home&from=share&duel=' + _duChain.join(',');
-    /* R3572：对擂/递好运链补署名 n=——受邀条已认 _shareByName，
-     * 没名时维持「朋友…」兜底。与既有分享链同规（显名不入
-     * 请求体）。R3587：dt= 称号随链，受邀榜首行外显。 */
-    try {
-      var _dnm = (_meGet('me') || {}).n;
-      if (_dnm) _du += '&n=' + encodeURIComponent(
-        String(_dnm).slice(0, 24));
-      if (_msTitle) _du += '&dt=' + encodeURIComponent(_msTitle);
-    } catch (eDN) {}
-    /* R3546：钩子句理不顺（「跟小满陪我比」双谓语打结）——
-     * 小满放裁判位，比拼主语只留你和我。
-     * R3564：有称号时点名（成就外显进钩子句，受邀者先看
-     * 见你「一月知己」的份量再接招）。 */
-    var _dPayload = '我连签 ' + _streak + ' 天了' +
-      (_msTitle ? '（已是「' + _msTitle + '」）' : '') +
-      '——敢跟我比连签吗？小满当裁判 → ' + _du;
-    var _dOk = function () { showToast('对擂链接复制好了，发给 TA 吧', 'ok'); };
-    var _dBad = function () {
-      try { _showTextExportModal('复制链接', _dPayload,
-        '长按下面文本全选复制，发给 TA 吧'); }
-      catch (eM) { showToast('复制没成功，可截图链接发给 TA', 'warn'); }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(_dPayload).then(_dOk, _dBad);
-    } else { _dBad(); }
-  });
-  /* R3567：递好运钮——hug=1 受邀侧收一句好运（同 duel 复制
-   * 管线；hug 参数不进 strip 名单，要留给受邀者）。 */
-  var _ckh = box.querySelector('#ckHug');
-  if (_ckh) _ckh.addEventListener('click', function () {
-    var _hu = location.origin + location.pathname +
-      '?view=home&from=share&hug=1';
-    try {
-      var _hnm = (_meGet('me') || {}).n;
-      if (_hnm) _hu += '&n=' + encodeURIComponent(
-        String(_hnm).slice(0, 24));
-    } catch (eHN) {}
-    var _hPayload = '今天份的好运送你——小满替我递的 🤗 → ' + _hu;
-    var _hOk = function () {
-      /* R3591：递出计数——双向计（收 hugin / 递 hugout），
-       * 名片好运行两端都认。 */
-      try {
-        var _ho = parseInt(localStorage.getItem('hugout') || '0', 10) || 0;
-        localStorage.setItem('hugout', String(_ho + 1));
-      } catch (eHO) {}
-      showToast('好运链接复制好了，发给 TA 吧', 'ok'); };
-    var _hBad = function () {
-      try { _showTextExportModal('复制链接', _hPayload,
-        '长按下面文本全选复制，发给 TA 吧'); }
-      catch (eM) { showToast('复制没成功，可截图链接发给 TA', 'warn'); }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(_hPayload).then(_hOk, _hBad);
-    } else { _hBad(); }
-  });
   /* R3569：回递钮——受邀侧 hug 行内嵌，点=复制同款 hug 链
    * （回传这一牙闭合递好运环）。 */
   var _ckhb = box.querySelector('#ckHugBack');
@@ -29202,32 +29176,6 @@ function renderCheckin(dateKey) {
     try { localStorage.setItem('remind:1', '1'); } catch (e3) {}
     _remindSyncToggles();
     showToast('好嘞，每天你打开铺子小满都喊一声', 'ok');
-  });
-  /* R2350f（R102-P2-13）：「安利铺子」——应用级分享出口，不挂结果件。
-   * 复制 钩子文案+链接；支持系统分享面板的走面板。 */
-  var _shops = box.querySelector('#shopShare');
-  if (_shops) _shops.addEventListener('click', function () {
-    var _url = location.origin + '/?from=share';
-    var _txt = '我在「小满的解忧铺」抽日签/翻黄历/测桃花，来一起玩 ' + _url;
-    var _ok = function () { showToast('安利文案已复制：发给闺蜜吧', 'ok'); };
-    var _bad = function () { showToast('复制没成功，手动复制地址栏链接吧', 'warn'); };
-    if (navigator.share) {
-      navigator.share({ title: '小满的解忧铺', text: _txt, url: _url })
-        .catch(function () {});
-      return;
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(_txt).then(_ok, _bad);
-    } else {
-      try {
-        var _ta2 = document.createElement('textarea');
-        _ta2.value = _txt; _ta2.style.position = 'fixed';
-        _ta2.style.opacity = '0';
-        document.body.appendChild(_ta2); _ta2.select();
-        document.execCommand('copy') ? _ok() : _bad();
-        _ta2.remove();
-      } catch (e4) { _bad(); }
-    }
   });
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
@@ -30035,98 +29983,18 @@ function _meFillAll() {
   }
   try { _renderMeStrip(); } catch (e) {}
 }
-/* R231g（R39-P1-5）：「我的小档案」汇总行——存过生日的用户进首页
- * 就看到档案卡（生日自动代入的明示+打卡数+TA档案），点「改」开抽屉。 */
+/* R171：独立「我的小档案」摘要行已退役；本函数保留为档案变更后的
+ * 统一刷新钩子（右上角账号 pill + 移除老会话遗留节点）。 */
 function _renderMeStrip() {
-  var card = el('dailyCard');
-  /* R72（本轮首页六审·抱怨3）：挂点从「日卡内 .daily-meta 之后」改为
-     「品牌行之后」——NN/g 眼动研究：移动用户 74% 浏览时间花在首页顶
-     部、注意力随滚动明显衰减；「你是谁」是信任建立信息，不该埋在一整
-     屏黄历内容之后。上移后档案行是身份簇（品牌行+账号 pill）的收尾。
-     老会话里已挂在日卡内的节点就地迁走，不必等重建。 */
-  var brand = document.querySelector('.brand');
-  var box = el('dailyMe');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'dailyMe'; box.className = 'daily-me';
-  }
-  if (brand) {
-    var _bp = brand.parentNode;
-    if (_bp && (box.parentNode !== _bp ||
-                box.previousElementSibling !== brand)) {
-      _bp.insertBefore(box, brand.nextSibling);
-    }
-  } else if (card) {
-    /* 无品牌行的兜底：保持旧行为（meta 之后）。 */
-    if (box.parentNode !== card) {
-      var meta = card.querySelector('.daily-meta');
-      if (meta && meta.parentNode) {
-        meta.parentNode.insertBefore(box, meta.nextSibling);
-      } else { card.appendChild(box); }
-    }
-  } else { return; }
-  var me = _meGet('me');
-  if (!me || !me.y) { box.hidden = true; return; }
-  var ck = 0;
+  /* R171（用户实测「顶部右上已有头像，为什么还有一行」）：独立档案
+   * 摘要行退役。右上角账号 pill 现在未登录也能反映本地档案，是唯一
+   * 身份入口；生辰与编辑统一收进账号页/生日抽屉。保留本函数是因为
+   * 多处存档/恢复路径仍以它作刷新钩子。 */
   try {
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      if (k && k.indexOf('checkin:') === 0) ck++;
-    }
+    if (typeof _dailyAcctText === 'function') _dailyAcctText();
+    var old = el('dailyMe');
+    if (old) old.remove();
   } catch (e) {}
-  var partner = _meGet('me:partner');
-  /* R233n（R47-Top5-4）：有昵称就喊名字——「小鱼的小档案」比
-   * 「你的小档案」更像为她开的铺。 */
-  /* R25（用户直报）：头像才是身份标识，🧸 emoji 是重复装饰——去掉，
-   * 头像同时放大到 40px（原来 26px 在近千像素宽的档案行里等于没有）。 */
-  /* R74（用户直报「测算时自动代入」）：工程口径不该上屏——档案行只
-   * 说「谁的档案 + 生辰 + 打过几次卡」，「怎么进来的」是内部细节。 */
-  var txt = (me.n ? me.n + ' 的小档案' : '你的小档案') +
-    ' · ' + me.y + '年' + me.m + '月' + me.d + '日' +
-    (me.lunar ? '（' + me.lunar + '）' : '');
-  if (ck) txt += ' · 打过 ' + ck + ' 次卡';
-  if (partner && partner.y) txt += ' · 也存了TA的';
-  /* R22d：档案行带头像——me.av 随备份走，日常视图也看得见 */
-  /* R26：兜底走全局唯一一份（window.__avatarOf 定义在 _dailyAcctText
-   * 之前，早于本渲染函数执行，不存在 R25 那个「全局还没挂上」的时序坑）。 */
-  var _av = '';
-  try { _av = __avatarOf(); } catch (eA) {}
-  if (!_av && me.n) {
-    try { _av = __avatarPick(me.n, _genderCode(me.g)); } catch (eP) {}
-  }
-  _av = String(_av).replace(/[^a-z0-9.\-_]/gi, '');
-  /* R73（用户实测 2026-11-18）：档案行整块可点→账号页。此前头像
-   * 看着可点却毫无反应（品牌行 pill 里那枚同款头像一点就进账号
-   * 页）——同元素两种行为=affordance 说谎。统一成「点头像/档案行
-   * 都进账号页」，档案摘要本就是账号页内容的首页预览（progressive
-   * disclosure：首页一句摘要 → 账号页全量+可删）。「改」保留为直达
-   * 编辑的快捷钮。 */
-  box.innerHTML = '<button type="button" class="daily-me-go"' +
-    ' title="看看账号里都存了什么" aria-label="打开账号">' +
-    (_av ? '<img class="daily-me-face" src="/static/avatars/' +
-      _av + '" alt="" onerror="this.style.display=\'none\'">' : '') +
-    '<span class="daily-me-txt">' + esc(txt) + '</span>' +
-    '<span class="daily-me-chev" aria-hidden="true">›</span>' +
-    '</button>' +
-    '<button type="button" class="daily-me-edit">改</button>';
-  /* R73：档案行主体→账号页（见上：头像可点性统一）。 */
-  var _go = box.querySelector('.daily-me-go');
-  if (_go) _go.addEventListener('click', function () {
-    if (typeof showView === 'function') showView('account');
-  });
-  var btn = box.querySelector('.daily-me-edit');
-  if (btn) btn.addEventListener('click', function () {
-    var bd = el('birthDrawer');
-    if (!bd) return;
-    /* R233f（R43-P1-2）：抽屉在 #view-xingzuo 里——此前只给隐藏视图内
-     * 的 details 置 open，用户只见一次莫名滚动（死钮）。先切视图再开。 */
-    if (typeof showView === 'function') showView('xingzuo');
-    bd.open = true;
-    bd.scrollIntoView({behavior: _rmBehavior()});   /* R233k：reduced-motion 漏点 */
-    var _fy = el('b_year');
-    if (_fy) { try { _fy.focus({preventScroll:true}); } catch (e) {} }
-  });
-  box.hidden = false;
 }
 /* R21（用户直报）：全站登录墙——不登录看不到任何内容。
  * 做法是把 #accountCard 这个既有节点提到 #authWall 里当全屏登录面板，
@@ -30231,22 +30099,26 @@ function _dailyAcctText() {
     c = (_cj && _cj.n && _cj.p) ? _cj : null;
   } catch (e) {}
   var n = (c && c.n) ? String(c.n) : '';
-  /* R26：把开锁表情换成真头像——用户名旁边该是一张脸，不是一把锁 */
+  var meacct = null;
+  try { meacct = _meGet('me'); } catch (eMeA) {}
+  /* R171：右上角是全站唯一的头像位。没登录但已有本地档案时也显示
+   * 档案头像/昵称，首页底部不再重复一排大头像。 */
+  var _label = n || (meacct && meacct.n ? String(meacct.n) : (meacct && meacct.y ? '档案' : ''));
   var _av = '';
   try { _av = __avatarOf(); } catch (eAv) {}
   if (!_av && n) _av = __avatarPick(n, 'f');
   _av = String(_av).replace(/[^a-z0-9.\-_]/gi, '');
-  if (n) {
-    b.innerHTML = '<img class="daily-acct-face" src="/static/avatars/' + _av +
-      '" alt="" onerror="this.style.display=\'none\'">' +
-      '<span class="daily-acct-name">' + esc(n) + '</span>';
+  if (_label) {
+    b.innerHTML = (_av ? '<img class="daily-acct-face" src="/static/avatars/' + _av +
+      '" alt="" onerror="this.style.display=\'none\'">' : '') +
+      '<span class="daily-acct-name">' + esc(_label) + '</span>';
   } else {
     b.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
       '<use href="#i-user"></use></svg><span>账号</span>';
   }
-  b.classList.toggle('is-on', !!n);
+  b.classList.toggle('is-on', !!_label);
   b.title = n ? ('已登 ' + n + ' · 打开账号') :
-    '登录或注册';
+    (_label ? '本地档案 · 打开账号' : '登录或注册');
 }
 (function () {
     var _da = el('dailyAcct');

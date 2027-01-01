@@ -408,7 +408,9 @@ def main() -> int:
     _covered |= {"dailyMore", "submit",
                  # R2344：内联用例覆盖的裸绑定/容器委托 id（见 ui:* 用例）
                  "historyImportBtn", "xzPrev", "xzToday", "xzDateToggle", "birthSubmit",
-                 "hlPickBtn", "recentToggle", "recentClose", "themeToggle",
+                 # ui:chat.overlay_proof 会真点遮罩空白收栏，覆盖 recentBackdrop。
+                 "hlPickBtn", "recentToggle", "recentClose", "recentBackdrop",
+                 "themeToggle",
                  "dailyCover", "viewBack", "dailyTomorrow", "historyRefresh",
                  "historyExport", "historyExportJson",
                  "historyImportFile", "historyWipe",
@@ -3921,12 +3923,12 @@ def main() -> int:
                 st = page.evaluate(
                     "() => { const t = document.getElementById('dailyTomorrow');"
                     " const r = document.getElementById('dailyRecall');"
-                    " const m = document.getElementById('dailyMe');"
+                    " const m = document.getElementById('dailyAcct');"
                     " return { t: !!(t && !t.hidden && t.textContent.includes('明天')),"
                     "        r: !!(r && !r.hidden),"
-                    "        m: !!(m && !m.hidden && m.textContent.includes('1995')) }; }")
+                    "        m: !!(m && (m.textContent.includes('档案') || m.textContent.includes('probe账号'))) }; }")
                 ok = st["t"] and st["r"] and st["m"] and not errors
-                detail = ("明天预告=%s 昨天接续=%s 小档案=%s"
+                detail = ("明天预告=%s 昨天接续=%s 身份入口=%s"
                           % (st["t"], st["r"], st["m"]))
                 # R2344：明天预告可点——点了跳黄历页翻明天（R59-gap1）
                 if st["t"]:

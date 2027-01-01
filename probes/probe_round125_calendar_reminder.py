@@ -183,7 +183,7 @@ def main() -> int:
                 failures.append(f"软提醒开启误改时间/状态：{st}")
             if st["soft"]["txt"] != "开张提醒已开" or st["soft"]["pressed"] != "true":
                 failures.append(f"底部软提醒开启态未同步：{st['soft']}")
-            if st["checkinRemind"] != "每天来都喊你":
+            if st["checkinRemind"] != "打开提醒已开":
                 failures.append(f"手账提醒开启态未同步：{st['checkinRemind']}")
             if st["rowHidden"]:
                 failures.append("开启软提醒后整行被隐藏，日历入口消失")
@@ -194,7 +194,7 @@ def main() -> int:
             print("soft-off", json.dumps(st, ensure_ascii=False))
             if st["remindKey"] is not None or st["soft"]["pressed"] != "false":
                 failures.append(f"软提醒关闭失败：{st}")
-            if st["checkinRemind"] != "每天开张喊我":
+            if st["checkinRemind"] != "打开铺子时提醒我":
                 failures.append(f"手账提醒关闭态未同步：{st['checkinRemind']}")
 
             expected_dt = page.evaluate("""() => {

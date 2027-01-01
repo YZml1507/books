@@ -89,7 +89,7 @@ def main() -> int:
           const nav=document.querySelector('.bottom-nav');
           const first=document.querySelector('#funcGrid > .func-card');
           const cover=document.querySelector('.daily-cover');
-          const face=document.querySelector('.daily-me-face');
+          const face=document.querySelector('.daily-acct-face');
           const grid=document.getElementById('funcGrid');
           const name=btn.querySelector('.func-name');
           const cs=getComputedStyle(btn), gs=getComputedStyle(grid), fs=getComputedStyle(first);
@@ -155,8 +155,8 @@ def main() -> int:
                         failures.append(f"{label} 更多玩法未完整落在底部导航前：{b} nav={d['nav']}")
                     if not d["name"] or nav_top - d["name"]["y"] < 8:
                         failures.append(f"{label} 更多玩法标题未形成可见线索：{d['name']} nav={d['nav']}")
-                    if not d["face"] or abs(d["face"]["w"] - 52) > 1:
-                        failures.append(f"{label} 移动档案头像尺寸回归：{d['face']}")
+                    if not d["face"] or abs(d["face"]["w"] - 36) > 1:
+                        failures.append(f"{label} 移动账号头像尺寸回归：{d['face']}")
                     if d["cover"]["h"] > 136:
                         failures.append(f"{label} 移动封套高度回弹：{d['cover']}")
                 if label == "desktop1280":
@@ -164,8 +164,8 @@ def main() -> int:
                         failures.append(f"{label} 桌面更多玩法仍被首屏裁切：{b} vh={d['vh']}")
                     if d["cover"]["h"] > 195:
                         failures.append(f"{label} 桌面封套死空白回弹：{d['cover']}")
-                    if not d["face"] or abs(d["face"]["w"] - 66) > 1:
-                        failures.append(f"{label} 桌面档案头像尺寸回归：{d['face']}")
+                    if not d["face"] or abs(d["face"]["w"] - 36) > 1:
+                        failures.append(f"{label} 桌面账号头像尺寸回归：{d['face']}")
                 if label == "narrow320":
                     nav_top = d["nav"]["y"]
                     rows = page.evaluate(r"""() => ['renge','tarot','bazi','huangli','chat'].map(v=>{

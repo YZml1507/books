@@ -103,7 +103,7 @@ def main() -> int:
             nav:R(q('.bottom-nav')),cover:R(q('.daily-cover')),cta:R(q('.daily-cover-cta')),
             coverCls:q('.daily-cover')?.className||'',coverAria:q('.daily-cover')?.getAttribute('aria-label')||'',
             labelTrunc:label?label.scrollWidth>label.clientWidth:null,
-            me:R(q('#dailyMe')),face:R(q('.daily-me-face')),ia:R(q('.ia-group')),scene:R(q('.scene-bar')),
+            me:R(q('#dailyMe')),face:R(q('.daily-acct-face')),ia:R(q('.ia-group')),scene:R(q('.scene-bar')),
             chips:[...document.querySelectorAll('.scene-chip')].map(e=>({h:+e.getBoundingClientRect().height.toFixed(1),vis:e.checkVisibility(),iconVis:!!e.querySelector('.ui-icon')?.checkVisibility()})),
             grid:R(q('#funcGrid')),cards,more:R(q('#funcMoreBtn')),
             visible:[...document.querySelectorAll('#funcGrid > .func-card')].filter(e=>e.checkVisibility()).map(e=>e.dataset.view)
@@ -159,7 +159,7 @@ def main() -> int:
 
                 if short:
                     if d["face"]["h"] != 36:
-                        failures.append(f"{label} 短屏档案头像未收紧：{d['face']}")
+                        failures.append(f"{label} 短屏账号头像未保持紧凑：{d['face']}")
                     if label == "narrow320" and d["labelTrunc"]:
                         failures.append(f"{label} 320 承接文案仍被裁切：{d['labelTrunc']}")
                     if label == "narrow280" and any(c["iconVis"] for c in d["chips"]):
@@ -168,8 +168,8 @@ def main() -> int:
                         failures.append(f"{label} 320 不应省略场景图标：{d['chips']}")
                 else:
                     if vp["width"] == 390:
-                        if d["face"]["h"] != 52 or d["cards"]["renge"]["h"] < 80:
-                            failures.append(f"{label} 普通移动视口误吃短屏压缩：face={d['face']} card={d['cards']['renge']}")
+                        if d["face"]["h"] != 36 or d["cards"]["renge"]["h"] < 80:
+                            failures.append(f"{label} 普通移动视口账号头像/宫格尺寸回归：face={d['face']} card={d['cards']['renge']}")
                     if vp["width"] == 1280 and d["cards"]["renge"]["h"] < 100:
                         failures.append(f"{label} 桌面宫格被移动压缩污染：{d['cards']['renge']}")
 

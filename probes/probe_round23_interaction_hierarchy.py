@@ -3,7 +3,7 @@
 用户可见口径：
   1. 次级/安静控件 hover 只换色换底，不位移、不缩放、不冒主 CTA 粉影。
   2. 真正主提交仍有清晰填充与克制反馈，但不 scale。
-  3. 手账抽屉按「本周节奏 / 我的手账件 / 晒一晒与提醒」分组排序。
+  3. 手账抽屉按「本周节奏 / 我的手账件 / 分享与提醒」分组排序。
   4. 移动端正文宽度回到约 318px；toast 可读且关闭钮不缩水。
   5. 关键 summary/小控件满足 44px 命中契约。
 
@@ -193,7 +193,7 @@ def main() -> int:
                   };
                 }""")
                 print(label, "hierarchy", hierarchy)
-                if hierarchy["display"] != "flex" or hierarchy["labels"] != ["本周节奏", "晒一晒与提醒", "我的手账件"]:
+                if hierarchy["display"] != "flex" or hierarchy["labels"] != ["本周节奏", "分享与提醒", "我的手账件"]:
                     failures.append(f"{label} 分组标签数量/文案不对：{hierarchy}")
                 yy = hierarchy["y"]
                 if not (yy["rhythm"] < yy["quest"] < yy["journal"] < yy["album"] < yy["future"] < yy["share"] < yy["row"]):

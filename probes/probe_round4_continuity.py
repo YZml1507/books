@@ -144,7 +144,7 @@ def main() -> int:
             state = page.evaluate(
                 """() => ({
                   theme: document.documentElement.getAttribute('data-theme'),
-                  me: (document.querySelector('#dailyMe') || {}).textContent || '',
+                  me: localStorage.getItem('me') || '',
                   nav: +(localStorage.getItem('r4NavCount') || 0),
                   cloudts: localStorage.getItem('xmaccount:cloudts') || ''
                 })""")
@@ -152,7 +152,7 @@ def main() -> int:
                   f"me={state['me']!r}")
             if state["theme"] != "dark":
                 failures.append("云端主题没有就地生效")
-            if "2001年2月3日" not in state["me"]:
+            if '"y": 2001' not in state["me"] and '"y":2001' not in state["me"]:
                 failures.append("云端档案没有就地生效")
             if state["nav"] != 0:
                 failures.append(f"云端拉回触发了整页 reload：nav={state['nav']}")

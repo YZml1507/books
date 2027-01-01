@@ -259,12 +259,12 @@ body{
 .page-glow::before{
   width:clamp(340px,52vw,560px); height:clamp(340px,52vw,560px);
   right:-150px; top:-150px;
-  background:radial-gradient(circle,rgba(255,143,171,.28),rgba(255,143,171,0) 68%);
+  background:radial-gradient(circle,rgba(255,143,171,.34),rgba(255,143,171,0) 68%);
 }
 .page-glow::after{
   width:clamp(390px,58vw,620px); height:clamp(390px,58vw,620px);
   left:-180px; bottom:-190px;
-  background:radial-gradient(circle,rgba(167,139,250,.23),rgba(167,139,250,0) 70%);
+  background:radial-gradient(circle,rgba(167,139,250,.29),rgba(167,139,250,0) 70%);
 }
 @media (prefers-reduced-motion:no-preference){
   .page-glow::before{animation:pageGlowDriftA 38s ease-in-out infinite alternate;}
@@ -3687,18 +3687,8 @@ button:active{transform:scale(.96);}
 .acct-who-row{display:flex; align-items:center; gap:2px; min-width:0;}
 .acct-who-row .acct-who{overflow:hidden; text-overflow:ellipsis;
   white-space:nowrap;}
-/* R22d：日卡档案行头像 */
-/* R25（用户直报「用户名旁边没有头像」）：26px 在近千像素宽的档案行里
-   等于没有——放大到 40px 才配叫头像；加一圈暖描边让它从底色里浮出来。 */
-/* R33（用户直报「看不到哪个是用户头像」）：40px 在宽屏里被名字和
-   日期文本吃掉——放大到 66px，描边加粗到 2.5px、加一圈外发光，
-   让它从底色里明确浮出来。 */
-.daily-me-face{width:66px; height:66px; border-radius:50%; object-fit:cover;
-  flex:0 0 auto; vertical-align:middle; margin-right:12px;
-  background:var(--accent-soft); border:2.5px solid var(--accent-ink);
-  box-shadow:0 3px 14px rgba(184,134,11,.32);}
+/* R171：首页头像唯一化到右上角账号 pill；档案行只留状态文字。 */
 .daily-me{align-items:center;}
-.daily-me .daily-me-face{flex:0 0 auto;}
 /* R73（用户实测）：档案行主体变成真按钮——整块可点进账号页。
  * 补三件事：吃掉 button 全局 hover 抬升（档案行要安静）、44px
  * 触达下限、右侧 › 暗示「还有一页」。 */
@@ -4958,62 +4948,67 @@ body[data-view]:not([data-view="home"])[data-relay] .welcome-bar{display:flex;}
 
  * 下移到 56%，暗角只压底部 52%，上部画面完整露出来。 */
 .wap-banner{
-  position:relative; height:170px; margin:12px 0 4px; border-radius:18px;
-  overflow:hidden; isolation:isolate;
-  background:linear-gradient(105deg,#F0D8C2 0%,#E5C4D4 52%,#C9D6EA 100%);}
+  position:relative; min-height:132px; margin:12px 0 4px; border-radius:18px;
+  overflow:hidden; isolation:isolate; box-sizing:border-box;
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+  grid-template-rows:auto 1fr; gap:6px 10px; padding:12px 14px;
+  background:linear-gradient(105deg,#F6E4D2 0%,#EBD0DC 58%,#D3DCEC 100%);}
+/* R171（用户实测「手机版今日开运图显示不全」）：手机也改成左文右图。
+ * 9:16 锁屏图天然比横幅高，满铺 cover 注定只剩一条中裁；右侧小预览
+ * 用 contain 把整张图露完，点开后的成品才是要保存的大图。 */
 .wap-banner-img{
-  position:absolute; inset:0; width:100%; height:100%; z-index:0;
-  object-fit:cover; object-position:center 56%;
+  position:relative; z-index:0; grid-area:1/3/3/4; justify-self:end;
+  width:auto; height:128px; aspect-ratio:720 / 1280;
+  object-fit:contain; object-position:center bottom; border-radius:10px;
+  box-shadow:0 3px 10px rgba(74,58,64,.14);
   opacity:0; transition:opacity .45s ease;}
 .wap-banner-img.is-on{opacity:1;}
-/* 底部暗角——只压字那一块，上半画面不洗 */
-.wap-banner-scrim{
-  position:absolute; inset:0; z-index:1;
-  background:linear-gradient(to top,
-    rgba(44,32,23,.84) 0%, rgba(44,32,23,.60) 24%,
-    rgba(44,32,23,.18) 52%, rgba(44,32,23,0) 74%);}
+.wap-banner-scrim{display:none;}
 .wap-banner-tag{
-  position:absolute; z-index:2; left:12px; top:11px;
+  position:static; z-index:2; grid-area:1/1; justify-self:start; align-self:start;
   font-size:9.5px; font-weight:600; letter-spacing:.06em;
-  color:rgba(255,246,232,.94); padding:3px 8px; border-radius:999px;
-  background:rgba(44,32,23,.30);
+  color:#7A5334; padding:3px 8px; border-radius:999px;
+  background:rgba(255,255,255,.62);
   -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);}
 .wap-banner-go{
-  position:absolute; z-index:2; left:22px; right:14px; bottom:11px;
+  position:static; z-index:2; grid-area:2/1; align-self:end;
   display:flex; flex-direction:column; align-items:flex-start; gap:3px;
-  padding:0; border:none; background:none; text-align:left; font:inherit;
+  padding:0 0 2px; border:none; background:none; text-align:left; font:inherit;
   cursor:pointer;}
 .wap-banner-lb{
-  font-size:15px; font-weight:700; color:#FFF6E8; letter-spacing:.02em;
-  text-shadow:0 1px 6px rgba(40,28,18,.5);}
+  font-size:15px; font-weight:700; color:#5E3A1E; letter-spacing:.02em;
+  text-shadow:none;}
 .wap-banner-sub{
-  font-size:11.5px; color:rgba(255,244,228,.93); line-height:1.45;
-  text-shadow:0 1px 5px rgba(40,28,18,.55);}
-.wap-banner-go:hover .wap-banner-lb{color:#FFFFFF;}
+  font-size:11.5px; color:#8A6B4E; line-height:1.45;
+  text-shadow:none;}
+.wap-banner-go:hover .wap-banner-lb{color:#3F2612;}
 /* R8x（用户反馈）：白 pill 太抢戏，磨砂白在淡彩画面上像一块补丁，
  * 把右侧小熊都衬糊了。改成暗色磨砂小圆钮——只留图标，存在感降到
  * 「看得见但不抢画」（Chakra 审查清单：图标钮必须带 aria-label，
  * index.html 的 aria-label/title 已保留，无障碍不掉）。 */
 .wap-banner-swap{
-  position:absolute; z-index:3; right:10px; top:10px;
-  width:34px; height:34px; padding:0;
-  display:flex; align-items:center; justify-content:center;
-  font-size:15px; line-height:1;
-  color:#FFF6E8; background:rgba(44,32,23,.32);
+  position:absolute; z-index:3; top:12px;
+  right:calc(14px + 72px + 10px);
+  width:auto; min-width:44px; height:36px; padding:0 10px; margin:0;
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  font-size:11.5px; font-weight:600; line-height:1;
+  color:#4E3018; background:rgba(255,255,255,.82);
   -webkit-backdrop-filter:blur(8px) saturate(1.1);
   backdrop-filter:blur(8px) saturate(1.1);
-  border:1px solid rgba(255,246,232,.22); border-radius:999px;
+  border:1px solid rgba(122,83,52,.16); border-radius:999px;
   cursor:pointer; transition:transform .15s ease, background .15s ease;}
-.wap-banner-swap:hover{background:rgba(44,32,23,.5); transform:none;
+.wap-banner-swap:hover{background:rgba(255,255,255,.96); transform:none;
   box-shadow:none;}
 .wap-banner-swap:active{transform:scale(.94);}
-.wap-banner-swap:focus-visible{outline:2px solid rgba(255,246,232,.8); outline-offset:2px;}
-/* 窄屏：横幅收一点高度，副文案省字 */
+.wap-banner-swap:focus-visible{outline:2px solid var(--primary-ink); outline-offset:2px;}
+/* 窄屏：预览按比例缩一点，仍完整露整张 9:16 图。 */
 @media (max-width:400px){
-  .wap-banner{height:150px;}
+  .wap-banner{min-height:122px; padding:11px 12px; gap:5px 10px;}
+  .wap-banner-img{height:112px;}
   .wap-banner-lb{font-size:14px;}
   .wap-banner-sub{font-size:11px;}
   .wap-banner-tag{font-size:9px;}
+  .wap-banner-swap{top:11px; right:calc(12px + 63px + 10px);}
 }
 /* 桌面/平板：卡宽到 600–1000px，9:16 再满铺就只剩一条细带（实测
  * 994px 卡 + 190px 高只能露出源图 11% 高度，熊又没了）。宽屏改
@@ -5021,30 +5016,13 @@ body[data-view]:not([data-view="home"])[data-relay] .welcome-bar{display:flex;}
  * 这样用户一眼看见的就是待会儿要存的那张，比裁切更有说服力。 */
 @media (min-width:601px){
   .wap-banner{
-    height:auto; display:grid;
-    grid-template-columns:1fr auto; grid-template-rows:auto 1fr;
-    gap:6px 16px; padding:16px 18px;
-    background:linear-gradient(105deg,#F6E4D2 0%,#EBD0DC 58%,#D3DCEC 100%);}
-  .wap-banner-scrim{display:none;}
+    min-height:0; gap:6px 16px; padding:16px 18px;}
   .wap-banner-img{
-    position:relative; inset:auto; grid-area:1/2/3/3; justify-self:end;
     /* 不能给百分比 max-width——auto 网格列按内在比算出 126px 后，
      * 46% 又反回来把它砍成 58px（循环自限，实测图塌成一条）。
      * 高度定向 + aspect-ratio 定宽，列宽自然 = 126px。 */
-    width:auto; height:224px; aspect-ratio:720 / 1280;
-    object-fit:contain; object-position:center bottom;
-    opacity:0; transition:opacity .45s ease;}
-  .wap-banner-img.is-on{opacity:1;}
-  .wap-banner-tag{
-    position:static; grid-area:1/1; justify-self:start; align-self:start;
-    color:#7A5334; background:rgba(255,255,255,.62);}
-  .wap-banner-go{position:static; grid-area:2/1; align-self:end; padding:0 0 2px;}
-  .wap-banner-lb{color:#5E3A1E; text-shadow:none;}
-  .wap-banner-sub{color:#8A6B4E; text-shadow:none;}
-  /* 换图钮压在图右下角，不占文案的地 */
-  .wap-banner-swap{
-    position:absolute; right:12px; bottom:12px; top:auto;
-    color:#4E3018; background:rgba(255,255,255,.82);}
+    height:224px; box-shadow:none;}
+  .wap-banner-swap{top:16px; right:calc(18px + 79px + 16px);}
 }
 /* 复看卡：内嵌的死分享钮隐藏，改用卡顶统一的真钮 */
 #historyDetail button.fav-btn[id^="share"]:not(.ph-share){display:none;}
@@ -5172,16 +5150,14 @@ html{-webkit-text-size-adjust:100%;}
 }
 
 /* ── R231g（R39）：小档案条 + 装桌面提示 ── */
-/* R72（本轮首页六审·抱怨3）：档案行从日卡最底部上移到品牌行正下方
-   ——NN/g 眼动研究：移动用户 74% 浏览时间花在首页顶部，注意力随滚动
-   明显衰减；「你是谁」属信任建立信息，不该埋在一屏黄历内容之后。
-   上移后它是身份簇（品牌行+账号 pill+档案行）的收尾，不再是日卡
-   内容的尾巴。 */
+/* R171（用户实测头像/个人信息重复）：档案行降级成一行轻量状态，
+ * 不再承担「第二个个人主页卡」的视觉重量。 */
 .daily-me{
-  display:flex; align-items:center; gap:8px; margin:0 0 14px;
-  font-size:12px; color:var(--secondary);
+  display:flex; align-items:center; gap:8px; margin:0 0 10px;
+  font-size:11.5px; color:var(--secondary);
 }
-.daily-me-txt{flex:1;}
+.daily-me-txt{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap;}
 .daily-me-edit{
   font-size:11px; padding:2px 10px; border-radius:999px;
   border:1px solid var(--border); background:#fff; color:var(--secondary);
@@ -5189,10 +5165,7 @@ html{-webkit-text-size-adjust:100%;}
 }
 .daily-me-edit:hover{border-color:var(--primary-ink); color:var(--primary-ink);}
 @media (max-width:600px){
-  /* R60：小屏档案头像仍要一眼认出，但不必按桌面 66px 占掉一整行；
-   * 52px 与品牌头像同级，身份识别保留，首屏功能入口前移。 */
-  .daily-me-face{width:52px; height:52px; margin-right:8px; border-width:2px;}
-  .daily-me{margin-bottom:10px;}
+  .daily-me{margin-bottom:8px; font-size:11px;}
 }
 .install-tip{
   /* R2349m（R76-P1-5）：压 home 条 → env()；
@@ -7887,7 +7860,6 @@ html[data-theme="dark"] .tr-liao-strip{
    * 第二个悬浮礼物钮；只在短屏收紧非内容密度。触控底线：场景 chip/档案
    * 行/礼物缎带仍整条 ≥44px，功能卡约 77px。规则必须放在 mini-compact
    * 基础压缩之后，否则会被后面的缎带 padding 定义盖掉。 */
-  .home-main .daily-me-face{width:36px; height:36px; margin-right:4px; border-width:2px;}
   .home-main .ia-label{margin-bottom:4px;}
   .scene-bar{gap:6px; margin-bottom:4px;}
   .func-grid{gap:8px; margin-bottom:8px;}
@@ -7942,7 +7914,11 @@ html[data-theme="dark"] .acct-choice-btns button.danger{background:var(--rose-de
 /* ── R5004（第六轮）：移动端可读性与触控目标专项 ─────────────────
  * 口径分层：全局/高危/删除类目标尽量靠近 44px；密集次级控件至少稳定
  * 过 WCAG 24px 底线；密集区优先真实扩大控件盒子，避免透明热区叠到相邻按钮。 */
-.wap-banner-swap{width:44px;height:44px;font-size:16px;}
+.wap-banner-swap{min-width:44px;height:44px;}
+@media (max-width:339px){
+  .wap-banner-swap{width:44px;padding:0;}
+  .wap-banner-swap span{display:none;}
+}
 @media (orientation:landscape) and (max-height:480px){
   /* 只缩内部视觉，不缩外层命中域；52px 全局 FAB 在横屏也要保持可点。 */
   .recent-toggle{transform:none;opacity:.55;}

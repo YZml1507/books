@@ -135,19 +135,32 @@ def main() -> int:
                 const d=document.getElementById(id); if(d) d.open=true;
               });
               const ck=document.querySelector('.ck-journal'); if(ck) ck.open=true;
-              const wish=document.querySelector('.ck-wish'); if(wish) wish.open=true;
-              const shred=document.querySelector('.ck-shred'); if(shred) shred.open=true;
             }""")
             page.wait_for_timeout(180)
 
+        def open_ck_item(page, selector: str) -> None:
+            # R171 起同级手账收藏件排他展开：审计必须逐个打开，不能再
+            # 假设许愿瓶/粉碎机/提醒报告同时处于 visible 状态。
+            page.evaluate(
+                """(sel) => { const d=document.querySelector(sel); if(d) d.open=true; }""",
+                selector)
+            page.wait_for_timeout(140)
+
         def audit(page, label: str) -> None:
             open_layers(page)
+            open_ck_item(page, '.ck-share-more')
             data = page.evaluate(audit_js)
+            open_ck_item(page, '.ck-wish')
+            wish_data = page.evaluate(audit_js)
+            data["wishButtons"] = wish_data["wishButtons"]
+            open_ck_item(page, '.ck-shred')
+            shred_data = page.evaluate(audit_js)
+            data["shredButtons"] = shred_data["shredButtons"]
             if data["badInteractive"]:
                 failures.append(f"{label} 可见交互控件仍含系统 emoji：{data['badInteractive'][:8]}")
             if data["interactiveCount"] < 20:
                 failures.append(f"{label} 审计到的交互控件过少，疑似展开失败：{data['interactiveCount']}")
-            if data["remindText"] != "每天开张喊我" or data["remindH"] < 44:
+            if data["remindText"] != "打开铺子时提醒我" or data["remindH"] < 44:
                 failures.append(f"{label} 提醒按钮文案/命中异常：{data['remindText']} h={data['remindH']}")
             for group, rows in (("wish", data["wishButtons"]), ("shred", data["shredButtons"])):
                 if not rows:
@@ -186,13 +199,14 @@ def main() -> int:
                 audit(page, label)
 
                 # 提醒开关两种状态都不能把 emoji 回填进按钮。
+                open_ck_item(page, '.ck-share-more')
                 page.evaluate("document.getElementById('checkinRemind')?.click()")
                 page.wait_for_timeout(120)
                 on_text = page.evaluate("document.getElementById('checkinRemind')?.innerText || ''")
                 page.evaluate("document.getElementById('checkinRemind')?.click()")
                 page.wait_for_timeout(120)
                 off_text = page.evaluate("document.getElementById('checkinRemind')?.innerText || ''")
-                if on_text != "每天来都喊你" or off_text != "每天开张喊我":
+                if on_text != "打开提醒已开" or off_text != "打开铺子时提醒我":
                     failures.append(f"{label} 提醒开关状态文案错误：{on_text} / {off_text}")
 
                 # 海报模态同样走纯文本动作；不再由 📸/🔗/📤/💡 混源系统图标撑视觉。
@@ -211,6 +225,7 @@ def main() -> int:
                     failures.append(f"{label} 海报模态动作/标题仍有系统 emoji：{poster}")
 
                 # 烦恼粉碎机主动作键盘可触发，且点击后输入区清空/反馈出现。
+                open_ck_item(page, '.ck-shred')
                 shred = page.evaluate("""() => {
                   const ta=document.querySelector('#shredText');
                   const btn=document.querySelector('[data-shred="go"]');

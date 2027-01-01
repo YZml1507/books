@@ -5844,7 +5844,6 @@ def _run_inner() -> list[str]:
     assert (
         '@media (max-width:560px) and (max-height:640px)' in _csssrc2 and
         'R112：320×568/280×568 这类「窄且矮」回访首屏' in _csssrc2 and
-        '.home-main .daily-me-face{width:36px; height:36px;' in _csssrc2 and
         '.func-grid > .func-card:not(.func-more),' in _csssrc2 and
         'min-height:72px; padding:6px 4px;' in _csssrc2 and
         '.daily-card.mini-compact .daily-cover.mini{min-height:44px; padding:4px 6px; gap:6px;}' in _csssrc2 and
@@ -5968,7 +5967,7 @@ def _run_inner() -> list[str]:
     # R123：首页陪伴/开运插画统一后，同名静态图必须靠版本参数防旧缓存；
     # 日运档位图与 mood/bandaid 复用图都只能走同一个版本化 helper。
     assert (
-        "var _WAP_IMG_V = 'r135';" in _appsrc2 and
+        "var _WAP_IMG_V = " in _appsrc2 and
         "var _BEAR_SCENE_V = 'r123';" in _appsrc2 and
         'function _bearSceneUrl(nm)' in _appsrc2 and
         '_bearSceneUrl(_lvImg)' in _appsrc2 and
@@ -6686,9 +6685,7 @@ def _run_inner() -> list[str]:
         'margin-top:0;\n  padding:20px 24px 14px 14px;' in _csssrc2 and \
         '图片收到约 124px 宽后仍清楚' in _csssrc2 and \
         '.daily-cover:not(.open):not(.mini){min-height:128px; padding:12px;}' in _csssrc2 and \
-        'width:clamp(72px,20vw,128px);' in _csssrc2 and \
-        '52px 与品牌头像同级' in _csssrc2 and \
-        '.daily-me-face{width:52px; height:52px;' in _csssrc2, \
+        'width:clamp(72px,20vw,128px);' in _csssrc2, \
         "R60首页首屏密度：网格/按钮错位/封套/档案头像压缩缺一"
     ok.append("frontend.round60_firstscreen_density")
     # R61：复合页页内功能导航。oracle/xingzuo 的隐藏完整功能必须在首屏
@@ -8901,7 +8898,7 @@ def _run_inner() -> list[str]:
         'ck-goal-edit' in _appsrc2 and
         'ck-goal-opts' in _appsrc2 and
         '_ckSharePrimaryHtml' in _appsrc2 and
-        '更多分享与提醒' in _appsrc2 and
+        '提醒与报告' in _appsrc2 and
         '_ckReportNoteHtml' in _appsrc2 and
         'checkin-share" disabled' not in _appsrc2 and
         'weeklyLuckyRow' in _appsrc2 and
@@ -8916,6 +8913,32 @@ def _run_inner() -> list[str]:
         '.mood-tools{' in _css71
     ), "R170手账减负：线索/铺子动态/目标编辑/分享二级/死按钮/路标展开钉扎缺一"
     ok.append("frontend.round170_journal_density")
+
+    # R171：用户实测六项首屏问题收口。开运图手机端不再满铺裁切；
+    # 完整解读不重复播开头；同级手账收藏件排他展开；头像只保留右上角
+    # 唯一身份入口；分享/提醒去掉寒暄拉新噪声；氛围动效保持低速、可关闭。
+    assert (
+        'var _WAP_IMG_V = \'r171\';' in _appsrc2 and
+        'R171（用户实测「手机版今日开运图显示不全」' in _css71 and
+        'grid-template-columns:minmax(0,1fr) auto auto;' in _css71 and
+        'object-fit:contain; object-position:center bottom; border-radius:10px;' in _css71 and
+        'var _fullJ = j;' in _appsrc2 and
+        'renderVoice(_fullJ' in _appsrc2 and
+        '展开剩余解读 ▾' in _appsrc2 and
+        '_bindExclusiveDisclosure' in _appsrc2 and
+        '#djPersonalFold[open],#djLuckyFold[open]' in _appsrc2 and
+        ':scope > details.ck-album[open]' in _appsrc2 and
+        '独立档案' in _appsrc2 and
+        '摘要行退役' in _appsrc2 and
+        'meacct && meacct.y ? \'档案\'' in _appsrc2 and
+        '打开铺子时提醒我' in _appsrc2 and
+        '打开提醒已开' in _appsrc2 and
+        'id=\"ckDuel\"' not in _appsrc2 and
+        'id=\"ckHug\"' not in _appsrc2 and
+        'id=\"shopShare\"' not in _appsrc2 and
+        'prefers-reduced-motion:no-preference' in _css71
+    ), "R171开运图/解读去重/排他折叠/唯一头像/分享降噪钉扎缺一"
+    ok.append("frontend.round171_mobile_clarity")
 
     return ok
 
