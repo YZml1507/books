@@ -15692,12 +15692,18 @@ def daily(date_str: str | None = None,
             # 首页大卡此前只告诉用户「今天是什么日」不说「能干什么」，
             # 复用 TEN_GOD_ACTION 二联（取适合项，留意项留给结果页）。
             _act = voice.TEN_GOD_ACTION.get(_god)
+            # R162：personal.line 是日卡大字主承诺，不是推导过程——
+            # 行动句必须完整前置；命理来源退到第二句，保留但不挡路。
+            if _act:
+                _line = (f"今天适合{_act[0]}。"
+                         f"你的日主「{_ug}」遇上今天的「{_dg}」"
+                         f"（{_god}）。")
+            else:
+                _line = (f"你的日主「{_ug}」遇上今天的「{_dg}」"
+                         f"（{_god}），今天和你的盘碰到「{_lb or _god}」。")
             _personal = {
                 "god": _god, "label": _lb,
-                "line": (f"你的日主「{_ug}」碰上今天的「{_dg}」"
-                         f"（{_god}）："
-                         + (f"今天适合{_act[0]}" if _act
-                            else f"今天和你的盘碰到「{_lb or _god}」")),
+                "line": _line,
             }
             # R2349l（R73-P1-14）：流年十神——日主 × 流年天干（立春口径）。
             _yg, _yy = _liunian(date.fromisoformat(date_str))

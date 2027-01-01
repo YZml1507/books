@@ -49,7 +49,8 @@ def main() -> int:
         "通用轻档位": "_LEVEL_PLAIN" in app_src and "今日通用：" in app_src,
         "通版机制词退出可见串": "今日通版" not in app_src and
             "通版日签" not in app_src and "通版参考" not in app_src,
-        "日主行自然拼接": "你的日主「{_ug}」碰上今天的「{_dg}」：" in svc_src,
+        "日主行行动前置": "今天适合{_act[0]}。" in svc_src and
+            "你的日主「{_ug}」遇上今天的「{_dg}」" in svc_src,
         "流年行自然空格": "{_yy}年是你的" in svc_src and "（流年{_yg}）" in svc_src,
         "贵人 tooltip 修事实": "天乙贵人按今天的天干推成属相" in index_src and
             "方位/时段" not in index_src,
@@ -140,8 +141,13 @@ def main() -> int:
                     fail(failures, f"{width}px 通用归属说明异常：{info['legend']} / {info['levelTitle']}")
                 if "通用凶" in info["legend"] or "通用凶" in info["levelTitle"]:
                     fail(failures, f"{width}px 通用档位仍裸奔凶字")
-                if "你的日主「" not in info["summary"] or "碰上今天的「" not in info["summary"] or " × " in info["summary"]:
-                    fail(failures, f"{width}px 日主行不自然：{info['summary'][:160]}")
+                _sum134 = info["summary"] or ""
+                if (not _sum134.startswith("今天适合") or
+                        "你的日主「" not in _sum134 or
+                        "遇上今天的「" not in _sum134 or
+                        _sum134.find("今天适合") > _sum134.find("你的日主「") or
+                        " × " in _sum134):
+                    fail(failures, f"{width}px 日主行未行动前置：{_sum134[:160]}")
                 if "幸运数" not in info["chip"] or "开运色" not in info["chipAria"] or "幸运数" not in info["chipAria"]:
                     fail(failures, f"{width}px 幸运数标签/aria 异常：{info['chip']} / {info['chipAria']}")
                 if "天干推成属相" not in info["nobleTitle"] or "方位/时段" in info["nobleTitle"]:

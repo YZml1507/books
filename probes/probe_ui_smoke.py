@@ -957,8 +957,11 @@ def main() -> int:
                     "  String(_t.getMonth()+1).padStart(2,'0') + '-' +"
                     "  String(_t.getDate()).padStart(2,'0');"
                     " const per = (document.getElementById('dailyCard')||{innerText:''}).innerText;"
+                    " const sum = (document.getElementById('dailySummary')||{textContent:''}).textContent||'';"
                     " return { me: me, rev: !!localStorage.getItem(dk),"
-                    "        per: per.includes('你的日主') }; }")
+                    "        per: per.includes('你的日主'),"
+                    "        sumAction: sum.indexOf('今天适合')===0 &&"
+                    "          sum.indexOf('今天适合')<sum.indexOf('你的日主') }; }")
                 _meok = bool(st["me"] and '"m":2' in st["me"]
                              and '"d":5' in st["me"] and "农历2000年1月1日" in st["me"])
                 # R160：同一真实日卡链路上，首页「今日牌」首屏必须吃
@@ -972,12 +975,12 @@ def main() -> int:
                     " return {hint:dc.hint||'',kw:dc.keywords||'',text:t,"
                     " ok:!!dc.hint && t.includes(dc.hint) && !(dc.keywords && dc.keywords!==dc.hint && t.includes(dc.keywords))}; }")
                 ok = (_meok and _leapv and st["rev"] and st["per"]
-                      and _dc160["ok"] and not errors)
+                      and st["sumAction"] and _dc160["ok"] and not errors)
                 results.append({"name": "ui:daily_ask_gift", "ok": ok,
                                 "detail": ("表单=%s 闰月显=%s 农历换算落档=%s "
-                                           "礼物自开=%s 专属判词=%s 今日牌提示=%s"
+                                           "礼物自开=%s 专属判词=%s 行动前置=%s 今日牌提示=%s"
                                            % (_ask0, _leapv, _meok,
-                                              st["rev"], st["per"], _dc160["ok"]))})
+                                              st["rev"], st["per"], st["sumAction"], _dc160["ok"]))})
             except Exception as exc:
                 results.append({"name": "ui:daily_ask_gift", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})

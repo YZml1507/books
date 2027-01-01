@@ -6299,7 +6299,8 @@ def _run_inner() -> list[str]:
         "今日通版" not in _appsrc2 and
         "通版日签" not in _appsrc2 and
         "通版参考" not in _appsrc2 and
-        "你的日主「{_ug}」碰上今天的「{_dg}」" in _svc134 and
+        "你的日主「{_ug}」遇上今天的「{_dg}」" in _svc134 and
+        "# R162：personal.line 是日卡大字主承诺" in _svc134 and
         "{_yy}年是你的" in _svc134 and
         "（流年{_yg}）" in _svc134 and
         "天乙贵人按今天的天干推成属相" in _idx133 and
