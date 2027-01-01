@@ -8719,6 +8719,22 @@ def _run_inner() -> list[str]:
     ), "R163聊天空态：自然问候/短梦入口/完整data-ask缺一"
     ok.append("frontend.round163_chat_empty_state")
 
+    # R164：塔罗今日参考牌首读——这张卡是塔罗页空态邀请，不是
+    # 后端字段 dump。首层只保留牌名/正逆位/自然 meaning；压缩关键词
+    # 仍在真实抽牌卡面与深层牌义，不进这段说明。浏览器矩阵由
+    # probe_round164 把关。
+    assert (
+        'R164：参考牌首层不是字段 dump' in _appsrc2 and
+        '今日参考牌</span>' in _appsrc2 and
+        'tarot-preview-head' in _appsrc2 and
+        'tarot-preview-copy' in _appsrc2 and
+        '今日参考牌 · 还没抽' not in _appsrc2 and
+        "(d.meaning ? '：' + esc(d.meaning)" not in _appsrc2 and
+        '.tarot-preview-head{display:flex;' in _css71 and
+        '.tarot-preview-copy{display:block;' in _css71
+    ), "R164塔罗参考牌：自然分层/关键词退层/样式钉扎缺一"
+    ok.append("frontend.round164_tarot_reference_copy")
+
     return ok
 
 

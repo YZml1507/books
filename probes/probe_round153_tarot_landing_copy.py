@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """R153 塔罗今日参考牌文案/布局浏览器闸。
 
-判据：塔罗落地页今日参考牌真实出现；牌面文案与后端当日确定性牌一致；
-旧的生硬/羞辱式词不上屏；390/320/桌面无横向溢出且无 JS 错误。
+判据：塔罗落地页今日参考牌真实出现；牌名与自然牌意和后端当日确定性牌一致；
+压缩关键词不进这段首层说明，旧的生硬/羞辱式词不上屏；390/320/桌面无横向溢出且无 JS 错误。
 """
 from __future__ import annotations
 
@@ -99,8 +99,9 @@ def main() -> int:
                     visible:!!n&&n.checkVisibility(), h:r?.height||0, x:r?.x||0, right:r?.right||0,
                     cardX:cr?.x||0, cardRight:cr?.right||0, vw:innerWidth};
                 }""")
-                if not state["visible"] or expected.name not in state["text"] or expected_kw not in state["text"]:
-                    failures.append(f"{label} 今日参考牌文案未按后端牌面上屏：{state}")
+                if (not state["visible"] or expected.name not in state["text"]
+                        or expected.meaning not in state["text"] or expected_kw in state["text"]):
+                    failures.append(f"{label} 今日参考牌首层未按后端自然牌意上屏：{state}")
                 for bad in banned:
                     if bad in state["text"]:
                         failures.append(f"{label} 旧生硬词上屏 {bad}：{state['text']}")

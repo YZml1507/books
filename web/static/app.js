@@ -12269,16 +12269,17 @@ function _tarotLandingCard() {
       if (!d || !d.name) return;
       /* 用户已抽（ph-empty 被结果顶掉）就不覆盖。 */
       if (!box.querySelector('.ph-empty')) return;
+      /* R164：参考牌首层不是字段 dump——牌名/正逆位与自然牌意分层；
+       * 压缩关键词仍属于真实抽牌卡面/深层，不进这段邀请式说明。 */
       box.innerHTML = '<div class="ph-empty tarot-landing">' +
         '<div class="sign-card tarot-preview"><img class="tarot-preview-img" src="/static/tarot/card-back.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">' +
-        '<div><span class="sign-card-tag">今日参考牌 · 还没抽</span>' +
-        '<strong>' + esc(d.name) + '</strong>' +
-        (d.upright ? '正位' : '逆位') +
-        /* R3319-P3：正逆位与关键词粘连、含义前空格冒号怪腔——
-         * 顺读分隔。 */
-        '<span> · ' + esc(d.upright ? (d.upright_kw || '') :
-                                    (d.reversed_kw || '')) +
-        (d.meaning ? '：' + esc(d.meaning) : '') + '</span></div></div>' +
+        '<div><span class="sign-card-tag">今日参考牌</span>' +
+        '<div class="tarot-preview-head"><strong>' + esc(d.name) + '</strong>' +
+        '<span class="tarot-preview-pos">' + esc(d.upright ? '正位' : '逆位') +
+        '</span></div>' +
+        (d.meaning ? '<span class="tarot-preview-copy">' + esc(d.meaning) +
+          '</span>' : '') +
+        '</div></div>' +
         '想好要问的事，再点「抽一张」，抽属于你自己的那张～</div>';
     })
     .catch(function () {});

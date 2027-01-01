@@ -3,7 +3,7 @@
 用户可见口径：
   1. 首屏关键功能图标走内联 SVG，不再依赖系统 emoji 字体。
   2. 未建档首页礼物封面与生日表单是一组连续任务，封面先导向填生日。
-  3. 塔罗落地页明示「今日参考牌 · 还没抽」，重复抽牌入口合并。
+  3. 塔罗落地页明示「今日参考牌」并保留抽自己的牌的邀请，重复抽牌入口合并。
   4. 移动端八字主 CTA 全宽；三牌牌义全宽展开且不压总论。
   5. 移动端首页不由 FAB 遮功能卡；桌面首页/叶页 FAB 可达；登录墙深色模式可读。
 
@@ -204,8 +204,8 @@ def main() -> int:
               fab: getComputedStyle(document.getElementById('recentToggle')).display
             })""")
             print("塔罗落地：", landing)
-            if "今日参考牌" not in landing["text"] or "还没抽" not in landing["text"]:
-                failures.append("塔罗今日牌未标成未抽预览")
+            if "今日参考牌" not in landing["text"] or "抽属于你自己的那张" not in landing["text"]:
+                failures.append("塔罗今日牌预览/自抽邀请缺失")
             if not landing["img"]:
                 failures.append("塔罗预览缺牌背缩略图")
             if landing["quick"] < 3 or landing["pickBtn"]:
