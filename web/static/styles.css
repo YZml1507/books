@@ -4081,22 +4081,34 @@ html[data-theme="dark"] .tr-xfest-strip{
 .hh-bear{display:block; width:220px; height:220px; object-fit:cover;
   border-radius:26px; margin:0 auto; border:2px solid rgba(255,255,255,.9);
   box-shadow:0 10px 32px rgba(160,90,110,.20);}
-.hh-gauge{position:relative; width:190px; margin:-34px auto 0;}
+.hh-gauge{position:relative; width:190px; margin:-30px auto 0;
+  --hh-band:#E8A25C; --hh-band-soft:rgba(232,162,92,.13);}
 .hh-gauge svg{display:block; width:190px; height:114px;}
 .hh-g-tr{stroke:#F3E4D8; stroke-width:11; fill:none;
   stroke-linecap:round;}
-.hh-g-fl{stroke:#E86A8A; stroke-width:11; fill:none;
+.hh-g-fl{stroke:var(--hh-band); stroke-width:11; fill:none;
   stroke-linecap:round; transition:stroke-dashoffset .7s ease;}
-.hh-gauge.hi .hh-g-fl{stroke:#E85D8F;}
-.hh-gauge.mid .hh-g-fl{stroke:#E8A25C;}
-.hh-gauge.low .hh-g-fl{stroke:#B7A08C;}
-.hh-g-num{position:absolute; left:0; right:0; bottom:24px;
+.hh-gauge.band-high{--hh-band:#E85D8F; --hh-band-soft:rgba(232,93,143,.13);}
+.hh-gauge.band-steady{--hh-band:#E8A25C; --hh-band-soft:rgba(232,162,92,.14);}
+.hh-gauge.band-friction{--hh-band:#C9855D; --hh-band-soft:rgba(201,133,93,.14);}
+.hh-gauge.band-low{--hh-band:#9B8D80; --hh-band-soft:rgba(155,141,128,.15);}
+.hh-g-num{position:absolute; left:0; right:0; top:42px;
   text-align:center; line-height:1;}
 .hh-g-num strong{font-size:44px; font-weight:800;
   color:var(--primary-ink); letter-spacing:.01em;}
 .hh-g-sub{font-size:16px; color:var(--secondary); margin-left:2px;}
 .hh-g-cap{text-align:center; font-size:12px; color:var(--secondary);
-  margin-top:2px; letter-spacing:.08em;}
+  margin-top:0; letter-spacing:.08em;}
+.hh-g-band{width:max-content; max-width:100%; margin:4px auto 0;
+  padding:2px 9px; border-radius:999px; background:var(--hh-band-soft);
+  color:var(--hh-band); font-size:12px; font-weight:800; line-height:1.5;}
+.hh-g-scale{display:flex; align-items:center; justify-content:space-between;
+  gap:6px; margin-top:1px; color:var(--secondary); font-size:9.5px;
+  line-height:1.35; white-space:nowrap;}
+.hh-g-scale span:nth-child(2){font-size:9px; opacity:.86;}
+.hh-why{max-width:310px; margin:4px auto 8px; color:var(--secondary);
+  font-size:12px; line-height:1.55; text-align:center;}
+.hh-why span{display:inline;}
 @media (prefers-reduced-motion:reduce){.hh-g-fl{transition:none;}}
 
 /* R39：合婚主任务/结果层级——性别占位不再被 76px 挤没；
@@ -4162,7 +4174,7 @@ html[data-theme="dark"] .tr-xfest-strip{
   .hh-bear{width:168px;height:168px;border-radius:22px;}
   .hh-gauge{width:166px;margin-top:-26px;}
   .hh-gauge svg{width:166px;height:100px;}
-  .hh-g-num{bottom:20px;}
+  .hh-g-num{top:36px;}
   .hh-g-num strong{font-size:36px;}
 }
 .hh-tier{display:flex;align-items:center;justify-content:center;gap:5px;}

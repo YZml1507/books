@@ -1847,6 +1847,13 @@ def _run_inner() -> list[str]:
                      # R2349l（R73-P1-1）：合拍指数常驻键，界内整数
                      and isinstance(j.get("match_score"), int)
                      and 35 <= j["match_score"] <= 99
+                     # R173：统一分档/真实分域/加减分原因常驻。
+                     and j.get("match_band") in
+                     {"high", "steady", "friction", "low"}
+                     and isinstance(j.get("match_band_label"), str)
+                     and j.get("match_scale") == {"min": 35, "max": 99}
+                     and isinstance((j.get("match_reasons") or {}).get("plus"), list)
+                     and isinstance((j.get("match_reasons") or {}).get("minus"), list)
                      # R2350b（R98-P2-13）：a_bazi.render 常驻——
                      # pro 模式「A 四柱」pill 与甲乙卡悬停都读它
                      and j.get("a_bazi", {}).get("render")
@@ -6075,6 +6082,25 @@ def _run_inner() -> list[str]:
     ), "R172首访零门槛：自动游客态/账号卡归位/内联收墙缺一"
     ok.append("frontend.round172_zero_gate_first_visit")
 
+    # R173：合拍指数视觉不得再按 0-99/独立阈值/固定亲密插画各说各话。
+    # 前端必须读后端统一分档，披露 35-99 实际分域，并给出人话原因。
+    assert (
+        'j.match_band' in _appsrc2 and
+        'j.match_scale' in _appsrc2 and
+        'j.match_reasons' in _appsrc2 and
+        '/static/cream/hehun-bear-steady.jpg' in _appsrc2 and
+        '/static/cream/hehun-bear-friction.jpg' in _appsrc2 and
+        '指数最低35、最高99' in _appsrc2 and
+        'hh-g-scale' in _appsrc2 and
+        'hh-why' in _appsrc2 and
+        '.hh-gauge.band-high' in _csssrc2 and
+        '.hh-gauge.band-low' in _csssrc2 and
+        '.hh-why' in _csssrc2 and
+        os.path.exists(os.path.join(_ROOT, 'web/static/cream/hehun-bear-steady.jpg')) and
+        os.path.exists(os.path.join(_ROOT, 'web/static/cream/hehun-bear-friction.jpg'))
+    ), "R173合拍指数视觉同口径：统一分档/真实分域/动态插画/原因句缺一"
+    ok.append("frontend.round173_hehun_score_visual")
+
     # R142：首访墙只先给账号选择，不把昵称/口令表单默认摊开。
     # details 原生可键盘/读屏操作；卡回「我的」后自动展开。
     assert (
@@ -7797,6 +7823,9 @@ def _run_inner() -> list[str]:
                        "warn",
                        # R2349l（R73-P1-1）：合拍指数
                        "match_score",
+                       # R173：视觉/判词统一分档事实源 + 真实分域 + 原因
+                       "match_band", "match_band_label", "match_scale",
+                       "match_reasons",
                        # C-003：交叉引用——合婚结果页增加星座配对维度
                        "cross_ref",
                        # R3152：可空问句 echo 进响应（判词定向行依据）
@@ -7955,7 +7984,7 @@ def _run_inner() -> list[str]:
                # R3341：cream 运行时懒载图族同口径（与 bump_sw 一致）
                "cream/dream-*.jpg", "cream/sign-*.jpg",
                "cream/scene-*.jpg", "cream/bear-scene-*.jpg",
-               "cream/persona-*.jpg", "cream/hehun-bear.jpg",
+               "cream/persona-*.jpg", "cream/hehun-bear*.jpg",
                # R3247：明星合盘名单同口径（与 bump_sw 一致）
                "celeb.json",
                # R3403：soulmate 六张氛围图同口径——R3402 发现本表

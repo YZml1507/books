@@ -791,19 +791,48 @@ function buildHehunResult(j) {
    * 定性标签没法晒；分数是大字素材。 */
   if (j.match_score != null) {
     /* R3252（用户实测「可以加一些表盘」）：合拍指数上仪表盘——
-     * 半圆弧形 SVG 表盘，分数坐在盘心，档位色随分数走。
-     * 双熊同框插画置顶，结果先看图再看数。 */
+     * 半圆弧形 SVG 表盘，分数坐在盘心；R173 起颜色、插画、
+     * 文案不再各算各的，全部读服务端统一分档。 */
     var _msN0 = Number(j.match_score);
-    var _msP = Math.min(Math.max(isNaN(_msN0) ? 0 : _msN0, 0), 99);
+    var _msScale = j.match_scale || {};
+    var _msMin = Number(_msScale.min);
+    var _msMax = Number(_msScale.max);
+    if (!isFinite(_msMin)) _msMin = 35;
+    if (!isFinite(_msMax) || _msMax <= _msMin) _msMax = 99;
+    /* R173：分数真实落在 35–99。继续按 0–99 画会把最低档也画成
+     * 三分之一满，用户看到的“图”和读到的“分”自然对不上。 */
+    var _msP = (isNaN(_msN0) ? _msMin : _msN0) - _msMin;
+    _msP = Math.min(Math.max(_msP / (_msMax - _msMin), 0), 1);
     var _arcL = (Math.PI * 55).toFixed(1);
-    var _arcOff = (Math.PI * 55 * (1 - _msP / 99)).toFixed(1);
-    var _gt = _msN0 >= 85 ? ' hi' : _msN0 >= 60 ? ' mid' : ' low';
-    html += '<div class="hh-hero">' +
-      '<img class="hh-bear" src="/static/cream/hehun-bear.jpg" ' +
-      'alt="合拍指数插画" loading="lazy" decoding="async" ' +
+    var _arcOff = (Math.PI * 55 * (1 - _msP)).toFixed(1);
+    var _hhHardN = (j.day_zhi_rel === '冲' ? 1 : 0) +
+      (j.clash ? 1 : 0) + (j.day_xing ? 1 : 0) +
+      (j.day_harm ? 1 : 0) + (j.day_break ? 1 : 0) +
+      (j.year_xing ? 1 : 0) + (j.year_harm ? 1 : 0) +
+      (j.year_break ? 1 : 0) +
+      ((!j.day_wx_sheng && !j.day_wx_same && j.day_wx_a && j.day_wx_b) ? 1 : 0);
+    var _bandKey = String(j.match_band || (
+      (_msN0 < 45 || _hhHardN >= 3) ? 'low' :
+      (_hhHardN && (_hhHardN >= 2 || _msN0 < 60)) ? 'friction' :
+      (_msN0 >= 80 && !_hhHardN) ? 'high' : 'steady'));
+    if ({high: 1, steady: 1, friction: 1, low: 1}[_bandKey] !== 1) {
+      _bandKey = 'steady';
+    }
+    var _bandLabel = String(j.match_band_label || {
+      high: '上等合拍', steady: '中上磨合',
+      friction: '磕绊偏多', low: '偏不合适'
+    }[_bandKey]);
+    var _bearSrc = _bandKey === 'high'
+      ? '/static/cream/hehun-bear.jpg'
+      : _bandKey === 'steady'
+        ? '/static/cream/hehun-bear-steady.jpg'
+        : '/static/cream/hehun-bear-friction.jpg';
+    html += '<div class="hh-hero band-' + _bandKey + '">' +
+      '<img class="hh-bear" src="' + _bearSrc + '" ' +
+      'alt="合拍指数插画：' + esc(_bandLabel) + '" loading="lazy" decoding="async" ' +
       'onerror="this.remove()">' +
-      '<div class="hh-gauge' + _gt + '" role="img" aria-label="合拍指数 ' +
-      esc(String(j.match_score)) + ' 分（满分 99）">' +
+      '<div class="hh-gauge band-' + _bandKey + '" role="img" aria-label="合拍指数 ' +
+      esc(String(j.match_score)) + '/99，' + esc(_bandLabel) + '">' +
       '<svg viewBox="0 0 120 72" aria-hidden="true">' +
       '<path class="hh-g-tr" d="M10 66 A55 55 0 0 1 110 66"/>' +
       '<path class="hh-g-fl" d="M10 66 A55 55 0 0 1 110 66" ' +
@@ -811,7 +840,27 @@ function buildHehunResult(j) {
       '"/></svg>' +
       '<div class="hh-g-num"><strong>' + esc(String(j.match_score)) +
       '</strong><span class="hh-g-sub">/99</span></div>' +
-      '<div class="hh-g-cap">合拍指数</div></div></div>';
+      '<div class="hh-g-cap">合拍指数</div>' +
+      '<div class="hh-g-band">' + esc(_bandLabel) + '</div>' +
+      '<div class="hh-g-scale" aria-hidden="true"><span>35</span><span>指数最低35、最高99</span><span>99</span></div>' +
+      '</div></div>';
+    var _mrs = j.match_reasons || {};
+    var _plus = Array.isArray(_mrs.plus) ? _mrs.plus.slice(0, 2) : [];
+    var _minus = Array.isArray(_mrs.minus) ? _mrs.minus.slice(0, 2) : [];
+    var _why = '';
+    if (_plus.length && _minus.length) {
+      _why = '这一分主要来自' + _plus.join('、') + '；' +
+        _minus.join('、') + '又拉低了一截。';
+    } else if (_plus.length) {
+      _why = '这一分主要来自' + _plus.join('、') + '。';
+    } else if (_minus.length) {
+      _why = '这一分主要被' + _minus.join('、') + '拉低。';
+    }
+    /* 旧历史缓存没有 match_reasons：宁可不补解释，也不编造一句
+     * “没有单一因素”。新响应按当前坐标必有加/减分锚点。 */
+    if (_why) {
+      html += '<p class="hh-why"><span>' + esc(_why) + '</span></p>';
+    }
     /* R2349t（R88-6）：高分稀有度——85+ 和 60 分不该同一张脸，
      * 多一个截图动机。 */
     var _msN = Number(j.match_score);
@@ -819,14 +868,14 @@ function buildHehunResult(j) {
       html += '<p class="hh-tier">' + _uiSvg('i-trophy') + '<span>百里挑一款合拍，这一分值得晒</span></p>';
     } else if (_msN >= 85) {
       html += '<p class="hh-tier">' + _uiSvg('i-heart') + '<span>高分合拍，这缘分不多见</span></p>';
-    } else if (_msN < 45) {
+    } else if (_bandKey === 'low') {
       /* R3087（specs/010）：低分此前裸数零解读——判词层说偏不合适
        * 时卡面也不能装看不见。与 warm 判词档同口径。 */
       /* R3448（审-P2）：「判定不客气」「把成本摆出来」工具腔/交易
        * 腔——谈婚配低分对齐下一档口吻。 */
-      html += '<p class="hh-tier hh-tier-low">' + _uiSvg('i-alert') + '<span>这组不算省心，下面直说磨在哪</span></p>';
-    } else if (_msN < 60) {
-      html += '<p class="hh-tier hh-tier-mid">' + _uiSvg('i-moon') + '<span>磕绊偏多，要花力气磨合，下面直说磨在哪</span></p>';
+      html += '<p class="hh-tier hh-tier-low">' + _uiSvg('i-alert') + '<span>下面直说磨在哪，先把成本看清楚再决定</span></p>';
+    } else if (_bandKey === 'friction') {
+      html += '<p class="hh-tier hh-tier-mid">' + _uiSvg('i-moon') + '<span>要花力气磨合，下面直说磨在哪</span></p>';
     }
   }
   // R187b：人话视图置顶（specs/005 US4）

@@ -100,6 +100,18 @@ def main() -> int:
             ):
                 ctx = browser.new_context(viewport=vp)
                 seed = expanded_seed()
+                # 顺序判据验收的是“已存 CP 的回访态”；R41 后收藏走
+                # favorites_mirror_v1 本机镜像。旧 seed 只有 me，两个隐藏
+                # 模块永远 0×0，顺序断言实际上不可能通过。
+                _fav = [{
+                    "id": "local:hehun:1995|5|20|9|女|1992|8|20|14|男|阿雪|TA",
+                    "type": "hehun",
+                    "ref_id": "1995|5|20|9|女|1992|8|20|14|男|阿雪|TA",
+                    "title": "阿雪 × TA",
+                    "created_at": "2027-01-01T00:00:00.000Z",
+                }]
+                seed += "\nlocalStorage.setItem('favorites_mirror_v1'," + \
+                    json.dumps(json.dumps(_fav, ensure_ascii=False)) + ");"
                 if theme:
                     seed += "\nlocalStorage.setItem('uiTheme','" + theme + "');"
                 ctx.add_init_script(seed)

@@ -536,6 +536,10 @@ def taohua(req) -> dict:
     return out
 
 
+HEHUN_SCORE_MIN = 35
+HEHUN_SCORE_MAX = 99
+
+
 def _hehun_score(h) -> int:
     """合拍指数（R2349l/R73-P1-6）：写死权重的确定性打分。
 
@@ -584,7 +588,7 @@ def _hehun_score(h) -> int:
         getattr(h, "day_break", False), getattr(h, "year_xing", False),
         getattr(h, "year_harm", False), getattr(h, "year_break", False)])
     _cap = 99 if (_pos >= 6 and not _neg) else 92
-    return int(max(35, min(_cap, round(sc))))
+    return int(max(HEHUN_SCORE_MIN, min(_cap, round(sc))))
 
 
 def _hehun_plates(req):
@@ -762,6 +766,17 @@ def hehun(req) -> dict:
         "match_score": _hehun_score(h),
         # R3152：问句进卡——warm 层对着用户问的那句给定向行。
         "question": req.question,
+    }
+    # R173：合拍指数视觉层与判词共用同一分档事实源。此前前端按
+    # <60/60-84/85+ 另起阈值，和 warm 判词的 <45/硬伤/80+ 口径打架；
+    # 35-99 是打分器的真实输出域，图形必须按这个域画，不能装成 0 起步。
+    _mha = voice.hehun_match_assessment(h_dict)
+    h_dict["match_band"] = _mha["key"]
+    h_dict["match_band_label"] = _mha["label"]
+    h_dict["match_scale"] = {"min": HEHUN_SCORE_MIN, "max": HEHUN_SCORE_MAX}
+    h_dict["match_reasons"] = {
+        "plus": _mha["plus"][:3],
+        "minus": _mha["minus"][:3],
     }
     # R187b：人话视图 + AI 润色，均 additive（specs/005 US4 / specs/006）
     # R191b（B-014）：AI 段落改后台任务（D-251b），同 bazi。

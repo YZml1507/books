@@ -2634,6 +2634,105 @@ def _hehun_q_line(q: str, h: dict) -> str:
     return ""
 
 
+def hehun_hard_signals(h: dict) -> list[str]:
+    """合婚硬伤信号的唯一事实源（判词与视觉分档同口径）。"""
+    h = h or {}
+    hard: list[str] = []
+    dz0 = h.get("day_zhi_rel") or ""
+    dza, dzb = h.get("day_zhi_a", ""), h.get("day_zhi_b", "")
+    dzc = f"{dza}/{dzb}" if dza and dzb else ""
+    if dz0 == "冲":
+        hard.append(f"日支{dzc}相冲" if dzc else "日支相冲")
+    if h.get("clash"):
+        hard.append("年支六冲")
+    if h.get("day_xing"):
+        hard.append("日支相刑")
+    if h.get("day_harm"):
+        hard.append("日支相害")
+    if h.get("day_break"):
+        hard.append("日支相破")
+    if h.get("year_xing"):
+        hard.append("年支相刑")
+    if h.get("year_harm"):
+        hard.append("年支相害")
+    if h.get("year_break"):
+        hard.append("年支相破")
+    if not h.get("day_wx_sheng") and not h.get("day_wx_same") \
+            and h.get("day_wx_a") and h.get("day_wx_b"):
+        hard.append("本命五行相克")
+    return hard
+
+
+def hehun_positive_signals(h: dict) -> list[str]:
+    """合拍指数的加分支点：只报已算出的坐标，不写权重。"""
+    h = h or {}
+    plus: list[str] = []
+    dz0 = h.get("day_zhi_rel") or ""
+    dza, dzb = h.get("day_zhi_a", ""), h.get("day_zhi_b", "")
+    dzc = f"{dza}/{dzb}" if dza and dzb else ""
+    if dz0 == "合":
+        plus.append(f"日支{dzc}相合" if dzc else "日支相合")
+    elif dz0 == "半合":
+        plus.append(f"日支{dzc}半合" if dzc else "日支半合")
+    if h.get("combine"):
+        plus.append("年支六合")
+    elif h.get("year_zhi_rel") == "半合":
+        plus.append("年支半合")
+    if h.get("nayin_rel") == "相生":
+        plus.append("纳音相生")
+    elif h.get("nayin_rel") == "比和":
+        plus.append("纳音比和")
+    if h.get("day_wx_sheng"):
+        plus.append("日主五行相生")
+    elif h.get("day_wx_same"):
+        plus.append("日主同气相属")
+    if h.get("peach_same"):
+        plus.append("桃花支同频")
+    if h.get("gan_he"):
+        plus.append("日干五合")
+    if h.get("god_a_sees_b") or h.get("god_b_sees_a"):
+        plus.append("十神互看")
+    return plus
+
+
+def hehun_negative_signals(h: dict) -> list[str]:
+    """合拍指数的减分锚点：硬伤 + 不进硬伤档但参与扣分的坐标。"""
+    minus = list(hehun_hard_signals(h))
+    if (h or {}).get("nayin_rel") == "相克":
+        minus.append("纳音相克")
+    if (h or {}).get("gan_chong"):
+        minus.append("日干相冲")
+    return minus
+
+
+def hehun_match_assessment(h: dict) -> dict:
+    """合拍指数分档/原因的唯一事实源。
+
+    band 沿用 warm_hehun 原口径：0 上等合拍、1 中上磨合、
+    2 磕绊偏多、3 偏不合适。视觉层不得另起阈值。"""
+    h = h or {}
+    hard = hehun_hard_signals(h)
+    scn = h.get("match_score")
+    scn = scn if isinstance(scn, (int, float)) else None
+    if (scn is not None and scn < 45) or len(hard) >= 3:
+        band = 3
+    elif hard and (len(hard) >= 2 or scn is None or scn < 60):
+        band = 2
+    elif scn is not None and scn >= 80 and not hard:
+        band = 0
+    else:
+        band = 1
+    key, label = {
+        0: ("high", "上等合拍"),
+        1: ("steady", "中上磨合"),
+        2: ("friction", "磕绊偏多"),
+        3: ("low", "偏不合适"),
+    }[band]
+    return {"band": band, "key": key, "label": label, "hard": hard,
+            "plus": hehun_positive_signals(h),
+            "minus": hehun_negative_signals(h)}
+
+
 def warm_hehun(h: dict, viewer: str = "a") -> dict:
     """合婚人话视图（R3087/specs/010 判词引擎版）。
 
@@ -2646,48 +2745,20 @@ def warm_hehun(h: dict, viewer: str = "a") -> dict:
     _dzc = f"{_dza}/{_dzb}" if _dza and _dzb else ""
 
     # ---- R3087 判词引擎：硬伤清单 + 分档判词 -------------------------
-    # 硬伤锚点（判词用）+ 生活面矛盾预言（正文行用）——每条负信号
-    # 都落到「会为哪个生活面吵」，不写「磨合期长一点」式虚词。
-    _hard: list[str] = []
+    # R173：硬伤与分档抽成 hehun_match_assessment，分数、判词、
+    # 视觉共用同一事实源；此处只保留生活面剧本所需的五行冲突细节。
+    _assess = hehun_match_assessment(h)
+    _hard: list[str] = list(_assess["hard"])
+    _band = _assess["band"]
     _dz_flavor, _dz_script, _dz_rx = "", "", ""
     if _dz0 == "冲":
         _dz_flavor, _dz_script, _dz_rx = _dz_clash_flavor(_dza, _dzb)
-        _hard.append(f"日支{_dzc}相冲" if _dzc else "日支相冲")
-    if h.get("clash"):
-        _hard.append("年支六冲")
-    # R3333（审-高3）：害/刑/破进硬伤——此前只写 notes，「相刑」盘
-    # 照样出「上等合拍、没有硬伤」同屏打架。次级信号只名不评。
-    if h.get("day_xing"):
-        _hard.append("日支相刑")
-    if h.get("day_harm"):
-        _hard.append("日支相害")
-    if h.get("day_break"):
-        _hard.append("日支相破")
-    if h.get("year_xing"):
-        _hard.append("年支相刑")
-    if h.get("year_harm"):
-        _hard.append("年支相害")
-    if h.get("year_break"):
-        _hard.append("年支相破")
     _wx_ke = None
     if not h.get("day_wx_sheng") and not h.get("day_wx_same") \
             and h.get("day_wx_a") and h.get("day_wx_b"):
         _wx_ke = _WX_KE_FRICTION.get(
             frozenset((h.get("day_wx_a"), h.get("day_wx_b"))))
-        _hard.append("本命五行相克")
 
-    # 分档判词：锚 match_score（确定性 35–99）+ 硬伤数。吕才口径：
-    # 夫妻宫冲/年冲/相克任一在场就不评上等；三硬伤叠满直接最低档。
-    _scn = h.get("match_score")
-    _scn = _scn if isinstance(_scn, (int, float)) else None
-    if (_scn is not None and _scn < 45) or len(_hard) >= 3:
-        _band = 3
-    elif _hard and (len(_hard) >= 2 or _scn is None or _scn < 60):
-        _band = 2
-    elif _scn is not None and _scn >= 80 and not _hard:
-        _band = 0
-    else:
-        _band = 1
     _neg = "、".join(_hard[:2])
     if _band == 3:
         rel = (f"判词直说：偏不合适，{_neg or '几处磕绊叠在一起'}，"
