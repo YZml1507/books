@@ -663,7 +663,7 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
 /* R3368（审-P1-3）：34px 宽破 44 触控下限——补足外框。
  * R184：四个心情脸不是通用图标，情绪档位必须配可见短标签；
  * 56×56 圆角小块仍满足触控，4 枚在 320px 内容栏同一行。 */
-.mood-b{width:56px; height:56px; border-radius:16px; border:1.5px solid var(--border);
+.mood-b{position:relative; width:56px; height:56px; border-radius:16px; border:1.5px solid var(--border);
   background:var(--card); font-size:11px; line-height:1.2; cursor:pointer;
   transition:transform .15s ease, border-color .15s ease; padding:3px 2px;
   display:inline-flex; flex-direction:column; align-items:center; justify-content:center;
@@ -672,6 +672,12 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
   transform:none; box-shadow:none;}
 .mood-b.on{border-color:var(--accent); transform:scale(1.06);
   box-shadow:0 0 0 3px rgba(201,145,74,.18);}
+/* R185：选中态补形状证据，不再只靠颜色/缩放。 */
+.mood-check{position:absolute; top:3px; right:3px; width:16px; height:16px;
+  border-radius:50%; display:none; place-items:center;
+  background:var(--card); color:var(--accent-ink);}
+.mood-b.on .mood-check{display:grid;}
+.mood-check .mood-check-svg{width:16px; height:16px; margin:0; display:block;}
 .mood-txt{font-size:11px; line-height:1.2; white-space:nowrap;
   color:inherit; font-weight:500;}
 .mood-b .mood-face-wrap{width:22px; height:22px;}
@@ -687,6 +693,7 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
   text-align:left;}
 .mood-ans{flex-basis:100%; font-size:13px; color:var(--text);
   line-height:1.7; margin-top:4px;}
+.mood-ans-ok{color:var(--accent-ink); font-weight:600; margin-right:4px;}
 /* R12：月点阵 30 枚 446px 在 269px 栏里横溢 46px 出卡
  * （实测 moodCal 315 > 容器 269，scrollWidth 同步外溢）。
  * flex-wrap + min-width:0 解 flex 项最小内容宽钳制，点阵换行收栏。 */

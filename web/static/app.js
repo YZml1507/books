@@ -23438,7 +23438,11 @@ function _moodBtnFace(i) {
   var _mt = (_MOOD_META[i] && _MOOD_META[i].t) || '';
   return '<span class="mood-face-wrap" aria-hidden="true">' +
     _moodIcon(i) + '</span>' +
-    '<span class="mood-txt" aria-hidden="true">' + esc(_mt) + '</span>';
+    '<span class="mood-txt" aria-hidden="true">' + esc(_mt) + '</span>' +
+    /* R185：选中不能只靠粉色描边/放大；补本地 SVG 勾选徽标，
+     * 让“已登记”在灰度/色弱/强光下也有形状证据。 */
+    '<span class="mood-check" aria-hidden="true">' +
+    _uiSvg('i-check', 'mood-check-svg') + '</span>';
 }
 /* R3262（R17）：心情罐子——每攒满 7 个色点解锁一张小满场景图，
  * 不惩罚断签，只讲「收下了多少」。场景表长即封顶（现 6 张），
@@ -27051,7 +27055,16 @@ function _moodShowAnswer(m, lv) {
   var ans = el('moodAns');
   if (!ans) return;
   var band = (lv === 'g') ? 'g' : 'l';
-  ans.textContent = _MOOD_REPLY[String(m) + band] || '';
+  var _reply = _MOOD_REPLY[String(m) + band] || '';
+  if (!_reply) {
+    ans.textContent = '';
+    ans.hidden = true;
+    return;
+  }
+  /* R185：状态消息先说结果，再给回应。只给一句“小太阳式”反馈
+   * 会让人不确定这次点击究竟有没有被系统收下。 */
+  ans.innerHTML = '<span class="mood-ans-ok">记下了。</span>' +
+    '<span class="mood-ans-copy">' + esc(_reply) + '</span>';
   ans.hidden = false;
 }
 

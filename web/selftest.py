@@ -6327,6 +6327,22 @@ def _run_inner() -> list[str]:
     ), "R184心情记录：标签样式/解梦2×2布局缺一"
     ok.append("frontend.round184_mood_record_clarity")
 
+    # R185：记录结果必须先确认「记下了」，选中态不能只靠颜色/缩放。
+    # 形状证据用本地 i-check SVG；异常/空回应不伪造成功确认。
+    assert (
+        '<span class="mood-ans-ok">记下了。</span>' in _appsrc2 and
+        '<span class="mood-ans-copy">' in _appsrc2 and
+        'if (!_reply) {' in _appsrc2 and
+        "_uiSvg('i-check', 'mood-check-svg')" in _appsrc2 and
+        'mood-check' in _appsrc2
+    ), "R185心情确认：记下文案/空值守卫/本地勾选结构缺一"
+    assert (
+        '.mood-check{position:absolute;' in _csssrc2 and
+        '.mood-b.on .mood-check{display:grid;}' in _csssrc2 and
+        '.mood-ans-ok{color:var(--accent-ink);' in _csssrc2
+    ), "R185心情确认：勾选徽标/确认文案样式缺一"
+    ok.append("frontend.round185_mood_confirmation")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
