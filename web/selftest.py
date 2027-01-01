@@ -6189,10 +6189,10 @@ def _run_inner() -> list[str]:
 
     # R127/R172：生辰表单保持按需展开，但生日不再挡住第一份今日价值。
     # 未建档游客可直接拆通用小签；补生日是拆开后/封面旁的增强路径，
-    # 表单里明确说明生日只用于排盘，「先看通用小签」必须真的揭示内容。
+    # 封面/表单相邻区域明确说明生日只用于排盘，「先看通用小签」必须真的揭示内容。
     assert (
         'class="da-collapse" type="button">先看通用小签</button>' in _idxsrc and
-        '生日只用于排盘' in _idxsrc and
+        '生日只用于排盘' in _appsrc2 and
         'id="dailyGenericReveal"' in _idxsrc and
         'id="dailyBirthOpen"' in _idxsrc and
         '先看今天的通用小签' in _idxsrc and
@@ -6215,6 +6215,24 @@ def _run_inner() -> list[str]:
         'if (cv && _v <= 1 && _hasBirth127)' in _appsrc2
     ), "R172生辰按需增强：通用签/生日旁路/后置提示/排盘用途说明缺一"
     ok.append("frontend.round127_progressive_birth_ask")
+
+    # R179：生日表单必填透明。性别实际会影响大运顺逆且服务端/排盘
+    # 需要，不得让用户提交后才发现；说明按短语换行，隐私用途仍由
+    # 相邻封面/后置提示明确披露。
+    assert (
+        '年月日和性别必填；' in _idxsrc and
+        '时辰可空；' in _idxsrc and
+        '性别决定大运顺逆' in _idxsrc and
+        'class="da-note-text"' in _idxsrc and
+        'class="da-note-part"' in _idxsrc and
+        'aria-label="性别（必填，用于大运顺逆）"' in _idxsrc and
+        'title="性别必填，会影响大运顺逆"' in _idxsrc and
+        _idxsrc.count('aria-required="true"') >= 4 and
+        'aria-label="出生时辰（可留空）"' in _idxsrc and
+        '.da-note-part{white-space:nowrap;}' in _csssrc2 and
+        '填生日只用于排盘，也可以先看通用签' in _appsrc2
+    ), "R179生日表单：必填/可空/性别用途/aria 透明化缺一"
+    ok.append("frontend.round179_birth_form_transparency")
 
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行

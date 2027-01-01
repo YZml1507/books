@@ -488,7 +488,9 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
   color:var(--muted); line-height:1.45;}
 /* R172：说明允许在自身宽度内折行，但不能把「先看通用小签」
  * 挤成第二行——320px 农历态也要把主行动和出口留在导航前。 */
-.da-note span{flex:1 1 auto; min-width:0;}
+.da-note>span{flex:1 1 auto; min-width:0;}
+/* R179：必填/可空/性别用途按短语换行，避免 320px 把「可空」拆开。 */
+.da-note-part{white-space:nowrap;}
 .da-collapse{flex:0 0 auto; white-space:nowrap;
   min-height:44px; margin:0; padding:4px 10px; border:0;
   border-radius:999px; background:transparent; color:var(--muted);

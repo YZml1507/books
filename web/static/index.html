@@ -831,15 +831,15 @@ try {
   <div class="daily-ask" id="dailyAsk" hidden>
     <div class="da-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>写下生日，小满照你的盘包</span></div>
     <div class="da-row">
-      <label class="da-cell da-cell-y"><span>年</span><input class="da-in date-part" data-k="y" type="text" inputmode="numeric" placeholder="4位年" aria-label="出生年" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></label>
-      <label class="da-cell"><span>月</span><input class="da-in date-part" data-k="m" type="text" inputmode="numeric" placeholder="1-12" aria-label="出生月" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></label>
-      <label class="da-cell"><span>日</span><input class="da-in date-part" data-k="d" type="text" inputmode="numeric" placeholder="1-31" aria-label="出生日" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></label>
+      <label class="da-cell da-cell-y"><span>年</span><input class="da-in date-part" data-k="y" type="text" inputmode="numeric" placeholder="4位年" aria-label="出生年" aria-required="true" required pattern="[0-9]*" maxlength="4" enterkeyhint="next"></label>
+      <label class="da-cell"><span>月</span><input class="da-in date-part" data-k="m" type="text" inputmode="numeric" placeholder="1-12" aria-label="出生月" aria-required="true" required pattern="[0-9]*" maxlength="2" enterkeyhint="next"></label>
+      <label class="da-cell"><span>日</span><input class="da-in date-part" data-k="d" type="text" inputmode="numeric" placeholder="1-31" aria-label="出生日" aria-required="true" required pattern="[0-9]*" maxlength="2" enterkeyhint="done"></label>
       <label class="da-cell da-cell-h"><span>时辰</span><input class="da-in" data-k="h" type="number" inputmode="numeric"
              min="0" max="23" placeholder="0-23时" aria-label="出生时辰（可留空）"
              title="出生时辰，不知道可留空"></label>
       <!-- R3237：性别随档案落档——感情类解读/合婚回填都用得到，
            不缺省一次。类名单独立（.da-cal 是历法定位锚）。 -->
-      <select class="da-gender" data-k="g" aria-label="性别">
+      <select class="da-gender" data-k="g" aria-label="性别（必填，用于大运顺逆）" aria-required="true" required title="性别必填，会影响大运顺逆">
         <option value="" disabled selected>性别</option><option value="女">女</option><option value="男">男</option>
       </select>
       <select class="da-cal" aria-label="历法">
@@ -848,7 +848,7 @@ try {
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
       <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
-    <div class="da-note"><span>年月日必填；时辰可空；生日只用于排盘</span><button class="da-collapse" type="button">先看通用小签</button></div>
+    <div class="da-note"><span class="da-note-text"><span class="da-note-part">年月日和性别必填；</span><span class="da-note-part">时辰可空；</span><span class="da-note-part">性别决定大运顺逆</span></span><button class="da-collapse" type="button">先看通用小签</button></div>
   </div>
   </div>
 
