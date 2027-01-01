@@ -6343,6 +6343,21 @@ def _run_inner() -> list[str]:
     ), "R185心情确认：勾选徽标/确认文案样式缺一"
     ok.append("frontend.round185_mood_confirmation")
 
+    # R186：解梦未提交空态是轻量安定提示，不能用半张高插画制造
+    # “页面没加载完”的完整性错觉；短屏再降级店况行保输入闭环。
+    assert (
+        '<span class="dm-empty-copy">梦是情绪的回声，不是预言书。</span>' in _idxsrc and
+        '<div class="ph-empty dm-empty">' in _idxsrc and
+        '梦是情绪的回声，不是预言书：说说看？' not in _idxsrc
+    ), "R186解梦空态：紧凑文案/结果槽结构错误"
+    assert (
+        '#view-dream #dmResult .ph-empty.dm-empty{display:grid;' in _csssrc2 and
+        '#view-dream #dmResult .dm-empty .ph-empty-img{grid-row:1 / span 2;' in _csssrc2 and
+        '@media (max-width:480px) and (max-height:640px)' in _csssrc2 and
+        '#view-dream #dmResult .dm-empty .ph-shop{display:none;}' in _csssrc2
+    ), "R186解梦空态：compact/短屏降级样式缺一"
+    ok.append("frontend.round186_dream_empty_compact")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

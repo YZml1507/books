@@ -6406,6 +6406,28 @@ textarea.dm-text:focus{outline:none; border-color:#9D84C0;
 .dm-panel #dmSubmit{margin-top:10px; width:100%;display:flex;
   align-items:center;justify-content:center;gap:7px;}
 .dm-panel #dmSubmit .ui-icon{width:15px;height:15px;flex:none;}
+/* R186：未提交前的解梦空态只是安定提示，不是结果。96px 插画
+ * 加强制换行在 320×700 会露出半张图、说明又被底栏压住，像页面
+ * 没加载完；收成轻量条，提交后的真实结果结构不受影响。 */
+#view-dream #dmResult{margin-top:16px;}
+#view-dream #dmResult .ph-empty.dm-empty{display:grid;
+  grid-template-columns:auto minmax(0,1fr); column-gap:8px;
+  align-items:center; padding:8px 4px; text-align:left;
+  font-size:12.5px; line-height:1.55;}
+#view-dream #dmResult .dm-empty .ph-empty-img{grid-row:1 / span 2;
+  width:36px; height:36px; margin:0; border-radius:11px;}
+#view-dream #dmResult .dm-empty-copy{grid-column:2; min-width:0;}
+#view-dream #dmResult .dm-empty .ph-shop{grid-column:2; margin-top:1px;}
+@media (max-width:480px) and (max-height:640px){
+  /* 短屏先保住输入/提交闭环；店况行是氛围补充，不能反过来
+   * 把唯一的安定提示顶进底栏。 */
+  #view-dream #dmResult{margin-top:8px;}
+  #view-dream #dmResult .ph-empty.dm-empty{grid-template-columns:auto minmax(0,1fr);
+    padding:4px 4px;}
+  #view-dream #dmResult .dm-empty .ph-empty-img{width:28px; height:28px;
+    border-radius:9px;}
+  #view-dream #dmResult .dm-empty .ph-shop{display:none;}
+}
 @media (max-width:480px){
   .dm-panel{padding:12px 10px 10px;}
   .dm-cat{width:44px; height:44px; top:8px; right:8px; border-width:2px;}
