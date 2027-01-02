@@ -183,7 +183,8 @@ _SYSTEM = (
     "4) 不给新的现实决策指令；事实里已经算好的处方/观察信号可以复述成"
     "可执行或可观察的话；幸运色/幸运数字只是趣味点缀，不得写成化解方法、"
     "观察信号或现实因果；起名候选的用字五行只能照事实里的「字=五行」"
-    "复述，事实没给就不能自己判断；"
+    "复述，事实没给就不能自己判断；抽到牌时必须至少自然提到一张已抽牌名"
+    "或明确牌位，不许只写通用建议；"
     "5) 最多两句中文，总长不超过 90 字，不要分点、不要标题、不要 emoji；"
     "第一句只抓一个具体坐标/场景，第二句只给一个事实里已有的处方或"
     "观察信号，不复述全部细节；"
@@ -405,6 +406,13 @@ def _polish_node(facts: list[str], question: str | None, cfg: dict,
             _retry_hint = ("（系统提醒：上一次回复把候选名的用字五行说错了。"
                            "只能照事实里的「字=五行」复述，事实没给就不要判断；"
                            "请改正后重答。）")
+            out = None
+        # R195a：塔罗坐标闸。只要求在成稿里带回一张已抽牌名——
+        # 不是逼模型复读全部牌面，而是防止“放之四海皆准”的通用建议。
+        if out and not _has_tarot_coordinate(out, facts):
+            _retry_hint = ("（系统提醒：上一次回复没有带回这次抽到的牌名或明确牌位，"
+                           "容易变成通用建议。请至少自然提到一张给定事实里的牌名"
+                           "（可连同正逆位/牌位），再说处方或观察信号。）")
             out = None
         # R3132（specs/012-P0 同构）：polish 出稿过判词方向闸——facts 里
         # 有判词行时，润色与判词唱反调按失败处理（重试带纠正提示）；
@@ -1508,6 +1516,42 @@ def _has_qiming_element_conflict(out: str, facts: list[str]) -> bool:
         if ch in mapping and el not in mapping[ch]:
             return True
     return False
+
+
+# R195a（连续优化 Round195）：塔罗牌名是牌面坐标。R191 的通用锚点
+# 闸会被处方里的「两三天」满足，导致整段不提一张牌也放行；这里对
+# 「抽到的牌」facts 加牌名坐标要求。阿拉伯数字牌同时接受中文数字写法
+# （facts「圣杯2」/成稿「圣杯二」）。
+_TAROT_CARD_NAME_PAT = re.compile(
+    r"[\u4e00-\u9fffA-Za-z0-9]{2,12}·(?:正位|逆位)")
+
+
+def _tarot_zh_num(num: str) -> str:
+    table = {"1": "一", "2": "二", "3": "三", "4": "四", "5": "五",
+             "6": "六", "7": "七", "8": "八", "9": "九", "10": "十"}
+    return table.get(num, num)
+
+
+def _tarot_name_variants(name: str) -> set[str]:
+    variants = {name}
+    variants.add(re.sub(r"\d+", lambda m: _tarot_zh_num(m.group(0)), name))
+    return variants
+
+
+def _tarot_card_names(facts: list[str]) -> set[str]:
+    if not any(str(f).startswith("抽到的牌：") for f in facts or []):
+        return set()
+    text = "\n".join(str(f) for f in facts or [])
+    return {m.group(0).split("·", 1)[0]
+            for m in _TAROT_CARD_NAME_PAT.finditer(text)}
+
+
+def _has_tarot_coordinate(out: str, facts: list[str]) -> bool:
+    names = _tarot_card_names(facts)
+    if not names:
+        return True
+    flat = _scan_form(out)
+    return any(v and v in flat for n in names for v in _tarot_name_variants(n))
 
 
 def _fact_line(f) -> str:
@@ -3911,14 +3955,38 @@ def facts_tarot(t: dict, warm: dict | None = None,
         up = "正位" if d.get("upright") else "逆位"
         cards.append((str(pos) + "位：" if pos else "") + nm + "·" + up)
     facts = ["抽到的牌：" + ("、".join(cards) if cards else "（无牌）")]
+    # R195a：逐牌关键词/牌意进 facts。此前只有牌名列表，模型不知道
+    # 「节制/皇后/权杖国王」各说什么，只能写放之四海皆准的“迈出一小步”。
+    # 全部字段来自 draws/render 的确定性结果，不新增牌意。
+    for _d in draws[:5]:
+        if not isinstance(_d, dict):
+            continue
+        _nm = str(_d.get("name") or "")
+        if not _nm:
+            continue
+        _up = bool(_d.get("upright"))
+        _kw = str((_d.get("upright_kw") if _up else _d.get("reversed_kw")) or "")
+        _mean = str(_d.get("meaning") or "")
+        _pos = str(_d.get("position") or "")
+        _line = (("{}位：".format(_pos) if _pos else "") + _nm + "·"
+                 + ("正位" if _up else "逆位"))
+        if _kw:
+            _line += "，关键词：" + _kw
+        elif _mean:
+            _line += "，牌意：" + _mean[:60]
+        facts.append("牌面坐标：" + _fact_line(_line))
     if t.get("spread"):
         facts.append("牌阵：" + str(t["spread"]))
     if question:
         facts.append("她问的是：" + str(question)[:60])
     # 判词级口径行升格——综合收尾/三段式处方照着卡面说，不自由发挥。
+    # R195a：warm 的逐牌解读（「过去（…）：节制说…」）也进 facts，
+    # 它把牌意和用户问题域连起来，比裸关键词更适合翻译成人话。
     for _ln in ((warm or {}).get("reply") or []):
         _ls = str(_ln)
-        if ("综合来看" in _ls or "这组牌" in _ls or "判词" in _ls
+        if "说「" in _ls and "：" in _ls:
+            facts.append("牌位解读：" + _fact_line(_ls))
+        elif ("综合来看" in _ls or "这组牌" in _ls or "判词" in _ls
                 or "先做" in _ls or "观察信号" in _ls):
             facts.append(("判词：" if not _ls.startswith("判词")
                           else "") + _fact_line(_ls))

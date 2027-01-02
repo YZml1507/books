@@ -6502,6 +6502,19 @@ def _run_inner() -> list[str]:
     ), "R194 起名AI：逐字五行 facts/矛盾闸钉扎缺一"
     ok.append("backend.round194_qiming_element_truth")
 
+    # R195：塔罗 AI 不能只写通用建议——facts 补逐牌关键词/牌位解读，
+    # 出侧闸要求成稿带回至少一张已抽牌名（数字牌接受中文数字写法）。
+    assert (
+        '至少自然提到一张已抽牌名' in _llmsrc191 and
+        '不许只写通用建议' in _llmsrc191 and
+        '_TAROT_CARD_NAME_PAT' in _llmsrc191 and
+        'def _has_tarot_coordinate' in _llmsrc191 and
+        '牌面坐标：' in _llmsrc191 and
+        '牌位解读：' in _llmsrc191 and
+        '没有带回这次抽到的牌名' in _llmsrc191
+    ), "R195 塔罗AI：逐牌 facts/牌名坐标闸钉扎缺一"
+    ok.append("backend.round195_tarot_coordinate")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
