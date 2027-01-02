@@ -1634,8 +1634,17 @@ function buildQimingResult(j) {
     html += '<h3 class="qm-names-h">' + _uiSvg('i-book') +
       '<span>古籍典故取名 · ' + esc((_QM_STYLES[_QM_STYLE] || {}).label || '') + '</span>' +
       '<span class="qm-names-sub">怎么挑的：补缺的五行 + 典籍出处 + 寓意 + 念着顺口</span></h3>' +
-      '<div class="calc-grid">';
+      '<div class="calc-grid qm-names-grid">';
+    /* R215：名单已按契合度排序且有 TOP1/2/3，首层先给前三甲；
+     * 其余候选不删，收进明确的“再看”层，避免8张同形卡把分享/点评
+     * 和下一动作压到两屏后。 */
+    var _qmMoreOpen = false;
     _scored.forEach(function (entry, i) {
+      if (i === 3 && !_qmMoreOpen) {
+        html += '<details class="qm-more-names"><summary>再看其余' +
+          (_scored.length - 3) + '个名字</summary><div class="calc-grid qm-more-grid">';
+        _qmMoreOpen = true;
+      }
       var n = entry.n;
       var score = entry.s.total;
       var chips = entry.s.parts.map(function (p) {
@@ -1675,6 +1684,7 @@ function buildQimingResult(j) {
       }
       html += '</div>';
     });
+    if (_qmMoreOpen) html += '</div></details>';
     html += '</div>';
     /* R3244（用户实测·砍功能）：「换一批」整个删除——用户两次
      * 实测反馈联动不可感（本地验证虽通，端上仍不达预期）。改为

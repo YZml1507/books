@@ -3244,6 +3244,22 @@ details.warm-pro-fold > summary{
   background:var(--card); border:1px solid var(--border);
   border-radius:var(--radius-sm); padding:16px 18px; margin:14px 0;
 }
+/* R215：起名候选的后5张仍在原网格里，但默认只占一个明确入口；
+ * 展开后内层沿用 calc-grid，桌面/移动列数不另造一套。 */
+.qm-more-names{
+  grid-column:1/-1; border:1px solid var(--border); border-radius:var(--radius-sm);
+  background:color-mix(in srgb, var(--card) 90%, var(--accent-soft));
+  overflow:hidden;
+}
+.qm-more-names>summary{
+  min-height:44px; box-sizing:border-box; display:flex; align-items:center;
+  padding:8px 12px; cursor:pointer; color:var(--primary-ink);
+  font-size:13px; font-weight:600;
+}
+.qm-more-names>summary:focus-visible{outline:2px solid var(--text);outline-offset:-2px;}
+.qm-more-names>summary::before{content:'▸';margin-right:6px;color:var(--secondary);font-size:11px;}
+.qm-more-names[open]>summary::before{content:'▾';}
+.qm-more-names .calc-grid{margin:10px;}
 /* R214：幸运色/数字/时段是本命小参考，不该在核心解读和行动前
  * 占半屏；原生 details 收起时只留明确入口，展开后原能量卡完整。 */
 .energy-fold{

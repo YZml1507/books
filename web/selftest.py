@@ -9750,6 +9750,22 @@ def _run_inner() -> list[str]:
     ), "R214八字渐进阅读：摘要分层/提问答案保护/小参考折叠/样式缺一"
     ok.append("frontend.round214_bazi_progressive_reading")
 
+    # R215：起名名单已按契合度排序且有 TOP1/2/3，首层只完整展示前三；
+    # 第4–8名连同评分/出处/心水仍在 DOM，收进数量明确的原生 details。
+    assert (
+        'calc-grid qm-names-grid' in _appsrc2 and
+        'var _qmMoreOpen = false;' in _appsrc2 and
+        'class="qm-more-names"' in _appsrc2 and
+        '(_scored.length - 3)' in _appsrc2 and
+        'calc-grid qm-more-grid' in _appsrc2 and
+        "if (_qmMoreOpen) html += '</div></details>';" in _appsrc2 and
+        '.qm-more-names{' in _css71 and
+        'grid-column:1/-1;' in _css71 and
+        '.qm-more-names>summary{' in _css71 and
+        '.qm-more-names .calc-grid{margin:10px;}' in _css71
+    ), "R215起名渐进名单：前三分层/再看计数details/网格样式缺一"
+    ok.append("frontend.round215_qiming_names_progressive")
+
     return ok
 
 
