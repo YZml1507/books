@@ -226,9 +226,9 @@ FIXTURES: dict[str, dict] = {
         "facts": []}},
     "POST /api/qiming/review":    {"method": "POST", "json": {
         "names": ["李沐阳", "李芷若"], "facts": ["五行缺木"]}},
-    # R228g：/api/user/prefs POST、/api/favorites POST/DELETE 是「有意保留的
-    # 死写端点」——app.js:4233 注明 R219b 撤了 UI 接线但路由零删除，将来
-    # 按需恢复。前端无调用 → 无读点可判定，不造 fixture 假装覆盖。
+    # R219：起名 ♡ 已读取 POST /api/favorites 回包 id（read-your-writes
+    # 先落本机镜像）。不重复写库——直接钉上方种子收藏的同一真实回包。
+    "POST /api/favorites": {"method": "SEEDED_FAVORITE"},
 
     # 路径参数端点：URL 由 probe 侧动态解析（见 PATH_FIXTURES）
     "/api/threads/":          {"method": "PATH", "resolve": "thread_id"},
@@ -653,9 +653,6 @@ UNPINNED_ROUTES = {
     ("DELETE", "/api/user/prefs"): "R3339（审-低）：「忘掉我的数据」偏好表"
                                  "全清端点（theme 保留）——真机路径由 wipe 钮"
                                  "两段式覆盖，selftest prefs.delete_scope 钉",
-    ("POST", "/api/favorites"):  "写端点——R230z 起由起名♡/合婚存这对接线，"
-                                 "探针只读纪律不造写请求（ui_smoke "
-                                 "btn:hehun.savepair 已真点验证）",
     ("DELETE", "/api/favorites/{fid}"): "同上——写端点；R230z 起由心水名单"
                                  " × 摘除接线（真机路径同 ui_smoke savepair）",
     ("DELETE", "/api/favorites"): "R2349（R65-P1-2）：「忘掉我的数据」全清"
@@ -825,6 +822,12 @@ def main() -> int:
                     else (url[5:] if url.startswith("POST ") else url))
         if fx is None:
             cache[url] = ("nofixture", None)
+            return cache[url]
+        if fx["method"] == "SEEDED_FAVORITE":
+            if fav.status_code == 200:
+                cache[url] = ("ok", fav.json())
+            else:
+                cache[url] = ("http", (fav.status_code, fav.text[:160]))
             return cache[url]
         if fx["method"] == "AI_TASK":
             from guji import llm_polish as _lp
