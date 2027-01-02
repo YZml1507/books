@@ -22229,6 +22229,54 @@ function init() {
       return !!(_m && _m.y && _m.m && _m.d);
     } catch (eHB) { return false; }
   }
+  /* R210：首访手机态先让“拆第一件礼物”成为唯一主任务。五个
+   * 心事 chip 是直接任务入口，继续直出；完整宫格和留铺子入口
+   * 延后到 quick win 之后。用户也可显式点开入口先看目录——
+   * 这是渐进披露，不是删导航。 */
+  var _firstFocusOpened = !!window.__ff210Opened;
+  function _syncHomeFirstFocus() {
+    var _btn = el('funcFirstMore');
+    var _mobile = false;
+    try {
+      _mobile = !!(window.matchMedia &&
+        window.matchMedia('(max-width:720px)').matches);
+    } catch (eMQ) {}
+    var _firstDay = true;
+    try {
+      var _vd210 = String(localStorage.getItem('visits') || '')
+        .split(',').filter(Boolean);
+      var _ti210 = todayIso();
+      _firstDay = _vd210.length <= 1 &&
+        (!_vd210.length || _vd210[0] === _ti210);
+    } catch (eV) {}
+    var _on = !!(_mobile && !_firstFocusOpened && _firstDay &&
+      !_hasBirthProfile() && el('dailyCover'));
+    document.body.classList.toggle('home-first-focus', _on);
+    if (_btn) {
+      _btn.hidden = !_on;
+      if (!_on) _btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+  window.__syncHomeFirstFocus = _syncHomeFirstFocus;
+  try {
+    var _ffmq = window.matchMedia('(max-width:720px)');
+    if (_ffmq.addEventListener) _ffmq.addEventListener('change', _syncHomeFirstFocus);
+    else if (_ffmq.addListener) _ffmq.addListener(_syncHomeFirstFocus);
+  } catch (eFFM) {}
+  var _ffbtn0 = el('funcFirstMore');
+  if (_ffbtn0 && !_ffbtn0.dataset.bound) {
+    _ffbtn0.dataset.bound = '1';
+    _ffbtn0.addEventListener('click', function () {
+      _firstFocusOpened = true;
+      window.__ff210Opened = true;
+      this.setAttribute('aria-expanded', 'true');
+      _syncHomeFirstFocus();
+      var _fg210 = el('funcGrid');
+      if (_fg210 && _fg210.focus) {
+        try { _fg210.focus({ preventScroll: true }); } catch (eF210) {}
+      }
+    });
+  }
   function _syncGenericRevealAria() {
     var _cov = el('dailyCover');
     if (!_cov) return;
@@ -22467,6 +22515,7 @@ function init() {
       }
       if (_card0) _card0.classList.remove('mini-compact');
       if (_cov.parentNode) _cov.remove();
+      _syncHomeFirstFocus();
     };
     window.__dailyCoverCleanup = _cleanup;
     /* R151a/R172：聊天路标进打卡区/许愿瓶/粉碎机前，只需要拆开
@@ -22595,9 +22644,11 @@ function init() {
     if (_hasMe) {
       _ask.hidden = true;
       _resetCoverAfterBirth();
+      _syncHomeFirstFocus();
       return;
     }
     _syncDailyAskCover();
+    _syncHomeFirstFocus();
     if (_ask.dataset.bound) return;         /* 幂等——重复调用不重建监听 */
     _ask.dataset.bound = '1';
     /* R3244：档案残档（只存了年之类）回显已存值——别让人重填
@@ -22657,6 +22708,7 @@ function init() {
         _dailyAskGo(_ask);
       }
     });
+    _syncHomeFirstFocus();
   }
   /* R3232：礼物表单提交——校验 →（农历先换公历）→ 存 me →
    * 日卡带 bday 重拉（专属判词行）→ 礼物自己打开。
@@ -22781,6 +22833,7 @@ function init() {
     _bindDailyCover(_cov);
   })();
   _bindDailyAsk();
+  _syncHomeFirstFocus();
   window.__mountDailyCover = _mountDailyCover;
   /* R34：供云端拉回落地后同步重判生辰副卡显隐用 */
   window.__syncDailyAsk = _bindDailyAsk;

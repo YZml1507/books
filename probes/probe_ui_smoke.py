@@ -459,6 +459,9 @@ def main() -> int:
                  # ui:daily_ask_repeat_funnel 真点覆盖。
                  "acctGuest", "acctHistoryLink",
                  "dailyGenericReveal", "dailyBirthOpen",
+                 # R210：首访宫格按需入口的显隐/展开/焦点/拆礼物恢复由
+                 # probes/probe_round210_first_use_focus.py 专项覆盖。
+                 "funcFirstMore",
                  # R4947：冲突出口需要双设备/云端状态编排，超出单页冒烟；
                  # probes/probe_round4_continuity.py 覆盖出现、点选、回读。
                  "acctUseCloud", "acctUseLocal",

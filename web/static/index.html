@@ -529,6 +529,27 @@ try {
  * 空白数秒。资格判断与 _authGate 同键同形；未登录/无游客态时墙保持。 */
 try {
   (function () {
+    /* R210：首访聚焦必须在 1MB 主包下载前就成立，否则 slow4G 会先
+     * 闪出整副功能宫格再收掉。这里只做“无闪烁预置”；精确状态仍由
+     * app.js 的 _syncHomeFirstFocus 接管（拆礼物/点开目录后恢复）。 */
+    try {
+      var _d210 = new Date();
+      var _iso210 = _d210.getFullYear() + '-' +
+        String(_d210.getMonth() + 1).padStart(2, '0') + '-' +
+        String(_d210.getDate()).padStart(2, '0');
+      var _me210 = null;
+      try { _me210 = JSON.parse(localStorage.getItem('me') || 'null'); } catch (eM210) {}
+      var _hasMe210 = !!(_me210 && _me210.y && _me210.m && _me210.d);
+      var _vis210 = String(localStorage.getItem('visits') || '').split(',').filter(Boolean);
+      /* 第二天回访在 _visitCount 补今天前仍只有昨天 1 条；只看数量
+       * 会误当首访。首访必须是空集或唯一日期就是今天。 */
+      var _first210 = _vis210.length <= 1 && (!_vis210.length || _vis210[0] === _iso210);
+      var _rv210 = !!localStorage.getItem('dailyRevealed:' + _iso210);
+      if (window.matchMedia && window.matchMedia('(max-width:720px)').matches &&
+          _first210 && !_hasMe210 && !_rv210 && document.body) {
+        document.body.classList.add('home-first-focus');
+      }
+    } catch (eFF210) {}
     var ok = false;
     try {
       var cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
@@ -926,6 +947,33 @@ try {
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>挑个日子</b><i>宜忌速查</i></button>
     </div>
     </div>
+    <!-- R210：首访还没拆第一件礼物时，完整宫格不抢先平铺；
+         这个入口只出现在手机首访聚焦态，点开后原宫格原地回来。 -->
+    <button type="button" class="func-first-more" id="funcFirstMore" hidden
+      aria-expanded="false" aria-controls="funcGrid">
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-grid"/></svg>
+      <span class="ffm-main">先看看铺子里的玩法</span>
+      <span class="ffm-sub">塔罗、命盘、星座等</span>
+    </button>
+<script>
+/* R210：宫格预置隐藏后，入口也不能等 1MB 主包才出现/可点。
+ * 这段只恢复入口显隐和一次展开；完整状态同步仍在 app.js。 */
+try {
+  (function () {
+    var b = document.getElementById('funcFirstMore');
+    if (!b) return;
+    if (document.body && document.body.classList.contains('home-first-focus')) b.hidden = false;
+    b.addEventListener('click', function () {
+      window.__ff210Opened = true;
+      if (document.body) document.body.classList.remove('home-first-focus');
+      b.hidden = true;
+      b.setAttribute('aria-expanded', 'true');
+      var g = document.getElementById('funcGrid');
+      if (g && g.focus) { try { g.focus({ preventScroll: true }); } catch (eF210) {} }
+    });
+  })();
+} catch (eFF210B) {}
+</script>
     <nav class="func-grid" id="funcGrid" tabindex="-1" aria-label="功能入口">
     <!-- R3249i（UX-AUDIT D·轻测试前门）：五行人格——最低门槛的
          「点进去就出结果」入口，对标题测测 MBTI/幸运地图那类

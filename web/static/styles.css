@@ -4017,6 +4017,28 @@ html[data-theme="dark"] .tarot-more-btn:hover{background:rgba(255,255,255,.045);
   .tr-quick-btn.tr-quick-primary{grid-column:auto;}
 }
 
+/* R210：首访手机态先完成“拆第一件礼物”的 quick win。五个心事
+ * chip 是直接任务入口，继续直出；完整宫格/留铺子入口延后，但
+ * 用一个明确入口保留可发现性，不靠用户猜。 */
+.func-first-more{width:100%; min-height:44px; margin:2px 0 10px;
+  padding:7px 11px; display:flex; align-items:center; gap:7px;
+  border:1px dashed color-mix(in srgb, var(--primary-ink) 42%, var(--line));
+  border-radius:14px; background:var(--card); color:var(--primary-ink);
+  font-family:var(--font-sans); cursor:pointer; box-shadow:none;}
+.func-first-more .ui-icon{width:17px; height:17px; flex:none;}
+.func-first-more .ffm-main{flex:1 1 auto; min-width:0; font-size:13px; font-weight:700; text-align:left;}
+.func-first-more .ffm-sub{flex:0 1 auto; color:var(--secondary); font-size:11.5px; white-space:nowrap;}
+.func-first-more:hover{background:var(--accent-soft);}
+.func-first-more[hidden]{display:none;}
+@media (max-width:720px){
+  body.home-first-focus #funcGrid,
+  body.home-first-focus #retentionDrawer{display:none;}
+  body.home-first-focus .skip-link{display:none;}
+}
+@media (min-width:721px){
+  .func-first-more{display:none;}
+}
+
 /* 场景快捷条：按「现在的状态」分流。 */
 .scene-bar{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
 .scene-chip{flex:0 0 auto; margin:0; padding:6px 10px; border-radius:12px;

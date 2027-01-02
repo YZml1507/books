@@ -9653,6 +9653,32 @@ def _run_inner() -> list[str]:
     ), "R209日卡次级读数：dailyExtras结构/标题/样式/mini隐藏缺一"
     ok.append("frontend.round209_daily_extras_progressive")
 
+    # R210：首访手机态先完成拆礼物 quick win。心事 chip 直出；
+    # 完整宫格/留铺子入口延后，但保留明确按需入口且不删功能。
+    assert (
+        'class="func-first-more" id="funcFirstMore" hidden' in _idxsrc and
+        '先看看铺子里的玩法' in _idxsrc and
+        '塔罗、命盘、星座等' in _idxsrc and
+        'R210：首访聚焦必须在 1MB 主包下载前就成立' in _idxsrc and
+        "document.body.classList.add('home-first-focus')" in _idxsrc and
+        "dailyRevealed:' + _iso210" in _idxsrc and
+        '_vis210[0] === _iso210' in _idxsrc and
+        'window.__ff210Opened = true;' in _idxsrc and
+        'g.focus({ preventScroll: true })' in _idxsrc and
+        'R210：宫格预置隐藏后，入口也不能等 1MB 主包才出现/可点' in _idxsrc and
+        'var _firstFocusOpened = !!window.__ff210Opened;' in _appsrc2 and
+        'function _syncHomeFirstFocus()' in _appsrc2 and
+        "window.matchMedia('(max-width:720px)')" in _appsrc2 and
+        "localStorage.getItem('visits')" in _appsrc2 and
+        "document.body.classList.toggle('home-first-focus', _on)" in _appsrc2 and
+        '_syncHomeFirstFocus();' in _appsrc2 and
+        'body.home-first-focus #funcGrid,' in _css71 and
+        'body.home-first-focus #retentionDrawer{display:none;}' in _css71 and
+        'body.home-first-focus .skip-link{display:none;}' in _css71 and
+        '.func-first-more[hidden]{display:none;}' in _css71
+    ), "R210首访聚焦：入口/同步逻辑/宫格隐藏/样式缺一"
+    ok.append("frontend.round210_first_use_focus")
+
     return ok
 
 
