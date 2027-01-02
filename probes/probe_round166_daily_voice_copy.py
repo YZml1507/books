@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -38,7 +39,7 @@ BANNED = (
     "运气也在", "魅力四射", "完美主义", "领导力", "财运不错",
 )
 EXPECTED_NOTE = "宜开口：想到的话，找合适的人说"
-EXPECTED_MSG = "今天轮到天秤座当班，宜开口：想到的话，找合适的人说"
+EXPECTED_MSG = "{when}轮到天秤座当班，宜开口：想到的话，找合适的人说"
 EXPECTED_FEST = "新年第一天：写下一个小而具体的愿望"
 EXPECTED_LOVE = "适合约一顿饭或一次散步，面对面更容易说开。"
 EXPECTED_CAREER = "适合收尾，清掉一件拖着的任务。"
@@ -202,7 +203,8 @@ def main() -> int:
                       ox:document.documentElement.scrollWidth-document.documentElement.clientWidth
                     })""")
                     print(label + "-huangli", hl)
-                    if EXPECTED_MSG not in hl["cs"]:
+                    _when = "今天" if datetime.date.today().isoformat() == "2027-01-01" else "那天"
+                    if EXPECTED_MSG.format(when=_when) not in hl["cs"]:
                         failures.append(f"{label} 黄历值宫拼接句异常：{hl}")
                     if "当班：今日宜" in hl["cs"] or "当班：宜" in hl["cs"]:
                         failures.append(f"{label} 黄历值宫仍双冒号/重复今日：{hl}")

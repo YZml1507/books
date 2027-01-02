@@ -9783,6 +9783,35 @@ def _run_inner() -> list[str]:
     ), "R216合婚渐进细看：折叠/透明提示/聊天主钮/品牌补回/样式缺一"
     ok.append("frontend.round216_hehun_progressive_chat")
 
+    # R217：已建档用户的星座主卡必须分清「你的太阳星座」和轮转
+    # 「今日当班」。前端只上送星座名 focus_sign，不发生日；AI facts、
+    # 聊天上下文和分享海报与主卡同一 focus 宫，游客路径不变。
+    _routersrc217 = open("web/routers/bazi.py", encoding="utf-8").read()
+    assert (
+        'focus_sign: str = Query("", max_length=4)' in _routersrc217 and
+        'def xingzuo(date_str: str | None = None, *, focus_sign: str = "")' in _svcsrc and
+        'out["focus_sign"] = _focus' in _svcsrc and
+        'focus_sign 只接星座名作展示/AI 个性化焦点，不接收生日本体' in _svcsrc and
+        '用户太阳星座：{}座（只按星座名个性化，不知道生日明细）' in _llmsrc191 and
+        '写作重点：爱情/事业/财运按用户太阳星座写' in _llmsrc191 and
+        'function xzMySign()' in _appsrc2 and
+        "'&focus_sign=' + encodeURIComponent(_xzMine0)" in _appsrc2 and
+        '你的太阳星座' in _appsrc2 and
+        '当班 · 也是你的星座' in _appsrc2 and
+        'xz-duty-label' in _appsrc2 and
+        '按你存的生日 ' in _appsrc2 and
+        'j._xz_focus = { mine: _fx.mine' in _appsrc2 and
+        '我的太阳星座：' in _appsrc2 and
+        '页面主卡讲“我的太阳星座”时，聊天也按同一星座讲' in _appsrc2 and
+        '页面主卡若已切到「我的太阳星座」，分享图必须讲同一座' in _psrc and
+        'j && j._xz_focus && j._xz_focus.mine' in _psrc and
+        "k: '今日当班'" in _psrc and
+        '.xz-hero-text{' in _css71 and
+        '.xz-hero-src{' in _css71 and
+        '.xz-duty-label{' in _css71
+    ), "R217星座个性化：focus接口/AI事实/主卡分层/聊天海报/样式缺一"
+    ok.append("frontend.round217_xingzuo_personal_focus")
+
     return ok
 
 

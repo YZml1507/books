@@ -3448,11 +3448,39 @@ function buildChatContext(viewKey) {
     });
   } else if (viewKey === 'xingzuo') {
     var today = (j.signs || []).filter(function (s) { return s.is_today; })[0];
+    var _xfd = (typeof window.__xzFocusData === 'function')
+      ? window.__xzFocusData(j) : null;
+    var _xfm = (j._xz_focus && j._xz_focus.mine) ||
+      ((_xfd && _xfd.personalized) ? _xfd.mine : '');
+    var _xfocus = null;
+    if (_xfm) {
+      _xfocus = (j.signs || []).filter(function (s) {
+        return s.sign === _xfm;
+      })[0] || null;
+    }
     /* R229z续23（R11-#23/#36）：「今天是 2026-…」双空格＋「值宫」术语
-     * R3315（审-P2-9）：同上——ISO 日期换人话口径。 */
-    msg = '今天是' + (j.date ? _cnDateSub(j.date) : '') + '，'
-      + ((today && today.sign) || '—') + '座当班，我今天运势怎么样';
-    facts = ['今天轮到' + ((today && today.sign) || '—') + '座当班'];
+     * R3315（审-P2-9）：同上——ISO 日期换人话口径。
+     * R217：页面主卡讲“我的太阳星座”时，聊天也按同一星座讲；
+     * 轮转当班宫保留为对照事实，不再抢主体。 */
+    if (_xfm) {
+      msg = '我按生日是' + _xfm + '座，' +
+        (j.date ? _cnDateSub(j.date) : '今天') + '，我的运势怎么样';
+      facts = ['我的太阳星座：' + _xfm + '座'];
+      if (today && today.sign) {
+        facts.push((today.sign === _xfm ? '今天正好也是' : '今天轮到') +
+          today.sign + '座当班');
+      }
+      if (_xfocus) {
+        if (_xfocus.sign_note) facts.push('星座底色：' + _xfocus.sign_note);
+        if (_xfocus.love) facts.push('爱情运：' + _xfocus.love);
+        if (_xfocus.career) facts.push('事业运：' + _xfocus.career);
+        if (_xfocus.wealth) facts.push('财运：' + _xfocus.wealth);
+      }
+    } else {
+      msg = '今天是' + (j.date ? _cnDateSub(j.date) : '') + '，'
+        + ((today && today.sign) || '—') + '座当班，我今天运势怎么样';
+      facts = ['今天轮到' + ((today && today.sign) || '—') + '座当班'];
+    }
   } else if (viewKey === 'dream') {
     /* R3178：解梦卡——象征名+梦文本进上下文，照梦聊时小满手里
      * 有册子口径（服务端 verdicts 会再补「梦里对上的画面」）。 */
@@ -14904,6 +14932,58 @@ function xzInitDate() {
 }
 
 
+/* R217：星座日运个性化焦点。只从本地档案推出星座名发给接口，
+ * 生日本体不因自动加载的星座页外发；未建档/游客路径保持原样。 */
+function xzMySign() {
+  try {
+    var me = _meGet('me');
+    if (!me || !me.m || !me.d) return '';
+    var mm = +me.m, dd = +me.d;
+    if (typeof window.__sunSign === 'function') {
+      return window.__sunSign(mm, dd) || '';
+    }
+    /* 星座视图初始化早于本命盘 IIFE 暴露 __sunSign；首屏自动请求
+     * 也必须带 focus，故保留同边界表作早期兜底。 */
+    var bounds = [[1,20,'水瓶'],[2,19,'双鱼'],[3,21,'白羊'],[4,20,'金牛'],
+      [5,21,'双子'],[6,22,'巨蟹'],[7,23,'狮子'],[8,23,'处女'],
+      [9,23,'天秤'],[10,24,'天蝎'],[11,22,'射手'],[12,22,'摩羯']];
+    for (var i = bounds.length - 1; i >= 0; i--) {
+      if (mm > bounds[i][0] || (mm === bounds[i][0] && dd >= bounds[i][1])) {
+        return bounds[i][2];
+      }
+    }
+    return '摩羯';
+  } catch (e) {}
+  return '';
+}
+function xzFocusData(j) {
+  var signs = (j && j.signs) || [];
+  var today = null;
+  for (var i = 0; i < signs.length; i++) {
+    if (signs[i] && signs[i].is_today) { today = signs[i]; break; }
+  }
+  var mine = xzMySign();
+  var focus = null;
+  if (mine) {
+    for (var k = 0; k < signs.length; k++) {
+      if (signs[k] && signs[k].sign === mine) { focus = signs[k]; break; }
+    }
+  }
+  if (!focus) focus = today;
+  var me2 = null;
+  try { me2 = _meGet('me'); } catch (eM) {}
+  return {
+    mine: mine,
+    today: today,
+    focus: focus,
+    personalized: !!(mine && focus),
+    same: !!(mine && j && mine === j.today_sign),
+    birthLabel: (me2 && me2.m && me2.d)
+      ? ('按你存的生日 ' + (+me2.m) + '月' + (+me2.d) + '日') : ''
+  };
+}
+window.__xzFocusData = xzFocusData;
+
 /* R228f：force=false（视图重进）时若同日期结果已在屏则跳过——
  * 原实现每次进星座页都重发请求并 busy() 占位，造成两次滚动跳变。
  * 日期变更/主动查询仍传 true 强制刷新。 */
@@ -14921,18 +15001,33 @@ async function doXingzuo(force) {
   var _xzGridOpen = !!(_xzBox && _xzBox.querySelector('.xz-more-signs[open]'));
   busy('xzResult', '查询中…');
   try {
-    var j = await api('/api/xingzuo?date=' + encodeURIComponent(dateStr));
+    var _xzMine0 = xzMySign();
+    var j = await api('/api/xingzuo?date=' + encodeURIComponent(dateStr) +
+      (_xzMine0 ? '&focus_sign=' + encodeURIComponent(_xzMine0) : ''));
     if (_gen !== _XZ_GEN) return;   /* 更新的请求已接管——本响应丢弃 */
+    var _fx = xzFocusData(j);
+    if (_fx.personalized) {
+      j._xz_focus = { mine: _fx.mine, today_sign: j.today_sign || '',
+        same: _fx.same, birth_label: _fx.birthLabel };
+    }
     var html = '<div class="xz-result">';
     if (j.today_sign) {
-      /* C-002-fix：星座配图 + 今日值宫 */
-      var _tk = ({'白羊':'aries','金牛':'taurus','双子':'gemini','巨蟹':'cancer','狮子':'leo','处女':'virgo','天秤':'libra','天蝎':'scorpio','射手':'sagittarius','摩羯':'capricorn','水瓶':'aquarius','双鱼':'pisces'})[j.today_sign] || 'aries';
+      /* C-002-fix：星座配图 + 今日值宫；R217：已建档用户先看自己的太阳星座，
+       * 今日当班退成明确对照，避免把轮转值宫误当“我的星座”。 */
       /* R2349k（R72-C2）：翻的不是今天时「今日当班/今日守护星」是错
        * 话术——跟查询日改说「当日」。 */
       var _xzT0 = (dateStr === todayIso()) ? '今日' : '当日';
-      html += '<div class="xz-today"><img class="xz-today-img" src="/static/cream/zodiac-' + _tk + '.jpg" alt="" onerror="this.classList.add(\'is-missing\')"><span class="xz-today-label">' + _xzT0 + '当班</span><span class="xz-today-sign">' + esc(j.today_sign) + '</span></div>';
+      var _heroSign = (_fx.personalized && _fx.mine) ? _fx.mine : j.today_sign;
+      var _heroLabel = _fx.personalized
+        ? (_fx.same ? _xzT0 + '当班 · 也是你的星座' : '你的太阳星座')
+        : _xzT0 + '当班';
+      var _tk = ({'白羊':'aries','金牛':'taurus','双子':'gemini','巨蟹':'cancer','狮子':'leo','处女':'virgo','天秤':'libra','天蝎':'scorpio','射手':'sagittarius','摩羯':'capricorn','水瓶':'aquarius','双鱼':'pisces'})[_heroSign] || 'aries';
+      html += '<div class="xz-today"><img class="xz-today-img" src="/static/cream/zodiac-' + _tk + '.jpg" alt="" onerror="this.classList.add(\'is-missing\')"><span class="xz-hero-text"><span class="xz-today-label">' + esc(_heroLabel) + '</span><span class="xz-today-sign">' + esc(_heroSign) + '</span>' +
+        ((_fx.personalized && _fx.birthLabel) ? '<span class="xz-hero-src">' + esc(_fx.birthLabel) + '</span>' : '') +
+        '</span></div>';
       /* C-002：星座详情页——爱情/事业/财运分维度 */
-      var _todayDetail = (j.signs || []).filter(function (s) { return s.is_today; })[0];
+      var _todayDetail = (_fx.personalized && _fx.focus) ? _fx.focus :
+        (j.signs || []).filter(function (s) { return s.is_today; })[0];
       /* R232b（R40-A3/W4）：值宫名+值星露出——palace/star 算好了
        * 从未显示，「今天是哪宫当班」是这张卡的标题素材。 */
       if (_todayDetail && (_todayDetail.palace || _todayDetail.star)) {
@@ -14955,19 +15050,20 @@ async function doXingzuo(force) {
         if (_todayDetail.wealth) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-money') + '<span>财运</span></span><span class="xz-dim-text">' + esc(_todayDetail.wealth) + '</span></div>';
         html += '</div>';
       }
-      if (j.today_note) html += '<p class="xz-today-note">' + esc(j.today_note) + '</p>';
+      if (j.today_note) {
+        if (_fx.personalized && !_fx.same) {
+          html += '<p class="xz-today-note xz-duty-note"><span class="xz-duty-label">' +
+            esc(_xzT0 + '当班：' + (j.today_sign || '')) + '</span>' +
+            '<span>' + esc(j.today_note) + '</span></p>';
+        } else {
+          html += '<p class="xz-today-note">' + esc(j.today_note) + '</p>';
+        }
+      }
     }
     if (j.signs && j.signs.length) {
       /* R3174：me 档案生日→太阳星座，十二宫里点亮「我」的宫——
        * 存过生日的用户扫一眼就知道哪张是自己的牌。 */
-      var _mySign = '';
-      try {
-        var _meX = _meGet('me');
-        if (_meX && _meX.m && _meX.d &&
-            typeof window.__sunSign === 'function') {
-          _mySign = window.__sunSign(+_meX.m, +_meX.d) || '';
-        }
-      } catch (eMS) {}
+      var _mySign = _fx.mine || '';
       html += '<details class="xz-more-signs"' + (_xzGridOpen ? ' open' : '') + '>' +
         '<summary>' + _xzSvg('i-star') + '<span>看看十二宫全览</span>' +
         '<span class="xz-more-count">' + j.signs.length + '宫</span>' +
@@ -35428,6 +35524,11 @@ function baziPersonaCard(j) {
         if (_p && _p.catch) _p.catch(function () {});
       });
       try { rememberResult('bazi', j, '我的本命盘', body); } catch (e) {}
+      /* R217：在星座页刚补完生日，上方日运主卡应立即切到「我的太阳星座」；
+       * force=false 只刷新内容，不把用户从本命盘抽屉拽走。 */
+      if (_meDirty) {
+        try { _xzLastDate = null; doXingzuo(false); } catch (eXZ) {}
+      }
     } catch (err) {
       /* R2349j（R71-P1-18）：非 API 异常（TypeError 等）裸英文先过人话化。 */
       out.classList.remove('is-working');   /* R2350d：同 P0-1，失败路径也摘 */

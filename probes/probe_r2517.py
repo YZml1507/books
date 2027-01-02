@@ -58,7 +58,7 @@ ck("addr.err_cn", "库里没有" in _svc_src)
 
 # --- P3-5: date max_length ---
 ck("date.xz_bound",
-   'def xingzuo(date: str | None = Query(None, max_length=10))'
+   'def xingzuo(date: str | None = Query(None, max_length=10),'
    in _bz_src)
 ck("date.daily_bound",
    "def daily(date: str | None = Query(None, max_length=10)," in _pd_src)

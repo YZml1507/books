@@ -166,9 +166,10 @@ def qiming_review(req: NameReviewRequest) -> dict:
 
 
 @router.get("/api/xingzuo")
-def xingzuo(date: str | None = Query(None, max_length=10)) -> dict:
+def xingzuo(date: str | None = Query(None, max_length=10),
+            focus_sign: str = Query("", max_length=4)) -> dict:
     """十二宫日运（004 M2）：当日日支查宫 + 12 宫一句话 + 语料锚点。"""
-    return services.xingzuo(date)
+    return services.xingzuo(date, focus_sign=focus_sign)
 
 
 @router.get("/api/xzmatch")

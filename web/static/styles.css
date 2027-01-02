@@ -5040,6 +5040,12 @@ html[data-theme="dark"] #ckAcctCareGo{border-color:var(--rose); color:var(--rose
 .xz-today{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#FFE4E9,#E4D4FF);border:1px solid var(--border);border-radius:16px;padding:10px 14px;margin-bottom:12px;}
 .xz-today-img{width:64px;height:64px;border-radius:16px;object-fit:cover;box-shadow:0 3px 10px rgba(212,181,255,.35);}
 .xz-today-img.is-missing{display:none;}
+/* R217：主卡可切到「你的太阳星座」。生日来源说明放进原英雄区内，
+ * 不再额外占一条说明行；游客仍只有当班标签+星座两行。 */
+.xz-hero-text{display:flex;flex-direction:column;min-width:0;line-height:1.25;}
+.xz-hero-src{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;}
+.xz-duty-note{display:flex;gap:6px;flex-wrap:wrap;}
+.xz-duty-label{color:var(--primary-ink);font-weight:600;flex:none;}
 /* R83：规则必须跟在 page-toc/xz-today 基础样式之后，否则会被后定义
  * 的桌面基线覆盖。移动端首屏主内容是日运正文，不是重复控制层。 */
 @media (max-width:560px){

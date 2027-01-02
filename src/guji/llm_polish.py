@@ -4105,19 +4105,40 @@ def facts_xingzuo(z: dict) -> list[str]:
     if z.get("today_sign"):
         facts.append("今日值宫：{}座，{}".format(
             z["today_sign"], z.get("today_note") or ""))
-    for _s in (z.get("signs") or []):
-        if not isinstance(_s, dict) or not _s.get("is_today"):
-            continue
-        if _s.get("sign_note"):
-            facts.append("当班总运：{}".format(_s["sign_note"]))
-        if _s.get("love"):
-            facts.append("爱情运：{}".format(_s["love"]))
-        if _s.get("career"):
-            facts.append("事业运：{}".format(_s["career"]))
-        if _s.get("wealth"):
-            facts.append("财运：{}".format(_s["wealth"]))
-        break
-    facts.append("口径：星座日运是轻娱乐，把当班宫的三运串成口语"
+    _focus_name = str(z.get("focus_sign") or "").strip()
+    _focus_obj = None
+    if _focus_name:
+        for _fs in (z.get("signs") or []):
+            if isinstance(_fs, dict) and _fs.get("sign") == _focus_name:
+                _focus_obj = _fs
+                break
+    if _focus_obj is not None:
+        facts.append("用户太阳星座：{}座（只按星座名个性化，不知道生日明细）".format(
+            _focus_name))
+        facts.append("写作重点：爱情/事业/财运按用户太阳星座写，"
+                     "今日值宫只作一行对照，不要把两者混成同一个星座")
+        if _focus_obj.get("sign_note"):
+            facts.append("太阳星座底色：{}".format(_focus_obj["sign_note"]))
+        if _focus_obj.get("love"):
+            facts.append("爱情运：{}".format(_focus_obj["love"]))
+        if _focus_obj.get("career"):
+            facts.append("事业运：{}".format(_focus_obj["career"]))
+        if _focus_obj.get("wealth"):
+            facts.append("财运：{}".format(_focus_obj["wealth"]))
+    else:
+        for _s in (z.get("signs") or []):
+            if not isinstance(_s, dict) or not _s.get("is_today"):
+                continue
+            if _s.get("sign_note"):
+                facts.append("当班总运：{}".format(_s["sign_note"]))
+            if _s.get("love"):
+                facts.append("爱情运：{}".format(_s["love"]))
+            if _s.get("career"):
+                facts.append("事业运：{}".format(_s["career"]))
+            if _s.get("wealth"):
+                facts.append("财运：{}".format(_s["wealth"]))
+            break
+    facts.append("口径：星座日运是轻娱乐，把指定星座的三运串成口语"
                  "天气，别上纲成人生指导，更别编其他宫的运势")
     return facts
 

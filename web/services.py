@@ -914,10 +914,11 @@ def qiming(req) -> dict:
     return out
 
 
-def xingzuo(date_str: str | None = None) -> dict:
+def xingzuo(date_str: str | None = None, *, focus_sign: str = "") -> dict:
     """十二宫日运（004 M2 T2.3）：当日日支查宫 + 12 宫一句话 + 语料锚点。
 
     纯坐标 + 写死文案 + 真实引文锚点（fixture 逐字命中，判据 10/11）。
+    focus_sign 只接星座名作展示/AI 个性化焦点，不接收生日本体。
     """
     if date_str is not None:
         try:
@@ -939,6 +940,11 @@ def xingzuo(date_str: str | None = None) -> dict:
     b = bazi_compute(d.year, d.month, d.day, 12, "男")
     out = xingzuo_mod.daily_horoscope(b.day)
     out["date"] = d.isoformat()
+    # R217：客户端只上送星座名作焦点（不发生日）；非法值静默忽略，
+    # 不影响十二宫日运本体的可用性。
+    _focus = str(focus_sign or "").strip().removesuffix("座")
+    if _focus in xingzuo_mod.SIGNS:
+        out["focus_sign"] = _focus
     # R3150b：值宫卡接入 result_ref 快照——照「今天 XX 座当班」聊时
     # 小满手里有同一张卡的坐标+文案，不是泛泛的星运腔。
     out["result_ref"] = _stash_result("xingzuo", out)
