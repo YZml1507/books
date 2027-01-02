@@ -5,7 +5,7 @@
   2. 双人必填行不横溢，性别控件有足够宽度，主控件约 44px。
   3. 结果先看配对/生日提示/小熊/合拍指数，干支坐标不回 hero 前。
   4. 无昵称时人物块显示「你 / TA」，不再用甲乙当用户名下场。
-  5. 标题、生日回显、分享/存这对/邀请、坐标、日更合拍、明星抽屉走本地 SVG。
+  5. 标题、生日回显、聊聊/分享/存这对/邀请、坐标、日更合拍、明星抽屉走本地 SVG。
   6. 明星抽屉仍可展开出候选，四视口无横向溢出。
 """
 from __future__ import annotations
@@ -211,13 +211,13 @@ def main() -> int:
                     failures.append(f"{label} 合婚坐标/技术细节顺序回归：{res}")
                 if res["h2use"] != "#i-heart" or res["citeUse"] != "#i-calendar" or \
                         res["coordUse"] != "#i-compass" or \
-                        res["actUses"][:3] != ["#i-download", "#i-heart", "#i-link"]:
+                        res["actUses"][:4] != ["#i-chat", "#i-download", "#i-heart", "#i-link"]:
                     failures.append(f"{label} 合婚结果本地 SVG 回归：{res}")
                 if res["dayunUse"] not in ("", "#i-calendar"):
                     failures.append(f"{label} 合婚大运图标回归：{res}")
                 if res["heads"] != ["你", "TA"] or res["headUses"] != ["#i-user", "#i-user"]:
                     failures.append(f"{label} 合婚人物块兜底回归：{res}")
-                if not res["score"].isdigit() or len(res["actions"]) != 3 or \
+                if not res["score"].isdigit() or len(res["actions"]) != 4 or \
                         any(a["h"] < 43.0 or a["mt"] != "0px" for a in res["actions"]):
                     failures.append(f"{label} 合婚分数/动作触控回归：{res}")
                 if label == "desktop":

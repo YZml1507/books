@@ -33,12 +33,14 @@ MEASURE = r"""() => {
  const s=q=>R(document.querySelector(q));
  const read={};
  ['.hh-quick','.warm-wrap','.result-actions','.hh-notes','.cross-ref',
-  '.tail-hook','.card > .chat-entry','.card-brand'].forEach(q=>read[q]=s('#hhResult '+q));
+  '.tail-hook','.card-brand'].forEach(q=>read[q]=s('#hhResult '+q));
  const tech={};
  ['.calc-grid','.pill-row','.hh-coord','.paipan-fold','.hh-dayun-fold'].forEach(q=>tech[q]=s('#hhResult '+q));
  return {vw:innerWidth,ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
   card:s('#hhResult > .card'),hero:s('#hhResult .hh-hero'),read,tech,
-  actions:[...document.querySelectorAll('#hhResult .result-actions button, #hhResult .card > .chat-entry')].map(R)};
+  actions:[...document.querySelectorAll('#hhResult .result-actions button')].map(R),
+  chatInActions:!!document.querySelector('#hhResult .hh-result-actions [data-chat-entry]'),
+  chatCount:document.querySelectorAll('#hhResult [data-chat-entry]').length};
 }"""
 
 
@@ -123,8 +125,10 @@ def main() -> int:
                         elif r["w"] < 700:
                             failures.append(f"{label} 技术区被误收窄 {key}：{r}")
                 acts = [a for a in st["actions"] if a and a["vis"]]
-                if len(acts) < 3:
+                if len(acts) < 4:
                     failures.append(f"{label} 行动按钮缺失：{st['actions']}")
+                if not st.get("chatInActions") or st.get("chatCount") != 1:
+                    failures.append(f"{label} 聊天主钮未进行动排或不唯一：{st}")
                 for a in acts:
                     if a["h"] < 40:
                         failures.append(f"{label} 行动目标过矮：{a}")

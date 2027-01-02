@@ -5,7 +5,7 @@
 判据：
 1. warm.quick_read 由后端确定性给出 base/watch/action，四档都不是空话。
 2. 移动结果页在完整判词前渲染「先读三句」，顺序为 底色/留神/先做。
-3. 摘要替代旧 hh-tier，不与判词同屏复读；完整 warm.reply 仍原样保留。
+3. 摘要替代旧 hh-tier，不与判词同屏复读；R216 起完整 warm.reply 收进带数量的原生 details，内容仍原样保留。
 4. 390px 无横向溢出/JS 错误，桌面摘要仍按阅读栏收窄居中（Round101 口径）。
 """
 import json
@@ -122,7 +122,8 @@ def main():
                   quickTop:document.querySelector('#hhResult .hh-quick')?.getBoundingClientRect().top,
                   warmTop:document.querySelector('#hhResult .warm-wrap')?.getBoundingClientRect().top,
                   tier:!!document.querySelector('#hhResult .hh-tier'),
-                  cap:document.querySelector('#hhResult .hh-detail-cap')?.textContent || '',
+                  foldText:document.querySelector('#hhResult .hh-warm-fold summary')?.textContent || '',
+                  foldOpen:!!document.querySelector('#hhResult .hh-warm-fold')?.open,
                   replyParas:document.querySelectorAll('#hhResult .warm-reply p').length,
                   ox:document.documentElement.scrollWidth-document.documentElement.clientWidth
                 })""")
@@ -135,8 +136,9 @@ def main():
                     failures.append(f"{key} 摘要未在完整判词前：{st}")
                 if st["tier"]:
                     failures.append(f"{key} hh-tier 与 quick_read 同屏复读：{st}")
-                if "细看为什么这么判" not in st["cap"] or st["replyParas"] < 2:
-                    failures.append(f"{key} 完整判词被误删/结构提示缺失：{st}")
+                if "细看为什么这么判" not in st["foldText"] or "句）" not in st["foldText"] or \
+                        st["foldOpen"] or st["replyParas"] < 2:
+                    failures.append(f"{key} 完整判词被误删/细看折叠缺失：{st}")
                 if st["ox"] != 0 or errors:
                     failures.append(f"{key} 横向溢出/JS错误：ox={st['ox']} errors={errors[:2]}")
                 page.close()

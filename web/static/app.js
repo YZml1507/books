@@ -1097,7 +1097,12 @@ function buildHehunResult(j) {
     }
   }
   /* R4944：分享/存这对/邀请是读完结果后的动作，不再压在分数和判词前。 */
-  var hhActionHtml = '<div class="result-actions">';
+  var hhActionHtml = '<div class="result-actions hh-result-actions">';
+  /* R216：合婚也按结果页主行动模式把聊天放到分享/存档前；
+   * data-chat-entry 存在后，底部通用补挂逻辑不会再来一颗。 */
+  hhActionHtml += '<button class="chat-entry" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>';
   hhActionHtml += '<button class="ghost fav-btn" type="button" id="shareHehun" ' +
     'title="生成分享图">' + _uiSvg('i-download') + '<span>分享图</span></button>';
   /* R230z（R36-P1-2/P2-3）：存这对——写入 /api/favorites，下次表单上方
@@ -1212,14 +1217,41 @@ function buildHehunResult(j) {
   }
   // R187b：人话视图置顶（specs/005 US4）
   if (j.warm) {
-    html += '<div class="warm-wrap"><div class="hh-detail-cap">细看为什么这么判</div><div class="warm-l0">' +
+    html += '<div class="warm-wrap"><div class="warm-l0">' +
       /* R3319-P2：「牌·正：」内部编码出屏——与海报同款转顺读。 */
       esc(String(j.warm.one_liner || '').replace(/·\s*([正逆])\s*：/, '（$1位）：')) +
-        '</div><div class="warm-reply">';
-    (j.warm.reply || []).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
+        '</div>';
+    /* R216：quick_read 已经是分档/留神/先做摘要。新结果把完整判词
+     * 收进带数量的原生 details；时辰没填/农历换算是排盘口径透明
+     * 提示，仍直出不藏。旧历史缓存没有 quick_read 时维持原连续全文，
+     * 避免回看老结果只剩导语。 */
+    var _hhReply = (j.warm.reply || []).filter(function (ln) { return ln; });
+    var _hhFold = !!(_qr && (_qr.base || _qr.watch || _qr.action));
+    var _hhCaveats = [];
+    var _hhDetailLines = [];
+    _hhReply.forEach(function (ln) {
+      if (_hhFold && /时辰没填|生日按农历换算/.test(ln)) _hhCaveats.push(ln);
+      else _hhDetailLines.push(ln);
     });
-    html += '</div>';
+    if (_hhCaveats.length) {
+      html += '<div class="hh-caveats">';
+      _hhCaveats.forEach(function (ln) { html += '<p>' + esc(ln) + '</p>'; });
+      html += '</div>';
+    }
+    if (_hhFold && _hhDetailLines.length) {
+      html += '<details class="hh-warm-fold"><summary>细看为什么这么判（' +
+        _hhDetailLines.length + '句）</summary><div class="warm-reply">';
+      _hhDetailLines.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div></details>';
+    } else if (_hhDetailLines.length) {
+      html += '<div class="hh-detail-cap">细看为什么这么判</div><div class="warm-reply">';
+      _hhDetailLines.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div>';
+    }
     if (j.warm.badge) html += '<div class="warm-badge">' + esc(j.warm.badge) + '</div>';
     html += '</div>';
   }
@@ -1337,6 +1369,10 @@ function buildHehunResult(j) {
   }
   html += renderAiPolish(j);
   html += tailHook('hehun');
+  /* R216：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回（同 R49 八字口径），卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div>';
   /* R2349t（R88-14）：受邀者测完——提示把结果发回给约她的人，
    * 邀请链一来一回才闭环。 */

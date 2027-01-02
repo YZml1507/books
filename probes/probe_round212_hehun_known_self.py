@@ -50,8 +50,10 @@ AUDIT = r"""() => {
   const R=e=>{if(!e)return null;const r=e.getBoundingClientRect();
     return{y:r.y,b:r.bottom,h:r.height,w:r.width,vis:e.checkVisibility()}};
   const nav=(q('.bottom-nav')||{getBoundingClientRect:()=>({top:innerHeight})}).getBoundingClientRect().top;
+  /* 测“表单首层”复杂度，不测用户已存 CP 数量——hhFavRow 是 R39 有意
+   * 保留的低频回看区，芯片多少取决于用户档案，不能让表单判据漂移。 */
   const ctr=qa('#view-hehun button,#view-hehun input,#view-hehun select,#view-hehun summary')
-    .filter(e=>{const r=e.getBoundingClientRect();return e.checkVisibility()&&r.bottom>0&&r.top<nav});
+    .filter(e=>{const r=e.getBoundingClientRect();return !e.closest('#hhFavRow')&&e.checkVisibility()&&r.bottom>0&&r.top<nav});
   const det=q('#hhSelfCompact');
   return {
     ox:document.documentElement.scrollWidth-innerWidth,

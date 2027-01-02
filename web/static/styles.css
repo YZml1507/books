@@ -3244,6 +3244,37 @@ details.warm-pro-fold > summary{
   background:var(--card); border:1px solid var(--border);
   border-radius:var(--radius-sm); padding:16px 18px; margin:14px 0;
 }
+/* R216：合婚 quick_read 已是摘要，完整判词默认只占一个明确细看入口；
+ * 时辰/农历口径提示仍直出。行动排与塔罗/六爻同模式，聊天是主钮。 */
+.hh-warm-fold{margin:6px 0 2px;}
+.hh-warm-fold>summary{
+  min-height:44px; display:flex; align-items:center; cursor:pointer;
+  color:var(--primary-ink); font-size:13px; font-weight:600;
+}
+.hh-warm-fold>summary:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.hh-warm-fold>summary::before{content:'▸';margin-right:6px;color:var(--secondary);font-size:11px;}
+.hh-warm-fold[open]>summary::before{content:'▾';}
+.hh-caveats p{font-size:13px;line-height:1.65;color:var(--secondary);margin:5px 0;}
+.hh-result-actions{align-items:center;margin:10px 0 6px;}
+.hh-result-actions .chat-entry{width:auto;flex:0 1 190px;margin:0;
+  background:var(--cta-grad);color:#fff;border:none;font-weight:600;
+  box-shadow:0 4px 14px rgba(194,90,78,.24);}
+.hh-result-actions .chat-entry:hover{background:var(--cta-grad);color:#fff;
+  box-shadow:0 5px 18px rgba(194,90,78,.28);}
+.hh-result-actions .chat-entry .ui-icon,.hh-result-actions .fav-btn .ui-icon{width:15px;height:15px;flex:none;}
+.hh-result-actions .fav-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+@media (max-width:520px){
+  #hhResult .hh-result-actions{justify-content:flex-start;}
+  /* 四枚动作两行读完：聊天+分享一组，存这对+邀请一组；
+   * 覆盖通用“首枚分享独占一行”的旧三钮假设。 */
+  #hhResult .hh-result-actions .chat-entry{flex:1 1 126px;min-width:0;padding:9px 10px;font-size:14px;}
+  #hhResult .hh-result-actions .fav-btn{flex:1 1 auto;min-width:0;padding:9px 8px;font-size:13px;white-space:nowrap;}
+  #hhResult .hh-result-actions #hhInvite{flex:1 1 112px;}
+}
+@media (min-width:521px) and (max-width:560px){
+  #hhResult .hh-result-actions{justify-content:flex-start;}
+  #hhResult .hh-result-actions .chat-entry{flex:1 1 145px;min-width:0;}
+}
 /* R215：起名候选的后5张仍在原网格里，但默认只占一个明确入口；
  * 展开后内层沿用 calc-grid，桌面/移动列数不另造一套。 */
 .qm-more-names{

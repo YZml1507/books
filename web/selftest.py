@@ -9766,6 +9766,23 @@ def _run_inner() -> list[str]:
     ), "R215起名渐进名单：前三分层/再看计数details/网格样式缺一"
     ok.append("frontend.round215_qiming_names_progressive")
 
+    # R216：合婚 quick_read 已是摘要，完整判词进带数量的原生 details；
+    # 时辰/农历口径提示直出。聊天在行动排第一且唯一，品牌水印手动补回。
+    assert (
+        'result-actions hh-result-actions' in _appsrc2 and
+        'data-chat-entry' in _appsrc2 and
+        'hhActionHtml +=' in _appsrc2 and
+        'var _hhCaveats = [];' in _appsrc2 and
+        '/时辰没填|生日按农历换算/.test(ln)' in _appsrc2 and
+        '<details class="hh-warm-fold"><summary>细看为什么这么判（' in _appsrc2 and
+        '旧历史缓存没有 quick_read 时维持原连续全文' in _appsrc2 and
+        'card-brand' in _appsrc2 and
+        '.hh-warm-fold>summary{' in _css71 and
+        '.hh-result-actions .chat-entry{' in _css71 and
+        '#hhInvite{flex:1 1 112px;}' in _css71
+    ), "R216合婚渐进细看：折叠/透明提示/聊天主钮/品牌补回/样式缺一"
+    ok.append("frontend.round216_hehun_progressive_chat")
+
     return ok
 
 
