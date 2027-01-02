@@ -233,6 +233,9 @@ def _submit(page, port: int, payload: dict):
         "JSON.stringify({n:'probe账号', p:'246810'}))")
     page.reload(wait_until="load")
     page.wait_for_timeout(1200)
+    # R210：无档案首访宫格按需展开；本闸门测排盘内容，走真实两步路径。
+    if page.locator('#funcFirstMore').is_visible():
+        page.click('#funcFirstMore')
     page.click(".func-card[data-view='bazi']")
     page.wait_for_selector("#view-bazi.active", timeout=5000)
     page.evaluate(

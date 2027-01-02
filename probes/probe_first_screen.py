@@ -279,6 +279,10 @@ def main() -> int:
                 print("probe_first_screen SKIP: 非 warm 模式，本闸门不判定"
                       "（专业模式按 specs/004 判据 9 逐字节不变）")
                 return 0
+            # R210：无档案首访的完整宫格先收成「先看看铺子里的玩法」；
+            # 本闸门测提交后的结果首屏，按真实用户两步路径先展开目录。
+            if page.locator('#funcFirstMore').is_visible():
+                page.click('#funcFirstMore')
             page.click(".func-card[data-view='bazi']")
             page.wait_for_selector("#view-bazi.active", timeout=5000)
             # ⚠ 必须把 CASE 的每个字段都填进表单。

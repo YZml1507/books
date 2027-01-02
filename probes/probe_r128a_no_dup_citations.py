@@ -90,6 +90,11 @@ def main(self_check: bool = False) -> int:
                 "() => localStorage.setItem('xmaccount', "
                 "JSON.stringify({n:'probe账号', p:'246810'}))")
             page.reload(wait_until="load")
+            # R210：无档案首访的完整宫格先收成「先看看铺子里的玩法」。
+            # 本闸门测排盘古籍渲染，不按旧假设要求首访目录平铺；走真实
+            # 用户的两步路径打开目录后再进命盘。
+            if page.locator('#funcFirstMore').is_visible():
+                page.click('#funcFirstMore')
             page.click('.func-card[data-view="bazi"]')
             page.fill("#year", "1998")
             page.fill("#month", "7")
