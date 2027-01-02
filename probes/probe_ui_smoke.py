@@ -415,8 +415,8 @@ def main() -> int:
                  # ui:chat.overlay_proof 会真点遮罩空白收栏，覆盖 recentBackdrop。
                  "hlPickBtn", "recentToggle", "recentClose", "recentBackdrop",
                  "themeToggle",
-                 "dailyCover", "viewBack", "dailyTomorrow", "historyRefresh",
-                 "historyExport", "historyExportJson",
+                 "dailyCover", "viewBack", "dailyTomorrow", "dailyPersonalizeGo",
+                 "historyRefresh", "historyExport", "historyExportJson",
                  "historyImportFile", "historyWipe",
                  "hlResult", "qmResult",
                  # R2350k：自点牌扇——ui:tarot.pick 用例覆盖（fan 委托

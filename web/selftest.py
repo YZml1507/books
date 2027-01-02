@@ -5454,8 +5454,18 @@ def _run_inner() -> list[str]:
     # R227b-fix（端到端审查抓到）：问一嘴输入的日期词必须参与判定——
     # 「明天适合出行吗」不许剥掉日期词后拿当前显示日充数答「今天…」。
     # 静态钉扎：抽日词函数存在、判定卡收到日词参数（不写死「今天」）。
-    _appsrc2 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "static", "app.js"), encoding="utf-8").read()
+    _appMainSrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    "static", "app.js"), encoding="utf-8").read()
+    try:
+        _acctsrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "static", "app_account.js"),
+                        encoding="utf-8").read()
+    except OSError:
+        _acctsrc = ""
+    # R199 起账号/历史/备份族拆进懒 chunk。旧静态钉扎关心的是产品
+    # 行为仍存在，不关心它在哪个打包文件；合并视图供这些历史断言用，
+    # R199 自己的拆包断言必须改用 _appMainSrc/_acctsrc 分别判断。
+    _appsrc2 = _appMainSrc + "\n/* __round199_account_chunk__ */\n" + _acctsrc
     _swsrc_early = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                      "static", "sw.js"), encoding="utf-8").read()
     assert "_hlDayOffset(q)" in _appsrc2 and "_HL.dayWord" in _appsrc2, \
@@ -6611,9 +6621,9 @@ def _run_inner() -> list[str]:
         '_brotli_mod.compress(body, quality=9)' in _app_src104 and
         '_appjs_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}' in _app_src104 and
         '_styles_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}' in _app_src104 and
-        _app_src104.count('_h["Content-Encoding"] = "br"') == 2 and
-        _app_src104.count('_h["Content-Encoding"] = "gzip"') == 2 and
-        _app_src104.count('_h["Vary"] = "Accept-Encoding"') >= 2 and
+        _app_src104.count('_h["Content-Encoding"] = "br"') == 3 and
+        _app_src104.count('_h["Content-Encoding"] = "gzip"') == 3 and
+        _app_src104.count('_h["Vary"] = "Accept-Encoding"') >= 3 and
         'Brotli==1.2.1' in _req_rt104 and 'Brotli==1.2.1' in _req_ci104 and
         'zopfli==0.4.3' in _req_rt104 and 'zopfli==0.4.3' in _req_ci104
     ), "R131压缩协商：q值/br+gzip双缓存/Vary/依赖清单缺一"
@@ -8602,7 +8612,8 @@ def _run_inner() -> list[str]:
 
     # R3425 前端接线：daily 卡容器 + ref 解码 + poster case + 晒钮委托。
     _hsrc = open("web/static/index.html", encoding="utf-8").read()
-    _asrc = open("web/static/app.js", encoding="utf-8").read()
+    _asrc = (open("web/static/app.js", encoding="utf-8").read() +
+             "\n/* __round199_account_chunk__ */\n" + _acctsrc)
     _psrc = open("web/static/app_poster.js", encoding="utf-8").read()
     assert ('id="hhDailyBox"' in _hsrc and
             "_hhDailyRender" in _asrc and
@@ -9420,6 +9431,29 @@ def _run_inner() -> list[str]:
         '/(^|-)2g/.test' not in _appsrc2
     ), "R198慢网自适应：字体/海报预热网络闸钉扎缺一"
     ok.append("frontend.round198_adaptive_network_loading")
+
+    # R199：账号/记忆卡/排盘历史/备份族是低频管理能力，不再进首屏
+    # 主包。拆包必须是真拆：主 app.js 不含账号注册和历史实现，按需
+    # chunk 含实现；进入 account/history 立即加载，正常网络首屏互动
+    # 窗口后空闲恢复云同步。档案早写若撞上 chunk 未恢复，也必须留下
+    # pending 桥，不能让已登录用户的同步意图蒸发。
+    assert (
+        'function _loadAccountJs()' in _appMainSrc and
+        '/static/app_account.js' in _appMainSrc and
+        '_ensureAccountChunk(viewId, true)' in _appMainSrc and
+        'function warmAccountChunk()' in _appMainSrc and
+        'xmaccount:pending' in _appMainSrc and
+        'document.getElementById(\'acctRegister\')' not in _appMainSrc and
+        'async function loadPaipanHistory' not in _appMainSrc and
+        'document.getElementById(\'acctRegister\')' in _acctsrc and
+        'async function loadPaipanHistory' in _acctsrc and
+        'window.__acctDirtyPush = _acctDirtyPush;' in _acctsrc and
+        '/static/app_account.js' not in _idxsrc and
+        '_accountjs_min_cache' in _app_src104 and
+        '@application.api_route("/static/app_account.js"' in _app_src104 and
+        "'/static/app_account.js'" in _swsrc_early
+    ), "R199账号历史懒拆包：loader/入口/同步桥/真拆/压缩服务/SW钉扎缺一"
+    ok.append("frontend.round199_account_lazy_chunk")
 
     return ok
 
