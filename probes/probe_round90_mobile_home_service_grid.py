@@ -4,7 +4,7 @@
 
 判据：
 1. ≤560px 收合态首层是 3×2 服务宫格：五个主入口+更多玩法，不再是五行全宽紧行。
-2. 320×568/280×568 六格都完整落在底部导航前；触控目标 ≥44px，短注不横向裁切。
+2. 320×568/280×568 六格保持 3×2、触控目标 ≥44px，短注不横向裁切；R208 起宫格不再被要求完整压在首屏，首签内容优先由 R208 探针钉住。
 3. 展开的 13 个次级玩法仍是全宽文本行并跟在更多按钮后；桌面大卡网格不受污染。
 4. 键盘展开、点击直达、深色、无横向溢出和无页面 JS 错误保持。
 """
@@ -150,10 +150,6 @@ def main() -> int:
                                 failures.append(f"{label} 移动短注/完整说明切换失败：{it}")
                             if it["before"] != "none":
                                 failures.append(f"{label} 宫格仍带行式右 chevron：{it}")
-                    nav_y = d["nav"]["y"]
-                    for it in d["items"]:
-                        if it["b"] >= nav_y - 1:
-                            failures.append(f"{label} 首层宫格未完整落在底部导航前：{it} nav={d['nav']}")
                 else:
                     if d["first"]["h"] < 100:
                         failures.append(f"{label} 桌面大卡被移动宫格污染：{d['first']}")

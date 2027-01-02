@@ -4,9 +4,10 @@
 
 判据：
 1. 320×568/280×568 已建档回访态下，mini 礼物缎带和「拆开」CTA 完整落在
-   底部导航上方；五个主入口与「更多玩法」也仍在导航上方。
-2. Round79 的 DOM/键盘/读屏顺序不回退：行动区仍在礼物卡前；场景 chip、
-   档案行、礼物缎带触控高度不小于 44px，功能卡不矮于 72px。
+   底部导航上方；R208 起整副功能宫格不再被要求压进首屏，内容优先。
+2. Round79/R208 的 DOM/键盘/读屏顺序不回退：360–560px 只前移轻量快捷层，
+   完整行动区不再压到礼物前；场景 chip、档案行、礼物缎带触控高度不小于 44px，
+   功能卡不矮于 72px。
 3. 390×700 普通移动视口不吃短屏压缩（档案头像/宫格卡保持原密度）；
    桌面不重排、不变移动宫格。
 4. 深色/reduced-motion 无 JS 错误、无横向溢出；点击缎带仍按原链路拆封。
@@ -140,8 +141,9 @@ def main() -> int:
                     failures.append(f"{label} 首层主入口变化：{d['visible']}")
 
                 mobile = vp["width"] <= 560
-                if d["actionsFirst"] != mobile or d["domActsBeforeGift"] != mobile:
-                    failures.append(f"{label} Round79 行动优先顺序回退：actionsFirst={d['actionsFirst']} dom={d['domActsBeforeGift']}")
+                quick_first = 360 <= vp["width"] <= 560
+                if d["actionsFirst"] != quick_first or d["domActsBeforeGift"]:
+                    failures.append(f"{label} Round79/R208 内容优先顺序回退：actionsFirst={d['actionsFirst']} dom={d['domActsBeforeGift']}")
 
                 if mobile:
                     nav_y = d["nav"]["y"]
@@ -149,10 +151,10 @@ def main() -> int:
                         failures.append(f"{label} 礼物/CTA 仍被底部导航压住：cover={d['cover']} cta={d['cta']} nav={d['nav']}")
                     for name in PRIMARY:
                         c = d["cards"][name]
-                        if not c or not c["vis"] or c["h"] < 72 or c["b"] >= nav_y + 1:
-                            failures.append(f"{label} 主入口 {name} 尺寸/首屏位置回归：{c} nav={d['nav']}")
-                    if not d["more"] or d["more"]["b"] >= nav_y + 1:
-                        failures.append(f"{label} 更多玩法未完整露出：{d['more']} nav={d['nav']}")
+                        if not c or not c["vis"] or c["h"] < 72:
+                            failures.append(f"{label} 主入口 {name} 尺寸/可见性回归：{c} nav={d['nav']}")
+                    if not d["more"] or not d["more"]["vis"] or d["more"]["h"] < 44:
+                        failures.append(f"{label} 更多玩法入口尺寸/可见性回归：{d['more']} nav={d['nav']}")
                 else:
                     if d["actionsFirst"]:
                         failures.append(f"{label} 桌面误触发行动优先：{d['actionsFirst']}")

@@ -152,7 +152,8 @@ def main() -> int:
                 ctx.close()
 
             # 已建档回访仍由 R79 规则接管；本轮换行规则不得破坏行动优先。
-            ctx = browser.new_context(viewport={"width": 320, "height": 568}, service_workers="block")
+            # R208：≤359px 小屏不再前移快捷层；这里用 390px 钉住回访移动态。
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
             ctx.add_init_script(rich_seed(False))
             page = ctx.new_page()
             errors = []

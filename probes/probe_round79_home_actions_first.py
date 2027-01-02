@@ -3,9 +3,9 @@
 """R79 回访首页行动优先回归。
 
 判据：
-1. 已建档移动回访用户的「今天想看点什么」物理移到礼物卡前；桌面和未建档首访不重排。
+1. 已建档 360–560px 移动回访用户的轻量「今天想看点什么」快捷层物理移到礼物卡前；完整功能宫格留在礼物后。桌面、未建档首访和 ≤359px 小屏不重排。
 2. mini-compact 回访态五个 scene-chip 不再隐藏；次级玩法仍由「更多玩法」渐进披露。
-3. ≤560px 功能首层在 R90 后是 3×2 服务宫格：390×844 与 320×568 五主入口+更多玩法都完整在导航前。
+3. ≤560px 功能首层在 R90 后是 3×2 服务宫格；R208 起它不再因“完整进首屏”而把第一签压出去，几何改进由 R208 探针钉住。
 4. 键盘展开更多玩法后次级入口出现；无横向溢出、无页面 JS 错误，深色不回退。
 """
 import http.client
@@ -80,13 +80,17 @@ def main() -> int:
         audit = r"""() => {
           const q=s=>document.querySelector(s);
           const R=s=>{const e=q(s);if(!e)return null;const r=e.getBoundingClientRect();return {y:r.y,b:r.bottom,h:r.height,w:r.width,display:getComputedStyle(e).display,vis:e.checkVisibility()};};
-          const main=q('#homeMain'), gift=q('#homeMain > .home-gift'), acts=q('#homeMain > .ia-group[data-group="ask"]');
+          const main=q('#homeMain'), gift=q('#homeMain > .home-gift'), acts=q('#homeMain > .ia-group[data-group="ask"]'), quick=q('#homeQuick');
           const cards={};['renge','tarot','bazi','huangli','chat','taohua'].forEach(v=>cards[v]=R(`.func-card[data-view="${v}"]`));
+          const kids=main?[...main.children]:[];
           return {
             ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
             theme:document.documentElement.dataset.theme||'',vw:innerWidth,
             actionsFirst:main?.classList.contains('home-actions-first')||false,
-            kids:[...main.children].map(e=>e.className||e.id).slice(0,7),
+            kids:kids.map(e=>e.className||e.id).slice(0,7),
+            quickBeforeGift:!!(quick&&gift&&kids.indexOf(quick)>=0&&kids.indexOf(quick)<kids.indexOf(gift)),
+            actsAfterGift:!!(acts&&gift&&kids.indexOf(acts)>kids.indexOf(gift)),
+            quickInsideActs:!!(acts&&quick&&quick.parentElement===acts),
             domActsBeforeGift:!!(gift&&acts&&(gift.compareDocumentPosition(acts)&2)),
             scene:R('.scene-bar'),
             chips:[...document.querySelectorAll('.scene-chip')].map(e=>({vis:e.checkVisibility(),text:e.innerText})),
@@ -109,12 +113,19 @@ def main() -> int:
                 page.wait_for_timeout(1500)
                 d = page.evaluate(audit)
                 mobile = vp["width"] <= 560
+                quick_first = 360 <= vp["width"] <= 560
                 if d["ox"] > 0:
                     failures.append(f"{label} 横向溢出 {d['ox']}")
-                if d["actionsFirst"] != mobile:
-                    failures.append(f"{label} 行动优先触发口径不对：{d['actionsFirst']} kids={d['kids']}")
-                if d["domActsBeforeGift"] != mobile:
-                    failures.append(f"{label} DOM 顺序不对：{d['kids']}")
+                if d["actionsFirst"] != quick_first:
+                    failures.append(f"{label} 快捷层前移触发口径不对：{d['actionsFirst']} kids={d['kids']}")
+                if d["quickBeforeGift"] != quick_first:
+                    failures.append(f"{label} homeQuick/礼物顺序不对：{d['kids']}")
+                if quick_first:
+                    if not d["actsAfterGift"] or d["domActsBeforeGift"] or d["quickInsideActs"]:
+                        failures.append(f"{label} 功能宫格未留在礼物后：{d['kids']}")
+                else:
+                    if not d["quickInsideActs"] or d["domActsBeforeGift"]:
+                        failures.append(f"{label} 非前移态结构回退：{d['kids']}")
                 if not d["scene"]["vis"] or len(d["chips"]) != 5 or any(not c["vis"] for c in d["chips"]):
                     failures.append(f"{label} scene-bar 未恢复直出：{d['scene']} {d['chips']}")
                 if d["visible"] != PRIMARY:
@@ -128,16 +139,6 @@ def main() -> int:
                         c = d["cards"][name]
                         if not c or c["w"] < 44 or not (44 <= c["h"] <= 96):
                             failures.append(f"{label} {name} 移动宫格触控尺寸回归：{c}")
-                    nav_y = d["nav"]["y"]
-                    if vp["width"] == 390:
-                        if d["cards"]["chat"]["b"] >= nav_y or d["more"]["b"] >= nav_y:
-                            failures.append(f"{label} 五主入口/更多玩法未完整进首屏：chat={d['cards']['chat']} more={d['more']} nav={d['nav']}")
-                    if vp["width"] == 320:
-                        for name in PRIMARY:
-                            if d["cards"][name]["b"] >= nav_y + 1:
-                                failures.append(f"{label} 320 主入口未完整进首屏：{name}={d['cards'][name]} nav={d['nav']}")
-                        if d["more"]["b"] >= nav_y + 1:
-                            failures.append(f"{label} 320 更多玩法未完整进首屏：{d['more']} nav={d['nav']}")
                 else:
                     if d["gridDisplay"] != "grid" or d["cards"]["renge"]["h"] < 100:
                         failures.append(f"{label} 桌面卡片网格被移动列表污染：{d['gridDisplay']} {d['cards']['renge']}")

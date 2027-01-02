@@ -8795,10 +8795,13 @@ def _run_inner() -> list[str]:
 
     # R79：已建档移动回访首页行动优先。DOM 物理重排（不用 CSS order）
     # 保持键盘/读屏一致；次级玩法仍收合，mini-compact 不再隐藏 scene-bar。
-    # ≤560px 的具体首层形态由 R90 服务宫格接管，不再把 52px 行当永久合同。
+    # R208 起前移对象收窄为 #homeQuick 轻量心事直达，完整宫格留在礼物后。
     assert ('R79：已建档的移动回访者带任务回来' in _asrc and
-            "window.matchMedia('(max-width:560px)')" in _asrc and
+            "window.matchMedia('(min-width:360px) and (max-width:560px)')" in _asrc and
             "home-actions-first" in _asrc and
+            "var _quick79 = el('homeQuick');" in _asrc and
+            "_main79.insertBefore(_quick79, _gift79);" in _asrc and
+            "_acts79.insertBefore(_quick79, _grid79);" in _asrc and
             '.func-grid:not(.more-open) > .func-more{display:none;}' in _css71 and
             '.func-grid.more-open > .func-card.func-more{display:grid;}' in _css71 and
             '.func-grid > .func-card::before{' in _css71 and
@@ -9618,6 +9621,23 @@ def _run_inner() -> list[str]:
         '.mc-finish[hidden] { display: none; }' in _css71
     ), "R207默契完成层：隐藏接线/5比5显示/受邀侧/样式缺一"
     ok.append("frontend.round207_mochi_finish_progressive")
+
+    # R208：回访首页内容优先。轻量心事直达可以前移，完整功能宫格
+    # 不再一起压到礼物卡前；DOM/键盘/读屏顺序仍由物理移动保持一致。
+    assert (
+        'class="home-quick" id="homeQuick"' in _idxsrc and
+        'R208：心事直达是轻量快捷层' in _idxsrc and
+        'R208：前提炼的是“轻量心事直达”' in _asrc and
+        "var _quick79 = el('homeQuick');" in _asrc and
+        '_main79.insertBefore(_quick79, _gift79);' in _asrc and
+        '_acts79.insertBefore(_quick79, _grid79);' in _asrc and
+        '_main79.insertBefore(_acts79, _gift79);' not in _asrc and
+        '#homeQuick>.ia-label{display:flex; align-items:center; gap:8px;}' in _css71 and
+        '.home-actions-first > .home-quick .scene-bar{margin-bottom:0;}' in _css71 and
+        '.home-actions-first .daily-card{margin-top:12px;}' in _css71 and
+        '≤359px 小屏心事chip' in _asrc
+    ), "R208首页快捷层：homeQuick结构/宫格后置/恢复接线/样式缺一"
+    ok.append("frontend.round208_home_quickstrip_content_first")
 
     return ok
 

@@ -896,6 +896,10 @@ try {
   <div class="ia-group" data-group="ask">
     <!-- R87：移动端久归问候降为标题行右端的被动小注；
          不再用 53px 顶部横幅重复首屏聊天入口。 -->
+    <!-- R208：心事直达是轻量快捷层，功能宫格是完整目录。回访移动态
+         只把这块快捷层前移到礼物卡前；宫格留在礼物后，避免两层导航
+         一起把第一签压出首屏。 -->
+    <div class="home-quick" id="homeQuick">
     <div class="ia-label"><span>今天想看点什么</span><span class="ia-return-note" id="iaReturnNote" hidden><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>小满一直在</span></span></div>
     <!-- R3249g（UX-AUDIT B4 · 用户实测「功能看不懂是哪个」）：
          场景快捷条——按「我现在的状态」而不是按术数门类分流。
@@ -912,6 +916,7 @@ try {
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>我俩行不行</b><i>看缘分</i></button>
       <button type="button" class="scene-chip" data-scene="huangli" aria-label="挑个日子，宜忌速查">
         <b><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>挑个日子</b><i>宜忌速查</i></button>
+    </div>
     </div>
     <nav class="func-grid" id="funcGrid" tabindex="-1" aria-label="功能入口">
     <!-- R3249i（UX-AUDIT D·轻测试前门）：五行人格——最低门槛的

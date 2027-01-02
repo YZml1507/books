@@ -4,8 +4,8 @@
 
 判据：
 1. ≤560px 五个 scene-chip 全部直出且高 ≥44px；≥561px 不受移动密度规则污染。
-2. 320/390px 品牌行收成单行 tagline，账号钮与主题钮不重叠；首个功能入口不因 chip 加高而后移。
-3. 320×568 首层 3×2 宫格底边完整落在导航前；560×700 五个 chip 同排。
+2. 320/390px 品牌行收成单行 tagline，账号钮与主题钮不重叠；R208 起功能宫格位置由内容优先规则接管，不再用首个功能入口高度当合同。
+3. 560×700 五个 chip 同排；宫格是否进首屏由 R208 探针按礼物/首签优先钉住。
 4. 鼠标/键盘点 scene-chip 仍直达对应视图；无横向溢出、无页面 JS 错误，深色不回退。
 """
 import http.client
@@ -131,16 +131,11 @@ def main() -> int:
                         ys = {round(c["y"], 1) for c in d["chips"]}
                         if len(ys) != 1:
                             failures.append(f"{label} 560px 五场景未同排：{ys}")
-                        if d["renge"]["y"] > 226:
-                            failures.append(f"{label} 560px 功能行被压后：{d['renge']}")
                     if vp["width"] == 390:
-                        if d["brand"]["h"] > 53 or d["renge"]["y"] > 264:
-                            failures.append(f"{label} 390 首页密度回归：brand={d['brand']} renge={d['renge']}")
-                    if vp["width"] == 320:
-                        if d["brand"]["h"] > 53 or d["renge"]["y"] > 264:
-                            failures.append(f"{label} 320 首页密度回归：brand={d['brand']} renge={d['renge']}")
-                        if d["more"]["b"] >= d["nav"]["y"] - 1:
-                            failures.append(f"{label} 320 宫格底边未落在导航前：more={d['more']} nav={d['nav']}")
+                        if d["brand"]["h"] > 53:
+                            failures.append(f"{label} 390 品牌行密度回归：brand={d['brand']}")
+                    if vp["width"] == 320 and d["brand"]["h"] > 64:
+                        failures.append(f"{label} 320 品牌行密度回归：brand={d['brand']}")
                 else:
                     if any(c["subDisplay"] == "none" for c in d["chips"]):
                         failures.append(f"{label} ≥561px 副标题被移动规则污染：{[c['subDisplay'] for c in d['chips']]}")

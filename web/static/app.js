@@ -22146,24 +22146,31 @@ function init() {
   var _lymInit = el('ly_method');
   if (_lymInit) _lymInit.dispatchEvent(new Event('change'));
   _chatChipsPersonalize();   /* R231g（R39-P2-3）：聊天空态 chips 个性化 */
-  /* R79：已建档的移动回访者带任务回来——功能组物理提到礼物卡前。
-   * 必须动 DOM 而不是 CSS order：视觉/键盘/读屏顺序保持一致。 */
+  /* R79：已建档的移动回访者带任务回来——快捷入口物理提到礼物卡前。
+   * R208：前提炼的是“轻量心事直达”，不是整副功能宫格。宫格留在
+   * 礼物卡后，否则两层导航会把第一签压到底栏后。≤359px 小屏心事chip
+   * 本身要折两行，内容优先，不再前移。必须动 DOM 而不是 CSS order：
+   * 视觉/键盘/读屏顺序保持一致。 */
   try {
     if (window.matchMedia) {
-      var _mq79 = window.matchMedia('(max-width:560px)');
+      var _mq79 = window.matchMedia('(min-width:360px) and (max-width:560px)');
       var _syncHomeActions79 = function () {
         var _me79 = _meGet('me') || {};
         var _main79 = el('homeMain');
         var _gift79 = document.querySelector('#homeMain > .home-gift');
         var _acts79 = document.querySelector('#homeMain > .ia-group[data-group="ask"]');
-        if (!_main79 || !_gift79 || !_acts79) return;
-        var _before79 = !!(_gift79.compareDocumentPosition(_acts79) & 2);
+        var _quick79 = el('homeQuick');
+        var _grid79 = el('funcGrid');
+        if (!_main79 || !_gift79 || !_acts79 || !_quick79 || !_grid79) return;
+        var _kids79 = Array.prototype.slice.call(_main79.children);
+        var _before79 = _kids79.indexOf(_quick79) >= 0 &&
+          _kids79.indexOf(_quick79) < _kids79.indexOf(_gift79);
         var _should79 = !!(_mq79.matches && _me79.y && _me79.m && _me79.d);
         if (_should79 && !_before79) {
-          _main79.insertBefore(_acts79, _gift79);
+          _main79.insertBefore(_quick79, _gift79);
           _main79.classList.add('home-actions-first');
         } else if (!_should79 && _before79) {
-          _main79.insertBefore(_gift79, _acts79);
+          _acts79.insertBefore(_quick79, _grid79);
           _main79.classList.remove('home-actions-first');
         }
       };
