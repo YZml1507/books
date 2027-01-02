@@ -9389,6 +9389,20 @@ def _run_inner() -> list[str]:
     ), "R196首签仪式：牌背心智/首访说明/副标孤字换行钉扎缺一"
     ok.append("frontend.round196_checkin_mystery_copy")
 
+    # R197：首屏性能——1MB 主脚本是首屏交互关键路径，defer 提前到
+    # head 让下载与 HTML 并行；不套 high priority 抢首屏像素。游客
+    # 默认进店后 authWall 初始即 hidden，马上被收起的登录墙不许再
+    # 触发 auth-wall-bg/gate-bear 这些隐藏资源抢带。
+    assert (
+        _idxsrc.count('<script src="/static/app.js" defer></script>') == 1 and
+        _idxsrc.find('<script src="/static/app.js" defer></script>') <
+        _idxsrc.find('</head>') and
+        '<script src="/static/app.js" defer fetchpriority="high"></script>' not in _idxsrc and
+        '<div class="auth-wall" id="authWall" hidden>' in _idxsrc and
+        'class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp" alt="" width="60" height="80" loading="lazy"' in _idxsrc
+    ), "R197首屏性能：app.js head defer/隐藏资源懒加载钉扎缺一"
+    ok.append("frontend.round197_first_screen_performance")
+
     return ok
 
 

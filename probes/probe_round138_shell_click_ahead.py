@@ -125,43 +125,41 @@ def main() -> int:
                         f"early={early_state} feedback={early_feedback} late={late_state}")
                 ctx.close()
 
-            # R139：首访 deep link 的登录墙不是错误首页壳；慢加载点
-            # 「先进铺逛逛」也必须排队重放，且不应把目标 tarot 抢回首页。
+            # R172/R197：首访 deep link 也不再先过登录墙——inline 资格
+            # 脚本在 app.js 前已按游客进店，authWall 初始 hidden。慢加载时
+            # 用户不应看到/点到墙内「先进铺逛逛」；app.js 接管后仍落目标
+            # 深链，不被账号墙或首页壳抢走。
             ctx = browser.new_context(viewport={"width": 390, "height": 844})
             ctx.add_init_script("localStorage.setItem('welcomed','1');")
             page = ctx.new_page()
             pending = []
             page.route("**/static/app.js*", lambda route: pending.append(route))
             page.goto(base + "/?view=tarot", wait_until="commit")
-            page.wait_for_selector('#acctGuest', state="visible", timeout=8000)
+            page.wait_for_selector('body', timeout=8000)
             for _ in range(30):
                 if pending:
                     break
                 page.wait_for_timeout(100)
-            page.click('#acctGuest', timeout=3000)
-            page.wait_for_timeout(180)
-            guest_feedback = page.evaluate(
-                "document.getElementById('acctGuest').classList.contains('early-tap')")
-            guest_early = page.evaluate(
-                "localStorage.getItem('xmguest') === '1'")
+            guest_pre = page.evaluate(
+                "({guestVisible:document.getElementById('acctGuest').checkVisibility(),"
+                "wallHidden:!!document.getElementById('authWall').hidden,"
+                "xmguest:localStorage.getItem('xmguest')})")
             if pending:
                 pending[0].fulfill(
                     body=app_body, content_type="application/javascript")
             page.wait_for_timeout(3400)
             guest_late = page.evaluate(
-                "localStorage.getItem('xmguest') === '1'")
-            guest_wall = page.evaluate(
-                "!!document.getElementById('authWall').hidden")
-            guest_tarot = page.evaluate(
-                "document.getElementById('view-tarot').classList.contains('active')")
-            print("deep-auth-guest", "feedback=", guest_feedback,
-                  "early=", guest_early, "late=", guest_late,
-                  "wall_hidden=", guest_wall, "tarot=", guest_tarot)
-            if (not guest_feedback or guest_early or not guest_late or
-                    not guest_wall or not guest_tarot):
+                "({xmguest:localStorage.getItem('xmguest') === '1',"
+                "wallHidden:!!document.getElementById('authWall').hidden,"
+                "tarot:document.getElementById('view-tarot').classList.contains('active'),"
+                "homeHidden:!!document.getElementById('homeMain').hidden})")
+            print("deep-auth-zero-gate", "pre=", guest_pre, "late=", guest_late)
+            if (guest_pre["guestVisible"] or not guest_pre["wallHidden"] or
+                    guest_pre["xmguest"] != "1" or not guest_late["xmguest"] or
+                    not guest_late["wallHidden"] or not guest_late["tarot"] or
+                    not guest_late["homeHidden"]):
                 failures.append(
-                    f"deep首访游客入口异常 feedback={guest_feedback} early={guest_early} "
-                    f"late={guest_late} wall={guest_wall} tarot={guest_tarot}")
+                    f"deep首访零门账号墙异常 pre={guest_pre} late={guest_late}")
             ctx.close()
 
             # R139 起 deep link 初始化前不再露出首页场景条（根治错误

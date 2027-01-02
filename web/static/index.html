@@ -48,6 +48,10 @@
 <!-- 2026-11-19：加版本号——styles.css 此前无缓存戳，塔罗 opacity 修复
      对老客永不生效（max-age 缓存挡在前面）。改样式记得一起 bump。 -->
 <link rel="stylesheet" href="/static/styles.css">
+<!-- R197：1MB app.js 是首屏交互关键路径，不再是 269KB 小脚本。
+     defer 放在 head：下载随文档开始并行，执行仍在解析完成后，
+     不阻塞 HTML/CSS，也不改变相对 inline click-ahead 的执行顺序。 -->
+<script src="/static/app.js" defer></script>
 <script>
 /* R139：deep-link 启动壳。静态 HTML 无法按 URL 预渲染目标视图；
  * 但继续露出 home 会把错误目的地摆到用户眼前（Round138 只能事后
@@ -384,10 +388,11 @@ try {
 </head>
 <body>
 <script>document.body.dataset.view = 'home';</script>
-<!-- R21/R172：账号卡初始宿主。R172 起首访默认游客进店，
-     下方内联脚本会立即收墙；登录/注册改由右上角和「我的」按需进入。
-     登录成功后 #accountCard 归位回排盘历史的 #acctSlot。 -->
-<div class="auth-wall" id="authWall">
+<!-- R21/R172/R197：账号卡初始宿主。R172 起首访默认游客进店，
+     所以墙初始即 hidden；否则浏览器会先为这块马上收起的墙下载
+     auth-wall 背景/小熊图，白抢首屏带宽。登录/注册改由右上角和
+     「我的」按需进入；app.js 仍会把 #accountCard 归位到 #acctSlot。 -->
+<div class="auth-wall" id="authWall" hidden>
       <!-- R8x：登录墙专属背景店招——图片背景（cream/auth-wall-bg.jpg，
            agnes-image-2.5-flash 生图）由 styles.css 的 .auth-wall 负责；
            这里只放「小满的解忧铺」七个字（快乐体，aria-hidden 纯装饰，
@@ -1979,10 +1984,12 @@ try {
   <!-- R229z续23（R10-#1 P0）：三个覆盖层移出 .wrap——它们在 wrap 内时，
        chatOpen/_setRecent 给 wrap 打 inert 会沿 DOM 传染到侧栏自身，
        聊天面板鼠标+键盘全灭、移动端无 Esc 只能刷新。fixed 定位不依赖
-       祖先，移出后 inert 只锁主区。 -->
+       祖先，移出后 inert 只锁主区。R197：mascot 补 loading=lazy——
+       移动端 FAB 被底部导航替代而 display:none，不该仍抢首访带宽；
+       桌面它在视口内，lazy 会照常立即加载。 -->
   <button class="recent-toggle" id="recentToggle" type="button"
     aria-expanded="false" aria-controls="recentSidebar" title="和小满聊聊"
-    aria-label="打开小满聊天"><span class="recent-toggle-txt"><img class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp" alt="" width="60" height="80" decoding="async"><span class="recent-toggle-label">聊聊</span></span><span class="recent-toggle-tip" aria-hidden="true">和小满聊聊</span></button>
+    aria-label="打开小满聊天"><span class="recent-toggle-txt"><img class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp" alt="" width="60" height="80" loading="lazy" decoding="async"><span class="recent-toggle-label">聊聊</span></span><span class="recent-toggle-tip" aria-hidden="true">和小满聊聊</span></button>
   <!-- R218a-01：点侧栏外关闭抽屉的半透遮罩——z-index 在侧栏之下，主区之上 -->
   <div class="recent-backdrop" id="recentBackdrop" aria-hidden="true"></div>
   <!-- R209b：左侧统一栏重构——聊天（头像+消息流+输入框常驻）、
@@ -2063,8 +2070,5 @@ try {
 
   <!-- R209b：聊天并入左侧统一栏（chat-panel 抽屉退役）。 -->
 
-<!-- R8 P3：defer 让 269KB 的 app.js 与 HTML 解析并行，不再阻塞
-     DOMContentLoaded（defer 仍在 DOMContentLoaded 前执行，初始化语义不变）。 -->
-<script src="/static/app.js" defer></script>
 </body>
 </html>
