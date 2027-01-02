@@ -9732,6 +9732,24 @@ def _run_inner() -> list[str]:
     ), "R213校验点击稳定性：指针延迟/结果副本保护/迟到change Guard 缺一"
     ok.append("frontend.round213_validation_click_stability")
 
+    # R214：八字结果 summary-first。空问题先见日主/底色/今日建议/下一步，
+    # 提问路径保留答案主干；年/时/冲合细讲与幸运小参考都进原生
+    # details，DOM 事实不删，行动区因此上移。
+    assert (
+        'skipLead, foldSecs, foldCore)' in _appsrc2 and
+        'var _isAsked = /^(?:先抱抱你——)?你问/.test(_firstReply);' in _appsrc2 and
+        'var _replyTail = null;' in _appsrc2 and
+        "if (_replyTail) html += '<p>' + esc(_replyTail) + '</p>';" in _appsrc2 and
+        "(_firstReply.indexOf('这类看方向的问题') >= 0 ? 5 : 4) : 3;" in _appsrc2 and
+        '继续看小满细讲（' in _appsrc2 and
+        '<details class="energy-fold"><summary>本命小参考：幸运色、数字、时段等' in _appsrc2 and
+        "renderVoice(j, '小满的解读', ['evidence'], true, true, true)" in _appsrc2 and
+        '.energy-fold{' in _css71 and
+        '.energy-fold .energy-card{margin:0;border:0;border-top:1px solid var(--border);border-radius:0;}' in _css71 and
+        '.warm-reply-fold>summary{' in _css71
+    ), "R214八字渐进阅读：摘要分层/提问答案保护/小参考折叠/样式缺一"
+    ok.append("frontend.round214_bazi_progressive_reading")
+
     return ok
 
 

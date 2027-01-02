@@ -3244,6 +3244,31 @@ details.warm-pro-fold > summary{
   background:var(--card); border:1px solid var(--border);
   border-radius:var(--radius-sm); padding:16px 18px; margin:14px 0;
 }
+/* R214：幸运色/数字/时段是本命小参考，不该在核心解读和行动前
+ * 占半屏；原生 details 收起时只留明确入口，展开后原能量卡完整。 */
+.energy-fold{
+  margin:12px 0; border:1px solid var(--border); border-radius:var(--radius-sm);
+  background:color-mix(in srgb, var(--card) 90%, var(--accent-soft));
+  overflow:hidden;
+}
+.energy-fold>summary{
+  min-height:44px; box-sizing:border-box; display:flex; align-items:center;
+  padding:8px 12px; cursor:pointer; color:var(--primary-ink);
+  font-size:13px; font-weight:600;
+}
+.energy-fold>summary:focus-visible{outline:2px solid var(--text);outline-offset:-2px;}
+.energy-fold .energy-card{margin:0;border:0;border-top:1px solid var(--border);border-radius:0;}
+.warm-reply-fold{margin:4px 0 2px;}
+.warm-reply-fold>summary{
+  min-height:40px; display:flex; align-items:center; cursor:pointer;
+  color:var(--primary-ink); font-size:13px; font-weight:600;
+}
+.warm-reply-fold>summary:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.energy-fold>summary::before,.warm-reply-fold>summary::before{
+  content:'▸'; margin-right:6px; color:var(--secondary); font-size:11px;
+}
+.energy-fold[open]>summary::before,.warm-reply-fold[open]>summary::before{content:'▾';}
+.warm-reply-rest{border-top:1px dashed var(--border);margin-top:2px;padding-top:2px;}
 .energy-head{ font-size:15px; color:var(--text); margin-bottom:10px; line-height:1.7; }
 .energy-head strong{ color:var(--primary-ink); font-family:var(--font-serif); font-size:18px; }
 .energy-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }

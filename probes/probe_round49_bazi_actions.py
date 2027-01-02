@@ -5,7 +5,7 @@
 判据：
 1. 「聊聊这件事」是唯一聊天入口，位于细看折叠前，不再沉到 tailHook 后。
 2. 聊+分享构成第一行动行；盘里小惊喜/年度/K线降权但 id、绑定与 8 件派生钮完整。
-3. 能量卡五项事实与依据折叠完整，移动/窄屏双列后明显降高。
+3. 能量卡五项事实与依据完整（R214 起默认收进本命小参考），展开后移动/窄屏双列。
 4. 表单标题、结果标题、动作、折叠、串座等结构位使用本地 SVG，不押系统 emoji。
 """
 import json
@@ -128,8 +128,24 @@ with sync_playwright() as pw:
             failures.append(f"{label} 结果结构/内容仍依赖 emoji：{res['emoji']}")
         if res["facts"] != 5 or res["basisLen"] < 40:
             failures.append(f"{label} 能量卡事实/依据缺失：{res}")
-        if label in ("mobile844", "mobile667", "narrow568") and res["energyH"] > 460:
-            failures.append(f"{label} 能量卡未降到目标高度：{res['energyH']}")
+        # R214 起能量卡默认收进「本命小参考」；这里显式展开，仍钉住
+        # 展开后的五项事实与窄屏双列高度，而不是把隐藏态零高度误当瘦身。
+        page.evaluate("document.querySelector('.energy-fold summary')?.click()")
+        page.wait_for_timeout(120)
+        energy_open = page.evaluate(r"""() => {
+          const card = document.querySelector('.bazi-result-card');
+          const items = [...card.querySelectorAll('.energy-item')];
+          return {
+            fold: !!card.querySelector('.energy-fold'),
+            open: !!card.querySelector('.energy-fold')?.open,
+            visibleFacts: items.filter(x => x.checkVisibility()).length,
+            h: Math.round(card.querySelector('.energy-card').getBoundingClientRect().height)
+          };
+        }""")
+        if not energy_open["fold"] or not energy_open["open"] or energy_open["visibleFacts"] != 5:
+            failures.append(f"{label} 本命小参考展开回归：{energy_open}")
+        if label in ("mobile844", "mobile667", "narrow568") and energy_open["h"] > 460:
+            failures.append(f"{label} 能量卡展开后未降到目标高度：{energy_open}")
         for needle in ["细看小满的逐条推演", "古籍原文依据", "看看你的生辰小卡",
                        "看看你的四柱盘", "排盘坐标与字段原表", "称称你的骨重"]:
             if needle not in res["text"]:

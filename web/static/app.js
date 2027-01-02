@@ -6589,16 +6589,49 @@ function _warmLead(warm) {
       .replace(/·\s*([正逆])\s*：/, '（$1位）：')) + '</div>';
 }
 function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
-                    skipLead, foldSecs) {
+                    skipLead, foldSecs, foldCore) {
   if (!warm) return renderInterpretation(interp, '小满的解读');
   var html = '<div class="warm-wrap">';
   html += skipLead ? '' : _warmLead(warm);
   // L1.5 reply：对提问的回应，紧跟 L0
   if (warm.reply && warm.reply.length) {
+    /* R214：八字结果先给“日主/底色/今日建议/下一步”骨架；今年/时柱
+     * 等逐层细讲原句收进原生 details，不按字数截断、不删事实。 */
+    var _replyLines = warm.reply;
+    var _replyVisible = _replyLines;
+    var _replyRest = [];
+    var _replyTail = null;
+    if (foldCore && _replyLines.length > 4) {
+      var _firstReply = String(_replyLines[0] || '');
+      var _isAsked = /^(?:先抱抱你——)?你问/.test(_firstReply);
+      /* 提问路径前 3–4 句本身就是答案（对应点/动作/收口），不能为了
+       * 缩短而把答案藏掉；方向题“这个月/今天/底色”也是答案主干。
+       * 空提问第 3 句通常是今天怎么做，也留在首层。 */
+      var _headCount = _isAsked
+        ? (_firstReply.indexOf('这类看方向的问题') >= 0 ? 5 : 4) : 3;
+      var _tailIdx = /想问|填一句/.test(_replyLines[_replyLines.length - 1])
+        ? _replyLines.length - 1 : -1;
+      _replyVisible = _replyLines.slice(0, _headCount);
+      if (_tailIdx >= _headCount) _replyTail = _replyLines[_tailIdx];
+      _replyRest = _replyLines.filter(function (_ln, _ri) {
+        return _ri >= _headCount && _ri !== _tailIdx;
+      });
+    }
     html += '<div class="warm-reply">';
-    warm.reply.forEach(function (ln) {
+    _replyVisible.forEach(function (ln) {
       html += '<p>' + esc(ln) + '</p>';
     });
+    if (_replyRest.length) {
+      html += '<details class="warm-reply-fold"><summary>继续看小满细讲（' +
+        _replyRest.length + '句）</summary><div class="warm-reply-rest">';
+      _replyRest.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div></details>';
+    }
+    /* 细讲在原叙事里位于行动提示前；折叠时提示仍直出，展开后
+     * 细节也回到提示前的位置，不把结尾倒装。 */
+    if (_replyTail) html += '<p>' + esc(_replyTail) + '</p>';
     html += '</div>';
   }
   // L1 能量卡
@@ -6609,6 +6642,7 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
     var _said = (warm.one_liner || '') + (warm.reply || []).join('');
     var _ew = ec.element_warm || '';
     var _ewSaid = _ew && _said.indexOf(_ew) >= 0;
+    var _ecStart = html.length;
     html += '<div class="energy-card">';
     html += '<div class="energy-head">本命 <strong>' + esc(ec.element || '') +
       '</strong>' + (_ew && !_ewSaid ? '（' + esc(_ew) + '）' : '') + '· ' +
@@ -6669,6 +6703,13 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
       html += '</ul></details>';
     }
     html += '</div>';
+    if (foldCore) {
+      var _ecHtml = html.slice(_ecStart);
+      var _ecCount = (_ecHtml.match(/class="energy-item"/g) || []).length;
+      html = html.slice(0, _ecStart) +
+        '<details class="energy-fold"><summary>本命小参考：幸运色、数字、时段等' +
+        (_ecCount ? _ecCount + '项' : '') + '</summary>' + _ecHtml + '</details>';
+    }
   }
   // badge：判据 7——存在、含「仅供娱乐」、且不收尾
   if (warm.badge) {
@@ -7905,7 +7946,7 @@ function _proFold(j) {
     '<span>排盘坐标与字段原表（展开看）</span></summary>' + inner + '</details>';
 }
 
-function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs) {
+function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs, foldCore) {
   /* R3212：双版合并——人话层常驻，推导链收进「专业视角」折叠。 */
   var html = '';
   if (j && j.warm) {
@@ -7916,7 +7957,7 @@ function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs) {
     /* R3245：skipDetailsFold=true——内层「想看专业依据」与下面的
      * 「专业视角：完整推导链」同源于 interpretation.sections，留外层一个。 */
     html += renderWarm(j.warm, j.interpretation, ev,
-                       j.calc && j.calc.scope, true, skipLead, foldSecs);
+                       j.calc && j.calc.scope, true, skipLead, foldSecs, foldCore);
     /* R3258（用户实测「很多地方重复」）：warm.details 与
      * interpretation.sections 逐字节同源——上方解读层已把同一批小节
      * 散铺出来，这里再折一份「推导链」=同文第二遍。仅当 details 缺失
@@ -10671,7 +10712,7 @@ function buildBaziResult(j) {
    * 沉到人话层之后。 */
   /* R3309：skipLead——共情/L0 已在卡顶渲染过一次；foldSecs——逐条
    * 推演小节整组收折叠（结果区 ≤4 屏判据）。 */
-  html += renderVoice(j, '小满的解读', ['evidence'], true, true);
+  html += renderVoice(j, '小满的解读', ['evidence'], true, true, true);
   /* R24：读完核心人话后才出现串台提示与分享动作；动作仍是原 id、
    * 原海报逻辑，只是不再压在正文前。 */
   html += crossRefHtml;
