@@ -107,6 +107,8 @@ def main() -> int:
                       mt:getComputedStyle(b).marginTop})),
                     rowH:qa('.mc-review-row').map(b=>b.getBoundingClientRect().height),
                     goH:q('#mochiMake')?.getBoundingClientRect().height||0,
+                    finishHidden:q('#mochiFinish')?.hidden,
+                    finishVis:q('#mochiFinish')?.checkVisibility(),
                     h2Use:q('#view-mochi h2 use')?.getAttribute('href')||'',
                     emoji:/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test((q('#mochiBox')?.textContent||'')+(q('#view-mochi h2')?.textContent||''))
                   };
@@ -132,8 +134,11 @@ def main() -> int:
                 if len(data["nav"]) != 2 or not all(n["disabled"] for n in data["nav"]) or \
                         min(n["h"] for n in data["nav"]) < 39.5 or any(n["mt"] != "0px" for n in data["nav"]):
                     failures.append(f"{label} 上一题/下一题初始态回归：{data['nav']}")
-                if min(data["rowH"] or [0]) < 39.5 or data["goH"] < 39.5:
-                    failures.append(f"{label} 回看房/生成触控回归：{data}")
+                if min(data["rowH"] or [0]) < 39.5:
+                    failures.append(f"{label} 回看触控回归：{data}")
+                # R207：生成钮未满 5/5 时保留在 DOM 但不进视觉；初始高度应为 0。
+                if data["goH"] > 1 or not data["finishHidden"] or data["finishVis"]:
+                    failures.append(f"{label} 未完成时生成层提前可见：{data}")
                 if data["h2Use"] != "#i-cup" or data["emoji"]:
                     failures.append(f"{label} 标题/内容结构图标未本地化：{data}")
                 if data["sh"] > 1005:
@@ -224,6 +229,19 @@ def main() -> int:
                     rr["count"] != "第 1/5 题":
                 failures.append(f"换一题步号/答案保留回归：{rr} old={old_title}")
             # 切题库=整套重出：换题套卷、答案与步数全清，昵称单独护住。
+            # R207 后昵称只有 5/5 完成层出现时才可输入；这里先补完真实用户
+            # 能走到的那一层，再验证换题库不清昵称。
+            page.evaluate("() => document.querySelector('#mochiQ0 .mc-opt').click()")
+            page.wait_for_timeout(280)
+            for qi in (2, 3, 4):
+                page.evaluate(f"() => document.querySelector('#mochiQ{qi} .mc-opt').click()")
+            page.wait_for_timeout(120)
+            pre_pack = page.evaluate(r"""() => ({
+              hans:document.getElementById('mochiBox').dataset.hans||'',
+              finishVis:document.getElementById('mochiFinish')?.checkVisibility()
+            })""")
+            if pre_pack["hans"] != "00000" or not pre_pack["finishVis"]:
+                failures.append(f"切题库前补完答案/完成层异常：{pre_pack}")
             page.fill("#mochiNick", "小满")
             page.evaluate("() => document.querySelector('.mc-pack[data-pack=\"love\"]').click()")
             page.wait_for_timeout(140)
@@ -232,13 +250,15 @@ def main() -> int:
               step:document.getElementById('mochiBox').dataset.step||'',
               hqs:!!document.getElementById('mochiBox').dataset.hqs,
               nick:document.getElementById('mochiNick')?.value||'',
+              finishHidden:document.getElementById('mochiFinish')?.hidden,
               on:document.querySelector('.mc-pack.on')?.getAttribute('data-pack')||'',
               selected:document.querySelectorAll('.mc-opt.on').length,
               count:document.getElementById('mochiStepCount')?.textContent||''
             })""")
             print("pack_reset", pack_reset)
             if pack_reset["hans"] or pack_reset["step"] != "0" or pack_reset["hqs"] or \
-                    pack_reset["nick"] != "小满" or pack_reset["on"] != "love" or \
+                    pack_reset["nick"] != "小满" or not pack_reset["finishHidden"] or \
+                    pack_reset["on"] != "love" or \
                     pack_reset["selected"] or pack_reset["count"] != "第 1/5 题":
                 failures.append(f"切题库重置/昵称保留回归：{pack_reset}")
             ctx.close()

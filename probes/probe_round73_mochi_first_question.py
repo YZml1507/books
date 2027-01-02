@@ -3,10 +3,11 @@
 """probe_round73_mochi_first_question.py — 第七十三轮默契挑战首题可视性回归。
 
 判据：
-1. 出题人路径 DOM/视觉顺序为：说明/题包 → 答题 stepper → 昵称 → 生成按钮。
+1. 出题人路径 DOM 顺序为：说明/题包 → 答题 stepper → 昵称 → 生成按钮。
 2. 320×568 第一题四个选项完整落在底部导航前，且每枚至少 44px 高。
 3. 390×667 四个选项也完整可见；四视口无横向溢出和 JS 错误。
-4. 昵称仍保留 localStorage 回填、可填写，且在生成按钮前；答题/生成链路不回归。
+4. R207 后昵称/生成保留在 DOM、昵称回填不丢，但未满 5/5 不进入视觉；
+   答完后完成层出现，且在生成按钮前；答题/生成链路不回归。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
 """
@@ -97,6 +98,7 @@ def main() -> int:
                     domOk:want.every((k,i)=>!i||(nodes[want[i-1]]&&nodes[k]&&(nodes[want[i-1]].compareDocumentPosition(nodes[k])&Node.DOCUMENT_POSITION_FOLLOWING))),
                     visualOk:want.filter(k=>nodes[k]&&nodes[k].checkVisibility()).every((k,i,arr)=>!i||nodes[arr[i-1]].getBoundingClientRect().y<=nodes[k].getBoundingClientRect().y+.5),
                     head:R(nodes.head),step:R(nodes.step),nick:R(nodes.nick),make:R(nodes.make),
+                    finishHidden:q('#mochiFinish')?.hidden,finishVis:q('#mochiFinish')?.checkVisibility(),
                     opts:[...document.querySelectorAll('#mochiQ0 .mc-opt')].map(R),
                     debug:{scrollY,scale:visualViewport.scale,dpr:devicePixelRatio,
                       cardPad:getComputedStyle(q('#view-mochi .card')).paddingTop,
@@ -111,6 +113,8 @@ def main() -> int:
                     failures.append(f"{label} 第一题选项可见性/触控回归：{state}")
                 if label in ("mobile390", "narrow320") and any(x["b"] >= state["navY"] for x in state["opts"]):
                     failures.append(f"{label} 第一题选项未完整落在底部导航前：{state}")
+                if not state["finishHidden"] or state["finishVis"]:
+                    failures.append(f"{label} 未满 5/5 完成层提前可见：{state}")
                 if not state["nick"] or state["nick"]["txt"] != "回归昵称":
                     failures.append(f"{label} 昵称回填/保留回归：{state}")
                 if state["ox"] > 0:
@@ -129,9 +133,13 @@ def main() -> int:
                 page.wait_for_timeout(300)
             state = page.evaluate(r"""() => ({
               hans:document.querySelector('#mochiBox')?.dataset.hans||'',
+              finishHidden:document.querySelector('#mochiFinish')?.hidden,
+              finishVis:document.querySelector('#mochiFinish')?.checkVisibility(),
+              nickVis:document.querySelector('#mochiNick')?.checkVisibility(),
               makeDisabled:document.querySelector('#mochiMake')?.disabled,
               nickBeforeMake:document.querySelector('#mochiNick').compareDocumentPosition(document.querySelector('#mochiMake')) & Node.DOCUMENT_POSITION_FOLLOWING})""")
-            if state["hans"] != "00000" or state["makeDisabled"] or not state["nickBeforeMake"]:
+            if state["hans"] != "00000" or state["finishHidden"] or not state["finishVis"] or \
+                    not state["nickVis"] or state["makeDisabled"] or not state["nickBeforeMake"]:
                 failures.append(f"答完后昵称/生成顺序回归：{state}")
             page.fill("#mochiNick", "小满")
             page.evaluate("document.querySelector('#mochiMake').click()")

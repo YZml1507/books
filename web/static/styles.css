@@ -7500,6 +7500,9 @@ html[data-theme="dark"] .sq-toggle:hover{background:rgba(255,255,255,.045);}
   /* R3432-P1-4（审）：裸 input 缺 type 吃不到全局 16px 规则——
    * 15px 触发 iOS 聚焦整页缩放，直接抬字号根治。 */
   background: var(--card, #fffdfa); color: var(--text); font-size: 16px; }
+/* R207：完成层继承原先 .mc-box 的纵向节奏；hidden 必须压过 flex 声明。 */
+.mc-finish { display: flex; flex-direction: column; gap: 10px; }
+.mc-finish[hidden] { display: none; }
 .mc-link { width: 100%; box-sizing: border-box; padding: 9px 12px;
   border-radius: 12px; border: 1px dashed var(--line, #d8c6ad);
   background: var(--accent-soft, #fdf4e7); color: var(--text);

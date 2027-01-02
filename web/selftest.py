@@ -9606,6 +9606,19 @@ def _run_inner() -> list[str]:
     ), "R206黄历页头去重：旧电梯/7天chip/昨天快捷/位置补偿缺一"
     ok.append("frontend.round206_huangli_header_dedup")
 
+    # R207：默契挑战先专心答当前题。昵称/生成/看分是完成后的下一步，
+    # 保留 DOM/事件/回填，但未满 5/5 不进入视觉和焦点序。
+    assert (
+        'class="mc-finish" id="mochiFinish" hidden' in _asrc and
+        'R207：这层再按完成度渐进披露' in _asrc and
+        'R207：受邀侧同样先专心答题' in _asrc and
+        "var finish = el('mochiFinish');" in _asrc and
+        'finish.hidden = (done < qNodes.length);' in _asrc and
+        '.mc-finish { display: flex; flex-direction: column; gap: 10px; }' in _css71 and
+        '.mc-finish[hidden] { display: none; }' in _css71
+    ), "R207默契完成层：隐藏接线/5比5显示/受邀侧/样式缺一"
+    ok.append("frontend.round207_mochi_finish_progressive")
+
     return ok
 
 

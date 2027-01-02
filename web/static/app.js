@@ -33282,15 +33282,18 @@ function _mcQuizHtml(ctx) {
         _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';
     }
     /* R73：昵称只有生成挑战书时才用，不能压在第一题前；
-     * 先答题，答完/回看后就在生成按钮上方补昵称。ID、回填与 payload 不变。 */
+     * 先答题，答完/回看后就在生成按钮上方补昵称。ID、回填与 payload 不变。
+     * R207：这层再按完成度渐进披露——5/5 前昵称/生成留在 DOM 但隐藏，
+     * 不让“最后一步”提前抢第一题的注意力。 */
     return '<div class="mc-head">选你会选的答案，答完生成挑战书</div>' + _packBtns +
       _mcStepShell(qs, _set) +
+      '<div class="mc-finish" id="mochiFinish" hidden>' +
       '<label class="mc-nick-lab" for="mochiNick">你叫什么（对方会看到）</label>' +
       '<input type="text" id="mochiNick" class="mc-nick" maxlength="12" ' +
       'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' +
       '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
       '<button type="button" id="mochiMake" class="mc-go" data-mc="make" ' +
-      'disabled>' + _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';
+      'disabled>' + _mcSvg('i-cup') + '<span>生成默契挑战书</span></button></div>';
   }
   /* R3453（自审-P2）：custom 已在题名前带「自写」——packtag 再
    * 缀一个「自写题」变「自写默契题自写题」叠词。love 无题面前
@@ -33301,9 +33304,11 @@ function _mcQuizHtml(ctx) {
     (_pk === 'love' ? '心动' : (_pk === 'custom' ? '自写' : '')) +
     '默契题' + _tag + '——凭直觉答，别纠结</div>' +
     _mcStepShell(qs, _set) +
+    /* R207：受邀侧同样先专心答题；5/5 后再露出看分按钮。 */
+    '<div class="mc-finish" id="mochiFinish" hidden>' +
     '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
     '<button type="button" id="mochiDone" class="mc-go" data-mc="done" ' +
-    'disabled>看我们的默契分</button>';
+    'disabled>看我们的默契分</button></div>';
 }
 /* R3427：读自写编辑器——5 题各自题干 + 非空选项≥2 + 唯一勾选项，
  * 返 {qs, ans} 或 null（哪个不行 toast 指明题号）。 */
@@ -33453,6 +33458,10 @@ function _mcStepSync(box, focus) {
   if (rc) rc.textContent = '已答 ' + done + '/' + qNodes.length;
   var bar = el('mochiBar');
   if (bar) bar.textContent = '已答 ' + done + '/' + qNodes.length;
+  /* R207：昵称/生成/看分是完成后的下一步，不是答题中的并行任务。
+   * 元素仍在 DOM（回填、读值、事件路径不变），5/5 前不进入视觉和焦点序。 */
+  var finish = el('mochiFinish');
+  if (finish) finish.hidden = (done < qNodes.length);
   var dock = el('mochiCompleteDock');
   if (dock) {
     var go = el('mochiCompleteGo');
