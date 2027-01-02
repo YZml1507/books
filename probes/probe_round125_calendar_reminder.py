@@ -138,7 +138,7 @@ def main() -> int:
                 failures.append(f"320px 横向溢出 {st['ox']}")
             if st["rowHidden"] or not st["soft"] or not st["cal"]:
                 failures.append(f"提醒卡/按钮未露出：{st}")
-            if not st["soft"] or st["soft"]["txt"] != "开张时喊我" or st["soft"]["pressed"] != "false":
+            if not st["soft"] or st["soft"]["txt"] != "打开铺子时提醒我" or st["soft"]["pressed"] != "false":
                 failures.append(f"开张提醒初始状态错误：{st['soft']}")
             if not st["cal"] or "21:00" not in st["cal"]["txt"]:
                 failures.append(f"日历按钮默认钟点错误：{st['cal']}")
@@ -148,7 +148,7 @@ def main() -> int:
             for row in [st["soft"], st["cal"]] + st["times"]:
                 if row and row["h"] < 43.5:
                     failures.append(f"提醒控件触控高度不足：{row}")
-            if "不用通知权限" not in st["note"]:
+            if "不用通知权限" not in st["note"] or "不能发系统通知" not in st["note"]:
                 failures.append(f"诚实边界说明缺失：{st['note']}")
 
             # 先验默认路径：只开「开张提醒」不该偷偷写入日历时间偏好；
@@ -181,7 +181,7 @@ def main() -> int:
             print("soft-on", json.dumps(st, ensure_ascii=False))
             if st["remindKey"] != "1" or st["timeKey"] != "08:30":
                 failures.append(f"软提醒开启误改时间/状态：{st}")
-            if st["soft"]["txt"] != "开张提醒已开" or st["soft"]["pressed"] != "true":
+            if st["soft"]["txt"] != "打开提醒已开" or st["soft"]["pressed"] != "true":
                 failures.append(f"底部软提醒开启态未同步：{st['soft']}")
             if st["checkinRemind"] != "打开提醒已开":
                 failures.append(f"手账提醒开启态未同步：{st['checkinRemind']}")
@@ -276,6 +276,52 @@ def main() -> int:
                 failures.append(f"软提醒跨 tab 未同步：{cross}")
             if errors2:
                 failures.append(f"跨 tab 第二页 JS错误：{errors2[:2]}")
+            ctx.close()
+
+            # R200：名字可以说清，但行为也必须是真的——开启后当天首次
+            # 打开弹一次可解释 toast，同日刷新不重复；已经抽过签则不打扰。
+            ctx = browser.new_context(
+                viewport={"width": 390, "height": 700}, service_workers="block",
+                timezone_id="Asia/Shanghai", locale="zh-CN")
+            ctx.add_init_script(
+                "localStorage.setItem('xmguest','1');"
+                "localStorage.setItem('welcomed','1');"
+                "localStorage.setItem('remind:1','1');")
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            page.goto(base + "/", wait_until="load")
+            page.wait_for_timeout(2300)
+            firing = page.evaluate("""() => ({
+              texts:[...document.querySelectorAll('.toast-item')].map(x=>x.innerText),
+              shown:localStorage.getItem('remind:shown'),
+              today:(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()
+            })""")
+            print("actual-open-remind", json.dumps(firing, ensure_ascii=False))
+            if not any("你开了打开提醒：今天还没抽，抽一签吧" in x for x in firing["texts"]):
+                failures.append(f"打开提醒当天首开未弹出可解释toast：{firing}")
+            if firing["shown"] != firing["today"]:
+                failures.append(f"打开提醒同日防重复标记错误：{firing}")
+            page.reload(wait_until="load")
+            page.wait_for_timeout(2000)
+            again = page.evaluate("() => [...document.querySelectorAll('.toast-item')].map(x=>x.innerText)")
+            print("same-day-reload", json.dumps(again, ensure_ascii=False))
+            if any("你开了打开提醒" in x for x in again):
+                failures.append(f"打开提醒同日刷新重复弹出：{again}")
+            page.evaluate("""() => {
+              const d=new Date();
+              const iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+              localStorage.setItem('checkin:'+iso,'摸鱼运');
+              localStorage.removeItem('remind:shown');
+            }""")
+            page.reload(wait_until="load")
+            page.wait_for_timeout(2000)
+            drawn = page.evaluate("() => [...document.querySelectorAll('.toast-item')].map(x=>x.innerText)")
+            print("already-drawn", json.dumps(drawn, ensure_ascii=False))
+            if any("你开了打开提醒" in x for x in drawn):
+                failures.append(f"已抽今日签仍被打开提醒打扰：{drawn}")
+            if errors:
+                failures.append(f"打开提醒实测 JS错误：{errors[:2]}")
             ctx.close()
 
             ctx, page, errors = open_page(

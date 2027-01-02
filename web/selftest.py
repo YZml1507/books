@@ -9455,6 +9455,21 @@ def _run_inner() -> list[str]:
     ), "R199账号历史懒拆包：loader/入口/同步桥/真拆/压缩服务/SW钉扎缺一"
     ok.append("frontend.round199_account_lazy_chunk")
 
+    # R200：打开提醒是真的 in-app 首开提醒，不是关闭网页后还能主动
+    # 响起的系统推送。名称和说明必须把两条路说清：回铺时提醒 vs
+    # 系统日历按钟点提醒；弹出的 toast 也要解释它为什么出现。
+    assert (
+        '>打开铺子时提醒我</button>' in _idxsrc and
+        '铺子没打开时不能发系统通知' in _idxsrc and
+        '想按钟点提醒，就把日历提醒加进系统日历' in _idxsrc and
+        "nb.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';" in _appsrc2 and
+        "showToast('你开了打开提醒：今天还没抽，抽一签吧', 'info')" in _appsrc2 and
+        '开张时喊我' not in _idxsrc and
+        '开张时喊我' not in _appsrc2 and
+        '说好今天喊你的' not in _appsrc2
+    ), "R200打开提醒真实边界：名称/说明/toast因果钉扎缺一"
+    ok.append("frontend.round200_open_reminder_truth")
+
     return ok
 
 

@@ -153,7 +153,7 @@ def main():
             st = snap(page)
             out["ask-enabled"] = st
             if not (st["remind"] == "1" and st["open"] is True and
-                    st["askTxt"] == "开张提醒已开" and
+                    st["askTxt"] == "打开提醒已开" and
                     "已开" in st["sub"] and "08:30" in st["sub"]):
                 fails.append("开张提醒开关或折叠状态摘要失效")
             ctx.close()
@@ -179,7 +179,7 @@ def main():
             page.wait_for_function("() => document.getElementById('retentionDrawer').open", timeout=3000)
             st = snap(page)
             out["preference-open"] = st
-            if not (st["open"] is True and st["askTxt"] == "开张提醒已开" and
+            if not (st["open"] is True and st["askTxt"] == "打开提醒已开" and
                     st["icsTxt"] == "存进日历 · 08:30" and st["notify"]["vis"]):
                 fails.append("已有提醒偏好点开后不可关闭或时间被重置")
             ctx.close()

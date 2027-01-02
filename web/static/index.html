@@ -992,11 +992,13 @@ try {
         <div class="install-pwa-row" id="installPwaWrap">
           <button type="button" class="ghost" id="installPwa">装到桌面</button>
         </div>
-        <!-- R3264（R38）→R3420→R125：提醒分清两条路——开张提醒只在本机
-             回到铺子时弹；日历提醒交给系统日历，用户先选时间再下载 .ics。 -->
+        <!-- R3264（R38）→R3420→R125→R200：提醒分清两条路——打开提醒只在本机
+             回到铺子时弹；日历提醒交给系统日历，用户先选时间再下载 .ics。
+             名称必须说清机制，不能用旧昵称让人误以为铺子没开也能
+             主动系统通知。 -->
         <div class="notify-soft-row" id="notifySoftRow" hidden>
           <div class="notify-soft-actions">
-            <button type="button" class="ghost" id="notifySoftAsk" aria-pressed="false">开张时喊我</button>
+            <button type="button" class="ghost" id="notifySoftAsk" aria-pressed="false">打开铺子时提醒我</button>
             <button type="button" class="ghost" id="dailyIcs"
                     title="生成日历提醒，按提示加进日历"
                     aria-label="生成日历提醒文件">存进日历 · 21:00</button>
@@ -1007,7 +1009,7 @@ try {
             <button type="button" class="notify-time-opt" data-t="12:30" aria-pressed="false">午 12:30</button>
             <button type="button" class="notify-time-opt" data-t="21:00" aria-pressed="true">晚 21:00</button>
           </div>
-          <p>开张提醒只在这台设备弹出；日历提醒加入系统日历后，明天起每天一次、共 30 天；不想听就在日历里删掉，也不用通知权限</p>
+          <p>打开提醒只在这台设备、你回到铺子时弹出；铺子没打开时不能发系统通知。想按钟点提醒，就把日历提醒加进系统日历：明天起每天一次、共 30 天；不想听就在日历里删掉，也不用通知权限</p>
         </div>
       </div>
     </details>

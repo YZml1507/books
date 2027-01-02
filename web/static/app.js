@@ -19911,9 +19911,9 @@ function _remindSyncToggles() {
   try { on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
   var nb = el('notifySoftAsk');
   if (nb) {
-    nb.textContent = on ? '开张提醒已开' : '开张时喊我';
+    nb.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';
     nb.setAttribute('aria-pressed', on ? 'true' : 'false');
-    nb.title = on ? '再点一次关掉开张提醒' : '每天你打开铺子时提醒你领今日签';
+    nb.title = on ? '再点一次关掉打开提醒' : '每天你打开铺子时提醒你领今日签';
   }
   var cr = el('checkinRemind');
   if (cr) cr.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';
@@ -20918,13 +20918,13 @@ function initDivination() {
     if (_on) {
       try { localStorage.removeItem('remind:1'); } catch (eOff) {}
       _remindSyncToggles();
-      showToast('好，不喊你了', 'info');
+      showToast('好，打开提醒关掉了', 'info');
       return null;
     }
     try { localStorage.setItem('remind:1', '1'); } catch (eT) {}
     _remindTimeSyncUi();
     _remindSyncToggles();
-    showToast('好啦，以后你每天打开铺子小满都喊你领签～', 'ok');
+    showToast('好，打开提醒开了；你下次进铺子还没抽时会提醒', 'ok');
     return null;
   });
   /* R3264（R29）：今日护身符——基于日签响应生成 lucky 海报。 */
@@ -21866,7 +21866,7 @@ function init() {
   try { initDivination(); } catch (eD) { console.warn('[init] divination', eD); }
   _meFillAll();   /* R230y（R36-P1-4）：生日 profile 代入同人表单 */
   /* R3264（R38）→R3420-P1-1→R125：提醒行不收 Notification 权限；
-   * 也不再因开张提醒已开而整行消失——日历提醒和“关闭”状态仍要可见。 */
+   * 也不再因打开提醒已开而整行消失——日历提醒和“关闭”状态仍要可见。 */
   try {
     var _nr = el('notifySoftRow');
     if (_nr) _nr.hidden = false;
@@ -28177,7 +28177,7 @@ function renderCheckin(dateKey) {
           localStorage.getItem('remind:shown') !== dateKey) {
         localStorage.setItem('remind:shown', dateKey);
         setTimeout(function () {
-          showToast('🔔 说好今天喊你的，抽一签吧', 'info');
+          showToast('你开了打开提醒：今天还没抽，抽一签吧', 'info');
         }, 1200);
       }
     } catch (eRM) {}
@@ -29756,12 +29756,12 @@ function renderCheckin(dateKey) {
     if (_on) {
       try { localStorage.removeItem('remind:1'); } catch (e2) {}
       _remindSyncToggles();
-      showToast('好，不喊你了', 'info');
+      showToast('好，打开提醒关掉了', 'info');
       return;
     }
     try { localStorage.setItem('remind:1', '1'); } catch (e3) {}
     _remindSyncToggles();
-    showToast('好嘞，每天你打开铺子小满都喊一声', 'ok');
+    showToast('好，打开提醒开了；你下次进铺子还没抽时会提醒', 'ok');
   });
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
