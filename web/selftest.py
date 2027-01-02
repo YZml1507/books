@@ -6477,6 +6477,19 @@ def _run_inner() -> list[str]:
     ), "R192 AI补充层：两句结构/90字硬闸/纠偏提示钉扎缺一"
     ok.append("backend.round192_ai_concise")
 
+    # R193：幸运色/数字是卡面趣味点缀，不能被 AI 写成化解/观察信号；
+    # 同时把确定性「今天适合」行动行喂进 facts，避免模型缺素材后编因果。
+    assert (
+        '幸运色/幸运数字只是趣味点缀' in _llmsrc191 and
+        '观察信号或现实因果' in _llmsrc191 and
+        '_LUCKY_ADVICE_CUE_PAT' in _llmsrc191 and
+        'def _has_lucky_advice' in _llmsrc191 and
+        '今日可做：' in _llmsrc191 and
+        '今日互动：' in _llmsrc191 and
+        '不要编化解方法' in _llmsrc191
+    ), "R193 AI补充层：幸运点缀接地/今日可做 facts 钉扎缺一"
+    ok.append("backend.round193_ai_lucky_grounding")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

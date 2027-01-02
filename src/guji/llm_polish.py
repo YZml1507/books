@@ -181,7 +181,8 @@ _SYSTEM = (
     "（禁止：注定/孤独/没戏/克夫克妻/必离，事实里算好的相克/相冲/相刑"
     "是盘面判词，可以直说，不许软成「看你们自己」）；"
     "4) 不给新的现实决策指令；事实里已经算好的处方/观察信号可以复述成"
-    "可执行或可观察的话；"
+    "可执行或可观察的话；幸运色/幸运数字只是趣味点缀，不得写成化解方法、"
+    "观察信号或现实因果；"
     "5) 最多两句中文，总长不超过 90 字，不要分点、不要标题、不要 emoji；"
     "第一句只抓一个具体坐标/场景，第二句只给一个事实里已有的处方或"
     "观察信号，不复述全部细节；"
@@ -388,6 +389,14 @@ def _polish_node(facts: list[str], question: str | None, cfg: dict,
             _retry_hint = ("（系统提醒：上一次回复太泛，没有带回这张盘里的"
                            "具体坐标。请至少自然提到一个给定事实中的干支、"
                            "相冲/相克、桃花、分数或候选名，再说感受。）")
+            out = None
+        # R193a：幸运点缀建议化闸。这类句子比泛话更伤信任——它把装饰性
+        # 事实伪装成可执行因果。纠偏同时指向 facts 里新补的「今日可做」。
+        if out and _has_lucky_advice(out, facts):
+            _retry_hint = ("（系统提醒：上一次回复把幸运色/幸运数字写成了"
+                           "观察、化解或转运信号；它们只是趣味点缀，不能承担因果。"
+                           "请改用事实里已有的今日可做/处方/观察信号，若没有就只写"
+                           "盘面场景，不要编化解方法。）")
             out = None
         # R3132（specs/012-P0 同构）：polish 出稿过判词方向闸——facts 里
         # 有判词行时，润色与判词唱反调按失败处理（重试带纠正提示）；
@@ -1417,6 +1426,45 @@ def _has_fact_anchor(out: str, facts: list[str]) -> bool:
         return True                     # 没有可校验锚点时不乱杀
     flat = _scan_form(out)
     return any(str(t) in flat for t in tokens)
+
+
+# R193a（连续优化 Round193）：幸运色/幸运数字在卡面是趣味点缀，不是
+# 现实因果。模型缺行动素材时容易把它们写成「留意数字3、8能稳住火气」
+# 式观察信号——看似具体，实则无依据。只在同一分句里出现幸运点缀 +
+# 建议/因果提示词时拦截；单纯回答「幸运色是黑」不误伤。
+_LUCKY_ADVICE_CUE_PAT = re.compile(
+    r"留意|观察|寻找|多看|带上|穿上|使用|佩戴|借助|记住|缓解|化解|转运|"
+    r"信号|提醒|帮助|出现|平衡|稳住|落地")
+
+
+def _lucky_tokens(facts: list[str]) -> tuple[list[str], list[str]]:
+    colors: list[str] = []
+    numbers: list[str] = []
+    for f in facts or []:
+        line = str(f)
+        if line.startswith("幸运色："):
+            colors.extend(x for x in re.split(r"[、，,\s]+", line.split("：", 1)[1])
+                          if x)
+        elif line.startswith("幸运数字："):
+            numbers.extend(x for x in re.split(r"[、，,\s]+", line.split("：", 1)[1])
+                           if x)
+    return colors, numbers
+
+
+def _has_lucky_advice(out: str, facts: list[str]) -> bool:
+    colors, numbers = _lucky_tokens(facts)
+    if not colors and not numbers:
+        return False
+    clauses = re.split(r"[。！？!?；;\n]+", out or "")
+    for clause in clauses:
+        flat = _scan_form(clause)
+        if not flat or not _LUCKY_ADVICE_CUE_PAT.search(flat):
+            continue
+        if any(c and (c in flat or c + "色" in flat) for c in colors):
+            return True
+        if "数字" in flat and any(n and n in flat for n in numbers):
+            return True
+    return False
 
 
 def _fact_line(f) -> str:
@@ -3597,6 +3645,14 @@ def facts_bazi(paipan: dict, warm: dict, question: str | None,
                 facts.append("眼下大运：" + _fact_line(_cur))
         elif title.startswith("针对") and lines:
             facts.append("盘面位置：" + _fact_line(lines[0]))
+    # R193a：确定性「今天适合…」就是 AI 第二句该复述的处方。此前
+    # facts 只喂主线/坐标，模型没有行动素材，转头把幸运色/数字写成
+    # 化解信号；这里只搬运 warm.reply 已算出的行，不新增判断。
+    for _rl in (w.get("reply") or [])[1:]:
+        if str(_rl).startswith("今天适合"):
+            facts.append("今日可做：" + _fact_line(_rl))
+        elif str(_rl).startswith("今天的日子碰到"):
+            facts.append("今日互动：" + _fact_line(_rl))
     # R3148：时间问坐标行进 facts——用户带「今年/最近/下个月」提问时
     # warm.reply 里已算好的流年/流月/顺劲月锚此前不进解读块上下文，
     # 成稿只能泛写「运势起伏」。把这些确定性锚喂给模型。
