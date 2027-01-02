@@ -84,6 +84,9 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base, wait_until="domcontentloaded")
                 page.wait_for_timeout(1400)
+                # R209：咒语/今日牌/星运默认收纳；本探针测的是展开后的视觉几何。
+                page.evaluate("() => { const d=document.getElementById('dailyExtras'); if (d) d.open=true; }")
+                page.wait_for_timeout(120)
                 visual = page.evaluate("""() => {
                   const q=s=>document.querySelector(s);
                   const qa=s=>Array.from(document.querySelectorAll(s));

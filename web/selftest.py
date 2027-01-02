@@ -9639,6 +9639,20 @@ def _run_inner() -> list[str]:
     ), "R208首页快捷层：homeQuick结构/宫格后置/恢复接线/样式缺一"
     ok.append("frontend.round208_home_quickstrip_content_first")
 
+    # R209：日卡次级读数渐进披露。三维小分仍直出承接签力 buff；
+    # 咒语/今日牌/星运收进原生 details，功能/id/事件不删。
+    assert (
+        'class="daily-extras dj-fold" id="dailyExtras"' in _idxsrc and
+        'id="dailyExtrasBody"' in _idxsrc and
+        'R209：三维小分是签力 buff 的即时旁证' in _idxsrc and
+        '今日咒语与今日牌' in _idxsrc and
+        '星运、牌意和收藏' in _idxsrc and
+        '.daily-extras-title{flex:1 1 auto; min-width:0; color:var(--primary-ink);' in _css71 and
+        '.daily-card.mini-compact .daily-extras{display:none;}' in _css71 and
+        '.daily-extras-body .daily-mantra{margin-top:2px;}' in _css71
+    ), "R209日卡次级读数：dailyExtras结构/标题/样式/mini隐藏缺一"
+    ok.append("frontend.round209_daily_extras_progressive")
+
     return ok
 
 

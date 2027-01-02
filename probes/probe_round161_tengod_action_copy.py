@@ -162,7 +162,8 @@ def main() -> int:
                     errors: list[str] = []
                     page.on('pageerror', lambda e: errors.append(str(e)))
                     page.goto(f'http://127.0.0.1:{port}/', wait_until='load')
-                    page.wait_for_selector('#dailyTarot .dc-text', timeout=15000)
+                    # R209：今日牌默认收纳；这里只用它当日卡数据就绪信号，不要求可见。
+                    page.wait_for_selector('#dailyTarot .dc-text', state='attached', timeout=15000)
                     page.wait_for_timeout(400)
                     got = page.evaluate(BROWSER_SCRIPT)
                     print(label, got)

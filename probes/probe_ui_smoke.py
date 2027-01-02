@@ -975,10 +975,11 @@ def main() -> int:
                     "          sum.indexOf('今天适合')<sum.indexOf('你的日主') }; }")
                 _meok = bool(st["me"] and '"m":2' in st["me"]
                              and '"d":5' in st["me"] and "农历2000年1月1日" in st["me"])
-                # R160：同一真实日卡链路上，首页「今日牌」首屏必须吃
+                # R160/R209：同一真实日卡链路上，首页「今日牌」必须吃
                 # daily_card.hint 行动提示，不回潮裸压缩关键词。先等
                 # 今日牌槽真实填充——负载高峰时 2.5s 只保证判词出现。
-                page.wait_for_selector('#dailyTarot .dc-text', timeout=10000)
+                # R209：今日牌默认收纳；这里只用它当日卡数据就绪信号。
+                page.wait_for_selector('#dailyTarot .dc-text', state='attached', timeout=10000)
                 _dc160 = page.evaluate(
                     "async () => { const _t=new Date(); const iso=_t.getFullYear()+'-'+String(_t.getMonth()+1).padStart(2,'0')+'-'+String(_t.getDate()).padStart(2,'0');"
                     " const j = await fetch('/api/daily?date='+iso).then(r=>r.json());"
@@ -1774,6 +1775,8 @@ def main() -> int:
                     pass
                 page.evaluate(
                     "() => { try { showView('home'); } catch(e) {} }")
+                # R209：咒语默认收在「今日咒语与今日牌」里；用户先展开再点。
+                page.evaluate("() => { const d=document.getElementById('dailyExtras'); if (d) d.open=true; }")
                 page.wait_for_selector('#mantraFav', state='visible',
                                        timeout=8000)
                 page.click('#mantraFav')

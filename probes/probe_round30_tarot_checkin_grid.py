@@ -94,6 +94,9 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base, wait_until="domcontentloaded")
                 page.wait_for_timeout(1400)
+                # R209：今日牌默认在次级收纳里；本探针测的是用户展开后的牌行几何。
+                page.evaluate("() => { const d=document.getElementById('dailyExtras'); if (d) d.open=true; }")
+                page.wait_for_timeout(120)
                 v = page.evaluate(rect_script())
                 print(label, v)
                 if errors:

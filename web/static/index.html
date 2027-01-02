@@ -748,17 +748,25 @@ try {
       <div class="daily-checkin" id="dailyCheckin"></div>
       <div class="daily-flow-lines">
         <div class="daily-dims" id="dailyDims"></div>
-        <div class="daily-mantra" id="dailyMantra" role="button" tabindex="0"
-          title="点一下复制这句咒语"></div><!--
-        R3350：咒语册——咒语行尾 ❤️ 收藏钮（收进 mantraFav 本机册）。
-        独立 sibling 元素而非嵌进咒语行：咒语行自身是 role=button
-        （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
-        <button class="mantra-fav" id="mantraFav" type="button" hidden
-          title="收下这句咒语" aria-label="收藏今日咒语"
-          aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg></button>
-        <div class="daily-card-line" id="dailyTarot"></div>
-        <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
-        <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
+        <!-- R209：三维小分是签力 buff 的即时旁证，继续直出；
+             咒语/今日牌/星运是次级读数，收进原生 details。功能、id、
+             事件都不删，用户点开后仍在原位使用。 -->
+        <details class="daily-extras dj-fold" id="dailyExtras">
+          <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span class="daily-extras-title">今日咒语与今日牌</span><span class="dj-fold-sub">星运、牌意和收藏</span></summary>
+          <div class="daily-extras-body" id="dailyExtrasBody">
+            <div class="daily-mantra" id="dailyMantra" role="button" tabindex="0"
+              title="点一下复制这句咒语"></div><!--
+            R3350：咒语册——咒语行尾 ❤️ 收藏钮（收进 mantraFav 本机册）。
+            独立 sibling 元素而非嵌进咒语行：咒语行自身是 role=button
+            （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
+            <button class="mantra-fav" id="mantraFav" type="button" hidden
+              title="收下这句咒语" aria-label="收藏今日咒语"
+              aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg></button>
+            <div class="daily-card-line" id="dailyTarot"></div>
+            <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
+            <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
+          </div>
+        </details>
       </div>
     </div>
     <!-- R21：拆开后先给今日结论与抽卡仪式；心情、贵人、明日预告、

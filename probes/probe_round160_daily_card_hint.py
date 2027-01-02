@@ -1,8 +1,8 @@
-"""probe_round160_daily_card_hint.py — 首页今日牌首屏提示回归闸。
+"""probe_round160_daily_card_hint.py — 首页今日牌行动提示回归闸。
 
 核心承诺：
 1. 22 张大阿卡纳正/逆位都有行动化今日提示（44 条完整映射）。
-2. 首页一行不再裸端压缩关键词；逆位不被写成坏牌或人格批评。
+2. 展开后的首页今日牌一行不再裸端压缩关键词；逆位不被写成坏牌或人格批评。
 3. 牌名、位向、牌面与深层牌意保留；窄屏不横向溢出。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -157,13 +157,15 @@ def main() -> int:
                     errors: list[str] = []
                     page.on('pageerror', lambda e: errors.append(str(e)))
                     page.goto(f'http://127.0.0.1:{port}/', wait_until='load')
+                    # R209：今日牌默认收纳；本探针验的是用户展开后看到的提示。
+                    page.evaluate("() => { const d=document.getElementById('dailyExtras'); if (d) d.open=true; }")
                     page.wait_for_selector('#dailyTarot .dc-text', timeout=15000)
                     got = page.evaluate(STATE_SCRIPT)
                     print(label, got)
                     if not got['hasHint'] or not got['hint']:
-                        failures.append(f'{label} 首屏未显示 hint: {got}')
+                        failures.append(f'{label} 展开层未显示 hint: {got}')
                     if got['rawShown']:
-                        failures.append(f'{label} 首屏仍裸显关键词: {got}')
+                        failures.append(f'{label} 展开层仍裸显关键词: {got}')
                     if not got['hasFacts']:
                         failures.append(f'{label} 牌名/位向事实缺失: {got}')
                     if not got['noX']:
@@ -192,7 +194,7 @@ def main() -> int:
         for f in failures:
             print('-', f)
         return 1
-    print('probe_round160_daily_card_hint PASS: 今日牌首屏是行动提示，深层牌意保留')
+    print('probe_round160_daily_card_hint PASS: 今日牌展开层是行动提示，深层牌意保留')
     return 0
 
 

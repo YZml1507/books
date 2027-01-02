@@ -212,6 +212,8 @@ def main() -> int:
                     page.wait_for_function(
                         "() => (document.getElementById('dailySummary')?.textContent || '').length > 20",
                         timeout=15000)
+                    # R209：咒语默认收纳；本探针测用户展开后的文案链路。
+                    page.evaluate("() => { const d=document.getElementById('dailyExtras'); if (d) d.open=true; }")
                     page.wait_for_selector("#dailyMantra", timeout=15000)
                     page.wait_for_timeout(400)
                     got = page.evaluate("""async () => {
