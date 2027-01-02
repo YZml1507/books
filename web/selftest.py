@@ -9481,6 +9481,8 @@ def _run_inner() -> list[str]:
         "window.addEventListener('wheel', _stopGuide" in _appsrc2 and
         "window.addEventListener('touchmove', _stopGuide" in _appsrc2 and
         "setTimeout(_ensureGuideVisible, 1600)" in _appsrc2 and
+        "_guideRO.observe(host)" in _appsrc2 and
+        "setTimeout(_ensureGuideVisible, 3200)" in _appsrc2 and
         "_flashScrollTarget(_mr110, '↓ 心情在这里', null, true)" in _appsrc2 and
         "_flashScrollTarget(_mr, '↓ 心情在这里', null, true)" in _appsrc2 and
         "_flashScrollTarget(_ask, '↓ 生日填在这里')" in _appsrc2 and

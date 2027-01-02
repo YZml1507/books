@@ -7739,6 +7739,16 @@ function _flashScrollTarget(target, cue, hostSel, ensureVisible) {
       } catch (eGV) {}
     };
     _ensureGuideVisible();
+    /* 生产网字体/图片比本地慢，最后一次定时复查仍可能早于重排。
+     * ResizeObserver 直接接住目标或文档真实变高；只在短窗内生效。 */
+    var _guideRO = null;
+    if (window.ResizeObserver) {
+      try {
+        _guideRO = new ResizeObserver(_ensureGuideVisible);
+        _guideRO.observe(host);
+        if (document.body) _guideRO.observe(document.body);
+      } catch (eROG) { _guideRO = null; }
+    }
     try {
       requestAnimationFrame(function () {
         requestAnimationFrame(_ensureGuideVisible);
@@ -7747,13 +7757,16 @@ function _flashScrollTarget(target, cue, hostSel, ensureVisible) {
     setTimeout(_ensureGuideVisible, 260);
     setTimeout(_ensureGuideVisible, 900);
     setTimeout(_ensureGuideVisible, 1600);
+    setTimeout(_ensureGuideVisible, 2400);
+    setTimeout(_ensureGuideVisible, 3200);
     setTimeout(function () {
+      if (_guideRO) { try { _guideRO.disconnect(); } catch (eRDG) {} }
       try {
         window.removeEventListener('wheel', _stopGuide);
         window.removeEventListener('touchmove', _stopGuide);
         window.removeEventListener('keydown', _stopGuide);
       } catch (eLR) {}
-    }, 2400);
+    }, 3800);
     }
     try { clearTimeout(host.__scrollHitT); } catch (eT0) {}
     host.__scrollHitT = setTimeout(function () {
