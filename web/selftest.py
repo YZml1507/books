@@ -6464,6 +6464,19 @@ def _run_inner() -> list[str]:
     ), "R191 AI补充层：具体素材/空话闸/锚点闸/同盘同稿缓存钉扎缺一"
     ok.append("backend.round191_ai_specific_consistency")
 
+    # R192：90 字从提示词承诺变成出侧硬闸。超长稿必须带实际字数
+    # 和取舍方向重试；宁可隐藏，也不在句中硬截断。
+    assert (
+        '_MAX_POLISH_CHARS = 90' in _llmsrc191 and
+        '最多两句中文' in _llmsrc191 and
+        '不复述全部细节' in _llmsrc191 and
+        '_visible_len = len(re.sub' in _llmsrc191 and
+        '超过90字' in _llmsrc191 and
+        '删去原理解释和重复细节' in _llmsrc191 and
+        '宁可最终隐藏，也不在句中硬截断' in _llmsrc191
+    ), "R192 AI补充层：两句结构/90字硬闸/纠偏提示钉扎缺一"
+    ok.append("backend.round192_ai_concise")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
