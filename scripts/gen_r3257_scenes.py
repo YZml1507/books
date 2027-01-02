@@ -1,3 +1,4 @@
+# R123 SUPERSEDED: use scripts/gen_round123_visual_unify.py for the current soft cream picture-book visual family; this file is kept only as asset-generation history.
 """R3257 日签场景主视觉：4 张宽幅场景图（bear-scene-*）。
 
 判词从「圆盘贴熊头」升级成「熊活在对应天气/环境里」——

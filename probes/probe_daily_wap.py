@@ -31,6 +31,7 @@ def main():
         with sync_playwright() as pw:
             b = pw.chromium.launch()
             pg = b.new_page()
+            pg.add_init_script("localStorage.setItem('xmguest','1');localStorage.setItem('me',JSON.stringify({y:1991,m:4,d:4,h:9,g:'女',n:'雪'}));const _d=new Date(),_iso=_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0');localStorage.setItem('dailyRevealed:'+_iso,'1')")
             pg.on("pageerror", lambda e: errs.append(str(e)))
             pg.goto(f"http://127.0.0.1:{PORT}/")
             # 日签响应先到（开封依赖数据）。R3248：封套要填年月日
@@ -47,6 +48,7 @@ def main():
                     pg.click("#dailyCover")
                 pg.wait_for_selector(
                     "#dailyCover", state="hidden", timeout=15000)
+            pg.evaluate("() => { const j=document.querySelector('#dailyJournal'); if (j) j.open = true; const l=document.querySelector('#djLuckyFold'); if (l) l.open = true; }")
             pg.wait_for_selector("#dailyWap:not([disabled])", timeout=30000)
             btn_ok = pg.is_visible("#dailyWap")
             pg.click("#dailyWap")
@@ -63,7 +65,7 @@ def main():
               f"标题={title!r} 日期={d} pageerror={len(errs)}")
         if errs:
             print("PAGEERROR:", errs[:3])
-        ok = btn_ok and png and "开运壁纸" in title and not errs
+        ok = btn_ok and png and "今日开运图" in title and not errs
         print("probe_daily_wap", "PASS" if ok else "FAIL")
         sys.exit(0 if ok else 1)
     finally:

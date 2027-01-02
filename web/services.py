@@ -61,6 +61,7 @@ from guji import liuyao as liuyao_mod
 from guji import llm_polish
 from guji import lunar
 from guji import paipan_history
+from guji import safety as safety_mod
 from guji import dream as dream_mod
 from guji import taohua as taohua_mod
 from guji.search import s2t_retry, AMBIG_S2T_CHARS
@@ -68,6 +69,7 @@ from guji import tarot as tarot_mod
 from guji import voice
 from guji import xingzuo as xingzuo_mod
 from guji.bazi import compute as bazi_compute
+from guji.solar_time import resolve_place as resolve_birth_place
 from guji.bazi import day_ganzhi as _bazi_day_ganzhi
 from guji.bazi_calc import LIU_HE
 from guji.bazi_calc import GAN_ELEM
@@ -216,6 +218,39 @@ def _dedup_evidence(evidence: list[dict], limit: int = 12) -> list[dict]:
     return out
 
 
+def _honest_hour_render(render: str, hour_known: bool = True) -> str:
+    """时辰未知时把占位时柱替换为「时辰未知」，保留其余原排版。"""
+    if hour_known is not False:
+        return render
+    m = re.match(r"^(\S+\s+\S+\s+\S+\s+)\S+时(.*)$", render or "")
+    return (m.group(1) + "时辰未知" + m.group(2)) if m else render
+
+
+def _unknown_hour_term_boundary(year: int, month: int, day: int,
+                                gender: str) -> str:
+    """时辰未知且出生日恰为十二「节」交节日时，返回可核对的边界提示。"""
+    try:
+        from guji.bazi import JIE_TO_ZHI, term_time_cst
+        target = date(year, month, day)
+        hits = []
+        for y in (year - 1, year, year + 1):
+            for name in JIE_TO_ZHI:
+                t = term_time_cst(y, name)
+                if t.date() == target:
+                    hits.append((t, name))
+        if not hits:
+            return ""
+        t, name = hits[0]
+        clock = t.strftime("%H:%M:%S")
+        if name == "立春":
+            return (f"没填时辰又正逢立春交节日：{clock}（北京时间）交立春，"
+                    "年柱、月柱和大运顺逆都可能随时辰翻转，先别当定盘。")
+        return (f"没填时辰又正逢交节日：{clock}（北京时间）交{name}，"
+                "月柱可能随时辰翻转，先别当定盘。")
+    except Exception:
+        return ""
+
+
 def bazi(req) -> dict:
     """八字排盘 + 运算层（按 scope 分支）+ 古籍引文 + 确定性解读。
 
@@ -223,25 +258,63 @@ def bazi(req) -> dict:
     完整往返写入独立 history.db（D-039 用户授权，与语料库物理隔离）。
     """
     req.validate_ranges()
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     by, bm, bd = resolve_birth(req)
+    _bp = None
+    _solar_mode = req.solar_time_mode
+    if _solar_mode != "none":
+        if req.birth_place:
+            _bp = req.birth_place.model_dump()
+        elif req.location:
+            _bp = resolve_birth_place(req.location)
+            if not _bp:
+                # 未解析自由文本只展示不校正——绝不能静默猜坐标，但也不该
+                # 因此挡住整张盘；收据里明说本次未生效。
+                _solar_mode = "none"
+        else:
+            _solar_mode = "none"
+    _place_unresolved = bool(req.location and req.solar_time_mode != "none"
+                             and not _bp)
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
-                             minute=(req.minute or 0))
+                             minute=req.minute,
+                             time_known=(req.hour_known is not False),
+                             longitude=((_bp or {}).get("lon")),
+                             tz_offset_min=((_bp or {}).get("tz_offset_min", 480)),
+                             solar_time_mode=_solar_mode,
+                             dst_adjust=req.dst_adjust,
+                             mainland_cn=((_bp or {}).get("mainland_cn", True)),
+                             place_label=((_bp or {}).get("label")))
     except Exception as exc:                     # 节气表范围外等 → 422
         raise ComputeError(f"排盘失败：{_friendly_calc_err(exc)}") from exc
+    _st_meta = (b.meta or {}).get("solar_time") or {}
+    if _place_unresolved:
+        _st_meta = {"mode": "none", "unresolved": True,
+                    "place_label": req.location,
+                    "note": "这个地名暂时认不出，先按你填的时间直接排。"}
+    if _st_meta and _bp and _bp.get("precision"):
+        _st_meta["precision"] = _bp.get("precision")
+    if _st_meta and _bp and (_bp.get("province") == "新疆"):
+        if not any("乌鲁木齐时间" in w for w in b.warn):
+            b.warn.append("新疆出生地请确认填的是北京时间；若长辈说的是"
+                          "乌鲁木齐时间，要先加 2 小时再填")
 
     ask_date = req.ask_date or _today_cn().isoformat()
     if req.scope == "range":
         try:
-            calc_out = calc_range(b, req.range_start, req.range_end, req.ask_hour)
+            calc_out = calc_range(b, req.range_start, req.range_end, req.ask_hour,
+                                  hour_known=(req.hour_known is not False))
         except ValueError as exc:                # 倒序 / 超 31 天 → 400
             raise ValidationError(str(exc)) from exc
         calc_out["scope"] = "range"
     elif req.scope == "life":
-        calc_out = calc_life(b, by)
+        calc_out = calc_life(b, by, hour_known=(req.hour_known is not False))
         calc_out["scope"] = "life"
     else:
-        calc_out = bazi_calc(b, ask_date=ask_date, ask_hour=req.ask_hour)
+        calc_out = bazi_calc(b, ask_date=ask_date, ask_hour=req.ask_hour,
+                             hour_known=(req.hour_known is not False))
         calc_out["scope"] = "day"
     # R3393：流年K线全 scope 附带——只依赖出生年+命盘坐标，与范围无关。
     # day/range 用户也能拿到「人生走势」这块可晒件。
@@ -256,7 +329,10 @@ def bazi(req) -> dict:
         else:
             calc_out["chenggu"] = {"available": True,
                                    **chenggu_mod.chenggu_compute(
-                                       by, bm, bd, req.hour)}
+                                       _st_meta.get("work_year", by),
+                                       _st_meta.get("work_month", bm),
+                                       _st_meta.get("work_day", bd),
+                                       _st_meta.get("work_hour", req.hour))}
     except Exception:
         calc_out["chenggu"] = {"available": False,
                                "note": "这天农历表翻不出，称不了骨。"}
@@ -271,12 +347,22 @@ def bazi(req) -> dict:
     # 抠日主（格式一改静默丢事实）。显式给字段消掉这个脆弱点。
     # R3308（审-中3）：sun_sign 也显式透出——前端自己的固定日期表判座
     # 在边界日错座（双鱼↔白羊 3/20 这类），让前端改用后端节气精判值。
-    paipan_out = {"render": b.render(), "nayin": b.nayin, "warn": b.warn,
+    _unknown_boundary = ""
+    if req.hour_known is False:
+        _unknown_boundary = _unknown_hour_term_boundary(by, bm, bd, req.gender)
+        if _unknown_boundary and _unknown_boundary not in b.warn:
+            b.warn.append(_unknown_boundary)
+    paipan_out = {"render": b.render(),
+                  "nayin": (b.nayin if req.hour_known is not False
+                            else b.nayin[:3]),
+                  "warn": b.warn,
                   "day_master": b.day[0],
                   "sun_sign": xingzuo_mod.sun_sign(
-                      bm, bd, year=by,
-                      hour=(req.hour if req.hour_known is not False
-                            else None))}
+                      _st_meta.get("cst_month", bm), _st_meta.get("cst_day", bd),
+                      year=_st_meta.get("cst_year", by),
+                      hour=(_st_meta.get("cst_hour", req.hour)
+                            if req.hour_known is not False else None)),
+                  **({"solar_time": _st_meta} if _st_meta else {})}
     interpretation = interpreter.interpret_bazi(paipan_out, calc_out,
                                                evidence, req.question)
     # R182b（004 M1）：warm 视图 **additive** 附加——不动 interpretation 一个
@@ -288,12 +374,19 @@ def bazi(req) -> dict:
                            req.question, gender=req.gender,
                            hour_known=(req.hour_known is not False))
 
-    # R230a-7（R13-P1-3）：时辰留空 → warm reply 首部明示时柱是默认午时，
+    # R230a-7/R12：时辰留空 → warm reply 首部明示三柱诚实口径，
     # 响应带 hour_known 供前端卡面标注。此前静默按午时排。
     if req.hour_known is False:
-        warm["reply"] = ["没填时辰：我按中午 12 点排的盘，"
-                          "年/月/日三柱不受影响，大方向可参考。"] + list(
-                              warm.get("reply") or [])
+        if _unknown_boundary:
+            _hk_line = ("没填时辰：五行和关系只按年/月/日三柱看；"
+                        "但这天正逢交节，年月柱和大运顺逆要补时辰后才能定。")
+        else:
+            _hk_line = ("没填时辰：五行和关系只按年/月/日三柱看；"
+                        "这天年月柱不随时辰变化，大方向可参考。")
+        warm["reply"] = [_hk_line] + list(warm.get("reply") or [])
+
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(warm)
 
     # R187b（specs/006）：AI 润色层，additive 附加。失败/关闭 → None，
     # 前端整块不渲染；LLM 永远不是承重墙（D-244a）。
@@ -329,13 +422,17 @@ def bazi(req) -> dict:
         # 必须用 resolve_birth 换算后的公历 bm/bd——农历输入下 req.month/req.day
         # 是农历值，直接拿去查黄道边界会算错座。
         # R230m：cross_ref 的「今天」锚起问日（前端已传 todayIso()）。
-        "cross_ref": _cross_ref_bazi(b, req.gender, bm, bd,
-                                     today_iso=req.ask_date,
-                                     year=by, hour=req.hour),
+        "cross_ref": _cross_ref_bazi(
+            b, req.gender, _st_meta.get("cst_month", bm), _st_meta.get("cst_day", bd),
+            today_iso=req.ask_date,
+            year=_st_meta.get("cst_year", by),
+            hour=(_st_meta.get("cst_hour", req.hour)
+                  if req.hour_known is not False else None)),
         # R2350g（R106-F3）：回显换算后的公历生日——农历输入时前端拿着
         # 它才能落「我的生日」档案（banner/倒计时全走公历比对）。
         "birth_solar": {"y": by, "m": bm, "d": bd},
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
+        **({"safety": _safety} if _safety else {}),
         **({"hour_known": req.hour_known} if req.hour_known is False else {}),
     }
     paipan_history.save_async({
@@ -350,6 +447,9 @@ def bazi(req) -> dict:
         "scope": req.scope, "question": req.question,
         # R4939-B2（实测）：出生地进台账——不落库历史/复看永远丢。
         **({"location": req.location} if req.location else {}),
+        **({"birth_place": req.birth_place.model_dump()} if req.birth_place else {}),
+        **({"solar_time_mode": req.solar_time_mode} if req.solar_time_mode != "none" else {}),
+        **({"dst_adjust": req.dst_adjust} if req.dst_adjust else {}),
     }, out)
     # R3124b（specs/012-P0）：结果快照 ref——前端聊这张卡时带上，
     # 服务端按 ref 提取判词层进权威信道，小满口径=卡面口径。
@@ -360,12 +460,19 @@ def bazi(req) -> dict:
 def taohua(req) -> dict:
     """八字桃花运：咸池/红鸾/天喜 纯坐标计算（固定生日 → 固定输出）。"""
     req.validate_ranges()
+    _safety = safety_mod.classify_question(getattr(req, "question", None))
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(getattr(req, "question", None))
     by, bm, bd = resolve_birth(req)
     _hk = getattr(req, "hour_known", True) is not False
     try:
         b = bazi_compute(by, bm, bd, req.hour, req.gender,
-                             minute=(req.minute or 0))
+                             minute=req.minute, time_known=_hk)
         # R3333（审-高4）：时辰不详 → 假午时柱不进命中/强度/落宫。
+        if not _hk:
+            _tb = _unknown_hour_term_boundary(by, bm, bd, req.gender)
+            if _tb and _tb not in b.warn:
+                b.warn.append(_tb)
         t = taohua_mod.compute(b, hour_known=_hk)
         dayun = taohua_mod.dayun_hits(b, by)
     except Exception as exc:
@@ -396,9 +503,14 @@ def taohua(req) -> dict:
     # R2349s（R84-P1-12）：时辰未知明示——此前前端静默预填 10 点，
     # 用户以为排的是真时辰。
     if getattr(req, "hour_known", True) is False:
-        warm["reply"] = ["没填时辰：我按中午 12 点排的盘，"
-                         "桃花主要看年/月/日三柱，大方向不变。"] + list(
+        _tb_warn = next((w for w in t_dict.get("warn", [])
+                         if "没填时辰又正逢" in w), "")
+        warm["reply"] = [("没填时辰：桃花只按年/月/日三柱看；"
+                          + ("但这天正逢交节，补上时辰后年月柱和桃花结论才可能翻转。"
+                             if _tb_warn else "大方向不变。"))] + list(
                              warm.get("reply") or [])
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(warm)
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
         llm_polish.facts_taohua(t_dict, warm, gender=req.gender))
@@ -408,8 +520,11 @@ def taohua(req) -> dict:
         "ai_polish": ai_polish,
         # R220b：交叉引用铺到桃花——星座桃花信号 × 八字强度叠加
         "cross_ref": _cross_ref_taohua(bm, bd, t.strength,
-                                       year=by, hour=req.hour),
+                                       year=by,
+                                       hour=(req.hour if req.hour_known is not False
+                                             else None)),
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
+        **({"safety": _safety} if _safety else {}),
     }
     # R230z（R36-P1-1）：桃花也进排盘历史台账（原来只有 bazi 落库）
     paipan_history.save_async({
@@ -419,6 +534,10 @@ def taohua(req) -> dict:
     # R3124b：判词升格信道用结果 ref
     out["result_ref"] = _stash_result("taohua", out)
     return out
+
+
+HEHUN_SCORE_MIN = 35
+HEHUN_SCORE_MAX = 99
 
 
 def _hehun_score(h) -> int:
@@ -469,7 +588,7 @@ def _hehun_score(h) -> int:
         getattr(h, "day_break", False), getattr(h, "year_xing", False),
         getattr(h, "year_harm", False), getattr(h, "year_break", False)])
     _cap = 99 if (_pos >= 6 and not _neg) else 92
-    return int(max(35, min(_cap, round(sc))))
+    return int(max(HEHUN_SCORE_MIN, min(_cap, round(sc))))
 
 
 def _hehun_plates(req):
@@ -518,8 +637,18 @@ def _hehun_plates(req):
             == (_by, _bm, _bd, _bh_cmp, req.b_gender)):
         raise ValidationError("两边填的是同一个人呀：换上 TA 的生辰再测～")
     try:
-        ba = bazi_compute(_ay, _am, _ad, req.a_hour, req.a_gender)
-        bb = bazi_compute(_by, _bm, _bd, req.b_hour, req.b_gender)
+        ba = bazi_compute(_ay, _am, _ad, req.a_hour, req.a_gender,
+                          time_known=(req.a_hour_known is not False))
+        bb = bazi_compute(_by, _bm, _bd, req.b_hour, req.b_gender,
+                          time_known=(req.b_hour_known is not False))
+        if req.a_hour_known is False:
+            _ab = _unknown_hour_term_boundary(_ay, _am, _ad, req.a_gender)
+            if _ab and _ab not in ba.warn:
+                ba.warn.append(_ab)
+        if req.b_hour_known is False:
+            _bb = _unknown_hour_term_boundary(_by, _bm, _bd, req.b_gender)
+            if _bb and _bb not in bb.warn:
+                bb.warn.append(_bb)
         h = hehun_mod.compute(ba, bb)
         dayun = hehun_mod.dayun_relation(ba, _ay, bb, _by)
     except Exception as exc:
@@ -591,15 +720,19 @@ def hehun_daily(req) -> dict:
 
 def hehun(req) -> dict:
     """八字合婚：六冲/六合/日主五行/桃花支 + 大运冲合应期，全纯坐标。"""
+    req.validate_ranges()
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     ba, bb, h, dayun, (_ay, _am, _ad), (_by, _bm, _bd) = _hehun_plates(req)
     h_dict = {
         # R2350b（R98-P2-13）：补 render——pro 模式「A 四柱」pill 读
         # a_bazi.render，此前键缺席恒 undefined（死 pill）；甲乙卡也
         # 用它做四柱悬停。
         "a_bazi": {"year": ba.year, "day": ba.day, "day_master": ba.day_master,
-                   "render": ba.render()},
+                   "render": _honest_hour_render(ba.render(), req.a_hour_known)},
         "b_bazi": {"year": bb.year, "day": bb.day, "day_master": bb.day_master,
-                   "render": bb.render()},
+                   "render": _honest_hour_render(bb.render(), req.b_hour_known)},
         # R3340（审-P2）：A/B 两盘的节气边界/夏令时/0点跨日警示
         # 此前在合婚响应整体丢掉——静默拿可能错的盘出判词。
         "warn": [f"A 盘：{w}" for w in (ba.warn or [])] +
@@ -634,6 +767,17 @@ def hehun(req) -> dict:
         # R3152：问句进卡——warm 层对着用户问的那句给定向行。
         "question": req.question,
     }
+    # R173：合拍指数视觉层与判词共用同一分档事实源。此前前端按
+    # <60/60-84/85+ 另起阈值，和 warm 判词的 <45/硬伤/80+ 口径打架；
+    # 35-99 是打分器的真实输出域，图形必须按这个域画，不能装成 0 起步。
+    _mha = voice.hehun_match_assessment(h_dict)
+    h_dict["match_band"] = _mha["key"]
+    h_dict["match_band_label"] = _mha["label"]
+    h_dict["match_scale"] = {"min": HEHUN_SCORE_MIN, "max": HEHUN_SCORE_MAX}
+    h_dict["match_reasons"] = {
+        "plus": _mha["plus"][:3],
+        "minus": _mha["minus"][:3],
+    }
     # R187b：人话视图 + AI 润色，均 additive（specs/005 US4 / specs/006）
     # R191b（B-014）：AI 段落改后台任务（D-251b），同 bazi。
     # R3313（审-P1-5）：邀请态下提交/读盘的是乙侧（受邀者）——
@@ -656,8 +800,10 @@ def hehun(req) -> dict:
                              warm.get("reply") or [])
     if _unk:
         warm["reply"] = [f"{'和'.join(_unk)}的时辰没填。"
-                         "那边按中午 12 点排的，主线不受影响。"
+                         "主线按年/月/日三柱看，不拿占位午时当依据。"
                          ] + list(warm.get("reply") or [])
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(warm)
     ai_polish = None
     ai_task_id = llm_polish.spawn_ai_task(
         llm_polish.facts_hehun(h_dict, warm,
@@ -674,10 +820,13 @@ def hehun(req) -> dict:
         # req.a_*/b_* 是农历值，直接判座错座且配对判词整体翻转。
         "cross_ref": _cross_ref_hehun(ba, bb,
                                      (_ay, _am, _ad,
-                                      getattr(req, "a_hour", None)),
+                                      (req.a_hour if req.a_hour_known is not False
+                                       else None)),
                                      (_by, _bm, _bd,
-                                      getattr(req, "b_hour", None))),
+                                      (req.b_hour if req.b_hour_known is not False
+                                       else None))),
         **({"ai_task_id": ai_task_id} if ai_task_id else {}),
+        **({"safety": _safety} if _safety else {}),
     }
     # R230z（R36-P1-1）：合婚进台账；name 用昵称对（缺省 我 × TA）
     _an, _bn = req.a_name or "我", req.b_name or "TA"
@@ -712,7 +861,8 @@ def qiming(req) -> dict:
             day=_qd, hour=req.hour, gender=req.gender,
             top_n=min(max(req.top_n, 1), 100),
             seed=req.seed, style=getattr(req, "style", "all"),
-            avoid_chars=getattr(req, "avoid_chars", "") or "")
+            avoid_chars=getattr(req, "avoid_chars", "") or "",
+            hour_known=(getattr(req, "hour_known", True) is not False))
     except Exception as exc:
         raise ValidationError(f"起名计算失败：{_friendly_calc_err(exc)}") from exc
     ai_polish = None
@@ -727,9 +877,17 @@ def qiming(req) -> dict:
     out["warm"] = voice.warm_qiming(out, req.surname, req.gender)
     # R2349s（R84-P1-12）：时辰留空明示——不再静默按预填 12 点排。
     if getattr(req, "hour_known", True) is False:
-        out["warm"]["reply"] = ["没填时辰：按中午 12 点排的盘，"
-                                "五行分布按年/月/日三柱看，名字照挑。"] + list(
-                                    out["warm"].get("reply") or [])
+        _qb = _unknown_hour_term_boundary(_qy, _qm, _qd, req.gender)
+        if _qb:
+            if _qb not in out.setdefault("warn", []):
+                out["warn"].append(_qb)
+            out["warm"]["reply"] = ["没填时辰：五行分布只按年/月/日三柱看；"
+                                    "但这天正逢交节，年月柱要补时辰后才能定。"] + list(
+                                        out["warm"].get("reply") or [])
+        else:
+            out["warm"]["reply"] = ["没填时辰：五行分布只按年/月/日三柱看，"
+                                    "名字照挑。"] + list(
+                                        out["warm"].get("reply") or [])
     if req.calendar_type == "lunar":   # R3206：农历换算明示
         out["warm"]["reply"] = ["填的是农历生日：已换算成公历排的盘。"] + list(
             out["warm"].get("reply") or [])
@@ -740,7 +898,9 @@ def qiming(req) -> dict:
     # R3340（审-P1）：判座用换算后公历坐标+年+时辰走节气精判——
     # 此前拿 req.month/day 原值（农历输入下是农历月日）且函数只
     # 吃 (m,d) 走民用粗表，与同响应 bazi 精判口径一页两分叉。
-    out["cross_ref"] = _cross_ref_qiming(_qm, _qd, year=_qy, hour=req.hour)
+    out["cross_ref"] = _cross_ref_qiming(
+        _qm, _qd, year=_qy,
+        hour=(req.hour if getattr(req, "hour_known", True) is not False else None))
     if ai_task_id:
         out["ai_task_id"] = ai_task_id
     # R230z（R36-P1-1）：起名进台账（原来只有 bazi 落库）
@@ -754,10 +914,11 @@ def qiming(req) -> dict:
     return out
 
 
-def xingzuo(date_str: str | None = None) -> dict:
+def xingzuo(date_str: str | None = None, *, focus_sign: str = "") -> dict:
     """十二宫日运（004 M2 T2.3）：当日日支查宫 + 12 宫一句话 + 语料锚点。
 
     纯坐标 + 写死文案 + 真实引文锚点（fixture 逐字命中，判据 10/11）。
+    focus_sign 只接星座名作展示/AI 个性化焦点，不接收生日本体。
     """
     if date_str is not None:
         try:
@@ -779,6 +940,11 @@ def xingzuo(date_str: str | None = None) -> dict:
     b = bazi_compute(d.year, d.month, d.day, 12, "男")
     out = xingzuo_mod.daily_horoscope(b.day)
     out["date"] = d.isoformat()
+    # R217：客户端只上送星座名作焦点（不发生日）；非法值静默忽略，
+    # 不影响十二宫日运本体的可用性。
+    _focus = str(focus_sign or "").strip().removesuffix("座")
+    if _focus in xingzuo_mod.SIGNS:
+        out["focus_sign"] = _focus
     # R3150b：值宫卡接入 result_ref 快照——照「今天 XX 座当班」聊时
     # 小满手里有同一张卡的坐标+文案，不是泛泛的星运腔。
     out["result_ref"] = _stash_result("xingzuo", out)
@@ -1538,6 +1704,9 @@ def book_chapter(work_id: str, scheme: str, *, addr_name: str | None = None,
 def liuyao(req) -> dict:
     """六爻起卦（本地计算）+ 卦辞/爻辞引用（zhouyi 语料）+ 确定性解读。"""
     req.validate_ranges()
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     if req.method == "coins":
         rng = random.Random(req.seed) if req.seed is not None else random.Random()
         ben = liuyao_mod.cast_coins(rng)
@@ -1702,6 +1871,8 @@ def liuyao(req) -> dict:
         # 解读走 ai_task_id 轮询），ai_task_id 仅 LLM 开启时追加。
         "ai_polish": None,
     }
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(out.get("warm"))
     # R2349s（R83-P0-1）：时间起卦同一天同时辰卦族高度集中（梅花公式
     # 构造使然，60 天实测只出 8/64 卦）——如实披露并指铜钱路。
     if req.method == "time":
@@ -1728,6 +1899,8 @@ def liuyao(req) -> dict:
         rate_limit=(60 if getattr(req, "record", True) else 15))
     if ai_task_id:
         out["ai_task_id"] = ai_task_id
+    if _safety:
+        out["safety"] = _safety
     # R3124b：判词升格信道用结果 ref
     out["result_ref"] = _stash_result("liuyao", out)
     return out
@@ -1809,7 +1982,10 @@ def huangli(date_str: str | None = None, affair: str | None = None,
         # 嫁娶查，回显原词会让 API 消费者拿 terms 对 yi 误判。
         terms = [huangli_mod.AFFAIR_ALIASES.get(t, t) for t in terms]
         # 排序：硬凶少的在前，同级按日期——「本月领证吉日榜」该有的榜感。
-        good.sort(key=lambda g: (len(g["flags"]), g["date"]))
+        # 闰月杨公忌是异说软提示，不参与硬凶计数，避免变相禁入榜尾。
+        good.sort(key=lambda g: (
+            len([f for f in g["flags"]
+                 if not str(f).endswith("（闰月异说）")]), g["date"]))
         # R2400（R141-P3-1）：days 回显实扫窗口（2100 域边钳位后不再是
         # 请求值）+截断标记；（R141-P3-2）整窗在过去时加 past 标记——
         # 裸 API 消费者此前拿无标记的过去吉日。
@@ -1891,13 +2067,22 @@ def huangli(date_str: str | None = None, affair: str | None = None,
     _lunar_gz = (q.get("lunar") or {}).get("ganzhi_year_cn", "")
     if _lunar_gz and dt.month <= 3:
         try:
-            _p = bazi_compute(dt.year, dt.month, dt.day, 12, "男")
-            _bz_year = _p.year or ""
+            from guji.bazi import term_time_cst as _term_cst
+            _lc = _term_cst(dt.year, "立春")
+            _b0 = bazi_compute(dt.year, dt.month, dt.day, 0, "男", minute=0)
+            _b23 = bazi_compute(dt.year, dt.month, dt.day, 23, "男", minute=59)
             _ln_year = _lunar_gz.replace("年", "")
-            if _bz_year and _ln_year and _bz_year != _ln_year:
+            if dt.date() == _lc.date() and _b0.year != _b23.year:
                 _ynote["year_note"] = (
-                    f"干支年双口径：民俗黄历按正月初一换年（{_lunar_gz}），"
-                    f"排盘按立春换年（{_bz_year}年），都正常，看哪个口径")
+                    f"两种看法都成立：民俗黄历按正月初一换年（{_lunar_gz}）；"
+                    f"排盘按立春换年，今天{_lc:%H:%M}（北京时间）前为"
+                    f"{_b0.year}年、后为{_b23.year}年")
+            else:
+                _bz_year = _b23.year or ""
+                if _bz_year and _ln_year and _bz_year != _ln_year:
+                    _ynote["year_note"] = (
+                        f"两种看法都成立：民俗黄历按正月初一换年（{_lunar_gz}），"
+                        f"排盘按立春换年（{_bz_year}年）")
         except Exception:
             pass
     _out = {"date": q["date"], "yi": q["yi"], "ji": q["ji"],
@@ -1912,6 +2097,7 @@ def huangli(date_str: str | None = None, affair: str | None = None,
             **({"lunar": q["lunar"]} if q.get("lunar") else {}),
             **({"chongsha": q["chongsha"]} if q.get("chongsha") else {}),
             **({"day_flags": q["day_flags"]} if q.get("day_flags") else {}),
+            **({"hard_note": q["hard_note"]} if q.get("hard_note") else {}),
             # R2350a（R94-P1-4/P2-10）：值神+时辰吉凶+日干支透出。
             "zhishen": q.get("zhishen"), "zhishen_ji": q.get("zhishen_ji"),
             "hours": q.get("hours"), "ganzhi_day_cn": q.get("ganzhi_day_cn"),
@@ -3365,44 +3551,44 @@ def _nearest_day(cands: list, now: datetime, past: bool):
 # R4166：节日 tip 服务端镜像——web/static/app.js _FEST_TIP 逐字
 # 同序。子串匹配先扫表头序，同名节共享同一句；卡面与聊天同源。
 _FEST_TIP = [
-    ("春节", "新年第一天：给家人发个消息，比什么仪式都开运"),
-    ("大年初一", "新年第一天：给家人发个消息，比什么仪式都开运"),
-    ("除夕", "今晚守岁别熬太晚，岁末把旧心事留在旧年"),
-    ("中秋", "月亮最圆的一晚：给想你的人回个消息"),
-    ("七夕", "牛郎织女都见面了——想见的人，今天就去见"),
+    ("春节", "新年第一天：给牵挂的人送去一句问候"),
+    ("大年初一", "新年第一天：给牵挂的人送去一句问候"),
+    ("除夕", "今晚守岁别熬太晚，把这一年的心事轻轻放下"),
+    ("中秋", "月亮最圆的一晚：给挂念的人送句问候"),
+    ("七夕", "表达心意不必隆重，真诚就好"),
     ("情人节", "爱与被爱都值得庆祝，先对自己好一点"),
-    ("女神节", "今天是你的节日：把自己放在第一顺位"),
-    ("妇女节", "今天是你的节日：把自己放在第一顺位"),
-    ("女生节", "今天是你的节日：把自己放在第一顺位"),
+    ("女神节", "今天是你的节日：好好照顾自己"),
+    ("妇女节", "今天是你的节日：好好照顾自己"),
+    ("女生节", "今天是你的节日：好好照顾自己"),
     ("跨年", "今年最后一晚：零点前给这一年收个尾"),
-    ("元旦", "新年第一天：立个小一点的愿望，容易灵"),
+    ("元旦", "新年第一天：写下一个小而具体的愿望"),
     ("元宵", "花灯如昼：今晚适合和家人朋友聚一聚"),
     ("端午", "吃个粽子讨个平安，湿热天多照顾自己"),
-    ("母亲节", "给妈妈发条消息吧，她在等"),
-    ("父亲节", "给爸爸发条消息吧，他不太会说但在等"),
-    ("教师节", "想起哪位老师就告诉她，一句话就好"),
-    ("国庆", "难得的假期：出去走走或好好躺着，都算数"),
-    ("圣诞", "叮当作响的日子：给在乎的人挑个小礼物"),
-    ("平安夜", "今晚吃颗苹果讨个平安，早点回家"),
-    ("万圣", "南瓜灯的日子：可以鬼混，但别熬夜"),
-    ("感恩", "把「谢谢」说出口的日子：给那个人发条消息"),
-    ("双十一", "购物车满不满都要记得：你最贵"),
-    ("双十二", "年底最后一次大促：囤点让自己开心的"),
-    ("521", "表白日：喜欢就说出来，最坏也就是现在"),
-    ("儿童", "谁还不是个宝宝：今天允许自己幼稚一回"),
-    ("愚人", "玩笑归玩笑，今天别人的话留三分"),
+    ("母亲节", "如果方便，给妈妈送句问候"),
+    ("父亲节", "如果方便，给爸爸送句问候"),
+    ("教师节", "想起哪位老师，就送去一句感谢"),
+    ("国庆", "难得的假期：出去走走或好好休息，都算数"),
+    ("圣诞", "给在乎的人准备一份小小心意"),
+    ("平安夜", "今晚吃颗苹果讨个平安，夜里注意保暖"),
+    ("万圣", "南瓜灯的日子：可以尽兴玩耍，也要早点休息"),
+    ("感恩", "把「谢谢」说出口：给想感谢的人发条消息"),
+    ("双十一", "购物节也可以很克制：先列预算，再决定要不要下单"),
+    ("双十二", "年底最后一次大促：只买真正需要的东西"),
+    ("521", "表白日：喜欢可以真诚表达，也尊重对方的回应"),
+    ("儿童", "给自己一点童趣，放松一天"),
+    ("愚人", "玩笑要有分寸，别拿别人的在意取乐"),
     ("植树", "种点什么吧——阳台一盆也算"),
-    ("劳动", "劳动者的节日：今天允许自己躺平"),
+    ("劳动", "劳动者的节日：今天好好休息"),
     ("青年", "青春正好：去做一件想了很久的事"),
     ("破五", "初五接财神：求财方位去首页日签卡看，迎一迎"),
     ("人日", "人人生日：今天对自己好一点，也算过生日"),
     ("填仓", "填满谷仓的日子：收拾下钱包和冰箱，讨个有余"),
     ("数九", "数九寒天：把自己裹暖和了再出门"),
-    ("寒食", "不动火的日子：点个外卖也算应景，肠胃轻一天"),
+    ("寒食", "不动火的日子：吃些清淡冷食，让肠胃轻一天"),
     ("入伏", "入伏了：接下来的热是正经的，清淡饮食早点睡"),
     ("腊八", "喝碗热粥暖暖身子，年味从今天开始了"),
     ("小年", "扫尘祭灶：把家里收拾出一块干净的角落"),
-    ("重阳", "登高望远的好日子，也给家里老人打个电话"),
+    ("重阳", "登高望远的好日子，方便的话也给长辈送句问候"),
     ("龙抬头", "抬头的日子：剪个头发换个心情"),
     ("花朝", "百花生辰：给自己带一枝花回家"),
     ("上巳", "春日水边：出去走走，沾沾春气"),
@@ -3444,7 +3630,7 @@ _DAY_QUOTES = [
     ("伏久者飞必高", "菜根谭", "憋得久的，飞得高"),
     ("昨日之非不可留，今日之是不可执", "菜根谭", "昨天的错翻篇，今天的对也别攥太死"),
     ("咬得菜根，则百事可做", "菜根谭", "能把淡日子过好的，什么事都接得住"),
-    ("处世让一步为高，退步即进步的张本", "菜根谭", "让一步不是输，是攒后劲"),
+    ("处世让一步为高，退步即进步的张本", "菜根谭", "让一步不吃亏，是在攒后劲"),
     ("交友须带三分侠气，做人要存一点素心", "菜根谭", "交朋友仗义点，对自己素净点"),
     ("路径窄处，留一步与人行", "菜根谭", "窄路上让半步，大家都好过"),
     ("人有恩于我不可忘，而怨则不可不忘", "菜根谭", "恩记着，怨算了"),
@@ -3594,7 +3780,7 @@ def _bday_next(today: date, mo: int, d: int) -> date | None:
 
 def _next_named_day(msg: str, today: date, allow_ambi: bool = False,
                     personal: dict | None = None):
-    from guji.bazi import TERM_LONGITUDE, term_time
+    from guji.bazi import TERM_LONGITUDE, term_time, term_time_cst
     # R4131：个人纪念日先判——「我生日/TA 生日那天…」比节气名
     # 优先（生日数据来自客户端档案事实表）。
     if personal:
@@ -3700,7 +3886,7 @@ def _next_named_day(msg: str, today: date, allow_ambi: bool = False,
     # 寒食节——清明前一天（冬至后105日古制）。
     if "寒食" in msg:
         for _cy9 in (today.year, today.year + 1):
-            _qd9 = term_time(_cy9, "清明").date()
+            _qd9 = term_time_cst(_cy9, "清明").date()
             _hs9 = _qd9 - timedelta(days=1)
             if _hs9 >= today:
                 return _hs9, "寒食节"
@@ -4105,11 +4291,12 @@ _TERM_FOLK: dict[str, str] = {
 def _term_banner(d: date) -> dict:
     """当日交节 → {name, time, tip}；非交节日返回 {}。"""
     try:
-        from guji.bazi import TERM_LONGITUDE, term_time
+        from guji.bazi import TERM_LONGITUDE, term_time_cst
         for name in TERM_LONGITUDE:
-            t = term_time(d.year, name) + timedelta(hours=8)
+            t = term_time_cst(d.year, name)
             if t.date() == d:
                 return {"name": name, "time": t.strftime("%H:%M"),
+                        "tz": "北京时间",
                         "tip": _TERM_FOLK.get(name, "")}
     except Exception:
         pass
@@ -4126,9 +4313,9 @@ def _liunian(d: date) -> tuple[str, int]:
     与 bazi.compute 同日口径对齐。"""
     y = d.year
     try:
-        from guji.bazi import term_time
+        from guji.bazi import term_time_cst
         from datetime import timedelta as _td
-        _lc = term_time(y, "立春") + _td(hours=8)
+        _lc = term_time_cst(y, "立春")
         if datetime(d.year, d.month, d.day) + _td(days=1) <= _lc:
             y -= 1
     except Exception:
@@ -4285,13 +4472,13 @@ def _week_sky(d: date) -> list:
                 m = _moon_for(dd)
                 # 只预告初一/十五两个仪式节点（次日不重复列）。
                 if m.get("label") in ("新月许愿", "满月复盘"):
-                    evs.append({"d": lab, "t": m["glyph"] + m["label"]})
+                    evs.append({"d": lab, "t": m["label"]})
             except Exception:
                 pass
             try:
                 tn = _term_name_for(dd)
                 if tn:
-                    evs.append({"d": lab, "t": "🍂 " + tn})
+                    evs.append({"d": lab, "t": tn})
             except Exception:
                 pass
             # R4161：节日节点同进预告——重阳/双十一这类曾只靠
@@ -4299,7 +4486,7 @@ def _week_sky(d: date) -> list:
             # 与节日行同一条 _festival_for）。
             try:
                 for _fe in _festival_for(dd):
-                    evs.append({"d": lab, "t": "🎉 " + _fe})
+                    evs.append({"d": lab, "t": _fe})
             except Exception:
                 pass
             for tbl, nm in ((_MERCURY_RETRO, "水逆"),
@@ -4312,20 +4499,20 @@ def _week_sky(d: date) -> list:
                         evs.append({"d": lab, "t": "↩ " + nm + "止"})
             # R3976：时令窗开/关也进预告——签窗×3+塔罗限定×2+跨年封愿。
             try:
-                _wm = {(10, 25): "🎃 捣蛋签开窗",
-                       (11, 6): "🌸 桃花签开窗",
-                       (11, 11): "🌸 桃花签关窗",
-                       (10, 29): "🎃 万圣夜限定开窗",
-                       (12, 20): "🎄 圣诞心愿限定开窗",
-                       (12, 31): "🧨 跨年封愿关窗"}
+                _wm = {(10, 25): "捣蛋签开窗",
+                       (11, 6): "桃花签开窗",
+                       (11, 11): "桃花签关窗",
+                       (10, 29): "万圣夜限定开窗",
+                       (12, 20): "圣诞心愿限定开窗",
+                       (12, 31): "跨年封愿关窗"}
                 if (dd.month, dd.day) in _wm:
                     evs.append({"d": lab, "t": _wm[(dd.month, dd.day)]})
                 # 11/1 捣蛋签+万圣夜限定同天关窗；12/25 圣诞关+封愿开。
                 if (dd.month, dd.day) == (11, 1):
-                    evs.append({"d": lab, "t": "🎃 捣蛋签·万圣夜限定关窗"})
+                    evs.append({"d": lab, "t": "捣蛋签·万圣夜限定关窗"})
                 if (dd.month, dd.day) == (12, 25):
-                    evs.append({"d": lab, "t": "🎄 圣诞心愿限定关窗"})
-                    evs.append({"d": lab, "t": "🧨 跨年封愿开窗"})
+                    evs.append({"d": lab, "t": "圣诞心愿限定关窗"})
+                    evs.append({"d": lab, "t": "跨年封愿开窗"})
                 from guji import lunar as _lm2
                 for _yy in (dd.year, dd.year + 1):
                     try:
@@ -4349,8 +4536,8 @@ def _week_sky(d: date) -> list:
 # R2349l（R73-P1-4）：开运色/幸运数——当日日干五行为主轴，确定性可复验。
 _LUCKY_COLOR = {"木": "青绿色", "火": "石榴红", "土": "鹅黄色",
               "金": "珍珠白", "水": "雾蓝色"}
-_LUCKY_WORD = {"木": "发芽生长", "火": "热乎劲儿", "土": "厚稳托底",
-             "金": "干脆利落", "水": "绕得开找得到"}
+_LUCKY_WORD = {"木": "生长舒展", "火": "明亮有劲", "土": "稳当踏实",
+             "金": "干脆利落", "水": "灵活会转弯"}
 
 
 def _lucky_for(d: date) -> dict:
@@ -4443,6 +4630,9 @@ def _daily_card_for(d: date) -> dict:
         # 牌，且按同 id 覆写把「抽三张」入口抹掉）。
         return {"name": name, "upright": upright,
                 "keywords": up_kw if upright else rev_kw,
+                # R160：首屏今日提示——压缩关键词保留给深层/兼容路径，
+                # 首页一行改用行动化人话，避免逆位被读成坏牌或人格批评。
+                "hint": tarot_mod.major_daily_hint(name, upright),
                 "meaning": _desc}
     except Exception:
         return {}
@@ -5534,6 +5724,12 @@ def _celeb_list() -> list[dict]:
 
 
 # R3195：路标从纯文字升级可点按钮——每条带 (facts行, 视图键, 按钮文案, 锚点)，
+# R150a：「打卡」在铺内默认是每日签到；只有这些明确旅行/拍照
+# 语境才保留出行语义。行动路标、功能指引和黄历场景共用同一边界。
+_TRAVEL_DAKA_RE = re.compile(
+    r"打卡(?:地|点|店|圣地|位|同款|热门)|"
+    r"(?:网红|拍照|留影|旅游|旅行|景点|地标).{0,4}打卡")
+
 # /api/chat 响应附 action 给前端渲染跳转 chip。锚点=页内落点（折叠 details
 # 名/id），前端点击后开详情+滚到门口（R3352「到街区没送到门口」修复）。
 _CHAT_ACTIONS = [
@@ -5704,8 +5900,9 @@ _CHAT_ACTIONS = [
     # 别让模型干回「深呼吸/写下来」的空话。
     # R3352（审-中）：口语按「功能长相」描述——撕纸/碎纸/发泄族补上。
     (("烦恼", "烦心事", "压力大", "压力好大", "焦虑", "烦死",
-      "心烦", "emo", "郁闷", "内耗", "好烦", "撕纸", "碎纸",
-      "粉碎", "发泄", "出气"),
+      "心烦", "emo", "郁闷", "内耗", "好烦", "心情不好", "心情差",
+      "心情低落", "情绪不好", "情绪低落", "难过", "委屈", "想哭",
+      "撕纸", "碎纸", "粉碎", "发泄", "出气"),
      "她在倒苦水，铺子里有真入口：首页日签卡上有「烦恼粉碎机」，"
      "把压着的事写进去当场碎掉不留档；安抚两句后让她去碎，"
      "碎完回来接着聊",
@@ -5828,6 +6025,13 @@ _CHAT_ACTIONS = [
      "她想跟 TA 一起打卡：打卡区有 💞 合拍行，两边同天打卡会"
      "亮交集；先把 TA 生日存进档案（合盘页存 TA / 邀请链）才出这条",
      "home", "💞 去打卡区邀 TA", "checkin"),
+    # R150a：普通打卡/签到路标——生产实测模型把它当黄历事项，
+    # 推荐「适合打卡的日子」。这是铺子的回访动作，不走黄历判定。
+    # 放在「比连签/一起打卡」之后，复合意图仍归更具体路标。
+    (("打卡", "签到", "连签", "补签", "断签", "漏签"),
+     "她想打卡/签到：首页打卡区就是真入口，每天点一次攒天数；"
+     "打卡是铺子的回访动作，不是黄历事项，别拿黄历宜忌评判它",
+     "home", "✅ 去打卡", "checkin"),
     # R3352（审-中）：年报路标——门槛如实说，别让模型许诺现成报告。
     (("年度报告", "年报", "年度回顾"),
      "她问年度小满报告：打卡区有「📖 小满年报」——今年打卡攒满 "
@@ -5850,6 +6054,15 @@ _CHAT_ACTIONS = [
      "出盘后，结果卡上有「💘 看看 TA 的气质画像」，按她的"
      "盘推出气质型+相遇信号，还能晒图；让她先去桃花页看盘",
      "taohua", "💘 去看正缘画像", None),
+    # R150a：首次存生日路标——生产实测模型把「聊天里告诉我」
+    # 说成存档通道，还否认铺子档案。明确边界：表单才写档案。
+    (("存生日", "保存生日", "生日怎么存", "怎么存生日", "生日在哪填",
+      "生日在哪里填", "怎么填生日", "生日怎么填", "录入生日",
+      "登记生日", "填生日"),
+     "她问怎么存生日：生日要在首页「今日命盘」卡或拆礼物表单里填；"
+     "聊天里把生日发给你不会自动写进档案。别说没法记，也别说"
+     "系统肯定有档案——铺子档案是用户自己在表单填出来的",
+     "bazi", "🎂 去填生日", "birth"),
     # R4456h：「算命/批八字/测八字」同指八字盘入口。
     (("八字", "算命", "算八字", "批八字", "测八字", "看八字",
       # R4491h：紫微/命盘同属本命盘系——指真入口比空答强。
@@ -5973,6 +6186,10 @@ def _chat_action(message: str):
             _nd = _today_cn()
             if not (_nd.month == 12 and 20 <= _nd.day <= 25):
                 continue
+        if label == "✅ 去打卡" and _TRAVEL_DAKA_RE.search(_n):
+            # R150a：旅行/拍照语境的「打卡」不是铺子签到——黄历侧仍按
+            # 出行判定，行动路标不误指到每日打卡区。
+            continue
         if any(k in _n for k in keys):
             return line, view, label, anchor
     return None
@@ -5998,18 +6215,17 @@ def chat_action_view(message: str) -> dict | None:
 # R3317-D 同款咒语池——服务端镜像（web/static/app.js _MANTRA_POOL
 # 逐字同序）。同日同句是社群契约，改池子两边一起改。
 _MANTRA_POOL = [
-    '水逆退散，钱包回暖', '霉运清零，好事常来', '烦恼退退退',
-    '好运充值成功', '今天也是被幸运点名的人', '诸事顺利，心想事成',
-    '今日好运已到账', '难事先放一放，先吃饭', '小确幸浓度拉满',
-    '今天走路都带风', '好运气从这里开始', '所求皆所愿，所行皆坦途',
-    '今日份快乐已签收', '好事正在派送中', '今天不谈烦心事',
-    '运气这回事，我信', '顺顺当当过今天', '小满即圆满',
-    '今天的好事不止一件', '心宽的人运气不会差', '福气正在路上',
-    '今天适合好好待自己', '困难退散，快乐翻倍', '愿望清单推进中',
-    '今天的我是限量版', '好运会迟到但不会缺席', '日子一天天，越来越甜',
-    '今天也为小目标蓄力', '好运与好心态双向奔赴', '不急不慌，好事不慌',
-    '今天的快乐额度无限', '所愿皆成，所遇皆暖', '把烦恼调成静音',
-    '今天是个好日子', '好心态是最好的好运', '小满未满，一切都刚好']
+    '先把今天过好', '慢一点也在前进', '先照顾好自己', '今天只做能做的事',
+    '事情多就一件件来', '把烦恼放下一点', '认真吃饭，好好睡觉',
+    '小事做好，也算收获', '不着急，一步步来', '今天先从这里开始',
+    '把该休息的时间留给自己', '先把眼前这件事看清', '今天允许自己喘口气',
+    '把手边的事先做好', '少点纠结，多点行动', '愿望拆小，今天走一步',
+    '愿今天少一点磕绊', '先稳住，再出发', '今天也值得被温柔对待',
+    '把担心写下来，把心放轻', '认真过今天', '不必一次到位，持续就好',
+    '疲惫时先休息，不硬撑', '把好心情留一点给自己', '今天的努力都算数',
+    '一件做完，就少一件', '别和自己较劲', '先开始一小步', '今天有话慢慢说',
+    '先把觉睡好', '给自己一点耐心', '今天的小步也算路', '把普通日子过踏实',
+    '收好这一点好意头', '心事先放这，人先吃饭', '小满未满，慢慢就好']
 
 
 def _day_mantra(date_str: str) -> str:
@@ -6193,7 +6409,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
             _tb = _term_banner(_d)
             if _tb.get("name"):
                 out.append(f"今日节气：{_tb['name']}"
-                           + (f"（{_tb['time']}交节）" if _tb.get("time")
+                           + (f"（北京时间{_tb['time']}交节）" if _tb.get("time")
                               else "")
                            + (f"——{_tb['tip']}" if _tb.get("tip") else ""))
             else:
@@ -7543,7 +7759,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
         if any(k in _n for k in ("算哪天", "算次日", "算明天", "算当天")) and \
                 any(k in _n for k in ("点", "时辰", "凌晨", "半夜", "晚上")):
             out.append(
-                "老路口径晚 11 点（子时头）后算次日——铺子里称骨、"
+                "老规矩是晚 11 点（子时头）后算次日——铺子里称骨、"
                 "排盘都照这个数")
         # R4291：时间坐标族——ISO 周数/下周日期段/当月天数/闰年/
         # 任意日星期反查（M月D日星期几）。
@@ -7989,14 +8205,21 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                            f"——下一个是{_lv9(_nx9)}"
                            if _nx9 else ""))
                 if "杨公" in _n:
-                    _t9 = "杨公忌" in _flg9(_dd)
+                    _fltoday9 = _flg9(_dd)
+                    _t9 = "杨公忌" in _fltoday9
+                    _soft9 = "杨公忌（闰月异说）" in _fltoday9
                     _nx9 = _scan9(
                         lambda x: "杨公忌" in _flg9(x), 120)
-                    out.append(
-                        f"{_pfx}杨公忌：{'是' if _t9 else '不是'}"
-                        + ("" if _t9 else
-                           f"——下一个是{_lv9(_nx9)}"
-                           if _nx9 else ""))
+                    if _soft9:
+                        out.append(
+                            f"{_pfx}杨公忌：闰月有异说——有的通书算、"
+                            "有的不另设，别把它当硬忌")
+                    else:
+                        out.append(
+                            f"{_pfx}杨公忌：{'是' if _t9 else '不是'}"
+                            + ("" if _t9 else
+                               f"——下一个是{_lv9(_nx9)}"
+                               if _nx9 else ""))
                 if "月忌" in _n:
                     _ld9 = lunar.solar_to_lunar(
                         _dd.year, _dd.month, _dd.day)
@@ -8078,7 +8301,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                         out.append(
                             "近60天凶日榜："
                             + "、".join(_hb9)
-                            + "（大事勿用口径）")
+                            + "（大事尽量避开）")
             except Exception:
                 pass
         # R4261：本命年/犯太岁个人判定——流年支 × 生年支真算
@@ -10370,7 +10593,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                  # 宫盘看紫微表，如实说。
                  "孤鸾": "孤鸾煞——老话讲的孤星说（别当真，旧说）",
                  "童子": "童子命——民间说法讲前世仙童",
-                 "童子命": "民间说法讲前世仙童（还替身是法事口径，"
+                 "童子命": "民间说法讲前世仙童（还替身是法事的说法，"
                            "铺子没这门）",
                  "魁罡": "庚辰/庚戌/壬辰/戊戌四日主，"
                          "老话主聪明刚烈",
@@ -10444,7 +10667,7 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                  "葭月": "农历十一月雅称（葭苇月）",
                  "辜月": "农历十一月雅称（辜=故，吐故纳新）",
                  # R4566j：年龄法定词。
-                 "法定婚龄": "男22周岁、女20周岁（现行口径）",
+                 "法定婚龄": "男22周岁、女20周岁（现行规定）",
                  "试用期": "最长6个月（合同期越短试用期越短）",
                  "五险一金": "养老+医疗+失业+工伤+生育保险，加公积金",
                  "违约金": "劳动合同一般不讹违约金（培训/竞业例外）",
@@ -13748,12 +13971,11 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                                  "断签", "漏签", "忘打卡", "忘签到",
                                  "补签", "每天来", "天天来", "常来",
                                  "每天都来", "回访")) \
-                and not re.search(
-                    r"打卡(?:地|点|店|圣地|位|同款|热门)|网红打卡|拍照打卡",
-                    _n):
+                and not _TRAVEL_DAKA_RE.search(_n):
             out.append(
                 "打卡在首页「好运签」——每天打一次攒天数；"
-                "打卡数和称号都在「我的小档案」卡上看")
+                "打卡数和称号都在「我的小档案」卡上看。"
+                "这是铺子的回访动作，不是黄历事项")
         if any(k in _n for k in ("我的记录", "历史记录", "以前的记录",
                                  "记录没保存", "聊天记在", "记录在哪",
                                  # R4721c：删聊天记录指路「忘掉我的数据」
@@ -14097,7 +14319,11 @@ def chat_daily_facts(message: str, now: datetime | None = None,
                 _ts = _hz.get("today_sign", "")
                 _tn = _hz.get("today_note", "")
                 if _ts and _tn:
-                    out.append(f"{_pfx}星座值宫：{_ts}座当班——{_tn}")
+                    out.append(
+                        f"{_pfx}星座值宫：{_ts}座当班"
+                        "（今天轮值的宫位，不是她的本命星座；"
+                        "后面这句不是黄历宜忌）"
+                        f"——{_tn}")
                 for _s in _XZ:
                     if ((_s + "座") in _n or (_s + "今天") in _n or
                             (_s + "明天") in _n):
@@ -14197,6 +14423,8 @@ def chat_result_verdicts(ref: str | None) -> list[str]:
             out.append(f"桃花强度：{j['strength']}")
     elif view == "bazi":
         _pp = ((j.get("paipan") or {}).get("render") or "")
+        if j.get("hour_known") is False:
+            _pp = _honest_hour_render(_pp, False)
         _seg = _pp.split("　")
         if _seg[0]:
             out.append(f"四柱：{_seg[0]}")
@@ -14330,6 +14558,14 @@ def chat_profile_facts(facts: list[str]) -> list[str]:
                     out.append(
                         f"{_who}的年命：{_ny9}命"
                         f"（{_nb9.year}年生）")
+                    # R12：腊月立春后生肖（春节界）与年命（八字立春界）
+                    # 可能合法地不一样；同屏不说明会像算错。
+                    if _nb9.year and len(_nb9.year) >= 2 and _nb9.year[1] != _zz9:
+                        _sx_bazi = "鼠牛虎兔龙蛇马羊猴鸡狗猪"[
+                            "子丑寅卯辰巳午未申酉戌亥".index(_nb9.year[1])]
+                        out.append(
+                            "为什么会不一样：生肖按正月初一换年，年命按八字立春换年"
+                            f"——按八字立春界属{_sx_bazi}。")
             except Exception:
                 pass
             # R4066：生日倒数事实——问「我生日还有几天」手里有真值；
@@ -14525,6 +14761,10 @@ def _chat_facts_inner(message: str, now: datetime,
             r"手机号|app|APP|网站|铺子|小满|要注册|想注册|"
             r"用注册|得注册|注册吗|注册不了|注册账号|注册一",
             msg_n):
+        scene, terms = None, []
+    # R150a：铺内「打卡/签到」默认是每日回访动作，不是出行打卡。
+    # 只有网红/拍照/打卡点这类明确旅行语境才保留黄历「出行」映射。
+    if scene == "打卡" and not _TRAVEL_DAKA_RE.search(msg_n):
         scene, terms = None, []
     # R2400（R123-P1-4/P2-1 + R126-P1-1/P2-2 + R128-P1-5）：沿用锚点
     # 场景只给真追问——纯问天（那后天呢）、裸追问（那咋办）、换日问法
@@ -14911,7 +15151,8 @@ def _chat_facts_inner(message: str, now: datetime,
     elif hit_ji and not hit_yi:
         # R3102（specs/010）：忌判定带「为什么忌」——月破/杨公忌/四离
         # 等硬凶日是把凭据摆给用户，不只是念忌项。
-        _flags = [f for f in (q.get("day_flags") or []) if f]
+        _flags = [f for f in (q.get("day_flags") or [])
+                  if f and not str(f).endswith("（闰月异说）")]
         _why = (f"；且这天逢{'、'.join(_flags[:2])}，硬凶日凭据更实"
                 if _flags else "")
         verdict = (f"黄历判定：{date_cn}{past_mid} 忌「{scene}」"
@@ -15050,6 +15291,9 @@ def _draw_dicts(draws) -> list[dict]:
 def tarot(req) -> dict:
     """塔罗牌阵：78 张静态牌表 + seed 确定性抽牌（固定 seed → 固定牌面）。"""
     req.validate_ranges()   # R230m：client_date 校验入口
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     # R2350l：命名牌阵——key 必须在库内，张数=牌阵长度。
     _positions = None
     _spread_name = ""
@@ -15109,7 +15353,10 @@ def tarot(req) -> dict:
         "cross_ref": _cross_ref_tarot(cards, today_iso=req.client_date),
         # R3154：ai_polish 恒在（同步段永 None），ai_task_id 条件追加
         "ai_polish": None,
+        **({"safety": _safety} if _safety else {}),
     }
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(out.get("warm"))
     # R230z（R36-P1-1）：塔罗进台账；摘要用问题或张数
     # R2350g（R104-P1-3）：record=false 的分享重放不进接收方台账/牌册。
     if getattr(req, "record", True):
@@ -15146,6 +15393,9 @@ def tarot_draw(req) -> dict:
     否则同一份牌面在两个键里各存一份，前端不知该信哪个。
     """
     req.validate_ranges()   # R2364：与其他入口同纪律——question 剥控制字
+    _safety = safety_mod.classify_question(req.question)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.question)
     draws = tarot_mod.draw(seed=req.seed, n=req.n)
     if not draws:
         raise ComputeError("抽牌失败")
@@ -15159,7 +15409,10 @@ def tarot_draw(req) -> dict:
                  "meaning": card["meaning"]},
         "interpretation": interpretation,
         "warm": voice.warm_tarot(cards, interpretation, req.question),
+        **({"safety": _safety} if _safety else {}),
     }
+    if _safety and _safety.get("kind") == "major":
+        safety_mod.soften_major_warm(out.get("warm"))
     # R3150c：首页快速单抽也挂快照——抽一张来聊同样要判词口径一致。
     out["result_ref"] = _stash_result("tarot", out)
     return out
@@ -15173,6 +15426,9 @@ def dream(req) -> dict:
     ai_task_id 轮询解读块。梦境文本按 question 同纪律进台账摘要
     （截断在 paipan_history 侧兜底）。"""
     req.validate_ranges()
+    _safety = safety_mod.classify_question(req.text)
+    if _safety and _safety.get("block"):
+        return safety_mod.blocked_payload(req.text, question_key="echo")
     # R3214：表单路径此前不做繁体归一（聊天路径 chat_dream_facts 有
     # _t2s）——「夢見掉頭髮」漏键。拉齐。
     r = dream_mod.interpret_dream(_t2s(req.text))
@@ -15188,6 +15444,7 @@ def dream(req) -> dict:
         "echo": req.text[:120],
         # 各面同契约：同步段恒 None，解读走 ai_task_id 轮询
         "ai_polish": None,
+        **({"safety": _safety} if _safety else {}),
     }
     # req_dict 走 question 键（非 text）——敏感词剥名/列清逻辑在
     # paipan_history 侧只认这个键，换键等于绕过危机足迹保护。
@@ -15361,57 +15618,71 @@ def fortune_level(calc_out: dict, day: "datetime | None" = None) -> str:
 
 
 # R3314（R3311-中5）：判词首句同质化——整月由日干五行驱动，
-# 「火气比较足」连开 21 天。每行各备两句、按日子轮换（10 个变体，
+# 旧版元素句连开 21 天。每行各备两句、按日子轮换（10 个变体，
 # ≥8），强元素句挪到关系事实段之后——日子不同先说的先变。
+# R168：强元素不再作为关系事实后的第三层信息；只在无关系事实时
+# 作 fallback 纹理，措辞保留必要术语但先给白话含义。
 _STRONG_LEAD: dict[str, tuple[str, str]] = {
-    "木": ("木气比较足：生长舒展的劲儿今天更明显",
-         "木气今天偏旺：想往外舒展的那股劲更足"),
-    "火": ("火气比较足：这股热乎劲儿今天更明显",
-         "火气今天偏旺：冲劲儿足，也更容易上头"),
-    "土": ("土气比较足：厚稳托底的劲儿今天更明显",
-         "土气今天偏旺：稳当和固执一起被放大"),
-    "金": ("金气比较足：干脆利落劲儿今天更明显",
-         "金气今天偏旺：利落决断的劲更足"),
-    "水": ("水气比较足：绕得开找得到的劲儿今天更明显",
-         "水气今天偏旺：灵活和流动感更足"),
+    "木": ("盘里木气偏旺：想推进、想拓展的劲头更明显",
+         "盘里木气偏旺：适合向外舒展，别把自己排太满"),
+    "火": ("盘里火气偏旺：反应快，情绪也更容易急",
+         "盘里火气偏旺：行动力足，说话做事别太急"),
+    "土": ("盘里土气偏旺：更适合稳住、收尾、把事落实",
+         "盘里土气偏旺：稳是稳，只是别太固执"),
+    "金": ("盘里金气偏旺：更适合做取舍、把边界说清楚",
+         "盘里金气偏旺：利落是利落，话别说得太硬"),
+    "水": ("盘里水气偏旺：思路更灵活，也更容易想太多",
+         "盘里水气偏旺：会转弯是优点，别绕太远"),
 }
+
+# R168：首屏 summary 不报“有N处”的内部坐标计数。计数不是用户可
+# 理解的严重程度（实测 1 处阻力也可落在吉/平/小吉），专业明细留在
+# relmap/排盘层；首屏只翻译阻力与借力并存的形状。三池按日轮换，
+# 同一形状不换事实、不粉饰。
+_FACT_MIXED_LEAD = (
+    "今天有卡点，也有能借力的地方",
+    "今天有些事需要核对，另一些可以顺势推进",
+    "今天有些事需要放慢，另一些可以照常推进",
+)
+_FACT_GOOD_LEAD = (
+    "今天有可以借力的地方",
+    "今天有可以顺势推进的地方",
+    "今天有能借力的支点",
+)
+_FACT_BAD_LEAD = (
+    "今天容易卡在细节上",
+    "今天做事更容易遇到小卡点",
+    "今天容易有小磕绊，重要的事先核对",
+)
 
 
 def fortune_summary(calc_out: dict, day: "datetime | None" = None) -> str:
-    """从运算事实转述运势一句话（纯坐标转述，不新增结论）。
+    """从运算事实转述运势一句话（纯坐标转译，不新增结论）。
 
-    R2349g（R68-P2）：copy_bank 的 levels 四档恒在时 daily() 不会走这里
-    ——仅当 copy_bank 缺失/损坏时的兜底路径，保留勿删。
+    R168：首页大卡不是后端字段 dump。关系事实只保留用户能扫读的
+    “形状”（卡点/借力是否并存），不裸报坐标计数；五行强元素降级为
+    无关系事实时的 fallback，避免一句话同时塞三套信息。
     """
     if not calc_out:
         return "今天的运势卡没算出来，稍后再看看～"
-    # R216b 续3（UX 队列 U-010）：原版「五行中火土偏旺；有1处地支自刑，
-    # 宜稳不宜争；今日日运：庚午」术语裸抛——每条跟一句人话短注。
-    parts = []
     rels = calc_out.get("relations") or []
     bad = [r for r in rels if r.get("type") in _BAD_RELS]
     good = [r for r in rels if r.get("type") in _GOOD_RELS]
-    # R3314：关系事实段先行——逐日变化度高于五行行。
-    if bad:
-        # R3316（审-P2）：术语括号（相害/自刑）是内部盘语——summary
-        # 是上海报 headline 的最大传播面，受众读不懂。人话段保留，
-        # 术语明细留在 relmap 专业层。
-        parts.append(f"有{len(bad)}处小别扭，容易自己跟自己较劲，稳一点就好")
+    _dk = day.date().isoformat() if day else ""
+    if bad and good:
+        return _pick(_FACT_MIXED_LEAD, _dk, "relmix") + "。"
     if good:
-        parts.append(f"有{len(good)}处顺劲，有人搭把手，事情好推")
+        return _pick(_FACT_GOOD_LEAD, _dk, "relgood") + "。"
+    if bad:
+        return _pick(_FACT_BAD_LEAD, _dk, "relbad") + "。"
     strong = (calc_out.get("five_elements") or {}).get("strong") or []
     if strong:
-        _pick = ((day.toordinal() if day else 0)
-                 % len(_STRONG_LEAD["木"]))
-        parts.append("；".join(
-            _STRONG_LEAD.get(e, (f"{e}气比较足：这方面的特质今天更明显",) * 2)[_pick]
-            for e in strong))
-    # R231a（R36 口播残留）：「今天的干支是丁酉」是纯坐标转述，
-    # 对普通用户无意义且日期词不随查询日漂移——整行删除，不补假锚点。
-    if not parts:
-        return "今天五行平和，无大冲大合，平平稳稳就是福 ✨"
-    return "；".join(parts) + "。"
-
+        _pick_i = ((day.toordinal() if day else 0)
+                   % len(_STRONG_LEAD["木"]))
+        return "；".join(
+            _STRONG_LEAD.get(e, (f"盘里{e}气偏旺：这方面的特质今天更明显",) * 2)[_pick_i]
+            for e in strong) + "。"
+    return "今天盘面比较平和，按自己的节奏来就好。"
 
 def daily(date_str: str | None = None,
           # R2349l（R73-P1-3）：bday=YYYY-MM-DD 用户生日——
@@ -15455,11 +15726,18 @@ def daily(date_str: str | None = None,
             # 首页大卡此前只告诉用户「今天是什么日」不说「能干什么」，
             # 复用 TEN_GOD_ACTION 二联（取适合项，留意项留给结果页）。
             _act = voice.TEN_GOD_ACTION.get(_god)
+            # R162：personal.line 是日卡大字主承诺，不是推导过程——
+            # 行动句必须完整前置；命理来源退到第二句，保留但不挡路。
+            if _act:
+                _line = (f"今天适合{_act[0]}。"
+                         f"你的日主「{_ug}」遇上今天的「{_dg}」"
+                         f"（{_god}）。")
+            else:
+                _line = (f"你的日主「{_ug}」遇上今天的「{_dg}」"
+                         f"（{_god}），今天和你的盘碰到「{_lb or _god}」。")
             _personal = {
                 "god": _god, "label": _lb,
-                "line": (f"你的日主 {_ug} × 今天 {_dg} ， "
-                         f"今天是你的「{_lb or _god}」日"
-                         + (f"，适合{_act[0]}" if _act else "")),
+                "line": _line,
             }
             # R2349l（R73-P1-14）：流年十神——日主 × 流年天干（立春口径）。
             _yg, _yy = _liunian(date.fromisoformat(date_str))
@@ -15468,8 +15746,8 @@ def daily(date_str: str | None = None,
             _personal["year_gz"] = _yg
             _personal["year_god"] = _ygod
             _personal["year_line"] = (
-                f"{_yy} 是你的"
-                f"「{_ylb or _ygod}」年（流年 {_yg}）"
+                f"{_yy}年是你的"
+                f"「{_ylb or _ygod}」年（流年{_yg}）"
                 if _ug else "")
             # R3245（用户实测「填什么生日都是小吉」）：个人冲合修正层。
             # 通判 level/summary 算的是「今天这一天」的盘（全日通胜口径），
@@ -15686,7 +15964,12 @@ def daily(date_str: str | None = None,
             # 脏字段（请求方生辰派生），抬代次让存量脏行一律重算覆盖。
             # R3091：cv=6——summary 事实句/do/dont 黄历真词口径。
             # R3304：cv=7——cv=6 行 do/dont 含「宜：/忌：」内嵌前缀。
-            if _c.get("cv") == 7 and (not _want or _c.get("noble") == _want):
+            # R152：cv=8——日卡 summary/personal 讲解文案成批改写，
+            # cv≤7 的旧句缓存一律重算覆盖。
+            # R160：cv=9——daily_card 新增首屏 hint；cv≤8 缓存只有裸关键词。
+            # R167：cv=10——日签情绪后缀文案成批改写，cv≤9 继续吃旧句。
+            # R168：cv=11——日签事实转译层成批改写，cv≤10 继续吃旧句。
+            if _c.get("cv") == 11 and (not _want or _c.get("noble") == _want):
                 # R2349k（R72-A2）：festival 是派生字段不入缓存语义——
                 # 现算随包回（旧缓存行也能拿到节日行）。
                 _r = {"date": date_str, **_c, "cached": True,
@@ -15792,7 +16075,8 @@ def daily(date_str: str | None = None,
             else ""
         _fact_sum = fortune_summary(calc_out, _dq_dt)
         if _fact_sum and not _fact_sum.startswith("今天的运势卡") \
-                and not _fact_sum.startswith("今天五行平和"):
+                and not _fact_sum.startswith("今天五行平和") \
+                and not _fact_sum.startswith("今天盘面比较平和"):
             summary = (_fact_sum.rstrip("。")
                        + ("；" + _mood if _mood else "。"))
         else:
@@ -15823,7 +16107,7 @@ def daily(date_str: str | None = None,
         _lunar_str = _daily_lunar_str(d)
         result = {
             "date": date_str,
-            "cv": 7,                     # R3304：do/dont 不再预制宜忌前缀
+            "cv": 11,                    # R168：日签事实转译文案代际
             "level": level,
             "lunar": _lunar_str,
             "summary": summary,
@@ -16044,12 +16328,15 @@ def couple_checkin(req) -> dict:
 
 
 def muyu_state() -> dict:
-    """敲敲木鱼（R3424）：今天的「全铺子一起敲」共敲数。
+    """敲敲木鱼（R3424/R99）：今天的「全铺子一起敲」共敲数。
 
-    匿名计数器——只按日累计数字，不记任何身份/指纹。"""
+    匿名计数器——只按日累计数字，不记任何身份/指纹。`writable`
+    显式告诉前端共享写入是否开着：公开演示写闸下不能再把静止
+    计数包装成会因敲击增长的“全铺子”现场数。"""
     _t = _today_cn().isoformat()
     with deps.knowledge() as kb:
-        return {"date": _t, "today": kb.counter_get("muyu:" + _t)}
+        return {"date": _t, "today": kb.counter_get("muyu:" + _t),
+                "writable": deps.public_writes_open()}
 
 
 def muyu_knock(n: int) -> dict:
@@ -16287,16 +16574,14 @@ def _cross_ref_huangli(date_str: str, today_str: str | None = None) -> dict:
         except (ValueError, TypeError):
             _today = _today_cn()
         _when = "今天" if d == _today else "那天"
-        # R2350a（R94-P1-6）：note 文案内含硬编码「今日宜…」——非今天卡
-        # 变成「那天轮到X座当班：今日宜…」时态打架。剥掉前缀时间词。
-        if _when == "那天" and note.startswith("今日"):
-            note = note[2:]
+        # R166：note 池本身不再带「今日」——日期语境由“今天/那天”承担；
+        # 用逗号连接，避免「当班：宜…」双冒号模板感。
         return {
             "zodiac_sign": sign,
             "zodiac_note": note,
             # R233g（R44-P2-9）：与前端「X座当班」口径统一——「值宫」
             # 是生造术语，读屏/年轻用户都读不顺。
-            "message": f"{_when}轮到{sign}座当班：{note}",
+            "message": f"{_when}轮到{sign}座当班，{note}",
         }
     except Exception:
         return {}
@@ -16343,12 +16628,12 @@ def _signal_relation(a_dir: str, b_dir: str, a_name: str) -> str:
     if not b_dir:                       # 值宫方向缺失 → 只说自己那一侧
         return "先按自己的节奏来"
     if a_dir == "mixed":
-        return {"forward": "牌面没给死结论，那就顺着今天的劲儿往前一点",
-                "hold": "牌面没给死结论，今天本来也适合慢一点",
+        return {"forward": "牌面没给死结论；状态合适的话，可以先往前推一小步",
+                "hold": "牌面没给死结论，今天可以先缓一缓",
                 "observe": "两边都没催你做决定，今天可以先放一放"}[b_dir] \
             if a_name == "牌面" else \
-            {"forward": "卦里没大动静，今天的劲儿可以用一用",
-             "hold": "卦里没大动静，今天本来也适合稳着",
+            {"forward": "卦里没大动静；状态合适的话，可以先往前推一小步",
+             "hold": "卦里没大动静，今天可以先稳住",
              "observe": "两边都没催你决定，今天先看看"}[b_dir]
     # 注意：外层文案已经写了「{a_name}这边{...}」，所以这里**不要再重复
     # a_name**，也不要再用破折号（否则出现"…—和今天是一个方向，牌面也在
@@ -16383,20 +16668,33 @@ def _cross_ref_tarot(cards: list[dict],
             return {}
         _up = sum(1 for c in cards if c.get("upright"))
         _total = len(cards)
-        # 牌面方向与今日值宫是**两个独立信号**，不能硬拼成因果句
-        # （曾出现"牌面偏逆位，今天节奏更适合先稳一稳：今天适合把心里的话
-        # 说出口"——前半句劝稳、后半句劝开口，自相矛盾）。
-        #
-        # R226b（审查轨 R222a 抓到）：上一版把两句分开陈述了，但那句
-        # "两信号关系"**只是牌面正逆的纯函数** —— 今天白羊（劝你说出口）
-        # 还是金牛（劝你放慢），逆位都输出同一句"和今天的节奏不完全一致"，
-        # 从没真比较过。现在用 xingzuo.sign_direction() 取值宫的方向倾向，
-        # 与牌面方向做真实的 3×3 比较（同调 / 相反 / 一方中性）。
-        card_dir = ("forward" if _up * 2 > _total
-                    else "hold" if _up * 2 < _total else "mixed")
-        card_side = {"forward": "多数正位，是往前走的信号",
-                     "hold": "偏逆位，提示先别急",
-                     "mixed": "正逆各半"}[card_dir]
+        # R15：星座联动与 hook/深读/warm 同一方向口径——重牌与吃力正位
+        # 先按「慢/照顾」归入 hold，再看 0.6/0.4 正逆比例，不再另用 0.5 阈值。
+        _heavy = any(c.get("name") in voice._TAROT_HEAVY for c in cards)
+        _hard_n = sum(
+            1 for c in cards if c.get("upright")
+            and (c.get("upright_kw") or "").split("·")[0] in voice._TAROT_HARD_UP)
+        if _heavy or _hard_n >= 2:
+            tarot_dir = "care" if _heavy else "hard"
+            card_dir = "hold"
+            card_side = ("有分量重的牌，先照顾好自己慢一慢" if _heavy
+                         else "好几张牌都在使劲，先卸担子别赶路")
+        else:
+            _ratio = (_up / _total) if _total else 0
+            card_dir = ("mixed" if _ratio > 0.6 and _hard_n == 1
+                        else "forward" if _ratio > 0.6
+                        else "hold" if _ratio < 0.4 else "mixed")
+            tarot_dir = card_dir
+            if _total == 1:
+                # R24：单牌不说「多数/各半」——一张牌没有比例可言。
+                _one = cards[0] if cards else {}
+                card_side = ("这张是逆位，提示先别急" if not _one.get("upright")
+                             else "这张牌不轻，先顺着它的提醒慢一点" if _hard_n == 1
+                             else "这张是正位，可以试着往前走")
+            else:
+                card_side = {"forward": "多数正位，是往前走的信号",
+                             "hold": "偏逆位，提示先别急",
+                             "mixed": "正逆各半"}[card_dir]
         relation = _signal_relation(card_dir, sign_direction(sign), "牌面")
         # R2500（R144-P2-1）：note 末尾无句号时与「牌面这边」直接粘连
         # 成跑连句（实屏「…脑子才转牌面这边偏逆位…」）——分隔符归一化。
@@ -16406,6 +16704,7 @@ def _cross_ref_tarot(cards: list[dict],
             "today_note": note,
             "today_direction": sign_direction(sign),
             "card_direction": card_dir,
+            "tarot_direction": tarot_dir,
             "upright_count": _up,
             "total": _total,
             "message": f"今天{sign}宫：{_note}牌面这边{card_side}，{relation}。",

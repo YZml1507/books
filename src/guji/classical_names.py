@@ -222,7 +222,8 @@ def generate_classical_names(surname: str, year: int, month: int, day: int,
                               hour: int, gender: str = "女",
                               top_n: int = 8, seed: int | None = None,
                               style: str = "all",
-                              avoid_chars: str = "") -> dict:
+                              avoid_chars: str = "",
+                              hour_known: bool = True) -> dict:
     """古籍典故取名主函数。
 
     流程：
@@ -242,7 +243,7 @@ def generate_classical_names(surname: str, year: int, month: int, day: int,
     from .qiming import bazi_compute, five_element_counts
 
     b = bazi_compute(year, month, day, hour, gender)
-    counts = five_element_counts(b)
+    counts = five_element_counts(b, hour_known=hour_known)
     # R230a-7（R13-P1-6）：真实缺行与「补弱兜底」分开报——此前五行俱全
     # 的盘也把最弱两行写成「缺XY」，summary 对外谎报。
     missing = [e for e, v in counts.items() if v <= 0.001]
@@ -639,6 +640,17 @@ def generate_classical_names(surname: str, year: int, month: int, day: int,
         for _el, _e in sorted(pool, key=lambda p: _score_entry(p[1]),
                               reverse=True)
     ]
+    if hour_known:
+        _render = b.render()
+        _pillar_txt = f"{b.year} {b.month} {b.day} {b.hour}"
+    else:
+        # R12：时辰未知时 b.hour 只是占位柱；对外八字串与摘要都不能把
+        # 它写真，否则嘴上三柱、卡面仍露假午时。
+        _render = (f"{b.year}年 {b.month}月 {b.day}日 时辰未知"
+                   f"　日主：{b.day_master}　大运：{b.dayun_dir}")
+        if b.warn:
+            _render += "\n⚠ " + "；".join(b.warn)
+        _pillar_txt = f"{b.year} {b.month} {b.day}（时辰未知）"
     return {
         "surname": surname,
         # missing 对外只报真实缺行；选字兜底走 weak（P1-6 不谎报）。
@@ -647,12 +659,12 @@ def generate_classical_names(surname: str, year: int, month: int, day: int,
                            "weak": weak},
         "full_names": unique[:top_n],
         "candidates": _cand,
-        "bazi": {"render": b.render()},
+        "bazi": {"render": _render},
         # R3340（审-P2）：起名响应此前无 warn 键——节气边界/夏令时/
         # 0点跨日警示只有 /api/bazi 端到端透，此处静默拿可能错的盘。
         "warn": list(b.warn or []),
         # R230a-7（R13-P1-6）：五行俱全走兜底时写「偏弱」不写「缺」。
-        "summary": f"姓氏：{surname}；八字：{b.year} {b.month} {b.day} {b.hour}（日主{b.day_master}）；五行分布：{'、'.join(f'{e}{v:g}' for e, v in counts.items())}；"
+        "summary": f"姓氏：{surname}；八字：{_pillar_txt}（日主{b.day_master}）；五行分布：{'、'.join(f'{e}{v:g}' for e, v in counts.items())}；"
                    + (f"缺{''.join(missing)}" if not weak
                       else (f"偏弱：{'、'.join(weak)}（五行俱全，起名补偏弱行）"
                             if weak else "五行俱全")),

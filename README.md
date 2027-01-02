@@ -86,13 +86,16 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-runtime.txt
   "timeout_s": 24,
   "max_tokens": 1600,
   "fallbacks": [
-    {"api_key": "…", "base_url": "…", "model": "…"}
+    {"api_key": "…", "base_url": "…", "model": "…",
+     "session_header": "X-Session-Id"}
   ]
 }
 ```
 
-`fallbacks` 里可以再挂多家提供方——所有节点并发竞速，谁先出稿
-用谁；全挂时功能降级到确定性底稿，不会空白。
+`fallbacks` 里可以再挂多家提供方——聊天主节点失败时按数组顺序
+兜底，起名点评会并发竞速；全挂时功能降级到确定性底稿，不会空白。`session_header` 是可选的
+provider 会话路由头：只在提供方明确支持时配置，后端会发送稳定
+散列分组值，不透传前端原始会话号。
 
 **部署**——Render/HF 等没有配置文件的地方，把上面整份 JSON 原样
 粘到环境变量 `BOOKS_LLM_CONFIG_JSON`。离散 `BOOKS_LLM_API_KEY`

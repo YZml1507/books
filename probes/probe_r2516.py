@@ -5,7 +5,7 @@
 1. voice.py 十神补第三维 TEN_GOD_ACTION（适合+留意）；
    reply_bazi 命中位收口从免责池换行动句；
    未命中补 TOPIC_HINT 话题级通用一步；
-   「今天的气氛偏…」三处同行内挂「今天适合：…」。
+   流日十神说明在 R152 改成行动先行、术语退到解释层。
 2. llm_polish._CHAT_SYSTEM 加具体性硬规则。
 3. app.js CHAT_LAST_FACTS 注入盘面解读句（前端坐标侧）。
 """
@@ -48,14 +48,15 @@ _calc = {
 }
 _hit = voice.reply_bazi("庚", _calc, "考研能上岸吗", gender="女")
 ck("hit.action_line",
-   any(l.startswith("顺着这个位置走：") for l in _hit))
+   any(l == f"{_act[0]}；{_act[1]}。" for l in _hit)
+   if (_act := (voice._god_action("学业", "正印")
+                or voice.TEN_GOD_ACTION["正印"])) else False)
 ck("hit.no_disclaimer_pool",
    not any(("看你自己的选择" in l) or ("看你心意" in l) or ("步子你来定" in l)
            for l in _hit))
 # R3256：R3094 起 _god_action 按话题出专属句——学业题问出的是
 # 「学业·正印」动作对而非基础 TEN_GOD_ACTION；断言跟对齐到
 # 同一个解析函数，不钉基础表（话题表有意覆盖）。
-_act = voice._god_action("学业", "正印") or voice.TEN_GOD_ACTION["正印"]
 ck("hit.action_content",
    any(_act[0] in l and _act[1] in l for l in _hit))
 
@@ -67,20 +68,21 @@ ck("miss.honesty_kept", any(("不瞎编" in l) or ("不硬说" in l) or ("不猜
                             for l in _miss))
 ck("miss.topic_hint", any(voice.TOPIC_HINT["感情"] in l for l in _miss))
 
-# --- 5. 「今天适合」同行挂在气氛句后（防 lines[:5] 截断）---
+# --- 5. R152：流日十神行动先行、术语退到解释层 ---
 _dl_calc = {"ten_gods": [], "five_elements": {}, "relations": [],
             "day_luck": {"day_master_rel": "庚日主之食神"}}
 _noq = voice._reply_no_question("庚", _dl_calc)
-_atm = [l for l in _noq if "今天的气氛偏" in l]
+_atm = [l for l in _noq if "盘里对应的是「表达力」（食神）" in l]
 ck("atm.inline_action",
-   len(_atm) == 1 and "今天适合：" in _atm[0]
-   and voice.TEN_GOD_ACTION["食神"][0] in _atm[0])
+   len(_atm) == 1 and _atm[0].startswith("今天适合")
+   and voice.TEN_GOD_ACTION["食神"][0] in _atm[0]
+   and "今天的气氛偏" not in _atm[0])
 
 # --- 6. 未识别话题：指路保留 + 空力量不出悬空冒号 ---
 _unk = voice.reply_bazi("庚", {"ten_gods": [], "five_elements": {},
                               "relations": [], "day_luck": {}},
                         "量子力学怎么解释", gender="女")
-ck("unk.points_topics", any("换个问法盘里都能接住" in l for l in _unk))
+ck("unk.points_topics", any("方向也能看" in l for l in _unk))
 ck("unk.no_dangling_colon", not any(l.rstrip().endswith("：。") for l in _unk))
 
 # --- 7. _CHAT_SYSTEM 具体性硬规则 ---

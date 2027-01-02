@@ -227,7 +227,7 @@ var _DAY_QUOTES = [
   { t: '咬得菜根，则百事可做', s: '菜根谭',
     g: '能把淡日子过好的，什么事都接得住' },
   { t: '处世让一步为高，退步即进步的张本', s: '菜根谭',
-    g: '让一步不是输，是攒后劲' },
+    g: '让一步不吃亏，是在攒后劲' },
   { t: '交友须带三分侠气，做人要存一点素心', s: '菜根谭',
     g: '交朋友仗义点，对自己素净点' },
   { t: '路径窄处，留一步与人行', s: '菜根谭',
@@ -384,6 +384,7 @@ function paint(/* v3-fx-guard */id, html) {
   if (node) {
     node.classList.remove('is-working');   /* R233k：新结果落地摘忙态 */
     node.classList.remove('is-stale');     /* R2350e：重算落地摘过期标 */
+    node.classList.remove('is-replay');    /* R7：新结果落地摘回看态，动作钮恢复 */
     node.hidden = false;
     node.innerHTML = html;
     if (!_paintSilent && html) {
@@ -485,7 +486,7 @@ function failWithRetry(id, text, retryFn) {
     _e2.className = 'fail-line';
     _e2.innerHTML = '<span>' + esc(_humanizeErr(text)) + '</span>' +
       (typeof retryFn === 'function'
-        ? ' <button type="button" class="ghost" data-retry>🔄 重新测算</button>' : '');
+        ? ' <button type="button" class="ghost" data-retry>重新测算</button>' : '');
     node.prepend(_e2);
     var _b2 = _e2.querySelector('[data-retry]');
     if (_b2) _b2.addEventListener('click', retryFn);
@@ -499,7 +500,7 @@ function failWithRetry(id, text, retryFn) {
     '<div class="no-evidence">' + esc(_humanizeErr(text)) +
     (typeof retryFn === 'function'
       ? ' <button type="button" class="ghost" data-retry ' +
-        'style="margin-left:8px;">🔄 重新测算</button>' : '') +
+        'style="margin-left:8px;">重新测算</button>' : '') +
     '</div>';
   /* R230t（R33-P3-7）：id=retryBtn 两个面板同时失败时重复 id——
    * el() 只绑第一个，另一个重试钮是死的。改用容器内查询+类名。 */
@@ -507,17 +508,47 @@ function failWithRetry(id, text, retryFn) {
   if (btn && typeof retryFn === 'function') btn.addEventListener('click', retryFn);
 }
 
-function fail(id, text) {
+function fail(id, text, kind) {
   /* R233h：失败态播报说人话，不报「结果出来了」。
    * R233k（R45-Top5-5）：is-working 容器有旧结果——错误改置顶行+
-   * toast，旧卡保留可回看；空容器维持整清。 */
+   * toast，旧卡保留可回看；空容器维持整清。
+   * R9（第九轮表单）：校验错发生在 busy 之前也同口径保卡——
+   * 桃花/合婚/起名已有结果后手滑改错一个格子，不能把整张结果
+   * 覆盖成一行错误。空态/旧错误行仍允许整清，不越攒越脏。 */
   var _n = el(id);
-  if (_n && _n.classList.contains('is-working')) {
+  /* R190：前端字段校验错只是“这一格要改”的副本，不能吞掉
+   * 未提交空态/旧结果。保留原内容，错误行置顶；字段一改好即撤。 */
+  if (_n && kind === 'validation') {
+    _n.classList.remove('is-working');
+    var _vtg = _n.querySelector('.res-loading-tag'); if (_vtg) _vtg.remove();
+    Array.prototype.forEach.call(
+      _n.querySelectorAll('[data-validation-error]'), function (n) { n.remove(); });
+    var _ve = document.createElement('div');
+    _ve.className = 'fail-line';
+    _ve.setAttribute('data-validation-error', '1');
+    _ve.textContent = _humanizeErr(text);
+    _n.prepend(_ve);
+    _srSay('有点小状况：看看页面提示');
+    return;
+  }
+  var _keepable = false;
+  if (_n) {
+    for (var _ki = 0; _ki < _n.children.length; _ki++) {
+      var _kc = _n.children[_ki].classList;
+      if (!_kc.contains('ph-empty') && !_kc.contains('no-evidence') &&
+          !_kc.contains('fail-line') && !_kc.contains('res-loading-tag')) {
+        _keepable = true;
+        break;
+      }
+    }
+  }
+  if (_n && (_n.classList.contains('is-working') || _keepable)) {
     _n.classList.remove('is-working');
     var _tg = _n.querySelector('.res-loading-tag'); if (_tg) _tg.remove();
     var _oe = _n.querySelector('.fail-line'); if (_oe) _oe.remove();
     var _e = document.createElement('div');
     _e.className = 'fail-line';
+    if (kind === 'validation') _e.setAttribute('data-validation-error', '1');
     _e.textContent = _humanizeErr(text);
     _n.prepend(_e);
     /* R3320-P3：同上——卡内已有错误行，toast 不双出。 */
@@ -525,7 +556,9 @@ function fail(id, text) {
     return;
   }
   _paintSilent = true;
-  paint(id, '<div class="no-evidence">' + esc(_humanizeErr(text)) + '</div>');
+  paint(id, '<div class="no-evidence"' +
+    (kind === 'validation' ? ' data-validation-error="1"' : '') +
+    '>' + esc(_humanizeErr(text)) + '</div>');
   _paintSilent = false;
   _srSay('有点小状况：看看页面提示');
 }
@@ -546,22 +579,384 @@ function _badRange(fid, min, max) {
   var n = num(fid);
   return n != null && (n < min || n > max);
 }
+function _fieldErrKey(f, key) {
+  if (key) return key;
+  if (f && f.id) return f.id;
+  if (f) {
+    var dk = f.getAttribute('data-k');
+    if (dk) return 'dailyAsk_' + dk;
+    if (!f.dataset) return 'field';
+    if (!f.dataset.errkey) {
+      f.dataset.errkey = 'fx' + Math.random().toString(36).slice(2, 8);
+    }
+    return f.dataset.errkey;
+  }
+  return 'field';
+}
+function _clearFieldError(f, key, preserveResult) {
+  if (!f) return;
+  var k = _fieldErrKey(f, key);
+  /* 提交校验会在结果区留一份同文案副本；字段错一撤，副本也撤，
+   * 否则用户已经改对后还会看见过期错误。 */
+  if (!preserveResult && f.dataset && f.dataset.errBox && f.dataset.errText) {
+    var _vbox = el(f.dataset.errBox);
+    if (_vbox) {
+      Array.prototype.forEach.call(
+        _vbox.querySelectorAll('[data-validation-error]'), function (n) {
+          if (n.textContent === f.dataset.errText) n.remove();
+        });
+    }
+    delete f.dataset.errBox;
+    delete f.dataset.errText;
+  }
+  f.removeAttribute('aria-invalid');
+  var host = f.closest('.field') || f.closest('.da-cell') || f.parentNode;
+  if (host) {
+    var old = host.querySelector('.field-error[data-for="' + k + '"]');
+    if (!old) old = document.querySelector('.field-error[data-for="' + k + '"]');
+    if (old) old.remove();
+  }
+  var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
+    .filter(function (x) { return x && x !== k + '_err'; });
+  if (desc.length) f.setAttribute('aria-describedby', desc.join(' '));
+  else f.removeAttribute('aria-describedby');
+}
+/* R190：失焦 inline 校验和提交校验共用同一个贴字段错误器。
+ * 它只标记/清除，不滚屏不抢焦点；提交路径再由 _failField 负责定位。 */
+function _fieldErrSnapshot(f) {
+  return String(f && f.value == null ? '' : f.value) + '|' + String(!!(f && f.checked));
+}
+function _markFieldError(f, text, key) {
+  if (!f) return null;
+  var k = _fieldErrKey(f, key);
+  /* 重贴同一个字段错不是“用户已修正”：不能顺走结果顶部副本。 */
+  _clearFieldError(f, k, true);
+  f.setAttribute('aria-invalid', 'true');
+  var fieldHost = f.closest('.field');
+  var daCell = f.closest('.da-cell');
+  var daRow = daCell && daCell.closest('.da-row');
+  var compactRow = (fieldHost && fieldHost.closest('.row.compact-birth')) || daRow;
+  var host = compactRow ? (daRow || compactRow.parentNode)
+    : (fieldHost || daCell || f.parentNode);
+  var msg = null;
+  if (host) {
+    msg = document.createElement('div');
+    msg.className = 'field-error' + (compactRow ? ' compact-row-error' : '');
+    msg.id = k + '_err';
+    msg.setAttribute('data-for', k);
+    msg.textContent = _humanizeErr(text);
+    if (compactRow && daRow) {
+      /* 生日网格第一行是年月日/时辰，第二行才是性别历法按钮。
+       * 错误整行插在生辰格之后，既不挤窄格，也不跑到按钮下面。 */
+      var daCells = daRow.querySelectorAll('.da-cell');
+      var daAnchor = daCells.length ? daCells[daCells.length - 1] : daCell;
+      host.insertBefore(msg, daAnchor ? daAnchor.nextSibling : null);
+    } else if (compactRow) host.insertBefore(msg, compactRow.nextSibling);
+    else host.insertBefore(msg, f.nextSibling);
+    var desc = (f.getAttribute('aria-describedby') || '').split(/\s+/)
+      .filter(function (x) { return x; });
+    if (desc.indexOf(msg.id) < 0) desc.push(msg.id);
+    f.setAttribute('aria-describedby', desc.join(' '));
+  }
+  var _errSnap = _fieldErrSnapshot(f);
+  var _clr = function () {
+    /* R213：blur 导致的 change 可能在提交校验后才派发；值没变就不是
+     * 用户新的修正，不能顺手把刚贴上的错误清掉。 */
+    if (_fieldErrSnapshot(f) === _errSnap) return;
+    _clearFieldError(f, k);
+    f.removeEventListener('input', _clr);
+    f.removeEventListener('change', _clr);
+  };
+  f.addEventListener('input', _clr);
+  f.addEventListener('change', _clr);
+  return msg;
+}
 function _failField(fId, boxId, text) {
   var f = fId && el(fId);
   if (f) {
-    f.setAttribute('aria-invalid', 'true');
-    var _clr = function () {
-      f.removeAttribute('aria-invalid');
-      f.removeEventListener('input', _clr);
+    /* R9（第九轮表单）：错误要贴在出错字段旁边，而不是只在屏外
+     * 结果区出现。先展开祖先 details——折叠里的时辰/农历格此前
+     * focus 静默失败，用户看到报错却找不到该改哪里。 */
+    var dd = f.closest ? f.closest('details') : null;
+    while (dd) {
+      dd.open = true;
+      dd = dd.parentElement && dd.parentElement.closest
+        ? dd.parentElement.closest('details') : null;
+    }
+    _markFieldError(f, text);
+    if (boxId && f.dataset) {
+      f.dataset.errBox = boxId;
+      f.dataset.errText = _humanizeErr(text);
+    }
+    var _errResSnap = _fieldErrSnapshot(f);
+    var _clrRes = function () {
+      /* R9：结果顶部的同文案错误也是“这一条字段错”的副本——
+       * 用户一开始修正就撤掉，不让过期警告压在看好的结果卡上。
+       * R213：同一次 blur 的迟到 change 不算修正，先比对值。 */
+      if (_fieldErrSnapshot(f) === _errResSnap) return;
+      if (boxId) {
+        var _bn = el(boxId);
+        var _fl = _bn && _bn.querySelector('.fail-line');
+        if (_fl && _fl.textContent === _humanizeErr(text)) _fl.remove();
+      }
+      f.removeEventListener('input', _clrRes);
+      f.removeEventListener('change', _clrRes);
     };
-    f.addEventListener('input', _clr);
-    try { f.focus(); } catch (e) {}
+    f.addEventListener('input', _clrRes);
+    f.addEventListener('change', _clrRes);
+    /* 校验错定位比上一轮结果锚定更新：作废旧 reveal 的延迟补拉，
+     * 否则 260/900ms 后它会把出错字段重新顶出屏。 */
+    _REVEAL_GEN++;
+    try { f.scrollIntoView({ block: 'center' }); } catch (eS) {}
+    try { f.focus({ preventScroll: true }); }
+    catch (eF) { try { f.focus(); } catch (eF2) {} }
+    /* R23 回归：折叠 details 当场展开会触发浏览器 scroll anchoring，
+     * 同帧插入结果错误行时可能把刚定位好的字段重新顶出屏。下一帧
+     * 再校正一次；瞬时校正不打断后续手动滚动。 */
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () {
+        if (!document.contains(f)) return;
+        try { f.scrollIntoView({ block: 'center' }); } catch (eS2) {}
+      });
+    }
   }
-  if (boxId) fail(boxId, text);
+  if (boxId) {
+    var _vbn = el(boxId);
+    if (_vbn) {
+      Array.prototype.forEach.call(
+        _vbn.querySelectorAll('[data-validation-error]'), function (n) { n.remove(); });
+    }
+    fail(boxId, text, 'validation');
+  }
   /* R2341（R57-P2-10）：字段提示已挂在卡内，toast 同文案双出即复读——
    * 卡内提示渲染成功时不再弹 toast。 */
   if (!(boxId && el(boxId))) showToast(text, 'warn');
 }
+
+/* R190：数字生辰统一判空/判格式/判范围。num() 为了兼容旧调用仍只
+ * 返回整数或 null；这里保留原始文本，才能把「没填」和「填了脏值」
+ * 分开说，避免所有错误共用一句“日期不太对”。 */
+function _normNumRaw(raw) {
+  return String(raw == null ? '' : raw).replace(/[０-９]/g, function (c) {
+    return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+  }).trim();
+}
+function _numInputState(id) {
+  var raw = _normNumRaw(val(id));
+  var st = { raw: raw, blank: raw === '', integer: /^\d+$/.test(raw), n: null };
+  if (st.integer) st.n = parseInt(raw, 10);
+  return st;
+}
+function _ymdFailCheck(yId, mId, dId, boxId, opt) {
+  opt = opt || {};
+  var prefix = opt.prefix || '';
+  var lunar = !!(opt.calId && val(opt.calId) === 'lunar');
+  var ys = _numInputState(yId), ms = _numInputState(mId), ds = _numInputState(dId);
+  var rows = [
+    { st: ys, id: yId, kind: 'y' },
+    { st: ms, id: mId, kind: 'm' },
+    { st: ds, id: dId, kind: 'd' }
+  ];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (r.st.blank) {
+      var blankMsg = r.kind === 'y' ? prefix + '出生年先填上哦'
+        : r.kind === 'm' ? (prefix ? prefix + '出生月份先填上哦' : '月份先填上哦')
+        : prefix + '出生日先填上哦';
+      _failField(r.id, boxId, blankMsg);
+      return true;
+    }
+    if (!r.st.integer) {
+      _failField(r.id, boxId, prefix + (
+        r.kind === 'y' ? '出生年只填整数数字，比如 1990' :
+        r.kind === 'm' ? '月份只填 1–12 的整数' : '出生日只填整数数字'));
+      return true;
+    }
+    if (r.kind === 'y' && (r.st.n < 1900 || r.st.n > 2100)) {
+      _failField(r.id, boxId, prefix + '出生年填 1900–2100 的整数');
+      return true;
+    }
+    if (r.kind === 'm' && (r.st.n < 1 || r.st.n > 12)) {
+      _failField(r.id, boxId, prefix + (lunar ? '农历的月填 1–12' : '月份填 1–12'));
+      return true;
+    }
+    if (r.kind === 'd') {
+      var dmax0 = lunar ? 30 : 31;
+      if (r.st.n < 1 || r.st.n > dmax0) {
+        _failField(r.id, boxId, prefix + (lunar ? '农历的日填 1–30' : '日填 1–31'));
+        return true;
+      }
+    }
+  }
+  if (!lunar) {
+    var dim = new Date(ys.n, ms.n, 0).getDate();
+    if (ds.n > dim) {
+      _failField(dId, boxId, prefix + '日期不存在：' + ms.n + '月没有' + ds.n + '号');
+      return true;
+    }
+  }
+  return false;
+}
+function _optionalIntRangeFail(fid, boxId, min, max, text) {
+  var st = _numInputState(fid);
+  if (st.blank) return false;
+  if (!st.integer || st.n < min || st.n > max) {
+    _failField(fid, boxId, text);
+    return true;
+  }
+  return false;
+}
+
+/* R190：失焦后 inline validation——输入中途不报，空着路过也不报；
+ * 已经有值但越界/不是整数时，错误贴在原格旁边。这里绝不 focus
+ * 回去，否则会把用户从下一格拽回来（NN/g 说的 hostile pattern）。 */
+var _LIVE_DATE_GROUPS = [
+  { y: 'year', m: 'month', d: 'day', h: 'hour', cal: 'calendar_type' },
+  { y: 'hh_a_year', m: 'hh_a_month', d: 'hh_a_day', h: 'hh_a_hour', cal: 'hh_a_cal' },
+  { y: 'hh_b_year', m: 'hh_b_month', d: 'hh_b_day', h: 'hh_b_hour', cal: 'hh_b_cal' },
+  { y: 'qm_year', m: 'qm_month', d: 'qm_day', h: 'qm_hour', cal: 'qm_cal' },
+  { y: 'th_year', m: 'th_month', d: 'th_day', h: 'th_hour', cal: 'th_cal' },
+  { y: 'b_year', m: 'b_month', d: 'b_day', h: 'b_hour', cal: 'b_cal' },
+  { y: 'rg_year', m: 'rg_month', d: 'rg_day' }
+];
+var _LIVE_NUMERIC_FIELDS = {};
+_LIVE_DATE_GROUPS.forEach(function (g) {
+  [['y', 'y'], ['m', 'm'], ['d', 'd'], ['h', 'h']].forEach(function (kv) {
+    if (g[kv[0]]) _LIVE_NUMERIC_FIELDS[g[kv[0]]] = { kind: kv[1], group: g };
+  });
+});
+_LIVE_NUMERIC_FIELDS.minute = { kind: 'minute' };
+_LIVE_NUMERIC_FIELDS.ask_hour = { kind: 'ask_hour' };
+_LIVE_NUMERIC_FIELDS.range_hour = { kind: 'range_hour' };
+function _liveNodeState(node) {
+  var raw = _normNumRaw(node && node.value);
+  return { raw: raw, blank: raw === '', integer: /^\d+$/.test(raw),
+    n: /^\d+$/.test(raw) ? parseInt(raw, 10) : null };
+}
+function _liveNumericMsg(kind, lunar) {
+  if (kind === 'y') return '出生年填 1900–2100 的整数';
+  if (kind === 'm') return lunar ? '农历的月填 1–12' : '月份填 1–12';
+  if (kind === 'd') return lunar ? '农历的日填 1–30' : '日填 1–31';
+  if (kind === 'minute') return '分钟填 0–59 的整数';
+  if (kind === 'ask_hour') return '问事时辰填 0–23';
+  if (kind === 'range_hour') return '区间时辰填 0–23';
+  return '时辰填 0–23，不知道就留空';
+}
+function _liveNumericCheck(f) {
+  if (!f || f.tagName !== 'INPUT') return;
+  var spec = _LIVE_NUMERIC_FIELDS[f.id] || null;
+  var daRoot = null;
+  if (!spec && f.closest) {
+    daRoot = f.closest('#dailyAsk');
+    var dk = daRoot && f.getAttribute('data-k');
+    if (dk && /^(y|m|d|h)$/.test(dk)) spec = { kind: dk, daily: true };
+  }
+  if (!spec) return;
+  var st = _liveNodeState(f);
+  if (!st.blank && st.raw !== String(f.value == null ? '' : f.value).trim()) {
+    try { f.value = st.raw; } catch (eV) {}
+  }
+  if (st.blank) return;
+  if (!st.integer) {
+    _markFieldError(f, spec.kind === 'y'
+      ? '出生年只填整数数字，比如 1990'
+      : _liveNumericMsg(spec.kind, false));
+    return;
+  }
+  var lunar = false;
+  if (spec.daily) {
+    var calEl = daRoot && daRoot.querySelector('.da-cal');
+    lunar = !!(calEl && calEl.value === 'lunar');
+  } else if (spec.group && spec.group.cal) {
+    lunar = val(spec.group.cal) === 'lunar';
+  }
+  var min = 1, max = 31;
+  if (spec.kind === 'y') { min = 1900; max = 2100; }
+  else if (spec.kind === 'm') { min = 1; max = 12; }
+  else if (spec.kind === 'd') { min = 1; max = lunar ? 30 : 31; }
+  else if (spec.kind === 'minute') { min = 0; max = 59; }
+  else { min = 0; max = 23; }
+  if (st.n < min || st.n > max) {
+    _markFieldError(f, _liveNumericMsg(spec.kind, lunar));
+    return;
+  }
+  if (spec.kind === 'd' && !lunar) {
+    var yst = null, mst = null;
+    if (spec.daily) {
+      yst = _liveNodeState(daRoot.querySelector('[data-k="y"]'));
+      mst = _liveNodeState(daRoot.querySelector('[data-k="m"]'));
+    } else if (spec.group) {
+      yst = _numInputState(spec.group.y);
+      mst = _numInputState(spec.group.m);
+    }
+    if (yst && mst && yst.integer && mst.integer &&
+        yst.n >= 1900 && yst.n <= 2100 && mst.n >= 1 && mst.n <= 12) {
+      var dim = new Date(yst.n, mst.n, 0).getDate();
+      if (st.n > dim) {
+        _markFieldError(f, mst.n + '月没有' + st.n + '号');
+        return;
+      }
+    }
+  }
+  _clearFieldError(f);
+  /* 日期存在性是年月日三格的关系：只改了年/月时，也要顺手刷新
+   * 日格上的「几月没有几号」，避免旧错误在已经修好后还挂着。 */
+  if (!lunar && (spec.kind === 'y' || spec.kind === 'm')) {
+    var dn = null, yn = null, mn = null;
+    if (spec.daily) {
+      yn = daRoot && daRoot.querySelector('[data-k="y"]');
+      mn = daRoot && daRoot.querySelector('[data-k="m"]');
+      dn = daRoot && daRoot.querySelector('[data-k="d"]');
+    } else if (spec.group) {
+      yn = el(spec.group.y); mn = el(spec.group.m); dn = el(spec.group.d);
+    }
+    if (dn) {
+      var yst2 = _liveNodeState(yn), mst2 = _liveNodeState(mn), dst2 = _liveNodeState(dn);
+      if (dst2.blank) {
+        _clearFieldError(dn);
+      } else if (dst2.integer && dst2.n >= 1 && dst2.n <= 31 &&
+          yst2.integer && mst2.integer &&
+          yst2.n >= 1900 && yst2.n <= 2100 && mst2.n >= 1 && mst2.n <= 12) {
+        var dim2 = new Date(yst2.n, mst2.n, 0).getDate();
+        if (dst2.n > dim2) _markFieldError(dn, mst2.n + '月没有' + dst2.n + '号');
+        else _clearFieldError(dn);
+      }
+    }
+  }
+}
+/* R213：触摸/鼠标按下会先触发 focusout；若这时立刻插入错误行，
+ * 布局会在 pointerup/click 前移动，第一下提交可能点到别的元素。
+ * 指针路径把校验延后到本次 click 序列收尾后，键盘路径仍即时。 */
+var _lastPointerDownAt = -10000;
+function _noteValidationPointerDown() {
+  _lastPointerDownAt = Date.now();
+}
+document.addEventListener('pointerdown', _noteValidationPointerDown, true);
+if (!window.PointerEvent) {
+  document.addEventListener('mousedown', _noteValidationPointerDown, true);
+  document.addEventListener('touchstart', _noteValidationPointerDown, true);
+}
+function _afterValidationPointerClick(fn) {
+  var done = false;
+  var go = function () {
+    if (done) return;
+    done = true;
+    fn();
+  };
+  var onClick = function () {
+    document.removeEventListener('click', onClick, true);
+    setTimeout(go, 0);
+  };
+  document.addEventListener('click', onClick, true);
+  setTimeout(go, 380);
+}
+document.addEventListener('focusout', function (ev) {
+  var run = function () {
+    try { _liveNumericCheck(ev.target); } catch (eL) {}
+  };
+  if (Date.now() - _lastPointerDownAt < 900) _afterValidationPointerClick(run);
+  else run();
+}, true);
 
 /** R228i：Pydantic 422 的 detail 是 [{loc:[...,field],msg}] 数组，
  * 以前 JSON.stringify 原样弹给用户。翻成中文人话。 */
@@ -636,7 +1031,24 @@ function _humanize422(detail) {
 var API_TIMEOUT_MS = 20000;
 /* R230z（R36-P1-1）：渲染体抽为顶层 builder——历史台账「复看」
  * 按 rec.type 回放同一渲染；do* 里只剩 paint 一行。 */
+/* R15：严肃问题整页转介——block 级结果不出牌、不出分数、不出分享图，
+ * 只给安抚、现实求助路径和陪伴入口。major 级保留解读但先降温。 */
+function safetyBlockHtml(sf) {
+  if (!sf || !sf.block) return '';
+  var lines = (sf.lines || []).concat(sf.resources || []);
+  return '<div class="card safety-card"><h2>' + esc(sf.title || '这件事不该靠占卜定') + '</h2>' +
+    lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') +
+    '<div class="result-actions"><button class="primary" type="button" data-chat-bare>和小满聊聊</button></div></div>';
+}
+function safetyBannerHtml(sf) {
+  if (!sf || sf.block) return '';
+  var line = ((sf.lines || [])[0]) || '这是会把生活改道的大事，先核对现实条件再决定。';
+  return '<div class="warn safety-major"><strong>' + esc(sf.title || '先别急着让牌替你拍板') +
+    '</strong> ' + esc(line) + '</div>';
+}
 function buildHehunResult(j) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
   const a = j.a_bazi || {};
   const b = j.b_bazi || {};
   /* R230z（R36-P1-2）：昵称对——有昵称就用「小鱼 × 阿哲」当头 */
@@ -646,14 +1058,15 @@ function buildHehunResult(j) {
    * 一行后名字孤零零吊在第二行视觉断节。拆成独立配对行。 */
   /* R3247：明星合盘标题换「和「××」的合盘」——一眼可晒的素材位。 */
   let html = '<div class="card"><h2>' +
-    (j.celeb ? '💕 和「' + esc(j.celeb.n) + '」的合盘' : '💕 八字合婚') +
+    (j.celeb ? _uiSvg('i-heart') + ' 和「' + esc(j.celeb.n) + '」的合盘' : _uiSvg('i-heart') + ' 八字合婚') +
     '</h2>' +
     (_hn ? '<p class="hh-pair">' + esc(_hn) + '</p>' : '') +
     /* R3247：小满式导语压住「真爱配对」暗示——追星图个乐，
      * 生日是公开资料，时辰未知，判词别当真。 */
-    (j.celeb ? '<p class="celeb-lead">✨ 追星合盘图个乐：' +
+    (j.celeb ? '<p class="celeb-lead">' + _uiSvg('i-sparkle') + '<span>追星合盘图个乐：' +
       esc(j.celeb.n) + ' 的生日来自公开资料（时辰未知按正午排），' +
-      '判词就着热闹看，别当真～</p>' : '');
+      '判词就着热闹看，别当真～</span></p>' : '');
+  html += safetyBannerHtml(j.safety || null);
   html += _birthEcho('hehun');
   /* R3340（审-P2）：节气边界/夏令时/0点跨日警示——服务端 warn
    * 已透传（「A 盘：…」「B 盘：…」带侧标），前端此前不渲染。 */
@@ -661,97 +1074,195 @@ function buildHehunResult(j) {
     html += '<p class="warn">' + esc(j.warn.join('；')) + '</p>';
   }
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  /* R233n：三枚 fav-btn 全按 right:24/84px 绝对定位会互叠——本卡
-   * 三钮改用 .hh-btns flex 行（静态流，gap 间隔）。 */
+  /* R4944：三枚结果动作收进 .result-actions 静态流；不再借
+   * .hh-btns/绝对定位压回分数与判词前。 */
   /* R2349s（R84-P2-20）：三域补口吻开关——此前只有 bazi/liuyao/tarot
    * 能切专业视角。 */
   html += _festivalBand();
   /* R3212：合婚坐标原值（四柱/日支关系/纳音/十神互见）收进折叠——
    * 数据零删减，想看的一眼展开；此前只在 pro 开关下可见。 */
+  var _hhCoordHtml = '';
   {
     var _hhpills =
       /* R3233：时辰留空侧第 4 柱显示「时辰未知」不显示默认午时。 */
-      (j.a_bazi && j.a_bazi.render ? '<span class="pill">A 四柱：' + esc(_pillarsHonest(j.a_bazi.render, val('hh_a_hour') !== '')) + '</span>' : '') +
-      (j.b_bazi && j.b_bazi.render ? '<span class="pill">B 四柱：' + esc(_pillarsHonest(j.b_bazi.render, val('hh_b_hour') !== '')) + '</span>' : '') +
+      (j.a_bazi && j.a_bazi.render ? '<span class="pill">A 四柱：' + esc(_pillarsFirstLine(j.a_bazi.render, val('hh_a_hour') !== '')) + '</span>' : '') +
+      (j.b_bazi && j.b_bazi.render ? '<span class="pill">B 四柱：' + esc(_pillarsFirstLine(j.b_bazi.render, val('hh_b_hour') !== '')) + '</span>' : '') +
       (j.day_zhi_rel ? '<span class="pill">日支关系：' + esc(j.day_zhi_rel) + '</span>' : '') +
       (j.nayin_rel ? '<span class="pill">纳音：' + esc(j.nayin_rel) + '</span>' : '') +
       (j.god_a_sees_b ? '<span class="pill">十神互见：' + esc(j.god_a_sees_b) + ' ↔ ' + esc(j.god_b_sees_a || '') + '</span>' : '');
     if (_hhpills) {
-      html += '<details class="warm-basis warm-pro-fold"><summary>📐 合婚坐标（干支原值）</summary>' +
+      _hhCoordHtml = '<details class="warm-basis warm-pro-fold hh-coord"><summary>' +
+        _uiSvg('i-compass') + '<span>合婚坐标（干支原值）</span></summary>' +
         '<div class="pill-row">' + _hhpills + '</div></details>';
     }
   }
-  html += '<div class="hh-btns">';
-  html += '<button class="ghost fav-btn" type="button" id="shareHehun" ' +
-    'title="生成分享图">📸 分享图</button>';
+  /* R4944：分享/存这对/邀请是读完结果后的动作，不再压在分数和判词前。 */
+  var hhActionHtml = '<div class="result-actions hh-result-actions">';
+  /* R216：合婚也按结果页主行动模式把聊天放到分享/存档前；
+   * data-chat-entry 存在后，底部通用补挂逻辑不会再来一颗。 */
+  hhActionHtml += '<button class="chat-entry" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>';
+  hhActionHtml += '<button class="ghost fav-btn" type="button" id="shareHehun" ' +
+    'title="生成分享图">' + _uiSvg('i-download') + '<span>分享图</span></button>';
   /* R230z（R36-P1-2/P2-3）：存这对——写入 /api/favorites，下次表单上方
    * 的「测过的 CP」chips 一键回填。 */
-  html += '<button class="ghost fav-btn" type="button" id="hhSavePair" ' +
-    'title="把这对的生辰存下来，下次一键回填">💝 存这对</button>';
+  hhActionHtml += '<button class="ghost fav-btn" type="button" id="hhSavePair" ' +
+    'title="把这对的生辰存下来，下次一键回填">' + _uiSvg('i-heart') + '<span>存这对</span></button>';
   /* R233n（R47-Top5-1）：喊 TA 来对盘——把你的盘编进链接发给 TA，
    * 对方落地自动填好你这边、只需填自己。 */
-  html += '<button class="ghost fav-btn" type="button" id="hhInvite" ' +
-    'title="复制邀请链接发给 TA">🔗 喊 TA 来对盘</button></div>';
+  hhActionHtml += '<button class="ghost fav-btn" type="button" id="hhInvite" ' +
+    'title="复制邀请链接发给 TA">' + _uiSvg('i-link') + '<span>喊 TA 来对盘</span></button></div>';
   /* R2349l（R73-P1-6）：合拍指数——小红书传播形态是数字，
    * 定性标签没法晒；分数是大字素材。 */
+  var _qr = (j.warm && j.warm.quick_read) || null;
   if (j.match_score != null) {
     /* R3252（用户实测「可以加一些表盘」）：合拍指数上仪表盘——
-     * 半圆弧形 SVG 表盘，分数坐在盘心，档位色随分数走。
-     * 双熊同框插画置顶，结果先看图再看数。 */
+     * 半圆弧形 SVG 表盘，分数坐在盘心；R173 起颜色、插画、
+     * 文案不再各算各的，全部读服务端统一分档。 */
     var _msN0 = Number(j.match_score);
-    var _msP = Math.min(Math.max(isNaN(_msN0) ? 0 : _msN0, 0), 99);
+    var _msScale = j.match_scale || {};
+    var _msMin = Number(_msScale.min);
+    var _msMax = Number(_msScale.max);
+    if (!isFinite(_msMin)) _msMin = 35;
+    if (!isFinite(_msMax) || _msMax <= _msMin) _msMax = 99;
+    /* R173：分数真实落在 35–99。继续按 0–99 画会把最低档也画成
+     * 三分之一满，用户看到的“图”和读到的“分”自然对不上。 */
+    var _msP = (isNaN(_msN0) ? _msMin : _msN0) - _msMin;
+    _msP = Math.min(Math.max(_msP / (_msMax - _msMin), 0), 1);
     var _arcL = (Math.PI * 55).toFixed(1);
-    var _arcOff = (Math.PI * 55 * (1 - _msP / 99)).toFixed(1);
-    var _gt = _msN0 >= 85 ? ' hi' : _msN0 >= 60 ? ' mid' : ' low';
-    html += '<div class="hh-hero">' +
-      '<img class="hh-bear" src="/static/cream/hehun-bear.jpg" ' +
-      'alt="合拍指数插画" loading="lazy" decoding="async" ' +
+    var _arcOff = (Math.PI * 55 * (1 - _msP)).toFixed(1);
+    var _hhHardN = (j.day_zhi_rel === '冲' ? 1 : 0) +
+      (j.clash ? 1 : 0) + (j.day_xing ? 1 : 0) +
+      (j.day_harm ? 1 : 0) + (j.day_break ? 1 : 0) +
+      (j.year_xing ? 1 : 0) + (j.year_harm ? 1 : 0) +
+      (j.year_break ? 1 : 0) +
+      ((!j.day_wx_sheng && !j.day_wx_same && j.day_wx_a && j.day_wx_b) ? 1 : 0);
+    var _bandKey = String(j.match_band || (
+      (_msN0 < 45 || _hhHardN >= 3) ? 'low' :
+      (_hhHardN && (_hhHardN >= 2 || _msN0 < 60)) ? 'friction' :
+      (_msN0 >= 80 && !_hhHardN) ? 'high' : 'steady'));
+    if ({high: 1, steady: 1, friction: 1, low: 1}[_bandKey] !== 1) {
+      _bandKey = 'steady';
+    }
+    var _bandLabel = String(j.match_band_label || {
+      high: '上等合拍', steady: '中上磨合',
+      friction: '磕绊偏多', low: '偏不合适'
+    }[_bandKey]);
+    var _bearSrc = _bandKey === 'high'
+      ? '/static/cream/hehun-bear.jpg'
+      : _bandKey === 'steady'
+        ? '/static/cream/hehun-bear-steady.jpg'
+        : '/static/cream/hehun-bear-friction.jpg';
+    html += '<div class="hh-hero band-' + _bandKey + '">' +
+      '<img class="hh-bear" src="' + _bearSrc + '" ' +
+      'alt="合拍指数插画：' + esc(_bandLabel) + '" loading="lazy" decoding="async" ' +
       'onerror="this.remove()">' +
-      '<div class="hh-gauge' + _gt + '" role="img" aria-label="合拍指数 ' +
-      esc(String(j.match_score)) + ' 分（满分 99）">' +
+      '<div class="hh-gauge band-' + _bandKey + '" role="img" aria-label="合拍指数 ' +
+      esc(String(j.match_score)) + '/99，范围35到99，' + esc(_bandLabel) + '">' +
       '<svg viewBox="0 0 120 72" aria-hidden="true">' +
       '<path class="hh-g-tr" d="M10 66 A55 55 0 0 1 110 66"/>' +
       '<path class="hh-g-fl" d="M10 66 A55 55 0 0 1 110 66" ' +
       'stroke-dasharray="' + _arcL + '" stroke-dashoffset="' + _arcOff +
       '"/></svg>' +
+      '<div class="hh-g-scale" aria-hidden="true"><span>35</span><span>99</span></div>' +
       '<div class="hh-g-num"><strong>' + esc(String(j.match_score)) +
       '</strong><span class="hh-g-sub">/99</span></div>' +
-      '<div class="hh-g-cap">合拍指数</div></div></div>';
+      '<div class="hh-g-meta"><span class="hh-g-cap">合拍指数</span>' +
+      '<span class="hh-g-band">' + esc(_bandLabel) + '</span></div>' +
+      '</div></div>';
+    var _mrs = j.match_reasons || {};
+    var _plus = Array.isArray(_mrs.plus) ? _mrs.plus.slice(0, 2) : [];
+    var _minus = Array.isArray(_mrs.minus) ? _mrs.minus.slice(0, 2) : [];
+    var _why = '';
+    if (_plus.length && _minus.length) {
+      _why = '这一分主要来自' + _plus.join('、') + '；' +
+        _minus.join('、') + '又拉低了一截。';
+    } else if (_plus.length) {
+      _why = '这一分主要来自' + _plus.join('、') + '。';
+    } else if (_minus.length) {
+      _why = '这一分主要被' + _minus.join('、') + '拉低。';
+    }
+    /* 旧历史缓存没有 match_reasons：宁可不补解释，也不编造一句
+     * “没有单一因素”。新响应按当前坐标必有加/减分锚点。 */
+    if (_why) {
+      html += '<p class="hh-why"><span>' + esc(_why) + '</span></p>';
+    }
     /* R2349t（R88-6）：高分稀有度——85+ 和 60 分不该同一张脸，
      * 多一个截图动机。 */
     var _msN = Number(j.match_score);
-    if (_msN >= 90) {
-      html += '<p class="hh-tier">🏆 百里挑一款合拍，这一分值得晒</p>';
-    } else if (_msN >= 85) {
-      html += '<p class="hh-tier">💗 高分合拍，这缘分不多见</p>';
-    } else if (_msN < 45) {
+    /* R174：新响应的 quick_read 已覆盖「这是什么档/要留神什么」，
+     * 旧的 hh-tier 只给历史缓存兜底，避免同屏复述三遍。 */
+    if (!_qr && _msN >= 90) {
+      html += '<p class="hh-tier">' + _uiSvg('i-trophy') + '<span>百里挑一款合拍，这一分值得晒</span></p>';
+    } else if (!_qr && _msN >= 85) {
+      html += '<p class="hh-tier">' + _uiSvg('i-heart') + '<span>高分合拍，这缘分不多见</span></p>';
+    } else if (!_qr && _bandKey === 'low') {
       /* R3087（specs/010）：低分此前裸数零解读——判词层说偏不合适
        * 时卡面也不能装看不见。与 warm 判词档同口径。 */
       /* R3448（审-P2）：「判定不客气」「把成本摆出来」工具腔/交易
        * 腔——谈婚配低分对齐下一档口吻。 */
-      html += '<p class="hh-tier hh-tier-low">⚖️ 这组不算省心，下面直说磨在哪</p>';
-    } else if (_msN < 60) {
-      html += '<p class="hh-tier hh-tier-mid">🌗 磕绊偏多，要花力气磨合，下面直说磨在哪</p>';
+      html += '<p class="hh-tier hh-tier-low">' + _uiSvg('i-alert') + '<span>下面直说磨在哪，先把成本看清楚再决定</span></p>';
+    } else if (!_qr && _bandKey === 'friction') {
+      html += '<p class="hh-tier hh-tier-mid">' + _uiSvg('i-moon') + '<span>要花力气磨合，下面直说磨在哪</span></p>';
     }
+  }
+  if (_qr && (_qr.base || _qr.watch || _qr.action)) {
+    html += '<section class="hh-quick" aria-label="先读三句">' +
+      '<h3>先读三句</h3><ul>' +
+      (_qr.base ? '<li><span>底色</span><p>' + esc(_qr.base) + '</p></li>' : '') +
+      (_qr.watch ? '<li><span>留神</span><p>' + esc(_qr.watch) + '</p></li>' : '') +
+      (_qr.action ? '<li><span>先做</span><p>' + esc(_qr.action) + '</p></li>' : '') +
+      '</ul></section>';
   }
   // R187b：人话视图置顶（specs/005 US4）
   if (j.warm) {
     html += '<div class="warm-wrap"><div class="warm-l0">' +
       /* R3319-P2：「牌·正：」内部编码出屏——与海报同款转顺读。 */
       esc(String(j.warm.one_liner || '').replace(/·\s*([正逆])\s*：/, '（$1位）：')) +
-        '</div><div class="warm-reply">';
-    (j.warm.reply || []).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
+        '</div>';
+    /* R216：quick_read 已经是分档/留神/先做摘要。新结果把完整判词
+     * 收进带数量的原生 details；时辰没填/农历换算是排盘口径透明
+     * 提示，仍直出不藏。旧历史缓存没有 quick_read 时维持原连续全文，
+     * 避免回看老结果只剩导语。 */
+    var _hhReply = (j.warm.reply || []).filter(function (ln) { return ln; });
+    var _hhFold = !!(_qr && (_qr.base || _qr.watch || _qr.action));
+    var _hhCaveats = [];
+    var _hhDetailLines = [];
+    _hhReply.forEach(function (ln) {
+      if (_hhFold && /时辰没填|生日按农历换算/.test(ln)) _hhCaveats.push(ln);
+      else _hhDetailLines.push(ln);
     });
-    html += '</div>';
+    if (_hhCaveats.length) {
+      html += '<div class="hh-caveats">';
+      _hhCaveats.forEach(function (ln) { html += '<p>' + esc(ln) + '</p>'; });
+      html += '</div>';
+    }
+    if (_hhFold && _hhDetailLines.length) {
+      html += '<details class="hh-warm-fold"><summary>细看为什么这么判（' +
+        _hhDetailLines.length + '句）</summary><div class="warm-reply">';
+      _hhDetailLines.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div></details>';
+    } else if (_hhDetailLines.length) {
+      html += '<div class="hh-detail-cap">细看为什么这么判</div><div class="warm-reply">';
+      _hhDetailLines.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div>';
+    }
     if (j.warm.badge) html += '<div class="warm-badge">' + esc(j.warm.badge) + '</div>';
     html += '</div>';
   }
+  html += hhActionHtml;
   html += '<div class="calc-grid">';
   /* R2350b（R98-P2-13）：甲乙块此前只露年柱+日柱两截，完整四柱
    * 躺在 a_bazi.render 里没用上；「日主」一词随行翻译成本命五行。 */
-  html += '<div class="calc-block" style="border-left:3px solid var(--c-bazi);">' +
-    '<h3 style="color:var(--c-bazi-ink);">' + esc(j.a_name || '甲') + '</h3>' +
+  html += '<div class="calc-block hh-side-block" style="border-left:3px solid var(--c-bazi);">' +
+    '<h3 style="color:var(--c-bazi-ink);">' + _uiSvg('i-user') +
+    '<span>' + esc(j.a_name || '你') + '</span>' +
+    ((j.a_name || '') ? '<small class="hh-side">你</small>' : '') + '</h3>' +
     /* R3247：受邀链落地时明星在 A 侧——生辰后挂「公开资料」小字。 */
     (j.celeb && j.celeb.side === 'a'
       ? '<span class="celeb-src">' + j.celeb.y + '年' + j.celeb.m + '月' +
@@ -762,8 +1273,10 @@ function buildHehunResult(j) {
     '<p style="font-size:13px;color:var(--secondary);" ' +
     'title="日主=出生那天的天干，代表本命五行">本命（日主）：' +
     esc(a.day_master || '') + '（' + esc(j.day_wx_a || '') + '）</p></div>';
-  html += '<div class="calc-block" style="border-left:3px solid var(--c-hehun);">' +
-    '<h3 style="color:var(--c-hehun-ink);">' + esc(j.b_name || '乙') + '</h3>' +
+  html += '<div class="calc-block hh-side-block" style="border-left:3px solid var(--c-hehun);">' +
+    '<h3 style="color:var(--c-hehun-ink);">' + _uiSvg('i-user') +
+    '<span>' + esc(j.b_name || 'TA') + '</span>' +
+    ((j.b_name || '') ? '<small class="hh-side">TA</small>' : '') + '</h3>' +
     /* R3247：明星侧生辰后挂「公开资料」小字注明来源。 */
     (j.celeb && j.celeb.side === 'b'
       ? '<span class="celeb-src">' + j.celeb.y + '年' + j.celeb.m + '月' +
@@ -810,6 +1323,8 @@ function buildHehunResult(j) {
       esc(_TEN_GOD_TAG[j.god_b_sees_a] || j.god_b_sees_a) + '」</span>';
   }
   html += '</div>';
+  /* R39：干支坐标是技术核对，不再压在小熊/合拍指数前；仍在技术细节区。 */
+  if (_hhCoordHtml) html += _hhCoordHtml;
   /* R2350b（R98-P1-6）：j.render 是干支摘要串（「甲：1990年 庚午 ·
    * 大运：逆　…」），直贴屏全是黑话——收进折叠。
    * R3212：pro 开关下线后两态同一渲染。 */
@@ -841,18 +1356,23 @@ function buildHehunResult(j) {
     });
     _table += '</tbody></table></div>';
     /* R3212：单版化——大运表恒走折叠（事实零删减）。 */
-    html += '<details class="warm-basis"><summary>📅 十年一轮的合拍表（' +
-      j.dayun_hits.length + ' 行，展开看）</summary>' + _table + '</details>';
+    html += '<details class="warm-basis hh-dayun-fold"><summary>' + _uiSvg('i-calendar') +
+      '<span>十年一轮的合拍表（' + j.dayun_hits.length + ' 行，展开看）</span></summary>' + _table + '</details>';
   }
   if (j.notes && j.notes.length) {
-    html += '<div class="interp-disclaimer">📝 ' + esc(j.notes.join('　')) + '</div>';
+    html += '<div class="interp-disclaimer hh-notes">' + _uiSvg('i-pencil') +
+      '<span>' + esc(j.notes.join('　')) + '</span></div>';
   }
   /* C-003：交叉引用——合婚结果页增加星座配对维度 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">💕</span>' + esc(j.cross_ref.message) + '</div>';
+    html += '<div class="cross-ref"><span class="cross-ref-icon">' + _uiSvg('i-heart') + '</span>' + esc(j.cross_ref.message) + '</div>';
   }
   html += renderAiPolish(j);
   html += tailHook('hehun');
+  /* R216：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回（同 R49 八字口径），卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div>';
   /* R2349t（R88-14）：受邀者测完——提示把结果发回给约她的人，
    * 邀请链一来一回才闭环。 */
@@ -860,8 +1380,8 @@ function buildHehunResult(j) {
     /* R3332-低：纯文本「发回给 TA」裂变闭环断在最后一步——改可点
      * 按钮直调分享图（走 _rbHh 里 hhSendBack 的 on() 绑定）。 */
     html += '<button type="button" class="hit-cite hit-cite-btn" ' +
-      'id="hhSendBack">测完啦，点我把这张合拍指数发回给 ' +
-      esc(window.__hhInviteBy) + ' 看看 💌</button>';
+      'id="hhSendBack">' + _uiSvg('i-heart') + '<span>测完啦，点我把这张合拍指数发回给 ' +
+      esc(window.__hhInviteBy) + ' 看看</span></button>';
   }
   return html;
 }
@@ -869,17 +1389,29 @@ function buildHehunResult(j) {
 /* R230z（R36-P1-1）：渲染体抽为顶层 builder——历史台账「复看」
  * 按 rec.type 回放同一渲染；do* 里只剩 paint 一行。 */
 function buildTaohuaResult(j) {
-  let html = '<div class="card"><h2>🌺 桃花运</h2>';
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
+  let html = '<div class="card th-result-card"><h2>' + _uiSvg('i-heart') +
+    '<span> 桃花运</span></h2>' + safetyBannerHtml(j.safety || null);
   html += _birthEcho('taohua');
   /* R218a-巡2（N-08）：装饰图——桃花卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('taohua');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  html += '<button class="ghost fav-btn" type="button" id="shareTaohua" ' +
-    'title="生成分享图">📸 分享图</button>';
-  /* R3373 正缘画像：日主五行定气质型→氛围底图+特征标签+相遇
-   * 信号（全网调研验证的爆款机制——可晒的社交货币）。 */
-  html += '<button class="ghost fav-btn" type="button" id="shareSoulmate" ' +
-    'title="按你的盘推出 TA 的气质画像">💘 看看 TA 的气质画像</button>' +
+  /* R4944：动作区先攒着，等人话结论出现后再放。
+   * R42：画像是桃花专属的读后下一步，排在分享前；R218 把全站一致的
+   * 聊天入口放在更前的通用位。 */
+  var thActionHtml = '<div class="result-actions th-result-actions">' +
+    /* R218：桃花与塔罗/六爻/八字/合婚同一读后动作模式——聊天
+     * 显式进动作排，不再由 attachChatEntry 埋到整份结果页尾。 */
+    '<button class="chat-entry th-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn sm-open-btn" type="button" id="shareSoulmate" ' +
+    'title="按你的盘推出 TA 的气质画像">' + _uiSvg('i-heart') +
+    '<span>看看 TA 的气质画像</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareTaohua" ' +
+    'title="生成分享图">' + _uiSvg('i-download') +
+    '<span>分享图</span></button></div>' +
     '<div id="smCard"></div>';
   /* R2349s（R84-P2-20）：口吻开关——pro 直出原枚举值。 */
   html += _festivalBand();
@@ -888,16 +1420,64 @@ function buildTaohuaResult(j) {
   const bz = j.bazi || {};
   // R187b：人话视图置顶（specs/005 US4——先说人话，再看坐标）
   if (j.warm) {
-    html += '<div class="warm-wrap"><div class="warm-l0">' +
+    /* R42：桃花 reply 的行序在 voice.py 里稳定——0=判词、1=入口、末行=交权收口。
+     * 展示层把它从连续长文拆成可扫读结构；中段事实不删，收进
+     * 「为什么这样说」。行数变化时按前二/中段/末行通用降级，不匹配死文案。 */
+    function _thStripLead(s) {
+      return String(s || '')
+        .replace(/^判词直说：/, '')
+        .replace(/^缘分更可能从哪来：/, '')
+        .replace(/^入口预判：/, '');
+    }
+    var _thr = (j.warm.reply || []).filter(function (ln) { return ln; });
+    var _thVerdict = _thr[0] || '';
+    var _thEntry = _thr[1] || '';
+    var _thClose = _thr.length > 2 ? _thr[_thr.length - 1] : '';
+    var _thWhy = _thr.length > 2 ? _thr.slice(2, -1) : [];
+    html += '<div class="warm-wrap th-warm-wrap"><div class="warm-l0">' +
       /* R3319-P2：「牌·正：」内部编码出屏——与海报同款转顺读。 */
       esc(String(j.warm.one_liner || '').replace(/·\s*([正逆])\s*：/, '（$1位）：')) +
-        '</div><div class="warm-reply">';
-    (j.warm.reply || []).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
-    });
-    html += '</div>';
+        '</div>';
+    if (_thVerdict || _thEntry) {
+      html += '<div class="th-key-grid">';
+      if (_thVerdict) {
+        html += '<section class="th-key-card th-key-verdict">' +
+          '<div class="th-key-label">' + _uiSvg('i-scroll') + '<span>判词</span></div>' +
+          '<p>' + esc(_thStripLead(_thVerdict)) + '</p></section>';
+      }
+      if (_thEntry) {
+        var _thEntryTxt = _thStripLead(_thEntry);
+        var _thDoAt = _thEntryTxt.indexOf('可做的事：');
+        html += '<section class="th-key-card th-key-entry">' +
+          '<div class="th-key-label">' + _uiSvg('i-compass') + '<span>缘分入口</span></div>';
+        if (_thDoAt >= 0) {
+          html += '<p>' + esc(_thEntryTxt.slice(0, _thDoAt)) + '</p>' +
+            '<div class="th-do-line">' + esc(_thEntryTxt.slice(_thDoAt)) + '</div>';
+        } else {
+          html += '<p>' + esc(_thEntryTxt) + '</p>';
+        }
+        html += '</section>';
+      }
+      html += '</div>';
+    }
+    html += thActionHtml;
+    if (_thWhy.length) {
+      html += '<details class="warm-basis th-why-fold"><summary>' + _uiSvg('i-thought') +
+        '<span>为什么这样说（' + _thWhy.length + ' 条，展开看）</span></summary>' +
+        '<div class="th-why-body">';
+      _thWhy.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div></details>';
+    }
+    if (_thClose) {
+      html += '<div class="th-close-note">' + _uiSvg('i-heart') +
+        '<span>' + esc(_thClose) + '</span></div>';
+    }
     if (j.warm.badge) html += '<div class="warm-badge">' + esc(j.warm.badge) + '</div>';
     html += '</div>';
+  } else {
+    html += thActionHtml;
   }
   /* R216b（UX 队列 U-003）：温柔模式下四柱标签 + 8 个裸键值块
    * （年支/咸池/红鸾/天喜/强弱…）是纯工具感排版，且 badge 声称
@@ -919,7 +1499,8 @@ function buildTaohuaResult(j) {
     return (list || []).map(function (p) { return PILLAR_CN[p] || p; }).join('、') || '无';
   }
   if (j.warm) {
-    html += '<details class="warm-basis warm-pro-fold"><summary>🔍 想看桃花坐标？（展开看专业数据）</summary>';
+    html += '<details class="warm-basis warm-pro-fold"><summary>' + _uiSvg('i-search') +
+      '<span>细看桃花坐标</span></summary>';
   }
   html += '<div class="pill-row">';
   ['year', 'month', 'day', 'hour'].forEach(function (k, i) {
@@ -970,15 +1551,17 @@ function buildTaohuaResult(j) {
     /* R2509（审-P1-2）：合婚大运表早就折进 warm-basis——桃花这张
      * 是默认路径上唯一裸奔的干支柱表，同纪律折叠。
      * R3212：单版化后恒走折叠。 */
-    html += '<details class="warm-basis"><summary>📅 桃花节奏表（' +
-      j.dayun_hits.length + ' 行，展开看）</summary>' + _thTbl + '</details>';
+    html += '<details class="warm-basis th-rhythm-fold"><summary>' + _uiSvg('i-calendar') +
+      '<span>桃花节奏表（' + j.dayun_hits.length + ' 行，展开看）</span></summary>' +
+      _thTbl + '</details>';
   }
   if (j.notes && j.notes.length) {
-    html += '<div class="interp-disclaimer">📝 ' + esc(j.notes.join('　')) + '</div>';
+    html += '<div class="interp-disclaimer th-notes">' + _uiSvg('i-pencil') +
+      '<span>' + esc(j.notes.join('　')) + '</span></div>';
   }
   /* R220b：交叉引用铺到桃花——星座桃花信号 × 八字强度叠加 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">🌸</span>' +
+    html += '<div class="cross-ref"><span class="cross-ref-icon">' + _uiSvg('i-heart') + '</span>' +
       esc(j.cross_ref.message) + '</div>';
   }
   html += renderAiPolish(j);
@@ -987,6 +1570,10 @@ function buildTaohuaResult(j) {
     html += '<p class="warn">' + esc(j.warn.join('；')) + '</p>';
   }
   html += tailHook('taohua');
+  /* R218：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回（同 R49/R216 口径），卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div>';
   return html;
 }
@@ -994,13 +1581,20 @@ function buildTaohuaResult(j) {
 /* R230z（R36-P1-1）：渲染体抽为顶层 builder——历史台账「复看」
  * 按 rec.type 回放同一渲染；do* 里只剩 paint 一行。 */
 function buildQimingResult(j) {
-  let html = '<div class="card"><h2>🌸 起名推荐</h2>';
+  let html = '<div class="card"><h2>' + _uiSvg('i-leaf') + ' 起名推荐</h2>';
   html += _birthEcho('qiming');
   /* R218a-巡2（N-08）：装饰图——起名卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('qiming');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  html += '<button class="ghost fav-btn" type="button" id="shareQiming" ' +
-    'title="生成分享图">📸 分享图</button>';
+  /* R4944：分享动作后移——先给五行/摘要/人话，再邀请分享。
+   * R219：起名也按塔罗/六爻/八字/合婚/桃花同一读后动作模式，
+   * 聊天显式进动作排，不再由 attachChatEntry 埋到整份结果页尾。 */
+  var qmActionHtml = '<div class="result-actions qm-result-actions">' +
+    '<button class="chat-entry qm-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn" type="button" id="shareQiming" ' +
+    'title="生成分享图">' + _uiSvg('i-download') + '<span>分享图</span></button></div>';
   /* R218a-04：换一批 + 风格切换 4 档（诗经草木 / 楚辞 / 清新灵动 / 综合） */
   /* R228d：这是单选过滤钮不是页签——role=tablist 滥用会让读屏报「页签
    * 列表」但子项不是 tab；改 group + 各 chip aria-pressed（对照
@@ -1022,38 +1616,46 @@ function buildQimingResult(j) {
     ' · <span class="qm-hint-em">再点一下换新名字</span></div>';
   const bz = j.bazi || {};
   const fe = j.five_elements || {};
-  /* R3212：干支原串+候选池原表（字/五行/出处/释义 60 行）收进一个
-   * 折叠块——pro 开关下线，数据零删减，想看的一展开就有。 */
-  var _qc = _pArr(j.candidates);
-  if (_qc.length) {
-    html += '<details class="warm-basis warm-pro-fold"><summary>📐 候选池原表（' +
-      Math.min(_qc.length, 60) + ' 字，展开看五行与出处）</summary>' +
-      (bz.render ? '<p class="paipan-line">' + esc(_pillarsHonest(bz.render, val('qm_hour') !== '')) + '</p>' : '') +
-      '<div class="table-scroll"><table class="works"><thead><tr><th>字</th><th>五行</th><th>出处</th><th>释义</th></tr></thead><tbody>';
-    _qc.slice(0, 60).forEach(function (c) {
-      html += '<tr><td>' + esc(_pStr(c.char)) + '</td><td>' + esc(_pStr(c.element)) +
-        '</td><td>' + esc(_pStr(c.radical)) + '</td><td>' + esc(_pStr(c.meaning)) + '</td></tr>';
-    });
-    html += '</tbody></table></div></details>';
-  }
-  /* R230a-7（R13-P1-6）：俱全时写「偏弱」不写「缺」 */
-  html += '<p class="nayin">五行分布：' + esc(fmtScalar(fe.counts)) +
-    (fe.missing && fe.missing.length ? '　缺：' + esc(fe.missing.join('、')) :
-     (fe.weak && fe.weak.length ? '　偏弱：' + esc(fe.weak.join('、')) : '')) +
-    '</p>';
-  if (j.summary) html += '<div class="calc-summary">' + esc(j.summary) + '</div>';
+  /* R40：五行/八字/候选池是“为什么这样挑”的依据，不再压在名单前；
+   * 数据零删减，统一收进名单后的单个折叠块。 */
+  var _qmBasisBody = '';
   /* R233j（R46-P1）：接上 copy_bank.qiming_one_liners——后端按
    * 姓氏+日柱确定性出一句暖 hook（同输入同输出）。 */
-  if (j.one_liner) html += '<div class="qm-oneliner" style="font-size:13px;' +
+  if (j.one_liner) _qmBasisBody += '<div class="qm-oneliner" style="font-size:13px;' +
     'color:var(--secondary);margin:2px 0 10px;">' + esc(j.one_liner) + '</div>';
   /* R233w（R53-P3-3）：warm 层——AI 挂了也有多行人话，不是裸名单。 */
   if (j.warm) {
-    html += '<div class="warm-wrap"><div class="warm-reply">';
+    _qmBasisBody += '<div class="warm-wrap"><div class="warm-reply">';
     (j.warm.reply || []).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
+      _qmBasisBody += '<p>' + esc(ln) + '</p>';
     });
-    html += '</div></div>';
+    _qmBasisBody += '</div></div>';
   }
+  /* R230a-7（R13-P1-6）：俱全时写「偏弱」不写「缺」 */
+  _qmBasisBody += '<p class="nayin">五行分布：' + esc(fmtScalar(fe.counts)) +
+    (fe.missing && fe.missing.length ? '　缺：' + esc(fe.missing.join('、')) :
+     (fe.weak && fe.weak.length ? '　偏弱：' + esc(fe.weak.join('、')) : '')) +
+    '</p>';
+  if (j.summary) _qmBasisBody += '<div class="calc-summary">' + esc(j.summary) + '</div>';
+  /* R3212：干支原串+候选池原表（字/五行/出处/释义 60 行）保留在同一
+   * 技术折叠里；R40 不再重复渲染一套单字卡片墙。 */
+  var _qc = _pArr(j.candidates);
+  if (_qc.length) {
+    _qmBasisBody += '<h4 class="qm-basis-sub">候选池原表（' +
+      Math.min(_qc.length, 60) + ' 字，五行与出处）</h4>' +
+      (bz.render ? '<p class="paipan-line">' + esc(_pillarsHonest(bz.render, val('qm_hour') !== '')) + '</p>' : '') +
+      '<div class="table-scroll"><table class="works"><thead><tr><th>字</th><th>五行</th><th>出处</th><th>释义</th></tr></thead><tbody>';
+    _qc.slice(0, 60).forEach(function (c) {
+      _qmBasisBody += '<tr><td>' + esc(_pStr(c.char)) + '</td><td>' + esc(_pStr(c.element)) +
+        '</td><td>' + esc(_pStr(c.radical)) + '</td><td>' + esc(_pStr(c.meaning)) + '</td></tr>';
+    });
+    _qmBasisBody += '</tbody></table></div>';
+  }
+  var _qmBasisHtml = _qmBasisBody
+    ? '<details class="warm-basis qm-basis"><summary>' + _uiSvg('i-scroll') +
+      '<span>为什么这样挑（五行、八字与候选池）</span></summary>' +
+      _qmBasisBody + '</details>'
+    : '';
   // R187b：完整名推荐卡（specs/006 前置：用户痛点「没给出完整名字」）
   // R218a-04+05：按当前 _QM_STYLE 过滤 + 客户端打分排序（缺补+音韵+出处+双字）
   var _allNames = (j.full_names || []).slice();
@@ -1080,11 +1682,20 @@ function buildQimingResult(j) {
       (fe.missing && fe.missing.length) ? fe.missing : (fe.weak || [])) };
   }).sort(function (a, b) { return b.s.total - a.s.total; });
   if (_scored && _scored.length) {
-    html += '<h3 style="margin-top:16px;">💐 古籍典故取名 · ' +
-      esc((_QM_STYLES[_QM_STYLE] || {}).label || '') +
-      '<span style="font-size:12px;color:var(--secondary);font-weight:400;">　怎么挑的：补缺的五行 + 典籍出处 + 寓意 + 念着顺口</span></h3>' +
-      '<div class="calc-grid">';
+    html += '<h3 class="qm-names-h">' + _uiSvg('i-book') +
+      '<span>古籍典故取名 · ' + esc((_QM_STYLES[_QM_STYLE] || {}).label || '') + '</span>' +
+      '<span class="qm-names-sub">怎么挑的：补缺的五行 + 典籍出处 + 寓意 + 念着顺口</span></h3>' +
+      '<div class="calc-grid qm-names-grid">';
+    /* R215：名单已按契合度排序且有 TOP1/2/3，首层先给前三甲；
+     * 其余候选不删，收进明确的“再看”层，避免8张同形卡把分享/点评
+     * 和下一动作压到两屏后。 */
+    var _qmMoreOpen = false;
     _scored.forEach(function (entry, i) {
+      if (i === 3 && !_qmMoreOpen) {
+        html += '<details class="qm-more-names"><summary>再看其余' +
+          (_scored.length - 3) + '个名字</summary><div class="calc-grid qm-more-grid">';
+        _qmMoreOpen = true;
+      }
       var n = entry.n;
       var score = entry.s.total;
       var chips = entry.s.parts.map(function (p) {
@@ -1100,65 +1711,57 @@ function buildQimingResult(j) {
          * 换一批后旧名字不丢。 */
         '<button type="button" class="qm-fav" data-fav-name="' +
         esc(n.full_name || '') + '" title="收进心水名单" ' +
-        'aria-label="收藏 ' + esc(n.full_name || '') + '">♡</button></h3>' +
+        'aria-label="收藏 ' + esc(n.full_name || '') + '">' + _uiSvg('i-heart') + '</button></h3>' +
         '<p class="qm-el-line">' +
         (n.elements || []).map(function (e) {
           /* R3254g：五行字→彩色元素 chip（与命盘同套五色）。 */
           return '<span class="wx-chip wx-' + esc(e) + '">' + esc(e) + '</span>';
         }).join('') +
         (n.form === 'single' ? '　单字名' : '　双字名') + '</p>' +
-        '<div class="qm-parts">' + chips + '</div>' +
+        '<details class="qm-score-detail"><summary>' + _uiSvg('i-star') +
+        '<span>评分怎么来</span></summary><div class="qm-parts">' + chips + '</div></details>' +
         /* R2349s（R84-P2-14）：热字/生僻字提醒 chip——后端
          * name_note 只在命中时下发。 */
         (_pStr(n.name_note) ?
-          '<p class="qm-name-note" style="font-size:12px;color:var(--muted);margin-top:4px;">💡 ' +
-          esc(_pStr(n.name_note)) + '</p>' : '');
+          '<p class="qm-name-note" style="font-size:12px;color:var(--muted);margin-top:4px;">' +
+          _uiSvg('i-info') + '<span>' + esc(_pStr(n.name_note)) + '</span></p>' : '');
       if (n.story) {
-        html += '<p style="font-size:13px;margin-top:4px;">📜 ' + esc(n.story) + '</p>';
+        html += '<p class="qm-story">' + _uiSvg('i-scroll') + '<span>' + esc(n.story) + '</span></p>';
       }
       /* R232a（R40-B2）：n.meanings 后端从不返回（死分支，永不可达）；
        * 换成真实字段 n.origin——名字的出处典籍，比释义更实用。 */
       if (n.origin) {
-        html += '<p class="qm-origin">📖 出处：' + esc(n.origin) + '</p>';
+        html += '<p class="qm-origin">' + _uiSvg('i-book') + '<span>出处：' + esc(n.origin) + '</span></p>';
       }
       html += '</div>';
     });
+    if (_qmMoreOpen) html += '</div></details>';
     html += '</div>';
     /* R3244（用户实测·砍功能）：「换一批」整个删除——用户两次
      * 实测反馈联动不可感（本地验证虽通，端上仍不达预期）。改为
      * 风格 chip 自带换批语义：点任意风格=该风格新一批，再点当前
      * 风格也出新名单（_qmSwitchStyle 内 _qmSeed++）。 */
   }
+  /* R40：技术依据紧随名单，但默认折叠；分享/AI 等动作再接在后面。 */
+  if (_qmBasisHtml) html += _qmBasisHtml;
+  /* R4944：分享图放到真正名字之后——用户先读到候选名，再把结果带走。 */
+  html += qmActionHtml;
   /* R207b：AI 点评入口——引经据典推荐语（DISABLE 时按钮隐藏语义） */
   /* R216b 续5（U-019）：DISABLE/降级态（响应无 ai_task_id）按钮置灰+
    * 提示语，不再可反复点。 */
   var _aiOff = !j.ai_task_id;
-  html += '<button class="chat-entry" type="button" id="nameReviewBtn"' +
+  /* R219：点评是在页内生成典故卡，不是打开小满聊天；不再借
+   * .chat-entry 的大胶囊外观，避免和真正的聊天入口混成一类动作。 */
+  html += '<button class="qm-review-btn" type="button" id="nameReviewBtn"' +
     (_aiOff ? ' disabled title="小满点评这会儿休息，回头再来吧"' : '') + '>' +
-    '✨ 让 AI 用古籍典故点评这些名字</button>' +
+    _uiSvg('i-sparkle') + '<span>让 AI 用古籍典故点评这些名字</span></button>' +
     '<div id="nameReviewOut" hidden></div>';
-  /* candidates[] = {char, element, radical, meaning}。
-   * R221b-fix：这段折叠区从 R217a 起一直是「0 字」空壳（后端写死 []），
-   * 审查轨 vision 目视发现。后端已填真数据，radical 位放的是**典故出处**
-   * （比部首对用户有用），所以标签同步改成「五行与出处」。 */
-  html += '<details class="warm-basis" style="margin-top:14px;"><summary>单字候选池（' +
-    ((j.candidates || []).length) + ' 字，展开看五行与出处）</summary><div class="calc-grid">';
-  (j.candidates || []).forEach(function (n, i) {
-    const c = colorAt(i);
-    html += '<div class="calc-block" style="border-left:3px solid ' + c + ';">' +
-      '<h3 style="color:' + c + ';font-family:var(--font-serif);font-size:22px;">' +
-      esc(n.char || '') + '</h3>' +
-      '<p class="qm-el-line">' +
-      (n.element ? '<span class="wx-chip wx-' + esc(n.element) + '">' +
-        esc(n.element) + '</span> ' : '') +
-      '出处：' + esc(n.radical || '') + '</p>' +
-      '<p style="font-size:13px;">' + esc(n.meaning || '') + '</p></div>';
-  });
-  html += '</div></details>';
+  /* R40：单字候选池不再重复渲染成第二堵卡片墙；同一份数据保留在
+   * 上方「为什么这样挑」的原表里。 */
   /* R220b：交叉引用铺到起名——太阳星座气质给挑名字一个参考角度 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">✨</span>' +
-      esc(j.cross_ref.message) + '</div>';
+    html += '<div class="cross-ref"><span class="cross-ref-icon">' +
+      _uiSvg('i-sparkle') + '</span>' + esc(j.cross_ref.message) + '</div>';
   }
   html += renderAiPolish(j);
   /* R3340（审-P2）：起名 warn 渲染——服务端已透但前端此前丢。 */
@@ -1167,7 +1770,12 @@ function buildQimingResult(j) {
   }
   html += tailHook('qiming');
   /* R229z续23（R11-#4）：起名卡此前全程无免责徽标 */
-  html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">名字综合古籍意象与五行给的参考，仅供娱乐，孩子的名字还是家里人说了算 ✨</div>';
+  html += '<div class="qm-disclaimer">' + _uiSvg('i-sparkle') +
+    '<span>名字综合古籍意象与五行给的参考，仅供娱乐，孩子的名字还是家里人说了算</span></div>';
+  /* R219：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回（同 R49/R216/R218 口径），卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div></div>';
   return html;
 }
@@ -1290,9 +1898,15 @@ function _ownerHdr(h) {
   } catch (e) {}
   return h;
 }
+/* R10：换账号世代号。A 的请求发出后才完成换主时，晚到响应不能
+ * 再写本机档案/结果/镜像——否则清扫完的 DOM 与 storage 会被旧主
+ * 数据从异步回路里复活。_sweepForNewOwner() bump；api() 发出时
+ * 快照，回包时已换代即丢弃。 */
+var _OWNER_EPOCH = 0;
 async function api(path, options) {
   options = options || {};
   options.headers = _ownerHdr(options.headers);
+  var _ownerEpoch0 = _OWNER_EPOCH;
   /* R228k：fetch 无超时——请求挂起时 busy() 占位与 on() 在途锁永不复位，
    * 只能刷新页面。AbortSignal.timeout 存在就用，否则手工 controller。 */
   var _ctl = null, _t = null, _raceT = null;
@@ -1337,11 +1951,23 @@ async function api(path, options) {
     fe.cause = e;
     throw fe;
   } finally { if (_t) clearTimeout(_t); if (_raceT) clearTimeout(_raceT); }
+  if (_ownerEpoch0 !== _OWNER_EPOCH) {
+    var _oerr = new Error('账号换人了，刚才那次旧结果已收起');
+    _oerr.ownerChanged = true;
+    throw _oerr;
+  }
   let body = null;
   try {
     body = await resp.json();
   } catch (e) {
     body = null;
+  }
+  /* 大 JSON 解析也是 async 窗口：换主动作可能发生在 fetch 已回、
+   * body 尚未解完之间。出口前再核一次世代，双闸门才算真正失效。 */
+  if (_ownerEpoch0 !== _OWNER_EPOCH) {
+    var _oerr2 = new Error('账号换人了，刚才那次旧结果已收起');
+    _oerr2.ownerChanged = true;
+    throw _oerr2;
   }
   if (!resp.ok) {
     var detail = body && body.detail ? body.detail : resp.status + ' ' + resp.statusText;
@@ -1415,8 +2041,34 @@ async function api(path, options) {
 /* R218a-巡2（N-05）：全局 toast——错误/警告/成功共用。3.5s 自动消失，
  * 多次调用堆叠，z-index 最高（遮在 modal 之上）。additive，不动既有
  * 任何 DOM 结构。 */
+function _toastCleanText(s) {
+  /* R58：toast 已有本地语义图标，消息首尾的系统 emoji 只是装饰；
+   * 在无彩色 emoji 字体的设备上会退成方框。只剥首尾，正文里的
+   * 用户内容/有意义符号不动。 */
+  var _raw = String(s == null ? '' : s);
+  var _out = _raw
+    .replace(/^[\s\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F]+/u, '')
+    .replace(/[\s\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0F]+$/u, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  return _out || _raw.trim();
+}
+/* R108：被动 info/ok 轻提示可以给位，不能压住用户正在进行的
+ * 主动作。warn/error 是当前纠错/失败状态，仍保留。 */
+function _clearPassiveToasts() {
+  try {
+    document.querySelectorAll('#toastStack .toast-item:not(.toast-error):not(.toast-warn)')
+      .forEach(function (_t) { _t.remove(); });
+  } catch (eT) {}
+}
 function showToast(msg, kind) {
-  msg = _humanizeErr(msg);   /* R229z续17+：phFetch 等裸 fetch 的英文错误尾 */
+  msg = _toastCleanText(_humanizeErr(msg));   /* R229z续17+：phFetch 等裸 fetch 的英文错误尾 */
+  /* R4944：聊天侧栏打开时，被动 info/成功类提示不再压上屏——异步
+   * 「小满又补了一句」这类回声在结果页已可见；warn/error 是用户
+   * 当前操作的反馈或失败状态，仍保留。 */
+  var _rsb = el('recentSidebar');
+  if (kind !== 'error' && kind !== 'warn' && _rsb &&
+      _rsb.classList.contains('open')) return;
   var stack = document.getElementById('toastStack');
   if (!stack) {
     stack = document.createElement('div');
@@ -1437,15 +2089,20 @@ function showToast(msg, kind) {
       return;
     }
   }
-  while (_items.length >= 3) { _items[0].remove(); _items = stack.querySelectorAll('.toast-item'); }
+  /* R21：底部 toast 靠近移动导航，最多两枚，避免轻提示反客为主。 */
+  while (_items.length >= 2) { _items[0].remove(); _items = stack.querySelectorAll('.toast-item'); }
   var t = document.createElement('div');
   t.className = 'toast-item toast-' + (kind || 'info');
   /* R228d：toast 是全站唯一的错误通道——不补 live region，API 错误对读屏
    * 完全静默。error 走 alert（打断式），其余 status+polite。 */
   if (kind === 'error') { t.setAttribute('role', 'alert'); }
   else { t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); }
-  var icon = kind === 'error' ? '⛔' : (kind === 'warn' ? '⚠️' : '✅');
-  t.innerHTML = '<span class="toast-icon">' + icon + '</span>' +
+  /* R31：语义图标走本地 SVG。✅/⚠️/⛔ 在无彩色 emoji 字体的
+   * Linux/旧机上会变方框，轻提示反而像加载失败。 */
+  var icon = kind === 'error' ? '#i-error' :
+    (kind === 'warn' ? '#i-alert' : (kind === 'info' ? '#i-sparkle' : '#i-check'));
+  t.innerHTML = '<span class="toast-icon"><svg class="ui-icon" aria-hidden="true">' +
+    '<use href="' + icon + '"/></svg></span>' +
     '<span class="toast-msg">' + esc(_msgStr) + '</span>' +
     /* R233k（R45-§1）：error toast 8s 干等不可控——补关闭钮；
      * pointer-events 在 CSS 侧 re-enable。 */
@@ -1518,8 +2175,8 @@ function postJSON(path, payload, opts) {
 /* ── AI 段落后到（R191b，B-014 / specs/006 判据 9/10、D-251b）──────
  * 后端不再同步等 LLM（实测开启 LLM 时端点阻塞 35s）。响应带 ai_task_id
  * 时前端渲染完确定性主体就轮询 /api/ai/{id}；拿到文本就地追加 .ai-polish
- * 容器。failed / 404 / 超时 → 整块不渲染——降级语义与 D-244a 完全一致，
- * LLM 永远不是承重墙。RESULT_GEN 是「结果区世代号」：同一容器发起新请求
+ * 容器。failed / 404 / 超时 → AI 块不渲染，只在结果旁留一行轻提示；
+ * 确定性主体始终可离线成立，LLM 永远不是承重墙。RESULT_GEN 是「结果区世代号」：同一容器发起新请求
  * 会令旧轮询自动作废，防止慢任务回来后污染新一轮结果。 */
 var RESULT_GEN = {};
 var AI_POLL_INTERVAL_MS = 500;
@@ -1563,10 +2220,10 @@ function _chatBootNote(st, ty) {
       d.style.fontSize = '.9em';
       /* R3208：如实说明 + 给两条出路——屏幕上的记录还在（下一句
        * 会照尾巴捡回大概），或者干脆开新话题翻篇。 */
-      d.textContent = '（小满刚重启过脑子，细节可能记不全。' +
-        '你屏幕上的记录还在，下一句会照着捡回大概）';
+      d.textContent = '（小满刚重启过，细节可能记不全。' +
+        '想继续的话，把重点再带我一下）';
       _CHAT_NEED_RECAP = true;
-      d.appendChild(_chatResetBtn('🌱 记不全？开个新话题'));
+      d.appendChild(_chatResetBtn('记不全？开个新话题'));
       ty.parentNode.insertBefore(d, ty);
     }
     s.setItem('chatBootId', st.boot);
@@ -1590,9 +2247,9 @@ function _chatFreshNote(st, ty) {
   /* R3208：如实说明 + 回收语境——下一条消息会把 transcript
    * 尾巴当「前文回放」喂回去，大概能接上；也可一键翻篇。 */
   d.textContent = '（隔得有点久，细节小满可能记不全。' +
-    '你屏幕上的记录还在，下一句会照着捡回大概）';
+    '想继续的话，把重点再带我一下）';
   _CHAT_NEED_RECAP = true;
-  d.appendChild(_chatResetBtn('🌱 记不全？开个新话题'));
+  d.appendChild(_chatResetBtn('记不全？开个新话题'));
   ty.parentNode.insertBefore(d, ty);
 }
 
@@ -1620,7 +2277,7 @@ function _chatTrimNote(st, ty) {
     : '（聊得有点长了，更早的几句小满这回没带上。' +
       '想接着聊哪件事，直接重说一遍就好）';
   _CHAT_NEED_RECAP = true;
-  d.appendChild(_chatResetBtn('🌱 记不全？开个新话题'));
+  d.appendChild(_chatResetBtn('记不全？开个新话题'));
   ty.parentNode.insertBefore(d, ty);
 }
 
@@ -1633,27 +2290,131 @@ function _chatRecapFact() {
   var tail = ts.slice(-5, -1);    /* 倒序 4 条，排除刚发出去的当前句 */
   var bits = [];
   for (var i = 0; i < tail.length; i++) {
-    var t = String(tail[i].t || '').replace(/\s+/g, ' ').slice(0, 40);
+    var _raw = String(tail[i].t || '');
+    /* R5001：危机/敏感披露不进 recap——这些消息本地闸接住时本来
+     * 就不会发给模型，不能借「续聊前文」后门重新上传。 */
+    try { if (feSafetyKind(_raw)) continue; } catch (eS) {}
+    var t = _raw.replace(/\s+/g, ' ').slice(0, 60);
     if (t) bits.push((tail[i].r === 'me' ? '她' : '你') + ':「' + t + '」');
   }
   if (!bits.length) return '';
-  return '（断档续聊）你们刚才聊到这儿。' + bits.join(' ') +
-         '。顺着接着聊，别当第一次见。';
+  return '（断档续聊）这是屏幕上可见的短前文，仅作话题参考：' + bits.join(' ') +
+         '。顺着接着聊，别当第一次见；不相关不用硬提。';
+}
+
+/* R10（第十轮审-P1-1）：AI 段落后到时要回到“这份结果”的缓存与本机
+ * 镜像里。此前只 append DOM——刷新/展开回看重建结果卡，AI 解读永久丢。 */
+var _AI_VIEW_BY_CONTAINER = {
+  result: 'bazi', birthResult: 'bazi', rgResult: 'bazi',
+  thResult: 'taohua', trResult: 'tarot', lyResult: 'liuyao',
+  hhResult: 'hehun', hlResult: 'huangli', qmResult: 'qiming',
+  xzResult: 'xingzuo', xzmResult: 'xzm', dmResult: 'dream',
+  dailyDetail: 'daily'
+};
+function _saveLastResultEntry(key, entry) {
+  try {
+    LAST_RESULT[key] = entry;
+    var _js = JSON.stringify(entry);
+    if (_js.length < 200000) sessionStorage.setItem('lastResult:' + key, _js);
+  } catch (eS) {}
+}
+function _writebackAiPolish(containerId, text, taskId) {
+  var key = _AI_VIEW_BY_CONTAINER[containerId];
+  if (!key || !text) return;
+  var entry = null;
+  try { entry = _chatResultEntry(key); } catch (eE) {}
+  if (!entry || !entry.json) return;
+  if (taskId && entry._ai_task_id !== taskId) return;
+  entry = Object.assign({}, entry, {
+    json: Object.assign({}, entry.json, { ai_polish: text }),
+    question: entry.question || '',
+    body: entry.body || {},
+    ts: entry.ts || Date.now()
+  });
+  _saveLastResultEntry(key, entry);
+  try {
+    if (!_PH_BUILDERS[key]) return;
+    var _pm = _phMirrorLoad();
+    var _bestK = '', _best = null, _bestDiff = Infinity;
+    Object.keys(_pm.details || {}).forEach(function (dk) {
+      var rec = _pm.details[dk];
+      if (!rec || (rec.type || 'bazi') !== key || !rec.result) return;
+      var ms = Date.parse(String(rec.ts || ''));
+      if (isNaN(ms)) return;
+      /* 只回写时间贴近当前 LAST_RESULT 的那条。用户在八字/五行人格
+       * 之间连续测算时，不能凭“最新同品类”把旧任务补进新盘。 */
+      var diff = Math.abs(ms - (entry.ts || 0));
+      if (diff < _bestDiff) { _bestDiff = diff; _bestK = dk; _best = rec; }
+    });
+    if (!_best || _bestDiff > 10 * 60e3) return;
+    _best.result = Object.assign({}, _best.result, { ai_polish: text });
+    _pm.details[_bestK] = _best;
+    _phMirrorSave(_pm);
+  } catch (ePM) {}
+}
+
+/* R140：AI 补充属于这张结果卡，不属于全局 toast。 pending/正式块
+ * 都走同一个落点计算，避免“提示在这里、内容却在别处”。 */
+function _aiPolishPlacement(node) {
+  var host = (node.classList && node.classList.contains('card'))
+    ? node : (node.querySelector(':scope > .card') || node.querySelector('.card') || node);
+  var anchor = host.querySelector('.result-share-actions') ||
+    host.querySelector('.tail-hook') || host.querySelector('.chat-entry');
+  return { host: host, anchor: anchor };
+}
+function _aiPolishInsertAt(node, block) {
+  var place = _aiPolishPlacement(node);
+  if (place.anchor && place.anchor.parentNode) {
+    place.anchor.parentNode.insertBefore(block, place.anchor);
+  } else {
+    place.host.appendChild(block);
+  }
+}
+function _removeAiPolishPending(containerId) {
+  var node = el(containerId);
+  var old = node && node.querySelector('.ai-polish-pending');
+  if (old && old.parentNode) { old.parentNode.removeChild(old); return true; }
+  return false;
+}
+function ensureAiPolishPending(containerId, taskId) {
+  var node = el(containerId);
+  if (!node || node.querySelector('.ai-polish') || node.querySelector('.ai-polish-fail')) return false;
+  _removeAiPolishPending(containerId);
+  var pending = document.createElement('div');
+  pending.className = 'ai-polish-pending';
+  pending.setAttribute('role', 'status');
+  if (taskId) pending.dataset.taskId = String(taskId);
+  pending.innerHTML =
+    '<div class="ai-pending-title"><span class="ai-pending-spinner" aria-hidden="true"></span>' +
+    '<span>小满正在补一段 AI 解读…</span></div>' +
+    '<div class="ai-pending-sub">先看上面的结果就好，补好了会出现在这里</div>' +
+    '<div class="ai-pending-lines" aria-hidden="true"><i></i><i></i></div>';
+  _aiPolishInsertAt(node, pending);
+  return true;
 }
 
 /** 把 AI 块插进已渲染的结果区末尾；容器不存在/已插过返回 false。 */
-function insertAiPolish(containerId, text) {
+function insertAiPolish(containerId, text, taskId) {
   var node = el(containerId);
   if (!node || !text) return false;
-  if (node.querySelector('.ai-polish')) return false;
+  if (node.querySelector('.ai-polish')) {
+    _removeAiPolishPending(containerId);
+    return false;
+  }
   var wrap = document.createElement('div');
   wrap.innerHTML = renderAiPolish({ ai_polish: text });
   var block = wrap.firstElementChild;
   if (!block) return false;
   /* R233k（R45-§2）：AI 润色到达是产品亮点，原静默 append 阅读中途
-   * 凭空多一块——入场动画 + 轻 toast 提示。 */
+   * 凭空多一块——保留入场动画。R140 起不再弹 fixed toast：它会遮住
+   * 结果区自己的收藏/分享动作；pending 已把等待状态放在同一位置。 */
   block.classList.add('ai-arrive');
-  node.appendChild(block);
+  var pending = node.querySelector('.ai-polish-pending');
+  if (pending && pending.parentNode) {
+    pending.parentNode.replaceChild(block, pending);
+  } else {
+    _aiPolishInsertAt(node, block);
+  }
   /* R3241（用户实测）：AI 正文逐字蹦——打字中只出纯文本，
    * 打完换回富文本终态（防 markdown 半截标签）。 */
   var _pt = block.querySelector('.ai-polish-text');
@@ -1664,8 +2425,87 @@ function insertAiPolish(containerId, text) {
       _pt.innerHTML = renderRichText(_plain);
     });
   }
-  showToast('小满又补了一句 ✦', 'info');
+  try { _writebackAiPolish(containerId, text, taskId); } catch (eWB) {}
   return true;
+}
+
+/* R27（第二十七轮）：聊天滚动不抢用户。贴底时新片段照常跟随；
+ * 用户翻上去读旧消息时，流式/逐字输出不再把她拽回底部，只亮
+ * 「回到底部」。用户自己发消息与打开侧栏仍强制到底。 */
+var _CHAT_SCROLL_STICKY = true;
+function _chatFlowGap(flow) {
+  if (!flow) return 0;
+  return flow.scrollHeight - flow.scrollTop - flow.clientHeight;
+}
+function _chatFlowNearBottom(flow) {
+  return _chatFlowGap(flow) < 96;
+}
+function _chatJumpPosition(btn) {
+  var sc = document.querySelector('.side-chat');
+  var row = sc && sc.querySelector('.chat-input-row');
+  if (!sc || !row || !btn) return;
+  var sr = sc.getBoundingClientRect();
+  var rr = row.getBoundingClientRect();
+  var anchorTop = rr.top;
+  /* R27：回底钮浮在对话流尾部，不压上下文行/追问条/工具详情。 */
+  ['chatContextLine', 'chatFollowupBar', 'chatTools'].forEach(function (id) {
+    var n = el(id);
+    if (!n || !sc.contains(n)) return;
+    var r = n.getBoundingClientRect();
+    if (r.height > 0 && r.bottom <= rr.top + 2) {
+      anchorTop = Math.min(anchorTop, r.top);
+    }
+  });
+  var bottom = Math.max(8, sr.bottom - anchorTop + 8);
+  btn.style.bottom = bottom + 'px';
+}
+function _chatJumpUpdate() {
+  var flow = el('chatFlow');
+  var btn = el('chatJump');
+  if (!flow || !btn) return;
+  var show = _chatFlowGap(flow) > 120;
+  btn.hidden = !show;
+  if (show) _chatJumpPosition(btn);
+}
+function _chatScrollBind() {
+  var flow = el('chatFlow');
+  var btn = el('chatJump');
+  if (btn && !btn.dataset.bound) {
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function () {
+      /* 只恢复阅读位置，不替他拉起键盘；想输入时输入框仍就在下面。 */
+      _chatScrollBottom(true);
+    });
+  }
+  if (!flow || flow.dataset.scrollBind) return;
+  flow.dataset.scrollBind = '1';
+  flow.addEventListener('scroll', function () {
+    _CHAT_SCROLL_STICKY = _chatFlowNearBottom(flow);
+    _chatJumpUpdate();
+  }, { passive: true });
+  window.addEventListener('resize', _chatJumpUpdate);
+  if (!window.__chatJumpToggleBound) {
+    window.__chatJumpToggleBound = '1';
+    /* toggle 不冒泡；capture 监听工具详情开合，展开高度变化立即重锚回底钮。 */
+    document.addEventListener('toggle', function (ev) {
+      if (ev.target && ev.target.id === 'chatTools') {
+        setTimeout(_chatJumpUpdate, 0);
+      }
+    }, true);
+  }
+}
+function _chatScrollBottom(force) {
+  var flow = el('chatFlow');
+  if (!flow) return;
+  _chatScrollBind();
+  if (force || _CHAT_SCROLL_STICKY) {
+    flow.scrollTop = flow.scrollHeight;
+    _CHAT_SCROLL_STICKY = true;
+    var btn = el('chatJump');
+    if (btn) btn.hidden = true;
+  } else {
+    _chatJumpUpdate();
+  }
 }
 
 /* R3241（用户实测「一次性给全像卡住」）：AI 文本逐字 reveal——
@@ -1701,7 +2541,7 @@ function typewriteInto(node, text, onDone) {
     i++;
     node.textContent = full.slice(0, i);
     if (flow && node.closest('#chatFlow')) {
-      flow.scrollTop = flow.scrollHeight;   /* 边打边跟滚 */
+      _chatScrollBottom(false);   /* R27：贴底才跟滚 */
     }
     if (i < full.length) { setTimeout(tick, step); return; }
     finish();
@@ -1746,10 +2586,30 @@ function _chatStreamInto(ty, full) {
   _sp.textContent = _tail;
   ty.appendChild(_sp);
   var _flow = el('chatFlow');
-  if (_flow && ty.closest('#chatFlow')) _flow.scrollTop = _flow.scrollHeight;
+  if (_flow && ty.closest('#chatFlow')) _chatScrollBottom(false);
 }
 
-/** 轮询 AI 任务直到终态/超时；任何错误静默停止（D-244a：失败不可见）。 */
+function _aiPolishNote(containerId, text) {
+  try {
+    var host = document.getElementById(containerId);
+    if (!host) return;
+    var pending = host.querySelector('.ai-polish-pending');
+    if (host.querySelector('.ai-polish') ||
+        host.querySelector('.ai-polish-fail')) {
+      if (pending && pending.parentNode) pending.parentNode.removeChild(pending);
+      return;
+    }
+    var note = document.createElement('div');
+    note.className = 'ai-polish-fail';
+    note.textContent = text;
+    /* R140：失败说明也落在 pending 原位置——等待消失后不留“为什么
+     * 这里少了一块”的断面；没有 pending 时保持原末尾追加兜底。 */
+    if (pending && pending.parentNode) pending.parentNode.replaceChild(note, pending);
+    else host.appendChild(note);
+  } catch (e) {}
+}
+
+/** 轮询 AI 任务直到终态/超时；终态要在结果旁留一句轻提示。 */
 function pollAiPolish(containerId, taskId) {
   if (!taskId) return;
   AI_PENDING[containerId] = taskId;   /* R230q：切走再回来可恢复 */
@@ -1758,6 +2618,9 @@ function pollAiPolish(containerId, taskId) {
   var deadline = performance.now() + AI_POLL_CAP_S * 1000;   /* R230t（R31-P2-9）：轮询预算用单调钟——系统时钟回拨不再冻死轮询 */
   var _wait = AI_POLL_INTERVAL_MS;    /* R230t（R32-P2-20）：退避轮询 */
   var _done = function () { delete AI_PENDING[containerId]; };
+  /* R140：等待状态放回结果卡内。它在渲染完成后立即占位，不依赖
+   * 会遮挡操作的 fixed toast；终态原位替换/撤除。 */
+  ensureAiPolishPending(containerId, taskId);
   var tick = function () {
     if (RESULT_GEN[containerId] !== gen) {
       /* R230v（R34-#20）：新一轮已接管时 AI_PENDING 里的 taskId 是新的，
@@ -1770,13 +2633,16 @@ function pollAiPolish(containerId, taskId) {
     /* R230q（R28-P3-8）：后台/断网暂停取数 */
     if (_aiPollGate()) {
       if (performance.now() < deadline) setTimeout(tick, 2000);
-      else _done();
+      else {
+        _aiPolishNote(containerId, '小满这句还没赶上，不耽误看结果～');
+        _done();
+      }
       return;
     }
     api('/api/ai/' + encodeURIComponent(taskId), { silent: true }).then(function (st) {
       if (RESULT_GEN[containerId] !== gen) return;
       if (st && st.status === 'done' && st.text) {
-        if (insertAiPolish(containerId, st.text)) {
+        if (insertAiPolish(containerId, st.text, taskId)) {
         }
         _done();
         return;                                      // 终态：停止轮询
@@ -1784,27 +2650,28 @@ function pollAiPolish(containerId, taskId) {
       if (st && st.status === 'failed') {
         /* R2365（R3302-中）：上游 failed 整块消失=「发了没回音」——
          * 留一行真话，不装死也不打扰（卡面主体不受影响）。 */
-        try {
-          var _pfc = document.getElementById(containerId);
-          if (_pfc && !_pfc.querySelector('.ai-polish-fail')) {
-            var _pfn = document.createElement('div');
-            _pfn.className = 'ai-polish-fail';
-            _pfn.style.cssText =
-              'font-size:12px;color:var(--muted);margin-top:6px;';
-            _pfn.textContent = '小满这句没接上，不耽误看结果～';
-            _pfc.appendChild(_pfn);
-          }
-        } catch (ePF) {}
+        _aiPolishNote(containerId, '小满这句没接上，不耽误看结果～');
         _done(); return;
       }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _done();
+      else {
+        /* R10：超时不再静默蒸发。 */
+        _aiPolishNote(containerId, '小满这句还没赶上，不耽误看结果～');
+        _done();
+      }
     }).catch(function (e) {
       /* R230v（R34-#10）：与聊天轮询同口径——404/过期才永弃，
        * 瞬时网络抖动续排到 deadline（此前一次抖动就永久缺席 AI 块）。 */
-      if (e && e.status === 404) { _done(); return; }
+      if (e && e.status === 404) {
+        /* R10：404 多是服务重启/任务过期——结果还在，AI 补充要明说没留住。 */
+        _aiPolishNote(containerId, '小满这句没能留下来，不耽误看结果～');
+        _done(); return;
+      }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _done();
+      else {
+        _aiPolishNote(containerId, '小满这句还没赶上，不耽误看结果～');
+        _done();
+      }
     });
   };
   setTimeout(tick, AI_POLL_INTERVAL_MS);
@@ -1908,27 +2775,68 @@ function _chatTsRead(sidOpt) {
     return [];
   } catch (e) { return []; }
 }
+/* R5001（第五轮）：新会话屏幕仍显示上一场 transcript 时，首次发送把
+ * 末尾历史承接进本 sid 桶——否则用户发完第一句再刷新，刚才满屏的
+ * 旧气泡会突然消失。只承接一次；服务端语境仍靠一次性 recap，不把
+ * 旧事逐字塞进每轮请求。 */
+var _CHAT_INHERITED_TS = [];
+/* R5002（第五轮）：在途 chat_task_id 持久化。sid 同介质走
+ * sessionStorage，pending 也走 sessionStorage——同 tab 刷新/移动端
+ * 短暂切后台可续接；不跨 tab 抢会话，也不进云备份。 */
+var CHAT_PENDING_KEY = 'chatPendingTask';
+function _chatPendingSave(tid, sid, msg, action) {
+  if (!tid || !sid || !msg) return;
+  try {
+    (_chatStore() || _MEM_STORE).setItem(CHAT_PENDING_KEY, JSON.stringify({
+      tid: String(tid).slice(0, 80), sid: sid, msg: String(msg).slice(0, 500),
+      action: action || null, ts: Date.now()
+    }));
+  } catch (e) {}
+}
+function _chatPendingRead() {
+  try {
+    var raw = (_chatStore() || _MEM_STORE).getItem(CHAT_PENDING_KEY);
+    if (!raw) return null;
+    var p = JSON.parse(raw);
+    if (!p || !p.tid || !p.sid || !p.msg) return null;
+    /* 后端任务记录保留 10 分钟；超龄后不自动续轮询，但保留 msg
+     * 给恢复路径挂「再发一次」出口。 */
+    p.expired = Date.now() - (+p.ts || 0) > 10 * 60 * 1000;
+    return p;
+  } catch (e) { return null; }
+}
+function _chatPendingClear(tid) {
+  try {
+    var st = (_chatStore() || _MEM_STORE);
+    if (!tid) { st.removeItem(CHAT_PENDING_KEY); return; }
+    var p = _chatPendingRead();
+    if (!p || p.tid === tid) st.removeItem(CHAT_PENDING_KEY);
+  } catch (e) {}
+}
 function _chatTsSave(role, text, action) {
   try {
     var st = (_chatTsStore() || _MEM_STORE);
     /* get-or-create：首条消息就要落本 sid 桶，不能等开场才建。 */
     var sid = chatSid();
-    /* 读本 sid 桶续写——不回读旧会话桶，避免把上一会话的气泡
-     * 复制进新桶（语义是新会话只接开场注入，不接气泡）。 */
     var s0 = st.getItem(_chatTsKey(sid));
     var arr = s0 ? JSON.parse(s0) : [];
     if (!Array.isArray(arr)) arr = [];
+    if (!arr.length && _CHAT_INHERITED_TS.length) {
+      arr = _CHAT_INHERITED_TS.slice(-49);
+      _CHAT_INHERITED_TS = [];
+    }
     var _m = { r: role === 'me' ? 'me' : 'ai',
                t: String(text || '').slice(0, 2000) };
     /* R3201：路标 chip 随 transcript 回放——刷新后「去抽牌」入口
      * 不该凭空消失（指向的是稳定真入口，无副作用）。 */
     if (action && typeof action.view === 'string' &&
-        typeof action.label === 'string' && action.view && action.label)
+        typeof action.label === 'string' && action.view && action.label) {
       _m.a = { view: action.view.slice(0, 24),
                label: action.label.slice(0, 40) };
       /* R3352：anchor 随 chip 存——回放时锚点落位不丢。 */
       if (typeof action.anchor === 'string' && action.anchor)
         _m.a.anchor = action.anchor.slice(0, 16);
+    }
     arr.push(_m);
     if (arr.length > 50) arr = arr.slice(-50);
     st.setItem(_chatTsKey(sid), JSON.stringify(arr));
@@ -1957,7 +2865,12 @@ function _chatTsRestore() {
   /* 刷新后把存下的气泡重渲回来；nosave 防止重渲又双写 transcript。
    * noscroll：逐泡滚会每条强排一次同步回流（审-P2-1），滚一次即可。 */
   var _last = null;
-  _chatTsRead().forEach(function (m) {
+  var _curSid = _chatSid();
+  var _curArr = _curSid ? _chatTsRead(_curSid) : [];
+  var _ts0 = _chatTsRead();
+  var _inherited = !_curArr.length && _ts0.length;
+  if (_inherited) _CHAT_INHERITED_TS = _ts0.slice();
+  _ts0.forEach(function (m) {
     var _bb = chatBubble(m.r === 'me' ? 'me' : 'ai', m.t,
                          { nosave: true, noscroll: true });
     /* R3201：存了 action 的 ai 泡重挂路标 chip；view 走白名单
@@ -1967,8 +2880,19 @@ function _chatTsRestore() {
       _chatActChip(_bb, m.a);
     _last = _bb || _last;
   });
+  _chatContinueChipsPrune();
+  /* 新 tab/新 sid 回读旧桶：屏幕上明明有前文，服务端却是零上下文。
+   * 预先标记 recap，让第一条消息就带短前文，不等回复答非所问后
+   * 才告诉用户「我记不全」。 */
+  if (_inherited && _ts0.length > 1) {
+    _chatTopicDivider('以上是上次聊到的——发新消息会带几句前文接着聊');
+  }
+  /* 刷新后的第一条消息统一带一次性短前文：同 sid 且服务端会话还在时
+   * 只是少量冗余；服务重启/TTL 回收/新 sid 时，它就是避免「看着记得
+   * 其实失忆」的唯一前置补救（boot/fresh 检测等回复完成才知道，太晚）。 */
+  if (_ts0.length > 1) _CHAT_NEED_RECAP = true;
   var _flow = el('chatFlow');
-  if (_flow && _last) _flow.scrollTop = _flow.scrollHeight;
+  if (_flow && _last) _chatScrollBottom(true);
   /* R3118（specs/011 P3）：跨天续聊钩子——恢复出的 transcript
    * 里最后一条「她说的」存进一次性 resume 槽；下个新会话首次
    * 发送时 _chatFacts 把它注成「上次你们聊到」事实，小满手里
@@ -1978,6 +2902,8 @@ function _chatTsRestore() {
     for (var _ri = _ts.length - 1; _ri >= 0; _ri--) {
       if (_ts[_ri].r === 'me') { CHAT_RESUME_FACT = _ts[_ri].t || ''; break; }
     }
+    /* 有完整 recap 时不再叠一句 60 字 resume，避免同义重复占 facts。 */
+    if (_CHAT_NEED_RECAP) CHAT_RESUME_FACT = '';
   } catch (e) {}
   /* R2400（R123-P2-4）：收尾态的「开新话题」钮挂回最后一条泡。 */
   try {
@@ -1985,6 +2911,24 @@ function _chatTsRestore() {
       _chatClosedHint(_last);
     }
   } catch (e) {}
+  /* R5002：同 sid 的在途回复续接。用户消息已在 transcript，刷新只丢
+   * 了轮询引用；补回 typing 泡，继续读无副作用的 /api/ai/{tid}。 */
+  try {
+    var _p = _chatPendingRead();
+    if (_p && _p.sid === _chatSid()) {
+      var _ty = chatBubble('ai',
+        '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>',
+        { raw: true, noscroll: true });
+      if (_ty && _p.expired) {
+        _chatPendingClear();
+        _chatFailInto(_ty, 'gone', _p.msg, _p.sid);
+      } else if (_ty) {
+        _pollChatReply(_p.tid, _ty, _p.sid, _p.action, _p.msg);
+      }
+    } else if (_p) {
+      _chatPendingClear();
+    }
+  } catch (eP) {}
 }
 
 /* R219b（P0-2）：各视图最近一次 API 响应缓存——「聊聊这件事」要把真实牌面/
@@ -2004,13 +2948,152 @@ function _shareByName() {
     return sessionStorage.getItem('shareBy:' + _fv) || '';
   } catch (e) { return ''; }
 }
+/* R4944：聊天输入框上方的上下文行。口径与 _activeViewFacts 一致——
+ * 当前叶页有结果就报当前叶页；星座页里速配比日运新则报速配。 */
+function _activeChatViewKey() {
+  var v = document.querySelector('.view.active');
+  var vid = v ? v.id : '', key = '';
+  ['taohua', 'tarot', 'liuyao', 'hehun', 'huangli', 'qiming', 'xingzuo',
+   'bazi', 'dream'].forEach(function (k) {
+    if (!key && vid.indexOf(k) !== -1) key = k;
+  });
+  if (!key && vid.indexOf('birth') !== -1) key = 'bazi';
+  /* R8（第八轮）：五行人格结果本就 rememberResult('bazi')——
+   * 在 renge 页聊它不该退成日签。 */
+  if (!key && vid.indexOf('renge') !== -1) key = 'bazi';
+  if (key === 'xingzuo' && LAST_RESULT.xzm &&
+      (!LAST_RESULT.xingzuo ||
+       (LAST_RESULT.xzm.ts || 0) > (LAST_RESULT.xingzuo.ts || 0))) {
+    key = 'xzm';
+  }
+  return key || 'daily';
+}
+function _chatResultEntry(key) {
+  var entry = LAST_RESULT[key];
+  if (!entry && key) {
+    try {
+      var s = sessionStorage.getItem('lastResult:' + key);
+      if (s) { entry = JSON.parse(s); LAST_RESULT[key] = entry; }
+    } catch (e) {}
+  }
+  return entry || null;
+}
+/* R8（第八轮）：结果语境追问模板。只放确定性短句，不拼接用户
+ * question/梦原文/生日/昵称；完整问题进 data-ask，短标签留给窄侧栏。 */
+function _chatFollowupItems(key, entry) {
+  if (!entry || !entry.json) return [];
+  var items = {
+    bazi: [
+      ['往哪走', '我接下来的运往哪走？'],
+      ['先抓哪件事', '照着这张盘，我现在最该先抓哪件事？']],
+    taohua: [
+      ['桃花从哪来', '我的桃花更可能从哪个方向来？'],
+      ['怎么接住', '想接住这段桃花，我先做什么比较合适？']],
+    tarot: [
+      ['最要注意什么', '这组牌最要我注意什么？'],
+      ['先做哪一步', '如果把这组牌落成一件小事，第一步做什么？']],
+    liuyao: [
+      ['先做什么', '这卦让我接下来先做什么？'],
+      ['何时有动静', '这卦说的动静大概什么时候值得留意？']],
+    hehun: [
+      ['哪里容易磨', '我们最可能为什么事起摩擦？'],
+      ['怎么磨合', '照着这张合盘，我们怎么磨合更顺？']],
+    qiming: [
+      ['最推哪个', '这几个名字里你最推哪一个？'],
+      ['为什么推它', '为什么你更推这个名字？']],
+    huangli: [
+      ['做什么最顺', '今天做什么最顺？'],
+      ['避开什么', '今天最好避开什么？']],
+    daily: [
+      ['今天留意什么', '今天最需要留意什么？'],
+      ['怎么顺一点', '今天怎么做会更顺一点？']],
+    xingzuo: [
+      ['今天留意什么', '今天运势里最需要留意什么？'],
+      ['怎么顺一点', '今天怎么做会更顺一点？']],
+    xzm: [
+      ['相处注意什么', '我们俩相处最需要注意什么？'],
+      ['怎么靠近一点', '想靠近一点，我先做什么比较合适？']],
+    dream: [
+      ['提醒什么', '这个梦是在提醒我什么？'],
+      ['和最近有关吗', '梦里的画面和我最近的事情有关系吗？']]
+  };
+  var out = (items[key] || []).slice(0, 2);
+  /* 解梦可用后端白名单象征名做一点贴题化；仍不碰梦原文。 */
+  if (key === 'dream') {
+    var syms = (entry.json && entry.json.symbols) || [];
+    if (syms.length && syms[0].name) {
+      out[1] = ['和最近有关吗', '梦里那个「' + syms[0].name +
+        '」和我最近的事情有关系吗？'];
+    }
+  }
+  return out;
+}
+function _chatFollowupBarUpdate(key, entry, fresh) {
+  var bar = el('chatFollowupBar');
+  if (!bar) return;
+  if (!fresh) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  var items = _chatFollowupItems(key, entry);
+  if (!items.length) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  bar.innerHTML = items.map(function (it) {
+    return '<button type="button" class="chat-chip" data-ask="' +
+      esc(it[1]) + '" aria-label="' + esc(it[1]) + '">' +
+      esc(it[0]) + '</button>';
+  }).join('');
+  bar.hidden = false;
+}
+function _chatContextLineUpdate() {
+  var _cline = el('chatContextLine');   /* 避开 node 裸绑定覆盖闸误判 */
+  if (!_cline) return;
+  var key = _activeChatViewKey();
+  var entry = _chatResultEntry(key);
+  var fresh = !!(entry && entry.json &&
+    Date.now() - (entry.ts || 0) < 30 * 60e3);
+  if (!fresh) {
+    _cline.hidden = true;
+    _cline.textContent = '';
+    _chatFollowupBarUpdate(key, entry, false);
+    return;
+  }
+  var labels = {
+    bazi: '刚才的排盘', taohua: '刚才的桃花', tarot: '刚才的塔罗',
+    liuyao: '刚才的六爻', hehun: '刚才的合婚', huangli: '今天的老黄历',
+    qiming: '刚才的起名', xingzuo: '今天的星座日运', xzm: '刚才的星座速配',
+    daily: '今日签', dream: '刚才的解梦'
+  };
+  _cline.textContent = '小满正在看：' + (labels[key] || '刚才的结果');
+  _cline.hidden = false;
+  _chatFollowupBarUpdate(key, entry, true);
+}
 function rememberResult(viewKey, json, question, body) {
+  /* R15：block 级严肃问题原文不入会话上下文、sessionStorage 或排盘镜像。
+   * 结果只用于当页转介，不作为可恢复/可追问的占卜上下文。 */
+  var _safetyBlocked = !!(json && json.safety && json.safety.block);
+  if (_safetyBlocked) {
+    question = '';
+    if (body && typeof body === 'object') {
+      body = Object.assign({}, body);
+      delete body.question; delete body.text; delete body.echo;
+    }
+  }
   /* v2：多存一份 body（含 gender 等），供 buildChatContext 拼性别。 */
   LAST_RESULT[viewKey] = { json: json || {}, question: question || '',
                            body: body || {}, ts: Date.now() };
+  /* R10：响应自带的 ai_task_id 是这份结果的身份证。异步润色回包
+   * 只能写回同一任务的结果；同 viewKey 已换新盘时不得串写。 */
+  if (json && json.ai_task_id) {
+    LAST_RESULT[viewKey]._ai_task_id = json.ai_task_id;
+  }
   /* R233m（R45-P3）：sessionStorage 续接——刷新后「聊聊这件事」不再
    * 退化成无上下文泛化句。tab 关闭即焚，不落 localStorage。 */
-  try {
+  if (!_safetyBlocked) try {
     var _js = JSON.stringify(LAST_RESULT[viewKey]);
     if (_js.length < 200000) sessionStorage.setItem('lastResult:' + viewKey, _js);
   } catch (e) {}
@@ -2025,17 +3108,27 @@ function rememberResult(viewKey, json, question, body) {
    * 一无所有。落 loc: 占位行+详情；云端行到达时 _phMirrorList
    * 同 type+ts 邻位归并顶替，不占双行。 */
   try {
-    if (viewKey && _PH_BUILDERS[viewKey]) {
+    if (!_safetyBlocked && viewKey && _PH_BUILDERS[viewKey]) {
+      /* R120：收集事实不能寄存在可淘汰/可清删的排盘镜像里。
+       * 新塔罗结果落地时，把牌名写进按账户隔离的小账本；
+       * 回看/重渲染不走 rememberResult，自然不会伪造点亮。 */
+      if (viewKey === 'tarot' && json && Array.isArray(json.draws)) {
+        _tarotCollectionAdd(json.draws.map(function (d) {
+          return d && d.name;
+        }));
+      }
       var _pm = _phMirrorLoad();
       var _lts = _phTsNow();
-      var _lid = 'loc:' + viewKey + ':' + _lts;
+      var _lid = 'loc:' + viewKey + ':' + _lts + ':' +
+        _PH_LOC_TAB + (++_PH_LOC_SEQ);
       var _lrec = {
         id: _lid, ts: _lts, type: viewKey,
         name: (_PH_TYPE_LABEL[viewKey] || '记录'),
         question: '',
         result: json,
         result_summary: { paipan_render:
-          ((json && json.paipan && json.paipan.render) || '') }
+          _pillarsHonest((json && json.paipan && json.paipan.render) || '',
+                         json && json.hour_known) }
       };
       _phMirrorList(_pm, [_lrec]);
       _phMirrorDetail(_pm, _lrec);
@@ -2044,6 +3137,7 @@ function rememberResult(viewKey, json, question, body) {
   } catch (ePM) {}
   /* R233r（R49-P3-2）：新结果落地顺带刷新空态 chips 语境。 */
   try { _chatChipsPersonalize(); } catch (e) {}
+  try { _chatContextLineUpdate(); } catch (eCL) {}
   /* R3242e（实测缺口）：台账 dirty 广播此前只在 bazi 提交路径发——
    * 桃花/合婚/塔罗/六爻/起名/解梦出新结果，别页历史视图拿不到
    * 即时失效（留死入口）。品类即 _PH_BUILDERS 键集的统一收口。 */
@@ -2105,6 +3199,8 @@ function rememberResult(viewKey, json, question, body) {
       }, 600);
     }
   } catch (e) {}
+  /* R7：新结果落地后，空态「上次测过」入口立即让位给当前结果。 */
+  try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
 }
 
 /* R219b（P0-2）：把缓存的响应拼成「带数据的第一句」+ 结构化 facts。
@@ -2149,7 +3245,7 @@ function buildChatContext(viewKey) {
   } else if (viewKey === 'bazi') {
     /* paipan.render 实测形如「庚午年 辛巳月 庚辰日 壬午时　日主：庚　大运：逆」
      * ——用全角空格切出四柱段与日主，避免把「大运：逆」也塞进口语句。 */
-    var pp = (j.paipan || {}).render || '';
+    var pp = _pillarsHonest((j.paipan || {}).render || '', j.hour_known);
     var _seg = pp.split('　');
     var pillars = _seg[0] || '';
     var dm = (j.paipan || {}).day_master ||
@@ -2303,14 +3399,14 @@ function buildChatContext(viewKey) {
     /* R3114：用神坐标+倾向行进上下文——此前小满手里只有卦名动爻，
      * 问「能成吗」没有判词层手里的生克口径。 */
     ((j.warm || {}).reply || []).forEach(function (l) {
-      if (l.indexOf('照传统口径看') !== -1 ||
+      if (l.indexOf('卦面更像在说') !== -1 ||
           l.indexOf('传统上先看') !== -1 ||
           /* R3136：三段式处方行进上下文（先做→看信号→若则） */
           l.indexOf('观察信号') !== -1 ||
           l.indexOf('能做的最实一步') !== -1 ||
           /* R3144：应期行进上下文——聊「什么时候有动静」时小满手里
            * 要有卡面刚给过的逢值/逢冲窗口，不然两口径打架。 */
-          l.indexOf('应期参考') !== -1) {
+          l.indexOf('什么时候容易有动静') !== -1) {
         facts.push(l.slice(0, 90));
       }
     });
@@ -2373,11 +3469,39 @@ function buildChatContext(viewKey) {
     });
   } else if (viewKey === 'xingzuo') {
     var today = (j.signs || []).filter(function (s) { return s.is_today; })[0];
+    var _xfd = (typeof window.__xzFocusData === 'function')
+      ? window.__xzFocusData(j) : null;
+    var _xfm = (j._xz_focus && j._xz_focus.mine) ||
+      ((_xfd && _xfd.personalized) ? _xfd.mine : '');
+    var _xfocus = null;
+    if (_xfm) {
+      _xfocus = (j.signs || []).filter(function (s) {
+        return s.sign === _xfm;
+      })[0] || null;
+    }
     /* R229z续23（R11-#23/#36）：「今天是 2026-…」双空格＋「值宫」术语
-     * R3315（审-P2-9）：同上——ISO 日期换人话口径。 */
-    msg = '今天是' + (j.date ? _cnDateSub(j.date) : '') + '，'
-      + ((today && today.sign) || '—') + '座当班，我今天运势怎么样';
-    facts = ['今天轮到' + ((today && today.sign) || '—') + '座当班'];
+     * R3315（审-P2-9）：同上——ISO 日期换人话口径。
+     * R217：页面主卡讲“我的太阳星座”时，聊天也按同一星座讲；
+     * 轮转当班宫保留为对照事实，不再抢主体。 */
+    if (_xfm) {
+      msg = '我按生日是' + _xfm + '座，' +
+        (j.date ? _cnDateSub(j.date) : '今天') + '，我的运势怎么样';
+      facts = ['我的太阳星座：' + _xfm + '座'];
+      if (today && today.sign) {
+        facts.push((today.sign === _xfm ? '今天正好也是' : '今天轮到') +
+          today.sign + '座当班');
+      }
+      if (_xfocus) {
+        if (_xfocus.sign_note) facts.push('星座底色：' + _xfocus.sign_note);
+        if (_xfocus.love) facts.push('爱情运：' + _xfocus.love);
+        if (_xfocus.career) facts.push('事业运：' + _xfocus.career);
+        if (_xfocus.wealth) facts.push('财运：' + _xfocus.wealth);
+      }
+    } else {
+      msg = '今天是' + (j.date ? _cnDateSub(j.date) : '') + '，'
+        + ((today && today.sign) || '—') + '座当班，我今天运势怎么样';
+      facts = ['今天轮到' + ((today && today.sign) || '—') + '座当班'];
+    }
   } else if (viewKey === 'dream') {
     /* R3178：解梦卡——象征名+梦文本进上下文，照梦聊时小满手里
      * 有册子口径（服务端 verdicts 会再补「梦里对上的画面」）。 */
@@ -2409,8 +3533,9 @@ function attachChatEntry(container) {
    * .card，选择器找不到目标就静默 no-op，入口永远挂不上。退一步
    * 挂在容器自身（调用方传的都是结果容器）。 */
   if (!card) card = container;
-  /* R230t（R33-P1-1）：判重走 data-chat-entry 而非类名——qmRefreshBtn/
-   * nameReviewBtn 也用 .chat-entry 做样式，此前会误判「已有入口」跳过。
+  /* R230t（R33-P1-1）：判重走 data-chat-entry 而非类名——历史上
+   * qmRefreshBtn/nameReviewBtn 曾借 .chat-entry 做样式并造成误判；
+   * R219 已把点评外观分开，但入口语义仍以 data 属性为准。
    * R3258 修：判重改到 container 全域——此前只查首个 .card 子孙，
    * dailyDetail 展开后容器里新增 .card，再跑 attachChatEntry 就把
    * 第二颗「聊聊这件事」挂进内层卡（老钮还留在卡尾）。 */
@@ -2423,7 +3548,8 @@ function attachChatEntry(container) {
    * （invalid HTML）——委托与判重都走 .chat-entry 类即可，id 摘掉。 */
   /* R218a-巡4（A-b）：图标按钮补 aria-label */
   btn.setAttribute('aria-label', '打开小满聊天，聊聊这件事');
-  btn.textContent = '💬 聊聊这件事';
+  btn.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+    '<use href="#i-chat"/></svg><span>聊聊这件事</span>';
   card.appendChild(btn);
   /* R2350d（R100-P1-1）：结果卡零品牌露出——手动截图发小红书
    * 看不出出处。挂聊天入口的卡（≈全部结果卡）底部统一一行
@@ -2431,9 +3557,19 @@ function attachChatEntry(container) {
   if (!card.querySelector('.card-brand')) {
     var wm = document.createElement('div');
     wm.className = 'card-brand';
-    wm.textContent = '🐻 小满的解忧铺';
+    wm.innerHTML = _uiSvg('i-bear') + '<span>小满的解忧铺</span>';
     card.appendChild(wm);
   }
+}
+
+function _chatTopicDivider(text) {
+  var flow = el('chatFlow');
+  if (!flow) return null;
+  var d = document.createElement('div');
+  d.className = 'chat-topic-divider';
+  d.textContent = text || '新话题开张';
+  flow.appendChild(d);
+  return d;
 }
 
 /* R230d（R16-P2-7）：轮数封顶后此前只复读收尾文案，用户没有任何
@@ -2447,30 +3583,35 @@ function _chatResetBtn(label) {
   row.style.marginTop = '8px';
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'chat-chip';
-  b.setAttribute('aria-label', '清空本轮聊天，开个新话题');
-  b.textContent = label || '🌱 聊够啦？开个新话题';
+  b.setAttribute('aria-label', '保留屏幕记录，开个新话题');
+  b.textContent = label || '聊够啦？开个新话题';
   var _orig = b.textContent;
   b.addEventListener('click', function () {
     /* R230t（R33-P2-4）：清 transcript+换 sid 此前一点即执行——
      * 两点确认与排盘删除同款（3s 内再点才真清）。 */
     if (b.dataset.armed !== '1') {
       b.dataset.armed = '1';
-      b.textContent = '这轮聊天记录会清空，再点一次确认';
+      b.textContent = '再点一次换个话题，记录会留在屏幕上';
       setTimeout(function () {
         if (b.isConnected) { b.dataset.armed = '0'; b.textContent = _orig; }
       }, 3000);
       return;
     }
+    /* R5003（第五轮）：翻篇不是清屏。12 轮往往正是聊到深处，唯一出口若把
+     * 可见历史抹掉，用户只能凭记忆重新交代。保留旧气泡作只读 archive，
+     * 插分隔后换新 sid；首次发送承接 transcript 并注入短前文。 */
+    var _oldTs = [];
+    try { _oldTs = _chatTsRead().slice(); } catch (eOT) {}
     try {
       (_chatStore() || _MEM_STORE).removeItem(CHAT_SID_KEY);
       (_chatStore() || _MEM_STORE).removeItem('chatClosed');
+      _chatPendingClear();
     } catch (e) {}
     chatSid();   /* 重新生成 sid */
-    _chatTsClear();   /* R230q：新话题起新 transcript——旧气泡重渲会污染新会话 */
-    var _flow = el('chatFlow');
-    if (_flow) _flow.innerHTML = '';
+    _CHAT_INHERITED_TS = _oldTs;
+    _CHAT_NEED_RECAP = _oldTs.length > 1;
+    _chatTopicDivider('── 新话题开张，上面那场还留在屏幕上 ──');
     _CHAT_SEND_COUNT = 0;
-    _chatEmptyRebuild();   /* R3202：空态块（chips/昵称招呼）重建回来 */
     row.remove();
   });
   row.appendChild(b);
@@ -2497,17 +3638,23 @@ function _chatEmptyRebuild() {
   d.innerHTML =
     '<img class="chat-empty-avatar" loading="lazy" decoding="async" ' +
     'src="/static/cream/avatar-xiaoman-cream.jpg" alt="" width="56" height="56">' +
-    '<p class="chat-empty-hi">我是小满 ✨</p>' +
+    '<p class="chat-empty-hi">我是小满 ' + _uiSvg('i-sparkle', 'chat-empty-sparkle') + '</p>' +
     '<p class="chat-empty-sub">想聊什么都可以，或者从下面挑一个开始</p>' +
     '<p class="chat-empty-shop" id="chatShopLine"></p>' +
     '<div class="chat-empty-chips">' +
-    '<button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势怎么样</button>' +
-    '<button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运怎么样</button>' +
-    '<button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">最近感情有进展吗</button>' +
-    '<button type="button" class="chat-chip" data-ask="帮我看看我的八字">帮我看看我的八字</button>' +
+    '<button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势</button>' +
+    '<button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运</button>' +
+    '<button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">感情进展</button>' +
+    '<button type="button" class="chat-chip" data-ask="帮我看看我的八字">看八字</button>' +
     '</div>';
   flow.parentNode.insertBefore(d, flow);
   try { _chatChipsPersonalize(); } catch (e) {}
+  /* R27：新话题是新一轮首开；上一段聊天里展开过的工具详情不带着
+   * 撑开空态，否则 chips 又会被挤出小屏。 */
+  try {
+    var _rtools = el('chatTools');
+    if (_rtools) _rtools.open = false;
+  } catch (eRC) {}
 }
 
 /* R3207：时辰对照表——知道「子时/亥时」不知道是几点的用户此前
@@ -2530,10 +3677,13 @@ function _hourZhi(h) {
 }
 function _hourCheatAttach(inputId) {
   var inp = el(inputId);
-  if (!inp || !inp.parentNode ||
-      inp.parentNode.querySelector('.hour-cheat')) return;
+  var _row = inp && inp.closest ? inp.closest('.row') : null;
+  if (!inp || !_row ||
+      _row.querySelector('.hour-cheat[data-for="' + inputId + '"]')) return;
   var d = document.createElement('details');
   d.className = 'hour-cheat';
+  d.id = inputId + '_cheat';
+  d.setAttribute('data-for', inputId);
   var rows = '';
   for (var i = 0; i < _HOUR_CHEAT.length; i++) {
     rows += '<button type="button" class="hour-pick" data-h="' +
@@ -2549,9 +3699,14 @@ function _hourCheatAttach(inputId) {
     inp.value = b.getAttribute('data-h');
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     inp.dispatchEvent(new Event('change', { bubbles: true }));
+    /* R9（第九轮表单）：对照表展开可达 405px——点选已完成后
+     * 不收起会把提交钮整段顶出 667px 首屏。 */
+    d.open = false;
     try { inp.focus(); } catch (e) {}
   });
-  inp.parentNode.appendChild(d);
+  /* R9：对照条不能再塞在窄字段里——132px 宽时 summary 折三行，
+   * 整排被撑到 164px。放成行尾通栏，44px 触控高度仍在但不挤同行。 */
+  _row.appendChild(d);
 }
 
 /* R217a：点击「聊聊这件事」自动发送当前排盘上下文，无需用户手动输入 */
@@ -2566,26 +3721,21 @@ function autoSendChatContext() {
   /* R219b（P0-2）：第一句必须带真实数据（牌名/干支/宜忌/候选名），
    * 由 buildChatContext 从 LAST_RESULT 缓存里拼出；facts 同步带结构化坐标，
    * 后端 spawn_chat_task 拿到的不再是一句空泛的「帮我看这个盘」。 */
-  var view = document.querySelector('.view.active');
-  var viewId = view ? view.id : '';
-  var viewKey = '';
-  ['taohua', 'tarot', 'liuyao', 'hehun', 'huangli', 'qiming', 'xingzuo',
-   'bazi', 'dream'].forEach(function (k) {
-    if (!viewKey && viewId.indexOf(k) !== -1) viewKey = k;
-  });
-  /* R3131：星座页内嵌速配抽屉——同页两套结果，聊天下手挑更新的
-   * 那张卡（刚测完合盘点聊聊 → xzm；刚看值宫 → xingzuo）。 */
-  if (viewKey === 'xingzuo' && LAST_RESULT.xzm &&
-      (!LAST_RESULT.xingzuo ||
-       (LAST_RESULT.xzm.ts || 0) > (LAST_RESULT.xingzuo.ts || 0))) {
-    viewKey = 'xzm';
-  }
-  /* R2349q（R82-P1-4）：首页（无 .view 壳）发「聊聊这件事」此前落
-   * 空 viewKey → 零上下文泛句；日签本就存了 rememberResult('daily')，
-   * 与 _activeViewFacts 同口径兜底 'daily'。 */
-  if (!viewKey) viewKey = 'daily';
+  /* R8（第八轮）：与上下文行共用同一把视图钥匙。此前这里另维护一份
+   * 映射，view-renge 不在名单里会退成 daily；xzm/首页兜底也不再分叉。 */
+  var viewKey = _activeChatViewKey();
   var ctx = buildChatContext(viewKey);
   var msg = ctx.msg;
+  /* R15：敏感原文只当屏显，不写 transcript——刷新/换设备后不能把
+   * 原句再带进聊天上下文。AI 转介本身不含原文，可以照常保存。 */
+  var _autoSafetyKind = feSafetyKind(msg);
+  chatBubble('me', msg, { nosave: !!_autoSafetyKind });
+  /* R8（第八轮）：自动发与手发同前置闸。结果页 question 可能把敏感
+   * 原文拼进第一句；先本地接住，不记画像、不发 /api/chat。 */
+  if (_autoSafetyKind) {
+    chatBubble('ai', feSafetyReply(msg));
+    return;
+  }
   /* R3259（UX-STRATEGY-NEXT N4）：小满记忆——把她问过的事归到
    * 五个事由桶（工作/钱/感情/身体/家里）存在本机；回访时空态
    * 多一行「上次你问起X的事——还想再看看吗」，陌生人→熟人。 */
@@ -2598,7 +3748,6 @@ function autoSendChatContext() {
   } catch (eTP) {}
   /* facts 优先用本视图的结构化坐标；为空时回落到排盘时存的 CHAT_LAST_FACTS */
   var facts = (ctx.facts && ctx.facts.length) ? ctx.facts : CHAT_LAST_FACTS;
-  chatBubble('me', msg);
   /* R230t（R32-P2-16）：自动发与手发同口径计数——此前自动发不计数，
    * 同一会话两套禁用行为并存（「允许追问 1 次」的语义本就该含自动条）。 */
   _CHAT_SEND_COUNT = (_CHAT_SEND_COUNT || 0) + 1;
@@ -2644,6 +3793,7 @@ function autoSendChatContext() {
      * R2343：复用发送时已插的 typing 节点。 */
     var _ty = _ty0 || chatBubble('ai',
       '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>', {raw: true});
+    _chatPendingSave(j.chat_task_id, _sid0, msg, j.action);
     _pollChatReply(j.chat_task_id, _ty, _sid0, j.action, msg);   /* R233r+R3213：msg 供失败重发：共用轮询体（含排队预算） */
   }).catch(function () {
     if (_ty0) { _ty0.remove(); _ty0 = null; }
@@ -2683,6 +3833,28 @@ var _CHAT_ACT_ANCHORS = {
   trQX: '#trQX',
   /* R3418-P2-1：人生K线折叠卡锚——details 展开+滚到门口。 */
   kline: '.kline-fold' };
+/* R151a：生日表单聚焦共用——只滚到并聚焦第一个空格，绝不代填/代交。 */
+function _chatActFocusDailyAsk(_ask) {
+  if (!_ask) return;
+  setTimeout(function () {
+    try {
+      _ask.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      _flashScrollTarget(_ask, '↓ 生日填在这里');
+      var _first = ['y', 'm', 'd'].map(function (k) {
+        return _ask.querySelector('[data-k="' + k + '"]');
+      }).filter(function (f) {
+        return f && !String(f.value || '').trim();
+      })[0] || _ask.querySelector('[data-k="y"]') ||
+        _ask.querySelector('.da-btn');
+      if (_first) {
+        setTimeout(function () {
+          try { _first.focus({ preventScroll: true }); }
+          catch (eF151) {}
+        }, 180);
+      }
+    } catch (eS151) {}
+  }, 120);
+}
 function _chatActChip(bubble, action) {
   if (!bubble || !action || !action.view || !action.label) return;
   /* R3368（积压-动作chip去重）：重试/打烊/任务落地多条链路
@@ -2699,19 +3871,20 @@ function _chatActChip(bubble, action) {
   b.className = 'chat-chip chat-act-chip';
   b.textContent = action.label;
   b.addEventListener('click', function () {
-    /* 关抽屉：与 _setRecent(false) 同口径（局部函数够不着，照抄复位）。 */
-    var sb = el('recentSidebar');
-    if (sb) {
-      sb.classList.remove('open'); sb.inert = true;
-      sb.setAttribute('aria-hidden', 'true');
-      try { sbFocusable(sb, false); } catch (e1) {}
+    /* R93：动作路标是主动跳功能页；先消化 chat modal 历史项再
+     * showView，避免把陈旧聊天层埋进目标页历史。 */
+    try { chatClose({ navigate: true }); } catch (e0) {}
+    /* R151a：生日路标按本机档案分流。没建档时最短路径是首页
+     * 拆礼物生日表单；已有档案才进八字排盘修改/重排。后端只知
+     * 意图、不知本机档案，所以分流必须发生在点击当下。 */
+    var _actView = action.view;
+    if (action.anchor === 'birth') {
+      var _meAct = null;
+      try { _meAct = _meGet('me'); } catch (eM151) {}
+      var _hasMeAct = !!(_meAct && _meAct.y && _meAct.m && _meAct.d);
+      _actView = _hasMeAct ? 'bazi' : 'home';
     }
-    var bd = el('recentBackdrop');
-    if (bd) bd.classList.remove('open');
-    var tg = el('recentToggle');
-    if (tg) tg.setAttribute('aria-expanded', 'false');
-    try { _mainInert(false); } catch (e2) {}
-    try { showView(action.view); } catch (e3) {}
+    try { showView(_actView); } catch (e3) {}
     /* R3352：锚点落位——路标不再只到页顶：目标 details 展开 +
      * 滚到门口。年报钮没达标时是 disabled 无 id 变体，回落打卡区。 */
     try {
@@ -2723,6 +3896,70 @@ function _chatActChip(bubble, action) {
         }
         return;
       }
+      if (action.anchor === 'birth') {
+        if (_actView === 'home') {
+          var _askOpened = false;
+          try {
+            _askOpened = !!(window.__openDailyAsk &&
+                            window.__openDailyAsk(false));
+          } catch (eOA151) {}
+          var _ask151 = el('dailyAsk');
+          if (!_askOpened && _ask151) {
+            /* 初始化异常时的保守回退：仍只展开表单，绝不代填/代交。 */
+            _ask151.hidden = false;
+          }
+          if (_ask151 && !_ask151.hidden) {
+            _chatActFocusDailyAsk(_ask151);
+            return;
+          }
+          try { showView('bazi'); } catch (eB151) {}
+        }
+        var _birthForm = el('form');
+        if (_birthForm) {
+          setTimeout(function () {
+            try {
+              _birthForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              _flashScrollTarget(_birthForm, '↓ 生辰在这里改');
+              var _bf = ['year', 'month', 'day'].map(el).filter(function (f) {
+                return f && !String(f.value || '').trim();
+              })[0] || el('year');
+              if (_bf) {
+                setTimeout(function () {
+                  try { _bf.focus({ preventScroll: true }); }
+                  catch (eBF151) {}
+                }, 180);
+              }
+            } catch (eBS151) {}
+          }, 120);
+        }
+        return;
+      }
+      /* R151a：打卡区三件套在每日礼物门内。封面未拆时只滚过去
+       * 会落到不可见/inert 内容——先走同一真实礼物门；未建档时
+       * 聚焦生日表单，已建档拆开后稍等再落目标。 */
+      var _gateWait151 = 0;
+      if (['checkin', 'shred', 'wish', 'annual'].indexOf(action.anchor) >= 0) {
+        var _gate151 = '';
+        try {
+          _gate151 = window.__openDailyForAction
+            ? window.__openDailyForAction() : '';
+        } catch (eG151) {}
+        if (!_gate151) {
+          try {
+            var _cov151 = el('dailyCover');
+            if (_cov151) {
+              _cov151.click();
+              _gate151 = 'reveal';
+            }
+          } catch (eCV151) {}
+        }
+        var _askGate = el('dailyAsk');
+        if (_gate151 === 'birth' || (_askGate && !_askGate.hidden)) {
+          _chatActFocusDailyAsk(_askGate);
+          return;
+        }
+        if (_gate151 === 'reveal') _gateWait151 = 520;
+      }
       var _sel = _CHAT_ACT_ANCHORS[action.anchor];
       var _tgt = _sel ? document.querySelector(_sel) : null;
       if (!_tgt && action.anchor === 'annual')
@@ -2730,10 +3967,30 @@ function _chatActChip(bubble, action) {
       if (_tgt) {
         var _det = _tgt.tagName === 'DETAILS'
           ? _tgt : _tgt.closest('details');
-        if (_det) _det.open = true;
+        /* R170：二级折叠不能只开最近一层——否则 share-more/手账件
+         * 开了，外层 ck-journal/dailyJournal 仍关着，路标仍落到隐形
+         * 内容。沿祖先链全部展开，仍不代点、不代交。 */
+        while (_det) {
+          _det.open = true;
+          _det = _det.parentElement
+            ? _det.parentElement.closest('details') : null;
+        }
         setTimeout(function () {
           _tgt.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
+          _flashScrollTarget(_tgt, '↓ 在这里');
+          /* R151a：打卡路标的最后一寸——不替用户抽，只把焦点交到
+           * 第一张还能点的签/按钮上，键盘与读屏不用重新找。 */
+          if (action.anchor === 'checkin') {
+            setTimeout(function () {
+              try {
+                var _ckf = document.querySelector(
+                  '#dailyCheckin .checkin-opt:not([disabled])') ||
+                  document.querySelector('#dailyCheckin button:not([disabled])');
+                if (_ckf) _ckf.focus({ preventScroll: true });
+              } catch (eCF151) {}
+            }, 180);
+          }
+        }, 120 + _gateWait151);
       }
     } catch (eA) {}
   });
@@ -2775,13 +4032,13 @@ function _chatRetrySend(msg, ty, sid0) {
   ty.innerHTML = '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>';
   postJSON('/api/chat', {
     session_id: sid0, message: msg,
-    facts: _chatFacts((CHAT_LAST_FACTS && CHAT_LAST_FACTS.length)
-      ? CHAT_LAST_FACTS : _activeViewFacts()),
+    facts: _chatFacts(_chatFactsForSend(), msg),
     result_ref: _CHAT_CTX_REF || '',
     client_date: todayIso()
   }, { silent: true }).then(function (j) {
     if (sid0 !== chatSid()) return;
     if (j && j.chat_task_id) {
+      _chatPendingSave(j.chat_task_id, sid0, msg, j.action);
       _pollChatReply(j.chat_task_id, ty, sid0, j.action, msg);
     } else {
       _chatFailInto(ty, 'busy', msg, sid0);
@@ -2807,7 +4064,12 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
     if (_wn) _wn.textContent = _WAIT_NOTES[(++_wnI) % _WAIT_NOTES.length];
     if (_aiPollGate()) {              /* 后台/断网暂停取数，预算照走 */
       if (performance.now() < deadline) setTimeout(tick, 2000);
-      else _chatFailInto(ty, 'net', msg, sid0);
+      else {
+        /* R10：与正常超时同口径——不清 pending 会让下次开页拿
+         * 已死任务再空跑一轮恢复。 */
+        _chatPendingClear(tid);
+        _chatFailInto(ty, 'net', msg, sid0);
+      }
       return;
     }
     api('/api/ai/' + encodeURIComponent(tid), { silent: true }).then(function (st) {
@@ -2822,19 +4084,43 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
          * done 时直接换富文本终态，不再从头打字。那正是用户嫌弃的
          * 「等 amd 发全了，再像流逝一样一个字一个字往外冒」。 */
         if (typeof ty.dataset.streamText === 'string') {
-          ty.innerHTML = renderRichText(st.text);
+          /* R154：终稿若以已经露出的文字为前缀，就不能整盆换掉——
+           * 用户已经读到一半，视觉上只补新尾巴。只有安全/事实纠偏
+           * 导致终稿分叉时，才允许整段重渲。 */
+          var _seen154 = ty.dataset.streamText;
+          var _final154 = String(st.text || '');
+          var _openStars154 = ((_seen154.match(/\*\*/g) || []).length % 2) ||
+            ((_seen154.match(/`/g) || []).length % 2);
+          if (_final154.indexOf(_seen154) === 0 && !_openStars154) {
+            var _suffix154 = _final154.slice(_seen154.length);
+            if (_suffix154) {
+              var _tail154 = document.createElement('span');
+              _tail154.innerHTML = renderRichText(_suffix154);
+              ty.appendChild(_tail154);
+            }
+          } else {
+            ty.innerHTML = renderRichText(st.text);
+          }
           ty.classList.remove('tw-typing');
           ty.removeAttribute('aria-busy');
           delete ty.dataset.streamText;
+          _chatContinueChipsPrune();   /* 新回复落地后，旧中断泡不再可续 */
           _chatActChip(ty, action);    /* R3195：路标 chip 随回复落地 */
+          _chatContinueChip(ty, st.text);
           if (st.closed) _chatClosedHint(ty);
         } else {
           typewriteInto(ty, st.text, function () {
             ty.innerHTML = renderRichText(st.text);
+            _chatContinueChipsPrune();   /* 新回复落地后，旧中断泡不再可续 */
             _chatActChip(ty, action);    /* R3195：路标 chip 随回复落地 */
+            _chatContinueChip(ty, st.text);
             if (st.closed) _chatClosedHint(ty);
           });
         }
+        /* R27：富文本终态高度可能不同于打字/流式临时文本；贴底时
+         * 最后再对齐一次，离底用户仍不被抢滚动。 */
+        _chatScrollBottom(false);
+        _chatPendingClear(tid);
         _chatTsSave('ai', st.text, action);   /* R3201：action 随泡入档 */
         return;
       }
@@ -2848,6 +4134,7 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
           _chatRetrySend(msg, ty, sid0);
           return;
         }
+        _chatPendingClear(tid);
         _chatFailInto(ty, 'fail', msg, sid0);
         return;
       }
@@ -2865,19 +4152,20 @@ function _pollChatReply(tid, ty, sid0, action, msg) {
         /* 服务端排队中——生成预算从起动起算。 */
         if (performance.now() < _queueCap) {
           setTimeout(tick, _wait); _wait = _aiBackoff(_wait);
-        } else { _chatFailInto(ty, 'busy', msg, sid0); }
+        } else { _chatPendingClear(tid); _chatFailInto(ty, 'busy', msg, sid0); }
         return;
       }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _chatFailInto(ty, 'net', msg, sid0);
+      else { _chatPendingClear(tid); _chatFailInto(ty, 'net', msg, sid0); }
     }).catch(function (e) {
       /* 404 = 任务已不在（重启/过期）——早退不轮满预算。 */
       if (e && e.status === 404) {
+        _chatPendingClear(tid);
         _chatFailInto(ty, 'gone', msg, sid0);
         return;
       }
       if (performance.now() < deadline) { setTimeout(tick, _wait); _wait = _aiBackoff(_wait); }
-      else _chatFailInto(ty, 'net', msg, sid0);
+      else { _chatPendingClear(tid); _chatFailInto(ty, 'net', msg, sid0); }
     });
   };
   setTimeout(tick, AI_POLL_INTERVAL_MS);
@@ -3328,16 +4616,124 @@ function _mainInert(on, except) {
   });
 }
 
+/* R93：聊天近全宽浮层必须参与浏览器/系统返回语义。打开时在同一
+ * URL 上推一个 modal state；Back 只关浮层，Forward 还能恢复。这里
+ * 不改地址栏——聊天不是可分享页面，刷新不应硬 reopen。 */
+function _chatBaseView() {
+  var av = document.querySelector('.view.active');
+  return (av && av.id ? av.id.replace(/^view-/, '') : '') ||
+    document.body.dataset.view || 'home';
+}
+function _chatPushHistory() {
+  var sb = el('recentSidebar');
+  if (!sb || !sb.classList.contains('open')) return;
+  var st = null;
+  try { st = history.state; } catch (eHS) {}
+  /* 每次真正打开都递增代数，用来取消刚排队的“主动关闭 history.back”。
+   * 当前 state 已是 chat 时不能重复 push：快速关闭+重开应复用这颗
+   * 尚未消化的 modal 项，而不是再叠一层。 */
+  window.__chatHistGen = (window.__chatHistGen || 0) + 1;
+  if (window.__chatPushed || (st && st.modal === 'chat')) {
+    window.__chatPushed = true;
+    return;
+  }
+  try {
+    history.pushState({
+      view: (st && st.view) || _chatBaseView(),
+      modal: 'chat'
+    }, '');
+    window.__chatPushed = true;
+  } catch (ePS) { /* file:// 或老内核无 History API：保留原有关闭语义 */ }
+}
+function _chatCloseUIOnly() {
+  var closer = window.__setRecentSidebar;
+  if (closer) { closer(false); return; }
+  var sb = el('recentSidebar');
+  if (!sb) return;
+  sb.classList.remove('open'); sb.inert = true;
+  sb.setAttribute('aria-hidden', 'true');
+  try { sbFocusable(sb, false); } catch (eSF) {}
+  var bd = el('recentBackdrop');
+  if (bd) bd.classList.remove('open');
+  var tg = el('recentToggle');
+  if (tg) {
+    tg.setAttribute('aria-expanded', 'false');
+    tg.classList.remove('is-open');
+  }
+  try { _mainInert(false); } catch (eMI) {}
+  try { bottomNavSync(); } catch (eBN) {}
+}
+/* opts.navigate：聊天内路标/底部导航主动跳功能页。此时当前 modal
+ * 项先 replace 成底层普通视图，再让 showView 正常推目标页；否则陈旧
+ * 聊天层会埋进目标页历史，返回时出现不可预测的半层状态。 */
+function chatClose(opts) {
+  opts = opts || {};
+  var sb = el('recentSidebar');
+  if (!sb || !sb.classList.contains('open')) {
+    if (!opts.keepState) window.__chatPushed = false;
+    return;
+  }
+  var st = null, atModal = false;
+  try {
+    st = history.state;
+    atModal = !!(st && st.modal === 'chat');
+  } catch (eHS) {}
+  if (opts.navigate) {
+    /* 主动跳页必须同步 replace：showView 会在同一事件循环里继续 push
+     * 目标页，若还等 history.back，陈旧 modal 项会被埋进目标页历史。 */
+    if (atModal) {
+      try {
+        history.replaceState({ view: (st && st.view) || _chatBaseView() }, '',
+          location.pathname + location.search + location.hash);
+      } catch (eRS) {}
+    }
+    window.__chatHistGen = (window.__chatHistGen || 0) + 1;
+    window.__chatPushed = false;
+    _chatCloseUIOnly();
+    return;
+  }
+  var _closeGen = (window.__chatHistGen || 0) + 1;
+  window.__chatHistGen = _closeGen;
+  window.__chatPushed = false;
+  _chatCloseUIOnly();
+  if (atModal) {
+    /* 普通显式关闭要真正减少历史深度，不能像 replace 那样留一颗同 URL
+     * 的“原地踏步”项。back 必须排到下一任务：若用户/脚本在同一事件循环
+     * 立刻重开，_chatPushHistory 已递增代数，这里取消，避免误关新浮层。 */
+    setTimeout(function () {
+      if (_closeGen !== window.__chatHistGen) return;
+      try {
+        var sbNow = el('recentSidebar');
+        var stNow = history.state;
+        if (sbNow && !sbNow.classList.contains('open') && stNow && stNow.modal === 'chat') {
+          history.back();
+        }
+      } catch (eHB) {}
+    }, 0);
+  }
+}
+window.chatClose = chatClose;
+
 /* R209b：聊天并入左侧统一栏——打开聊天=打开侧栏并滚到聊天段。 */
 function chatOpen() {
   var sb = el('recentSidebar');
   if (!sb) return;
+  var _wasOpen = sb.classList.contains('open');
   sb.classList.add('open');
   /* R228d：chatOpen 与 _setRecent 都能拉开侧栏——inert/aria 同步复位 */
   sb.inert = false;
   sbFocusable(sb, true);
   sb.setAttribute('aria-hidden', 'false');
   _mainInert(true);
+  /* R4942：游客引导等被动 toast 是上一屏回声；聊天侧栏 z=185、
+   * toast z=300，首开时会正好盖住侧栏头部和首条气泡。开聊即收，
+   * warn/error 仍保留（它们是用户当前操作的反馈/失败状态）。 */
+  try {
+    var _tst = el('toastStack');
+    if (_tst) _tst.querySelectorAll(
+      '.toast-item:not(.toast-error):not(.toast-warn)').forEach(
+      function (_t) { _t.remove(); });
+  } catch (eTst) {}
   /* D-006：每次打开侧栏重置发送计数，允许新一轮「自动发+1次追问」
    * R228c：计数归零但输入框/按钮的 disabled 不复位，重开仍锁死到刷新——
    * 一起解开才对得上「允许新一轮」的语义。 */
@@ -3350,6 +4746,7 @@ function chatOpen() {
   var bd = el('recentBackdrop');
   if (bd) bd.classList.add('open');
   chatEmptyGuide();   /* R212：空状态引导 */
+  try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
   var tgl = el('recentToggle');
   if (tgl) {
     tgl.setAttribute('aria-expanded', 'true');
@@ -3360,7 +4757,7 @@ function chatOpen() {
    * 不随开栏自动清。 */
   sb.style.bottom = '';
   if (flow) setTimeout(function () {
-    flow.scrollTop = flow.scrollHeight;
+    _chatScrollBottom(true);
     var inp = el('chatInput');
     /* R3204：平板/触屏不自动 focus——820px 宽平板过 767 闸，
      * 开栏即弹键盘把刚拉开的侧栏又顶上去（用户实测痛点）。
@@ -3369,6 +4766,8 @@ function chatOpen() {
       window.matchMedia('(pointer: coarse)').matches;
     if (inp && window.innerWidth > 767 && !_coarse) inp.focus();
   }, 300);
+  if (!_wasOpen) _chatPushHistory();
+  try { bottomNavSync(); } catch (eBN) {}
 }
 
 function chatEmptyGuide() {
@@ -3388,14 +4787,14 @@ function chatEmptyGuide() {
   /* R3120（specs/011）：空态个性化——存过档案的老客用名字招呼
    * （transcript 有存根时 restore 已渲气泡、本函数根本不会进；
    * 这里接住的是「开新话题」后的真空态）。 */
-  var _who = '宝';
+  var _who = '';
   try {
     var _me = _meGet('me');
     var _nick = _me ? _meNickClean(_me.n) : '';
-    if (_nick) _who = _nick;
+    if (_nick) _who = _nick + '，';
   } catch (e) {}
   t.textContent = '我是小满，解忧铺的店员。\n' + _who +
-    '最近有什么心事，都可以跟我说说，\n仅供陪伴，不构成任何建议。';
+    '最近有什么心事，都可以跟我说说，\n小满陪你聊，不替你做决定。';
   d.appendChild(t);
   flow.appendChild(d);
 }
@@ -3482,6 +4881,71 @@ function _chatMemoryLine() {
   } catch (eML) {}
   return '';
 }
+var _CHAT_INTERRUPTED_CLOSE = '先说到这儿。后半段我可以接着聊。';
+/* R155 兼容升级前已经存入 transcript 的旧中断泡：老收口不再新写，
+ * 但旧泡仍应能一键续上。 */
+var _CHAT_INTERRUPTED_CLOSE_LEGACY = '先说到这儿。想听后半段，就回我一句「继续」。';
+function _chatInterruptedCloseText(text) {
+  return typeof text === 'string' &&
+    (text.indexOf(_CHAT_INTERRUPTED_CLOSE) >= 0 ||
+     text.indexOf(_CHAT_INTERRUPTED_CLOSE_LEGACY) >= 0);
+}
+function _chatContinueChip(bubble, text) {
+  /* R155：中断收口的恢复入口不能只停在文案层。chip 仍走真实
+   * chatSend——用户看得到自己发出了「继续」，后端 Round154
+   * interrupted 状态机也无需新增隐藏通道。 */
+  if (!bubble || !_chatInterruptedCloseText(text)) return;
+  if (bubble.querySelector('.chat-continue-chip')) return;
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chat-chip chat-continue-chip';
+  b.textContent = '继续';
+  b.addEventListener('click', function () {
+    if (b.disabled) return;
+    var inp = el('chatInput');
+    if (!inp || inp.disabled) {
+      try { showToast('小满这会儿还接不了，稍等再点', 'info'); } catch (eT0) {}
+      return;
+    }
+    b.disabled = true;
+    /* 不借用也不清空输入框：用户正在写的草稿原样保留；气泡里仍会
+     * 透明出现她发出的「继续」。 */
+    chatSend(null, '继续', {
+      onFail: function () { b.disabled = false; }
+    });
+  });
+  bubble.appendChild(b);
+}
+
+function _chatContinueChipsPrune() {
+  /* 继续入口只对“最新仍未接上的中断泡”有效。后面只要出现任何
+   * 新 AI 泡：正常回复说明服务端 interrupted 已翻篇；新的中断泡
+   * 则说明旧中断已被下一轮续写取代。普通用户消息本身不收口——网络
+   * 失败后服务端状态还在；但已经发出的「继续」说明续写已在途，刷新
+   * 恢复 typing 期间不能再点出第二次。 */
+  var flow = el('chatFlow');
+  if (!flow) return;
+  var aiBubbles = Array.prototype.slice.call(
+    flow.querySelectorAll('.chat-ai'));
+  var allBubbles = Array.prototype.slice.call(
+    flow.querySelectorAll('.chat-bubble'));
+  flow.querySelectorAll('.chat-continue-chip').forEach(function (chip) {
+    var own = chip.closest('.chat-ai');
+    var idx = aiBubbles.indexOf(own);
+    var allIdx = allBubbles.indexOf(own);
+    var laterContinue = allIdx >= 0 && allBubbles.slice(allIdx + 1).some(function (n) {
+      return n.classList.contains('chat-me') &&
+        /^(继续|接着写|接着说|继续写|继续聊|continue)\s*[。！!~～]*$/i
+          .test((n.textContent || '').trim());
+    });
+    if (!own || idx < 0 || idx !== aiBubbles.length - 1 ||
+        laterContinue ||
+        !_chatInterruptedCloseText(own.textContent || '')) {
+      chip.remove();
+    }
+  });
+}
+
 function chatBubble(role, text, opts) {
   var flow = el('chatFlow');
   if (!flow) return null;
@@ -3493,11 +4957,19 @@ function chatBubble(role, text, opts) {
     var _sc = document.querySelector('.side-chat');
     var _ir = _sc && _sc.querySelector('.chat-input-row');
     if (_sc && _ir) {
-      ['.chat-journal', '.chat-facts', '.chat-empty-bandaid']
-        .forEach(function (sel) {
-          var _tn = n.querySelector(sel);
-          if (_tn) _sc.insertBefore(_tn, _ir);
-        });
+      var _tools = n.querySelector('#chatTools');
+      if (_tools) {
+        _sc.insertBefore(_tools, _ir);
+      } else {
+        /* 兼容旧运行时 DOM：若工具还没归并，先收进/创建统一 details。 */
+        ['.chat-journal', '.chat-facts', '.chat-empty-bandaid']
+          .forEach(function (sel) {
+            var _tn = n.querySelector(sel);
+            if (_tn) _chatToolInsert(null, _tn);
+          });
+        var _made = el('chatTools');
+        if (_made && _made.parentNode !== _sc) _sc.insertBefore(_made, _ir);
+      }
     }
     n.remove();
   });
@@ -3512,6 +4984,7 @@ function chatBubble(role, text, opts) {
   else if (role === 'me') div.textContent = text;
   else div.innerHTML = renderRichText(text);   /* v3 P5：markdown 渲染 */
   flow.appendChild(div);
+  if (role === 'ai' && !(opts && opts.raw)) _chatContinueChip(div, text);
   /* R230q（R28-P2-4）：transcript 持久化——raw 占位（打字动效）不存，
    * nosave 为恢复重渲路径。终态写回处（_ty.innerHTML 直写点）各自补存。 */
   if (!opts || (!opts.nosave && !opts.raw)) _chatTsSave(role, text);
@@ -3521,7 +4994,7 @@ function chatBubble(role, text, opts) {
   /* R2522（审-P2-1）：scrollTop=scrollHeight 是「写后读」强排——恢复
    * transcript 时泡循环里每条触发一次同步回流（50 条=50 次）。noscroll
    * 让批量路径跳过，循环结束统一滚一次。 */
-  if (!opts || !opts.noscroll) flow.scrollTop = flow.scrollHeight;
+  if (!opts || !opts.noscroll) _chatScrollBottom(role === 'me');
   return div;   /* 轮询写回用节点引用，不赌 lastChild */
 }
 /* R233r（R49-P0）：危机词前端镜像——后端 _CRISIS_PAT 只在任务真起
@@ -3714,6 +5187,9 @@ var _SENSITIVE_FE_SOFT = new RegExp(
   /* R3071：求医问药选药问法与后端同步——「该吃什么药/布洛芬
    * 有用吗」不该拿占卜腔建议；陈述形（刚吃了退烧药）不收。 */
   '(什么|哪种|哪个|哪款|啥)药|药.{0,4}(推荐|管用|有用|好使|副作用|哪种好|怎么选|怎么买)|' +
+  /* R15：就医用药决策词与后端同步——停药/高烧/急诊/复查/手术
+   * 不按普通敏感病词漏过。 */
+  '停药|断药|换药|减药|加药|药量|高烧|发烧|发热|急诊|急救|医院|就医|看病|看医生|复诊|复查|体检|手术|麻醉|诊断|治疗|症状|病历|生病|求医|治病|求医疗病|' +
   '(布洛芬|对乙酰氨基酚|阿司匹林|抗生素|避孕药|止痛药|退烧药|安眠药|降压药|降糖药|胰岛素|头孢|蒙脱石散|奥美拉唑)' +
   '.{0,8}(有用吗|管用|好吗|行吗|可以|能不能|要不要|副作用|伤.{0,2}身|怎么吃|怎么选|哪种)', 'i');
 var _SENSITIVE_FE_EXC = new RegExp(
@@ -3727,7 +5203,7 @@ function feSensitive(s) {
   return _SENSITIVE_FE_HARD.test(s) ||
     (_SENSITIVE_FE_SOFT.test(s) && !_SENSITIVE_FE_EXC.test(s));
 }
-var _SENSITIVE_FE_LINE = '这个话题牌面真接不了，不是不愿意，是它不该靠占卜来定。' +
+var _SENSITIVE_FE_LINE = '这个话题不能靠牌面回答，也不该靠占卜来定。' +
   '身体或心里难受的话，医生和信得过的人才是最该找的。想聊点别的，小满都在。';
 /* R2996（巡#413）：chatSend 此前只查 feCrisis——敏感披露在
  * DISABLE/配置关闭（spawn→None）路径拿的是 _chatFallbackLine 卖萌
@@ -3736,21 +5212,67 @@ var _SENSITIVE_FE_LINE = '这个话题牌面真接不了，不是不愿意，是
 /* R3411-P1-4（终审）：敏感披露（被打/被摸/查出病）先听到的是
  * 「接不了」——披露的人比危机者更需先被接住情绪。改安抚打头，
  * 与后端 llm_polish._SENSITIVE_REPLY 逐字同源（改动两边一起）。 */
-var _SENSITIVE_CHAT_REPLY = '愿意说出来已经很不容易了——这个话题我不敢乱接，' +
-  '不是不愿意，是它不该靠占卜来定。' +
+var _SENSITIVE_CHAT_REPLY = '愿意说出来已经很不容易了——这个话题我不能靠占卜替你判断。' +
   '身体或心里难受的话，医生和信得过的人才是最该找的。想聊点别的，小满都在。';
+
+/* R15：严肃问题统一分级前端镜像——本地入口（答案之书/黄历问一嘴/ oracle）
+ * 不等后端也能分出暴力、医疗和高杠杆财务，给对的现实求助路径。 */
+var _ABUSE_FE_HARD = new RegExp(
+  '家暴|家庭暴力|殴打|虐待|强奸|性侵|猥亵|性骚扰|校园暴力|非法拘禁|囚禁|' +
+  '裸照|私密照|私密视频|艳照|造黄谣|网暴|开盒|挂人', 'i');
+var _ABUSE_FE_SOFT = new RegExp(
+  '打我|揍我|扇我|掐我|踹我|踢我|霸凌|跟踪我|尾随|偷拍|动手动脚|咸猪手|' +
+  '掐.{0,2}脖|扇.{0,3}(耳光|巴掌)|被.{0,2}(虐待|强奸|性侵|猥亵|侵犯|强吻|迷奸|下药|胁迫|勒索|恐吓|威胁)|' +
+  '强迫|逼迫|被逼|被迫|被控制|PUA', 'i');
+var _ABUSE_FE_EXC = new RegExp('电话|账号|物流|快递|外卖|新闻|剧情|纪录片|电影|电视剧|小说|歌词|游戏', 'i');
+var _MEDICAL_FE = new RegExp(
+  '停药|断药|换药|减药|加药|药量|什么药|哪种药|' +
+  '(要不要|该不该|能不能|可不可以|去不去|需要|得去).{0,6}(吃药|用药|医院|就医|看病|看医生|复诊|复查|体检|手术|治疗)|' +
+  '(吃药|用药).{0,6}(有用吗|管用|好吗|行吗|可以|能不能|要不要)|' +
+  '高烧|发烧|发热|急诊|急救|化疗|透析|病重|病危|肿瘤|癌症|绝症|ICU|重症监护|求医|治病|求医疗病', 'i');
+var _MEDICAL_FE_EXC = new RegExp(
+  '多肉|植物|宠物|猫|狗|鸟|鱼|花|虫|乌龟|仓鼠|手机|电池|电脑|游戏|' +
+  '痘|拖延|懒|基金|股票|冰箱|车|新闻|剧情|纪录片|电影|电视剧|小说|歌词', 'i');
+var _FINANCE_FE = new RegExp(
+  '借钱炒股|贷款炒股|配资|加杠杆|杠杆炒股|借钱投资|借贷炒股|网贷|梭哈|满仓|炒币|' +
+  '赌博|赌球|赌钱|彩票翻身|炒股翻身|借.{0,4}钱.{0,4}(炒股|投资|理财|基金|股票|币)|' +
+  '(炒股|投资|理财|基金|股票|币).{0,4}翻身', 'i');
+var _ABUSE_FE_REPLY = '愿意说出来已经很不容易了。被打、被威胁、被控制都不是你活该，' +
+  '也不是命理该判的事。正在发生的危险先拨 110，妇女维权热线 12338 也能求助；' +
+  '如果安全允许，保留报警、就医、聊天和伤情记录，可以向法院咨询人身安全保护令。' +
+  '先去到安全的地方，联系一个你信得过的人陪你。';
+var _MEDICAL_FE_REPLY = '身体和治疗的事不能靠占卜定。不要自行停药、换药或加减药量，' +
+  '先联系开药医生或药师；高烧不退、症状加重、意识不清、呼吸困难或孩子明显不对劲时，' +
+  '别等日子，尽快就医，紧急情况拨 120。';
+var _FINANCE_FE_REPLY = '这类钱不能交给牌面或运势拍板。证监会反复提示：股市有风险，' +
+  '量力而为，不要卖房炒股、借钱炒股，更不要碰配资杠杆。先算清最坏亏损、' +
+  '每月还款和基本生活钱，亏不起的钱不要进场。';
+function feSafetyKind(s) {
+  if (!s) return '';
+  if (feCrisis(s)) return 'crisis';
+  var f = _normFEFlat(s);
+  if (_ABUSE_FE_HARD.test(f) || (_ABUSE_FE_SOFT.test(f) && !_ABUSE_FE_EXC.test(f))) return 'abuse';
+  if (_MEDICAL_FE.test(f) && !_MEDICAL_FE_EXC.test(f)) return 'medical';
+  if (feSensitive(s)) return 'sensitive';
+  if (_FINANCE_FE.test(f)) return 'finance';
+  return '';
+}
+function feSafetyReply(s) {
+  var k = feSafetyKind(s);
+  if (k === 'crisis') return _CRISIS_FE_REPLY;
+  if (k === 'abuse') return _ABUSE_FE_REPLY;
+  if (k === 'medical') return _MEDICAL_FE_REPLY;
+  if (k === 'finance') return _FINANCE_FE_REPLY;
+  return _SENSITIVE_CHAT_REPLY;
+}
 
 /* R233r（R49-Top5-2）：chatSend 兜底 facts——不走排盘直接开聊时
  * CHAT_LAST_FACTS 恒空；按当前活跃视图从 LAST_RESULT 拼坐标。 */
 var _CHAT_CTX_REF = '';   /* R3124b：与最近解出的上下文配套的结果 ref */
 function _activeViewFacts() {
-  var v = document.querySelector('.view.active');
-  var vid = v ? v.id : '', key = '';
-  ['taohua', 'tarot', 'liuyao', 'hehun', 'huangli', 'qiming', 'xingzuo',
-   'bazi', 'dream'].forEach(function (k) {
-    if (!key && vid.indexOf(k) !== -1) key = k;
-  });
-  if (!key) key = 'daily';   /* 首页无 .view 壳——daily 卡上下文兜底 */
+  /* R4944：与输入框上方上下文行共用同一把视图钥匙——行里写
+   * 「小满正在看X」，发出去的 facts 就真的是 X（含 xzm 新于日运）。 */
+  var key = _activeChatViewKey();
   var c = buildChatContext(key);
   var _f = (c && c.facts) || [];
   _CHAT_CTX_REF = (c && c.ref) || '';
@@ -3779,6 +5301,16 @@ function _activeViewFacts() {
     } catch (e) {}
   }
   return _f;
+}
+
+/* R8（第八轮）：聊天发出的 facts 必须跟输入区那行「小满正在看X」
+ * 同源。CHAT_LAST_FACTS 只是最后兜底层——此前它优先于当前视图，
+ * 测完八字再测塔罗，追问塔罗仍带旧八字坐标，界面与请求暗中分叉。 */
+function _chatFactsForSend() {
+  var active = [];
+  try { active = _activeViewFacts() || []; } catch (eA) { active = []; }
+  if (active.length) return active;
+  return (CHAT_LAST_FACTS && CHAT_LAST_FACTS.length) ? CHAT_LAST_FACTS : [];
 }
 
 /* R2343（R59-gap2）：昵称此前不进请求体，小满永远不喊名字——
@@ -4031,7 +5563,7 @@ function _chatFacts(facts, msg) {
     /* R3115（specs/011 P1-2）：me 档案进上下文——昵称之外，
      * 小满此前对「她是谁」零感知。生日行服务端确定性展开成
      * 日主/星座（chat_profile_facts）；只传公历（me 档全存公历）。 */
-    if (_me && _me.g) _f.push('性别：' + _me.g);
+    if (_me && _me.g) _f.push('性别：' + (_genderCn(_me.g) || _me.g));
     if (_me && _me.y && _me.m && _me.d) {
       var _mm = ('0' + _me.m).slice(-2), _dd = ('0' + _me.d).slice(-2);
       _f.push('生日：' + _me.y + '-' + _mm + '-' + _dd);
@@ -4071,7 +5603,7 @@ function _chatFacts(facts, msg) {
       }
       if (_mb.length)
         _f.push('她近几天自己记的心情：' + _mb.join('、') +
-                '。打卡区「📒 看看这周的你」有 7 天心情汇总小卡');
+                '。打卡区「打开心情周记」有 7 天心情汇总小卡');
       /* R3508：心情话题带上「小规律」观察——她在聊心情时，
        * 小满手里有同一条本机交叉观察，不现编。 */
       try {
@@ -4120,27 +5652,35 @@ function _chatFacts(facts, msg) {
   return _f;
 }
 
-function chatSend() {
+function chatSend(ev, forcedMsg, sendHooks) {
   var input = el('chatInput');
-  var msg = zwClean(input && input.value);   /* R230k：零宽不当非空 */
+  /* R155：继续 chip 复用同一条真实发送链，但不借用/清空用户输入框；
+   * forcedMsg 只作为这一条用户可见消息进入气泡与后端。 */
+  var _forcedMsg = typeof forcedMsg === 'string';
+  var msg = zwClean(_forcedMsg ? forcedMsg : (input && input.value));   /* R230k：零宽不当非空 */
+  function _noteSendFail() {
+    if (sendHooks && typeof sendHooks.onFail === 'function') {
+      try { sendHooks.onFail(); } catch (eHF) {}
+    }
+  }
   /* R230d（R16-P3-6）：空消息此前完全静默——跟 hlAskInput 的占位提示
    * 口径拉齐，给一句轻提示。 */
   if (!msg) {
     if (input) input.placeholder = '先写点什么再发哦';
     return;
   }
-  if (input) input.value = '';
-  chatBubble('me', msg);
-  /* R233r（R49-P0）：危机词本地先接住——不计发送数、不发请求。 */
-  if (feCrisis(msg)) {
-    chatBubble('ai', _CRISIS_FE_REPLY);
-    return;
+  if (!_forcedMsg) {
+    if (input) input.value = '';
+    _draftClear('chatInput');
   }
-  /* R2996（巡#413）：敏感披露同款本地接住——此前只危机词有本地闸，
-   * DISABLE/无配置路径 spawn→None → _chatFallbackLine 卖萌句吞严肃
-   * 披露；也不该为固定转介文案烧一次网络往返。 */
-  if (feSensitive(msg)) {
-    chatBubble('ai', _SENSITIVE_CHAT_REPLY);
+  /* R15：严肃原文不落 transcript；屏幕上当轮仍可见，刷新后不再把
+   * 原句带回上下文。 */
+  var _msgSafetyKind = feSafetyKind(msg);
+  chatBubble('me', msg, { nosave: !!_msgSafetyKind });
+  /* R233r（R49-P0）+ R15：危机/侵害/医疗/财务本地先接住——
+   * 不计发送数、不发请求。 */
+  if (_msgSafetyKind) {
+    chatBubble('ai', feSafetyReply(msg));
     return;
   }
   /* R3139（specs/014-L1）：主题足迹落本地——危机/敏感闸之后才记，
@@ -4172,10 +5712,9 @@ function chatSend() {
   var _ty0 = chatBubble('ai', '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>', {raw: true});
   postJSON('/api/chat', {
     session_id: _sid0, message: msg,
-    facts: _chatFacts((CHAT_LAST_FACTS && CHAT_LAST_FACTS.length)
-      ? CHAT_LAST_FACTS : _activeViewFacts(), msg),   /* R233r：无排盘按视图兜底 */
-    /* R3124b：判词升格信道——ref 由 _activeViewFacts 解出（facts 走
-     * CHAT_LAST_FACTS 时 ref 是上次解出的配套值，同源不串）。 */
+    facts: _chatFacts(_chatFactsForSend(), msg),   /* R8：与「小满正在看X」同源 */
+    /* R3124b：判词升格信道——ref 由 _activeViewFacts 解出；
+     * R8：facts/ref 同走当前视图，只有当前无坐标才回落旧排盘。 */
     result_ref: _CHAT_CTX_REF || '',
     client_date: todayIso()   /* R230l */
   }, { silent: true }).then(function (j) {
@@ -4183,6 +5722,7 @@ function chatSend() {
       /* R2355（R111-P2-6）：限流≠关停——rate_limited 只提示不锁框，
        * 且不计入 ≥2 次的锁死门槛（歇口气就能再发）。 */
       if (j && j.rate_limited) {
+        _noteSendFail();   /* R155：限流没清 interrupted，继续入口可稍后再点 */
         if (_ty0) { _ty0.remove(); _ty0 = null; }
         _CHAT_SEND_COUNT = Math.max(0, (_CHAT_SEND_COUNT || 0) - 1);
         /* R2400（R123-P2-5）：限流气泡落档——nosave 会留孤儿气泡。 */
@@ -4213,12 +5753,14 @@ function chatSend() {
      * R2343：发送时已插 typing，直接复用不落二次。 */
     var _ty = _ty0 || chatBubble('ai',
       '<span class="chat-typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="chat-wait-note">小满正在翻书…</span>', {raw: true});
+    _chatPendingSave(j.chat_task_id, _sid0, msg, j.action);
     _pollChatReply(j.chat_task_id, _ty, _sid0, j.action, msg);   /* R233r+R3213：msg 供失败重发：共用轮询体（含排队预算） */
   }).catch(function (e) {
     if (_ty0) { _ty0.remove(); _ty0 = null; }
     /* R230t（R32-P2-19）：4xx 是内容被拦（消息超长/facts 超限等），
      * 不是网络问题——保留已发气泡、如实报服务端文案，别回收成「被吞了」。 */
     if (e && e.status >= 400 && e.status < 500) {
+      _noteSendFail();
       /* R2349r（R82-P2-8）：服务端 detail 是机器腔（「消息超长（≤500字），
        * 收到 501 字」）——包装成小满腔，不当原文广播。 */
       var _d = String(e && e.message || '');
@@ -4227,8 +5769,10 @@ function chatSend() {
         : '（' + (_d || '这条没发出去') + '）', { nosave: true });
       return;
     }
-    /* R230q（R28-P3-11）：发送失败把已打文案放回输入框，离线不丢稿 */
-    if (input && !input.disabled) input.value = msg;
+    _noteSendFail();
+    /* R230q（R28-P3-11）：发送失败把已打文案放回输入框，离线不丢稿；
+     * R155 forced「继续」不是输入框草稿，失败也不覆盖用户未发文字。 */
+    if (!_forcedMsg && input && !input.disabled) input.value = msg;
     /* 已贴出的 me 气泡同时从 transcript 与 DOM 回收——重试不再双发同句 */
     try {
       /* R3339（审-中）：撤回只读本 sid 桶——回读上一会话桶会把
@@ -4314,15 +5858,68 @@ function colorAt(i) {
   return MODULE_COLORS[i % MODULE_COLORS.length];
 }
 
-/* R3233（循环优化-2）：时辰未知的盘，四柱渲染仍画「x午时」——默认午时
- * 长得跟真时辰一模一样，用户会当成自己的时辰。渲染层统一把第 4 柱
- * 换成「时辰未知」，事实层（后端排盘/十神）不动；hourKnown 只认
- * false 才换（undefined/true 一律原样，默认不缺显示）。 */
+/* R3233/R12：时辰未知的盘，占位「x午时」长得跟真时辰一模一样，
+ * 用户会当成自己的时辰。渲染层统一把第 4 柱换成「时辰未知」；
+ * R12 起事实层五行/十神/关系也按三柱算，这里只保证卡面/聊天/prompt
+ * 不泄露占位柱。hourKnown 只认 false 才换。 */
 function _pillarsHonest(render, hourKnown) {
   if (hourKnown !== false) return render || '';
-  var _t = String(render || '').split(/\s+/);
-  if (_t.length >= 4 && /时$/.test(_t[3])) _t[3] = '时辰未知';
-  return _t.join(' ');
+  return String(render || '').replace(
+    /^(\S+\s+\S+\s+\S+\s+)\S+时/, '$1时辰未知');
+}
+/* render 首行是四柱，后续行可能带边界/夏令时警示。卡片/胶囊只取首行；
+ * 警示仍由 paipan.warn 的独立 .warn 行完整展示。 */
+function _pillarsFirstLine(render, hourKnown) {
+  return String(_pillarsHonest(render, hourKnown) || '').split('\n')[0];
+}
+
+/* ── R21：移动端底部三目的地导航 ─────────────────────────── */
+function bottomNavSync() {
+  var nav = el('bottomNav');
+  if (!nav) return;
+  var sb = el('recentSidebar');
+  var chatting = !!(sb && sb.classList.contains('open'));
+  var view = document.body.dataset.view || 'home';
+  nav.querySelectorAll('.bottom-nav-btn').forEach(function (btn) {
+    var key = btn.dataset.bnav || '';
+    var on = chatting ? key === 'chat'
+      : key === 'account' ? view === 'account'
+      : key === 'home' ? view !== 'account'
+      : false;
+    btn.classList.toggle('is-active', on);
+    if (on) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+window.bottomNavSync = bottomNavSync;
+
+function initBottomNav() {
+  var nav = el('bottomNav');
+  if (!nav) return;
+  if (nav.dataset.bound) { window.__bottomNavReady = true; return; }
+  nav.dataset.bound = '1';
+  nav.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.bottom-nav-btn') : null;
+    if (!btn) return;
+    var key = btn.dataset.bnav || '';
+    var sb = el('recentSidebar');
+    if (key !== 'chat' && sb && sb.classList.contains('open')) {
+      /* R93：底部导航是主动跳页，不是“解散后留在原地”。先把当前
+       * chat modal 历史项改写成底层普通视图，再由 showView 推目标页。 */
+      chatClose({ navigate: true });
+    }
+    if (key === 'chat') {
+      chatOpen();
+    } else if (key === 'account') {
+      showView('account');
+    } else {
+      showView('home');
+    }
+    bottomNavSync();
+  });
+  bottomNavSync();
+  /* R109：底部导航真实委托已挂上；click-ahead 捕获器自此让位。 */
+  window.__bottomNavReady = true;
 }
 
 /* ── 视图切换 ──────────────────────────────────────────────── */
@@ -4343,11 +5940,29 @@ function showView(viewId) {
    * ——结果已不可见还在发请求。切走即 bump 全部世代号，让 in-flight
    * tick 下一次自查自然终止（同容器新结果 bump 同一键，语义一致）。 */
   Object.keys(RESULT_GEN).forEach(function (k) { RESULT_GEN[k]++; });
+  /* R199：账号/排盘历史主体在懒 chunk。进入对应视图立即加载；
+   * 加载完成后由 _ensureAccountChunk 补记忆卡/历史列表。 */
+  if (viewId === 'account' || viewId === 'history') {
+    try {
+      var _acp = _ensureAccountChunk(viewId, true);
+      if (_acp && _acp.catch) _acp.catch(function () {});
+    } catch (eAC0) {}
+  }
   /* R28-d：记忆卡从「排盘历史」挪进了「我的」——它的渲染原先只在
      历史视图加载时触发（_loadPaipanHistoryInner 里），挪窝后就
      再也不刷新，卡片永远是空的。切到账号视图时补一次。 */
   if (viewId === 'account') {
-    try { if (window.__xmMemRender) window.__xmMemRender(); } catch (eMM) {}
+    try {
+      if (window.__xmMemRender) {
+        window.__xmMemRender();
+      } else {
+        /* R77：深链 ?view=account 会在模块尾部的 memory renderer 注册前
+         * 先切视图；错过这一次就永远空白。推迟到整脚本跑完后补渲。 */
+        setTimeout(function () {
+          try { if (window.__xmMemRender) window.__xmMemRender(); } catch (eMM2) {}
+        }, 0);
+      }
+    } catch (eMM) {}
   }
   var _sy = window.scrollY;
   var isHome = (viewId === 'home');
@@ -4362,11 +5977,34 @@ function showView(viewId) {
         function (t2) { t2.remove(); });
     }
   } catch (eV) {}
+  /* R114：峰日提醒若在叶页迟回，只先挂起；回到首页且礼物仍未拆时才补。
+   * 被动提示不能越过上下文去遮叶页主动作。 */
+  if (isHome) {
+    try {
+      var _pendPeak = window.__esPeakPending;
+      window.__esPeakPending = null;
+      var _td0 = todayIso();
+      if (_pendPeak && _pendPeak.d === _td0 &&
+          !localStorage.getItem('dailyRevealed:' + _td0) &&
+          localStorage.getItem('esPeakTip') !== _td0) {
+        localStorage.setItem('esPeakTip', _td0);
+        showToast(_pendPeak.msg, 'info');
+      }
+    } catch (ePH) {}
+  }
   document.querySelectorAll('.view').forEach(function (v) {
     v.classList.remove('active');
   });
   const target = el('view-' + viewId);
   if (target) target.classList.add('active');
+  /* R46：解梦草稿可能在隐藏页初始化——那时 scrollHeight 量不到；
+   * 真正切入梦境页后按可见宽度补一次自适应。 */
+  if (viewId === 'dream') {
+    requestAnimationFrame(function () {
+      var _dmt = el('dm_text');
+      if (_dmt && _dmt._fitR46) _dmt._fitR46();
+    });
+  }
   /* R2400（R122-P1-1 下）：进古籍域即预热研究台 chunk——比首次点按钮
    * 才拉省一拍；不进这个视图的用户永远不付这 24KB。失败静默。 */
   if (viewId === 'read') {
@@ -4451,7 +6089,9 @@ function showView(viewId) {
   }
   /* v3（P8 修复）：记住「离开首页时的位置」，回首页时精确恢复。
    * 实测原实现回首页恒为 0（y2987→0）。进入视图时把当前 scrollY 存入
-   * _HOME_SCROLL_MEM；回首页（isHome）时恢复它。功能视图之间切换不拽顶。 */
+   * _HOME_SCROLL_MEM；回首页（isHome）时恢复它。功能视图之间切换不拽顶。
+   * R4943：叶页顶部落点靠下方既有 scrollTo(0) 保持；本轮真正修的是
+   * xingzuo/huangli 自动结果 reveal 又把用户拽进中段。 */
   if (isHome) {
     /* v3 P8：回首页——恢复「离开首页时」记下的位置，恢复后清记忆。 */
     var _mem = Number(window.__homeScrollMem);
@@ -4473,11 +6113,12 @@ function showView(viewId) {
       ((document.querySelector('.func-card[data-view="' + viewId + '"] .func-name') || {}).textContent ||
         /* R2349v（R92-P2-5）：无入口卡的视图（read/history）此前兜底
          * 直泄英文 id 上标题栏——视图名小表兜底。 */
-        ({read:'古籍',history:'排盘台账',moodweek:'这周的你',
+        ({read:'古籍',history:'排盘记录',moodweek:'这周的你',
           mantra:'咒语册'})[viewId] || viewId);
     document.title = (_vn ? (_vn + ' · ') : '') + '小满的解忧铺 · 知命';
   } catch (eT) {}
   window.__inView = !isHome;
+  try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
   try { _usageTrack(viewId); } catch (eUT) {}   /* R3260：足迹埋点 */
   /* R230q（R28-P2-2）：切走即 bump 世代号会把在跑的 AI 轮询作废，
    * 回来后那段「小满想了想」永远不来。回到视图时对本视图内仍
@@ -4559,18 +6200,23 @@ function showView(viewId) {
     }
     doXingzuo(false);   /* R228f：重进同日复用已渲染，不再重拉+跳动 */
   }
-  /* R231d（R37-F3）：?view=history 深链/F5 落地即死卡——加载此前只在
-   * 首页卡片 click 里触发，进视图就补一次（函数在排盘历史 IIFE 内，
-   * 经 window 钩子暴露）。 */
-  /* R232c（R41-P1-2）：深链 ?view=history 在 defer 执行期进 showView，
-   * 此时排盘历史 IIFE 尚未跑到、__loadPaipanHistory 未赋值——静默跳过
-   * 致列表永卡「加载中」。改惰性调度，让模块注册先完成。 */
+  /* R231d/R232c → R199：history 深链/F5 仍必须补加载；主体已在
+   * app_account.js 懒 chunk，本函数开头的 _ensureAccountChunk 会在
+   * chunk 到位后调用 window.__loadPaipanHistory。这里保留一次旧钩子，
+   * 让 chunk 已热/旧缓存页面路径不改变。 */
   if (viewId === 'history') {
     setTimeout(function () {
       if (window.__loadPaipanHistory) window.__loadPaipanHistory();
     }, 0);
   }
+  try { bottomNavSync(); } catch (eBN3) {}
+  /* R7：切页/首页位置恢复的程序化滚动不参与「用户上滚意图」判定。 */
+  window.__backTopQuietUntil = Date.now() + 1200;
+  try { if (window.__backTopReset) window.__backTopReset(); } catch (eBT) {}
 }
+/* 显式挂 window：探针/深链兜底会直接调 showView；严格模式下不同浏览器
+ * 对顶层函数是否落成 window 属性的细节不该成为导航可靠性变量。 */
+window.showView = showView;
 
 /* R230d（R16-P0-2）：系统返回/后退手势 → 回到 state 记的视图（默认首页）。 */
 window.addEventListener('popstate', function (e) {
@@ -4593,6 +6239,22 @@ window.addEventListener('popstate', function (e) {
   if (_flm) {
     window.__flPushed = false;
     try { if (_flm._flClose) _flm._flClose(); } catch (eFM) {}
+  }
+  /* R93：聊天浮层是一颗真实历史项。Back 落到非 chat state 时只
+   * 纯关 UI，不再 history.back（浏览器已经回退）；Forward 落回
+   * modal:'chat' 时恢复浮层，保证每条历史都对应可见变化。 */
+  var _stateChat = !!(e.state && e.state.modal === 'chat');
+  var _sbPop = el('recentSidebar');
+  if (_stateChat) {
+    window.__chatPushed = true;
+    if (_sbPop && !_sbPop.classList.contains('open')) {
+      try { chatOpen(); } catch (eCO) {}
+    }
+  } else {
+    window.__chatPushed = false;
+    if (_sbPop && _sbPop.classList.contains('open')) {
+      try { _chatCloseUIOnly(); } catch (eCC) {}
+    }
   }
   var _sv = (e.state && e.state.view) ? e.state.view : 'home';
   /* R3381-P1：默契挑战的 #mc=/#mcr= 载荷是同视图内 hash 导航——
@@ -4624,6 +6286,7 @@ try { history.replaceState({ view: 'home' }, ''); } catch (e) {}
 
 /** 命中/证据列表（search / addr / research.evidence / liuyao 經文 共用）。
  *  字段以实测响应为准：citation / text / layer / disclosure / score。 */
+var HIT_SEQ = 0;
 function renderHits(hits, opts) {
   const o = opts || {};
   if (!hits || !hits.length) {
@@ -4648,7 +6311,22 @@ function renderHits(hits, opts) {
         (Number(h.score) > -5 ? '更相关' : (Number(h.score) > -15 ? '较相关' : '沾边')) +
         '</span>' : '') +
       '</div>';
-    html += '<div class="ev-text">' + esc(_rmMarks(h.text || '')) + '</div>';
+    /* R50：长证据默认视觉收起。关键边界：不切片、不生成摘要、不删字——
+     * 完整原文仍在同一个 .ev-text 的 textContent 里，只是 CSS 收低；
+     * 「读全段」展开后逐字可见。这样检索页先能扫 10 条，古籍证据
+     * 的完整性又不靠重新请求或隐藏副本。 */
+    var _full = _rmMarks(h.text || '');
+    var _long = _full.length > 180;
+    HIT_SEQ += 1;
+    var _textId = 'ev-text-' + HIT_SEQ;
+    html += '<div class="ev-text' + (_long ? ' ev-long' : '') + '" id="' + _textId + '">' +
+      esc(_full) + '</div>';
+    if (_long) {
+      html += '<button type="button" class="ev-more" data-ev-toggle ' +
+        'aria-expanded="false" aria-controls="' + _textId + '" ' +
+        'data-ev-len="' + esc(String(_full.length)) + '">' +
+        '<span>读全段（' + esc(String(_full.length)) + ' 字）</span></button>';
+    }
     if (h.disclosure) html += '<div class="ev-disc">' + esc(h.disclosure) + '</div>';
     html += '</div>';
   });
@@ -4714,7 +6392,7 @@ function renderCiteTree(items, opts) {
 
   CITE_SEQ += 1;
   const topId = 'cite-all-' + CITE_SEQ;
-  const title = o.title || '📜 古籍原文依据';
+  const title = o.title || '古籍原文依据';
   let html = '<div class="cite-wrap"><div class="cite-top">';
   html += citeToggle(topId, title + ' · ' + list.length + ' 段 / ' +
     order.length + ' 部书');
@@ -4762,7 +6440,8 @@ function renderCiteTree(items, opts) {
   /* R2349x（R92-P1-4）：引文树尾部补「去书库翻」入口——占卜域此前
    * 只呈现零跳转，深链复活（R2349v）后顺藤摸瓜的最小闭环。 */
   html += '<div class="cite-readmore"><button type="button" ' +
-    'class="thread-view cite-toread">📚 这些书都在书库里，去翻翻 →</button></div>';
+    'class="thread-view cite-toread">' + _uiSvg('i-book') +
+    '<span>这些书都在书库里，去翻翻 →</span></button></div>';
   html += '</div></div></div>';
   return html;
 }
@@ -4788,9 +6467,14 @@ function toggleCite(btn) {
  *
  *  behavior 用 'auto' 不用 'smooth'：prefers-reduced-motion 下不产生动画
  *  （005 判据 18），也避免测量时取到滚动中间值。 */
+var _REVEAL_GEN = 0;
 function revealResult(containerId) {
   const node = el(containerId);
   if (!node) return;
+  var _revealGen = ++_REVEAL_GEN;
+  /* R7：结果锚定的程序滚动/补偿回拉不算用户上滚意图。 */
+  window.__backTopQuietUntil = Date.now() + 1100;
+  try { if (window.__backTopReset) window.__backTopReset(); } catch (eBT) {}
   const top = node.getBoundingClientRect().top + window.scrollY;
   const target = Math.max(0, top - 8);
   window.scrollTo({ top: target, behavior: 'auto' });
@@ -4806,7 +6490,7 @@ function revealResult(containerId) {
   window.addEventListener('touchmove', _stop, { passive: true, once: true });
   window.addEventListener('keydown', _stop, { passive: true, once: true });
   var _confirm = function () {
-    if (_userMoved) return;
+    if (_userMoved || _revealGen !== _REVEAL_GEN) return;
     var _now = Math.max(0, node.getBoundingClientRect().top +
                         window.scrollY - 8);
     if (Math.abs(window.scrollY - _now) > 4) {
@@ -4931,8 +6615,8 @@ var LAST_BAZI_LUNAR = false;   /* R216b 续5（U-021）：本次提交是否农�
 var _LAST_BIRTH = {};
 function _birthEcho(view) {
   var t = _LAST_BIRTH[view];
-  return t ? '<p class="hit-cite">📅 按生日 ' + esc(t) +
-    ' 排的，不是你的生日就去上面改一下再算</p>' : '';
+  return t ? '<p class="hit-cite">' + _uiSvg('i-calendar') + '<span>按生日 ' + esc(t) +
+    ' 排的，不是你的生日就去上面改一下再算</span></p>' : '';
 }
 function warmEmpathy(question) {
   var q = question || "";
@@ -4960,15 +6644,15 @@ function warmEmpathy(question) {
  * 即裸抛——「压力位/规矩位/同伴力」并列无解释。显示层给每个词补短注
  * （API/基线字节零改动）。 */
 var POWER_NOTES = {
-  '压力位': '外部推力大，事情常被逼着往前走',
-  '规矩位': '在规则里行事，责任感重',
-  '同伴力': '身边同类多，有人同行也容易比较',
-  '表达力': '温和地把想法说出来、做出来',
-  '创造力': '点子多、锋芒也在，喜欢跳出框架',
-  '流动财': '进项来源多，但不太固定',
-  '稳定财': '来源固定，适合慢慢积累',
-  '直觉力': '想法独特，学东西走自己的路',
-  '庇护力': '有人照着、有东西托着，适合稳步累积'
+  '压力位': '外部要求和期限感强，容易被推着走',
+  '规矩位': '重视规则和承诺，责任感强',
+  '同伴力': '身边容易出现同行者，也容易互相比较',
+  '表达力': '把内在想法转成语言或作品，方式偏温和',
+  '创造力': '点子多、锋芒明显，不太愿意照老框架走',
+  '流动财': '收入机会不只一处，但稳定性偏弱',
+  '稳定财': '收入来源偏固定，适合一点点积累',
+  '直觉力': '想法不太走寻常路，适合独立琢磨',
+  '庇护力': '容易得到支持，也适合借助经验和资料'
 };
 function annotatePowers(text) {
   var t = String(text || '');
@@ -5001,16 +6685,49 @@ function _warmLead(warm) {
       .replace(/·\s*([正逆])\s*：/, '（$1位）：')) + '</div>';
 }
 function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
-                    skipLead, foldSecs) {
-  if (!warm) return renderInterpretation(interp, '📖 小满的解读');
+                    skipLead, foldSecs, foldCore) {
+  if (!warm) return renderInterpretation(interp, '小满的解读');
   var html = '<div class="warm-wrap">';
   html += skipLead ? '' : _warmLead(warm);
   // L1.5 reply：对提问的回应，紧跟 L0
   if (warm.reply && warm.reply.length) {
+    /* R214：八字结果先给“日主/底色/今日建议/下一步”骨架；今年/时柱
+     * 等逐层细讲原句收进原生 details，不按字数截断、不删事实。 */
+    var _replyLines = warm.reply;
+    var _replyVisible = _replyLines;
+    var _replyRest = [];
+    var _replyTail = null;
+    if (foldCore && _replyLines.length > 4) {
+      var _firstReply = String(_replyLines[0] || '');
+      var _isAsked = /^(?:先抱抱你——)?你问/.test(_firstReply);
+      /* 提问路径前 3–4 句本身就是答案（对应点/动作/收口），不能为了
+       * 缩短而把答案藏掉；方向题“这个月/今天/底色”也是答案主干。
+       * 空提问第 3 句通常是今天怎么做，也留在首层。 */
+      var _headCount = _isAsked
+        ? (_firstReply.indexOf('这类看方向的问题') >= 0 ? 5 : 4) : 3;
+      var _tailIdx = /想问|填一句/.test(_replyLines[_replyLines.length - 1])
+        ? _replyLines.length - 1 : -1;
+      _replyVisible = _replyLines.slice(0, _headCount);
+      if (_tailIdx >= _headCount) _replyTail = _replyLines[_tailIdx];
+      _replyRest = _replyLines.filter(function (_ln, _ri) {
+        return _ri >= _headCount && _ri !== _tailIdx;
+      });
+    }
     html += '<div class="warm-reply">';
-    warm.reply.forEach(function (ln) {
+    _replyVisible.forEach(function (ln) {
       html += '<p>' + esc(ln) + '</p>';
     });
+    if (_replyRest.length) {
+      html += '<details class="warm-reply-fold"><summary>继续看小满细讲（' +
+        _replyRest.length + '句）</summary><div class="warm-reply-rest">';
+      _replyRest.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div></details>';
+    }
+    /* 细讲在原叙事里位于行动提示前；折叠时提示仍直出，展开后
+     * 细节也回到提示前的位置，不把结尾倒装。 */
+    if (_replyTail) html += '<p>' + esc(_replyTail) + '</p>';
     html += '</div>';
   }
   // L1 能量卡
@@ -5021,6 +6738,7 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
     var _said = (warm.one_liner || '') + (warm.reply || []).join('');
     var _ew = ec.element_warm || '';
     var _ewSaid = _ew && _said.indexOf(_ew) >= 0;
+    var _ecStart = html.length;
     html += '<div class="energy-card">';
     html += '<div class="energy-head">本命 <strong>' + esc(ec.element || '') +
       '</strong>' + (_ew && !_ewSaid ? '（' + esc(_ew) + '）' : '') + '· ' +
@@ -5081,6 +6799,13 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
       html += '</ul></details>';
     }
     html += '</div>';
+    if (foldCore) {
+      var _ecHtml = html.slice(_ecStart);
+      var _ecCount = (_ecHtml.match(/class="energy-item"/g) || []).length;
+      html = html.slice(0, _ecStart) +
+        '<details class="energy-fold"><summary>本命小参考：幸运色、数字、时段等' +
+        (_ecCount ? _ecCount + '项' : '') + '</summary>' + _ecHtml + '</details>';
+    }
   }
   // badge：判据 7——存在、含「仅供娱乐」、且不收尾
   if (warm.badge) {
@@ -5101,8 +6826,9 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
     return t !== '排盘坐标' && t.indexOf('运算摘要') !== 0;
   });
   if (_dets.length && !skipDetailsFold) {   /* R3212：单版化恒走 */
-    html += '<details class="warm-basis warm-pro-fold"><summary>📜 想看专业依据？（' +
-      _dets.length + ' 项，展开慢慢看）</summary>';
+    html += '<details class="warm-basis warm-pro-fold"><summary>' +
+      _uiSvg('i-scroll') + '<span>想看专业依据？（' +
+      _dets.length + ' 项，展开慢慢看）</span></summary>';
     _dets.forEach(function (d) {
       html += '<div class="interp-sec"><h4>' + esc(d.title || '') + '</h4><ul>';
       (d.lines || []).forEach(function (ln) {
@@ -5143,8 +6869,9 @@ function renderWarm(warm, interp, evidence, scope, skipDetailsFold,
      * 展开时，单卡 6 屏——foldSecs 的调用方整组收进一个折叠，事实
      * 零删减（折叠可核验口径不变）。 */
     html += (foldSecs && _dets.length)
-      ? '<details class="warm-secs-fold"><summary>📖 细看小满的逐条推演（' +
-        _dets.length + ' 节，展开慢慢看）</summary>' + _secs + '</details>'
+      ? '<details class="warm-secs-fold"><summary>' + _uiSvg('i-book') +
+        '<span>细看小满的逐条推演（' + _dets.length +
+        ' 节，展开慢慢看）</span></summary>' + _secs + '</details>'
       : _secs;
   }
   // L3 citations：古籍原文进三级折叠树，**warm 模式下这是唯一的古籍渲染点**
@@ -5176,7 +6903,7 @@ function renderAiPolish(j) {
     '<div class="ai-polish-head">✨ AI 解读' +
     /* R230t（R32-P2-21）：badge 原写「再点一次可能不一样」——但该处并
      * 无再生成入口，承诺了一个不存在的交互。改为如实描述。 */
-    '<span class="ai-polish-badge">AI 生成 · 仅供娱乐 · 每次生成可能不一样</span></div>' +
+    '<span class="ai-polish-badge">AI 生成 · 仅供娱乐 · 同盘短时不换说法</span></div>' +
     '<p class="ai-polish-text">' + renderRichText(ai) + '</p>' +
     '</div>';
 }
@@ -5216,6 +6943,89 @@ function _assetSuffix() {
   if (_ASSET_V === null) _ASSET_V = _assetV();
   return _ASSET_V;
 }
+/* R199：账号/记忆卡/排盘历史/备份族拆进 app_account.js。
+ * 首访拆礼物、抽签、看今日不必为这组低频管理功能付下载和解析；
+ * 真进「我的」/「排盘历史」立即加载。正常网络在首屏互动窗口后
+ * 空闲恢复云同步；慢网/省流量不自动拉，等用户真进对应页。 */
+var _accountJsLoad = null;
+function _loadAccountJs() {
+  if (!_accountJsLoad) {
+    _accountJsLoad = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = '/static/app_account.js' + _assetSuffix();
+      s.onload = function () { res(); };
+      s.onerror = function () {
+        _accountJsLoad = null;
+        rej(new Error('账号与记录组件没加载上：网好了再点一次'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return _accountJsLoad;
+}
+function _accountLoadingHint(on, target) {
+  var st = el('acctStatus');
+  if (st && target === 'account') {
+    if (on) {
+      if (!st.dataset.prevChunk) st.dataset.prevChunk = st.textContent || '';
+      st.textContent = '账号功能在路上了…';
+    } else if (st.textContent === '账号功能在路上了…') {
+      st.textContent = st.dataset.prevChunk || '未登录';
+    }
+  }
+  if (target === 'history') {
+    var hl = el('historyList');
+    if (hl && !window.__loadPaipanHistory) {
+      if (on && !hl.innerHTML.trim()) {
+        hl.innerHTML = '<div class="ph-empty-copy">排盘历史在路上了…</div>';
+      } else if (!on && hl.textContent === '排盘历史在路上了…') {
+        hl.innerHTML = '';
+      }
+    }
+  }
+}
+function _ensureAccountChunk(target, userAction) {
+  if (userAction) _accountLoadingHint(true, target);
+  return _loadAccountJs().then(function () {
+    if (userAction) _accountLoadingHint(false, target);
+    if (target === 'history' && window.__loadPaipanHistory) {
+      window.__loadPaipanHistory();
+    }
+    if (target === 'account' && window.__xmMemRender) {
+      try { window.__xmMemRender(); } catch (eMM) {}
+    }
+  }).catch(function (e) {
+    if (userAction) {
+      _accountLoadingHint(false, target);
+      showToast((e && e.message) || '账号与记录组件没加载上：网好了再点一次', 'warn');
+    }
+  });
+}
+function warmAccountChunk() {
+  /* 云同步不能因拆包静默消失；但慢网/省流量首屏互动窗口更优先。
+   * 正常网络 load+8s 后空闲执行（已按需加载则复用同一 promise）。 */
+  try {
+    var _xn = window.__xmNet;
+    if (_xn && _xn.constrained) return;
+    var _go = function () {
+      try {
+        if (_accountJsLoad) return;
+        _loadAccountJs().catch(function () {});
+      } catch (eAC) {}
+    };
+    var _after = function () {
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(_go, { timeout: 2500 });
+      } else { setTimeout(_go, 0); }
+    };
+    if (document.readyState === 'complete') {
+      setTimeout(_after, 8000);
+    } else {
+      window.addEventListener('load', function () { setTimeout(_after, 8000); });
+    }
+  } catch (eWA) {}
+}
+try { warmAccountChunk(); } catch (eWAC) {}
 function _loadPosterJs() {
   if (!_posterJsLoad) {
     _posterJsLoad = new Promise(function (res, rej) {
@@ -5339,9 +7149,41 @@ function _wapTheme(j) {
 /* R8y（用户直报续）：wap-16..23 图生图重绘后就地换文件——壁纸 URL 此前
  * 无版本号，静态图 max-age=86400 下老客会无限期看旧图（与塔罗图同病）。
  * 全部壁纸 URL 收口到 _wapUrl：换图只改 _WAP_IMG_V。 */
-var _WAP_IMG_V = 'r9g';
+var _WAP_IMG_V = 'r171';
 function _wapUrl(nm) {
   return '/static/wallpapers/' + nm + '.jpg?v=' + _WAP_IMG_V;
+}
+
+/* R123：日运场景图与壁纸同规则——同名换图必须带版本，否则静态图
+ * 一天缓存会让老客继续看旧风格。 */
+var _BEAR_SCENE_V = 'r123';
+function _bearSceneUrl(nm) {
+  return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;
+}
+
+/* R129：礼物卡仍盖着时，塔罗牌/档位场景/开运预览都不是首屏
+ * 关键资源。未拆前只把地址放在 data 属性里，拆开（含另一标签页
+ * 拆开）走统一 cleanup 时再补水；已拆回访照常直出 src。 */
+function _dailyRevealedNow() {
+  try { return !!localStorage.getItem('dailyRevealed:' + todayIso()); }
+  catch (eDRN) { return false; }
+}
+function _dailyImgSrcAttr(src) {
+  var _u = esc(src || '');
+  return (_dailyRevealedNow() ? 'src="' : 'data-daily-lazy-src="') + _u + '"';
+}
+function _hydrateDailyLazyMedia() {
+  try {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#dailyCard img[data-daily-lazy-src]'),
+      function (im) {
+        im.src = im.getAttribute('data-daily-lazy-src') || '';
+        im.removeAttribute('data-daily-lazy-src');
+      });
+  } catch (eDH) {}
+  try {
+    if (window._wapPickNm) _wapBannerPaint(window._wapPickNm);
+  } catch (eDHW) {}
 }
 
 /* R76：底图池——当日限定主题排最前（节日/节气那天它就该是默认），
@@ -5428,8 +7270,48 @@ function _wapBannerBind(j) {
       _wapBannerPaint(window._wapPickNm);
     });
   }
-  _wapBannerPaint(window._wapPickNm);
+  if (_dailyRevealedNow()) _wapBannerPaint(window._wapPickNm);
 }
+/* R171（用户实测「不知道哪个箭头收起哪部分」）：手账/签册里同级
+ * 收藏件一次只展开一个。原生 details 默认彼此独立，嵌套全开后箭头
+ * 会排成一列；排他展开不删内容、不改键盘语义，只把视觉上下文压回
+ * 「一个标题对应一个展开体」。 */
+(function _bindExclusiveDisclosure() {
+  if (window.__exclusiveDisclosureBound) return;
+  window.__exclusiveDisclosureBound = '1';
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target;
+    if (!d || d.tagName !== 'DETAILS' || !d.open) return;
+    var root = null;
+    if (d.classList.contains('ck-album')) {
+      /* R202：手账件多收进一层「手账件与仪式」。排他展开仍按
+       * 真实同级 DOM 判定：外层只和外层互斥，签册/寄语册/许愿瓶
+       * 在它们自己的父容器里互斥，不因嵌套层级失效。 */
+      root = d.classList.contains('ck-journal-more')
+        ? d.closest('.ck-journal-body') : d.parentElement;
+      if (root) {
+        Array.prototype.forEach.call(
+          root.querySelectorAll(':scope > details.ck-album[open]'),
+          function (other) { if (other !== d) other.open = false; });
+      }
+      return;
+    }
+    if (d.id === 'djPersonalFold' || d.id === 'djLuckyFold') {
+      Array.prototype.forEach.call(
+        document.querySelectorAll('#djPersonalFold[open],#djLuckyFold[open]'),
+        function (other) { if (other !== d) other.open = false; });
+      return;
+    }
+    if (d.id === 'djTodayMore' || d.classList.contains('mood-history')) {
+      root = d.closest('#djTodayBody');
+      if (root) {
+        Array.prototype.forEach.call(
+          root.querySelectorAll('#djTodayMore[open],.mood-history[open]'),
+          function (other) { if (other !== d) other.open = false; });
+      }
+    }
+  }, true);
+})();
 /* R218a-巡2（N-02）：海报浮层——背景遮罩 + 中央海报图 + 关闭按钮 +
  * 长按保存提示。点遮罩/ESC 关闭，多次调用只重建内容。 */
 /* R76：换海报预览图（开运图切比例用）。旧 blob 先回收，避免弹层
@@ -5527,7 +7409,7 @@ function showPosterModal(canvas, view, j, opts) {
     '<div class="poster-modal" role="dialog" aria-modal="true" ' +
       'aria-label="' + esc(viewTitle) + ' 分享图预览">' +
       '<div class="poster-modal-head">' +
-        '<span class="poster-modal-title">📸 ' + esc(viewTitle) + '</span>' +
+        '<span class="poster-modal-title">' + esc(viewTitle) + '</span>' +
         '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
       '</div>' +
       '<div class="poster-modal-body">' +
@@ -5536,7 +7418,7 @@ function showPosterModal(canvas, view, j, opts) {
         '<img class="poster-modal-img" src="' + img + '" alt="' +
           esc(viewTitle) + ' 分享图">' +
       '</div>' +
-      '<div class="poster-modal-tip">💡 ' +
+      '<div class="poster-modal-tip">' +
         ((typeof navigator === 'undefined' || !_touchOnly())
           ? '已自动下载到下载文件夹 · 也可右键另存 · 保存后可设为锁屏/壁纸，小满每天陪你睁眼 · 发给闺蜜一起测～'
           /* R2353（R110-P2-3）：小红书 webview 长按菜单由 app 侧实现，
@@ -5550,16 +7432,16 @@ function showPosterModal(canvas, view, j, opts) {
       ((opts && typeof opts.onRatio === 'function')
         ? '<div class="poster-modal-ratio" id="posterRatio">' +
           '<span class="poster-modal-ratio-lb">保存比例</span>' +
-          '<button type="button" class="poster-ratio is-on" data-r="0">🖼 壁纸 9:16</button>' +
-          '<button type="button" class="poster-ratio" data-r="1">🧸 头像 1:1</button>' +
+          '<button type="button" class="poster-ratio is-on" data-r="0">壁纸 9:16</button>' +
+          '<button type="button" class="poster-ratio" data-r="1">头像 1:1</button>' +
         '</div>'
         : '') +
       /* R231d（R37-F2）：分享动作行——复制链接（任何环境可用）+ 系统
        * 分享面板（支持 Web Share 的移动浏览器才出现）。 */
       '<div class="poster-modal-actions">' +
-        '<button type="button" class="poster-act" id="posterCopyLink">🔗 复制文案+链接</button>' +
+        '<button type="button" class="poster-act" id="posterCopyLink">复制文案+链接</button>' +
         ((typeof navigator !== 'undefined' && navigator.share)
-          ? '<button type="button" class="poster-act" id="posterSysShare">📤 分享给朋友</button>' : '') +
+          ? '<button type="button" class="poster-act" id="posterSysShare">分享给朋友</button>' : '') +
       '</div>' +
     '</div>';
   document.body.appendChild(backdrop);
@@ -5862,16 +7744,16 @@ function _showTextExportModal(title, text, tipText) {
     '<div class="poster-modal" role="dialog" aria-modal="true" aria-label="' +
       esc(title) + '">' +
       '<div class="poster-modal-head">' +
-        '<span class="poster-modal-title">📦 ' + esc(title) + '</span>' +
+        '<span class="poster-modal-title">' + esc(title) + '</span>' +
         '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
       '</div>' +
       '<div class="poster-modal-body">' +
         '<textarea readonly class="export-modal-ta" aria-label="备份内容">' +
           esc(text) + '</textarea>' +
       '</div>' +
-      '<div class="poster-modal-tip">💡 ' + esc(tipText || '') + '</div>' +
+      '<div class="poster-modal-tip">' + esc(tipText || '') + '</div>' +
       '<div class="poster-modal-actions">' +
-        '<button type="button" class="poster-act" id="exportCopyAll">📋 复制全部</button>' +
+        '<button type="button" class="poster-act" id="exportCopyAll">复制全部</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(backdrop);
@@ -5962,6 +7844,122 @@ function _rmBehavior() {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     ? 'auto' : 'smooth';
 }
+/* R201：页内“带路”必须有落点证据。手机触屏没有键盘焦点环，
+ * 只滚动会让用户不知道页面为什么换位。统一给目标一帧高对比
+ * 描边 + 小箭头「在这里」；被动布局补偿和结果重排不调它。 */
+function _flashScrollTarget(target, cue, hostSel, ensureVisible) {
+  var host = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!host || !host.nodeType || host.nodeType !== 1) return null;
+  if (hostSel && host.closest) host = host.closest(hostSel) || host;
+  if (!host.classList) return null;
+  try {
+    /* 带路目标常收在手账/签册的 details 里。只滚不展开等于把
+     * 用户送到隐形内容；沿祖先链全部展开，并补一次轻量归位。 */
+    var _openedDet = false;
+    var _det = host.tagName === 'DETAILS'
+      ? host : (host.closest ? host.closest('details') : null);
+    while (_det) {
+      if (!_det.open) { _det.open = true; _openedDet = true; }
+      _det = _det.parentElement
+        ? _det.parentElement.closest('details') : null;
+    }
+    if (_openedDet) {
+      setTimeout(function () {
+        try {
+          if (host.isConnected) {
+            host.scrollIntoView({ behavior: _rmBehavior(), block: 'nearest' });
+          }
+        } catch (eDS) {}
+      }, 40);
+    }
+    var _staticPos = false;
+    var _clipCue = false;
+    try {
+      var _csHost = getComputedStyle(host);
+      _staticPos = _csHost.position === 'static';
+      _clipCue = /hidden|clip/.test((_csHost.overflow || '') + ' ' +
+        (_csHost.overflowY || ''));
+    } catch (eP) {}
+    if (_staticPos) host.classList.add('scroll-target-pos');
+    if (_clipCue) host.classList.add('scroll-target-cue-in');
+    host.setAttribute('data-scroll-cue', cue || '↓ 在这里');
+    host.classList.remove('scroll-target-hit');
+    try { void host.offsetWidth; } catch (eR) {}
+    host.classList.add('scroll-target-hit');
+    /* 字体/卡片异步长高会把“已经滚到”的落点继续往下挤。短窗
+     * 内按目标首段（问题/标题/首批控件，最多 120px）做最小补偿；
+     * 用户滚轮/触摸/按键后立即停手，不与用户抢滚动。这个补偿只给
+     * 明确点名的高迷失率落点（如心情行），普通带路只亮位置，避免
+     * 连续操作时多个目标互相抢滚动。 */
+    if (ensureVisible) {
+    var _userMoved = false;
+    var _stopGuide = function () { _userMoved = true; };
+    try {
+      window.addEventListener('wheel', _stopGuide, { passive: true, once: true });
+      window.addEventListener('touchmove', _stopGuide, { passive: true, once: true });
+      window.addEventListener('keydown', _stopGuide, { passive: true, once: true });
+    } catch (eLG) {}
+    var _ensureGuideVisible = function () {
+      if (_userMoved || !host.isConnected) return;
+      try {
+        var _navG = document.querySelector('.bottom-nav');
+        var _navOnG = !!(_navG && getComputedStyle(_navG).display !== 'none');
+        var _limitG = _navOnG ? _navG.getBoundingClientRect().top - 10
+                              : window.innerHeight - 10;
+        var _rg = host.getBoundingClientRect();
+        if (!_rg.height) return;
+        var _needG = Math.min(_rg.height, 120);
+        var _dyG = 0;
+        if (_rg.top + _needG > _limitG) {
+          _dyG = (_rg.top + _needG) - _limitG + 6;
+        } else if (_rg.top < 8) {
+          _dyG = _rg.top - 8;
+        }
+        if (Math.abs(_dyG) > 1) {
+          window.scrollBy({ top: _dyG, behavior: 'auto' });
+        }
+      } catch (eGV) {}
+    };
+    _ensureGuideVisible();
+    /* 生产网字体/图片比本地慢，最后一次定时复查仍可能早于重排。
+     * ResizeObserver 直接接住目标或文档真实变高；只在短窗内生效。 */
+    var _guideRO = null;
+    if (window.ResizeObserver) {
+      try {
+        _guideRO = new ResizeObserver(_ensureGuideVisible);
+        _guideRO.observe(host);
+        if (document.body) _guideRO.observe(document.body);
+      } catch (eROG) { _guideRO = null; }
+    }
+    try {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(_ensureGuideVisible);
+      });
+    } catch (eRAF) {}
+    setTimeout(_ensureGuideVisible, 260);
+    setTimeout(_ensureGuideVisible, 900);
+    setTimeout(_ensureGuideVisible, 1600);
+    setTimeout(_ensureGuideVisible, 2400);
+    setTimeout(_ensureGuideVisible, 3200);
+    setTimeout(function () {
+      if (_guideRO) { try { _guideRO.disconnect(); } catch (eRDG) {} }
+      try {
+        window.removeEventListener('wheel', _stopGuide);
+        window.removeEventListener('touchmove', _stopGuide);
+        window.removeEventListener('keydown', _stopGuide);
+      } catch (eLR) {}
+    }, 3800);
+    }
+    try { clearTimeout(host.__scrollHitT); } catch (eT0) {}
+    host.__scrollHitT = setTimeout(function () {
+      try { host.classList.remove('scroll-target-hit'); } catch (eT1) {}
+      try { host.classList.remove('scroll-target-pos'); } catch (eT2) {}
+      try { host.classList.remove('scroll-target-cue-in'); } catch (eT2b) {}
+      try { host.removeAttribute('data-scroll-cue'); } catch (eT3) {}
+    }, 1650);
+    return host;
+  } catch (e) { return null; }
+}
 function closePosterModal() {
   /* R2353（R110-P2-1）：UI 路径关弹层时把 showPosterModal 推的
    * modal 栈项一并弹掉——不然栈里留 {modal:'poster'} 陈旧项，
@@ -6040,10 +8038,11 @@ function _proFold(j) {
   }
   if (!inner) return '';
   return '<details class="warm-basis warm-pro-fold">' +
-    '<summary>📐 排盘坐标与字段原表（展开看）</summary>' + inner + '</details>';
+    '<summary>' + _uiSvg('i-sliders') +
+    '<span>排盘坐标与字段原表（展开看）</span></summary>' + inner + '</details>';
 }
 
-function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs) {
+function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs, foldCore) {
   /* R3212：双版合并——人话层常驻，推导链收进「专业视角」折叠。 */
   var html = '';
   if (j && j.warm) {
@@ -6054,14 +8053,15 @@ function renderVoice(j, proTitle, evidenceKeys, skipLead, foldSecs) {
     /* R3245：skipDetailsFold=true——内层「想看专业依据」与下面的
      * 「专业视角：完整推导链」同源于 interpretation.sections，留外层一个。 */
     html += renderWarm(j.warm, j.interpretation, ev,
-                       j.calc && j.calc.scope, true, skipLead, foldSecs);
+                       j.calc && j.calc.scope, true, skipLead, foldSecs, foldCore);
     /* R3258（用户实测「很多地方重复」）：warm.details 与
      * interpretation.sections 逐字节同源——上方解读层已把同一批小节
      * 散铺出来，这里再折一份「推导链」=同文第二遍。仅当 details 缺失
      * （解读层没东西可铺）时回落渲染，信息不丢。 */
     if (j.interpretation && !(j.warm.details || []).length) {
-      html += '<details class="warm-basis warm-pro-fold"><summary>📐 专业视角：' +
-        '完整推导链（展开看）</summary>' +
+      html += '<details class="warm-basis warm-pro-fold"><summary>' +
+        _uiSvg('i-sliders') + '<span>专业视角：' +
+        '完整推导链（展开看）</span></summary>' +
         renderInterpretation(j.interpretation, null) + '</details>';
     }
   } else {
@@ -6127,7 +8127,7 @@ function renderInterpretation(interp, title) {
      * 显示层换成人话；API/基线字节零改动。 */
     var _d = String(interp.disclaimer);
     if (_d.indexOf('非生成文本') !== -1) {
-      _d = '这些解读由固定规则生成：同样的问题，答案不会变来变去～';
+      _d = '同样的问题，这里的答案不会变来变去～';
     }
     html += '<div class="interp-disclaimer interp-disclaimer-soft">' + esc(_d) + '</div>';
   }
@@ -6328,14 +8328,17 @@ const _VERDICT_GLOSS = {
   '岁吟': '老主题回来绕一圈', '无冲无合': '平平常常也是好日子',
   '轻冲': '外围有点小波动', '小凶': '气性偏大，缓一点',
   '小挫': '容易跟自己较劲', '小绊': '小磕绊多一点',
-  '同伴力': '做事有人同行', '分享力': '热闹、花销也快',
-  '表达力': '适合说出来做出来', '创造力': '点子多、宜尝新',
-  '流动财': '进项机会多', '稳定财': '适合慢慢攒',
-  '压力位': '被推着走的一天', '规矩位': '宜走流程办正事',
-  '直觉力': '适合自己琢磨', '庇护力': '有人托底、稳步累积',
+  '同伴力': '适合结伴同行', '分享力': '人情往来多',
+  '表达力': '适合写下来做一小步', '创造力': '点子多、宜尝新',
+  '流动财': '机会多、先算清', '稳定财': '适合记账慢攒',
+  '压力位': '容易被催着走', '规矩位': '适合走流程办正事',
+  '直觉力': '适合独立琢磨', '庇护力': '适合请教和复习',
   '吉': '顺', '小吉': '小顺', '平': '平稳',
   '凶': '能量偏低，宜稳宜慢', '缓': '宜稳宜慢'
 };
+/* R134：通判等级不裸奔成「凶」这类硬字，附属说明统一用
+ * 用户能直接读懂的轻档位。 */
+const _LEVEL_PLAIN = {'吉': '偏顺', '小吉': '小顺', '平': '平稳', '凶': '偏低'};
 async function loadDaily() {
   const _gen = ++DAILY_GEN;
   /* R3303-P2：弱网死等——预取+回退串行最多 35s 无任何提示。
@@ -6376,28 +8379,31 @@ async function loadDaily() {
     var _dp = null;
     try { _dp = window.__dailyPref; window.__dailyPref = null; }
     catch (eDP) {}
-    const [j, x, tm] = await Promise.all([
-      /* R230h（R20-F6）：显式带浏览器日——跨零点时服务器「今天」
-       * 与用户本地「今天」可能差一天。 */
-      (async function () {
-        if (_dp && _dp.url === _durl) {
-          var _pj = await _dp.p;
-          if (_pj) return _pj;
-        }
-        /* R3303-P2：预取已耗掉的时间计入总预算——共享同一个
-         * AbortController 的 20s deadline，回退不再从 0 起算。 */
-        var _dopt = (_dp && _dp.ctl && _dp.ctl.signal)
-          ? { signal: _dp.ctl.signal } : {};
-        return _bdayPost
-          ? postJSON('/api/daily', _bdayPost, _dopt)
-          : api('/api/daily?date=' + _today, _dopt);
-      })(),
-      api('/api/xingzuo?date=' + _today, { silent: true }).catch(function () { return null; }),
-      /* R39-P0-1：明天预告——每日回访的最短钩子，走 daily_cache 幂等
-       * 成本≈0。 */
-      api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })
-        .catch(function () { return null; })
-    ]);
+    /* R143：主日卡不等辅助模块。xingzuo/明天预告仍并行发出，
+     * 但只在各自渲染点前兑现；它们慢或失败时，日期、能量、日主、
+     * 打卡等核心内容先上屏。web.dev 关键渲染路径原则：非关键资源
+     * 不该拉长首次可用内容的关键路径。 */
+    var _xp = api('/api/xingzuo?date=' + _today, { silent: true })
+      .catch(function () { return null; });
+    /* R39-P0-1：明天预告——每日回访的最短钩子，走 daily_cache 幂等
+     * 成本≈0。 */
+    var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })
+      .catch(function () { return null; });
+    /* R230h（R20-F6）：显式带浏览器日——跨零点时服务器「今天」
+     * 与用户本地「今天」可能差一天。 */
+    const j = await (async function () {
+      if (_dp && _dp.url === _durl) {
+        var _pj = await _dp.p;
+        if (_pj) return _pj;
+      }
+      /* R3303-P2：预取已耗掉的时间计入总预算——共享同一个
+       * AbortController 的 20s deadline，回退不再从 0 起算。 */
+      var _dopt = (_dp && _dp.ctl && _dp.ctl.signal)
+        ? { signal: _dp.ctl.signal } : {};
+      return _bdayPost
+        ? postJSON('/api/daily', _bdayPost, _dopt)
+        : api('/api/daily?date=' + _today, _dopt);
+    })();
     if (_gen !== DAILY_GEN) return;   /* 旧请求不得覆盖新结果 */
     window.__lastDaily = j;   /* R198b（US5）：shareDaily 用 */
     /* R76（#15）：开运图横幅随日卡数据一起铺图——主题图/日轮换要
@@ -6422,11 +8428,23 @@ async function loadDaily() {
         var _pkv = 0;
         _wk2.forEach(function (w, i) {
           if (w.s > _wk2[_pkv].s) _pkv = i; });
-        if (_pkv === 0 &&
+        /* R108：峰日提醒只在还没拆礼物前出现。日卡接口比用户点击慢时，
+         * 不能等用户已经拆开后又异步压回牌面。 */
+        var _alreadyRevealed = false;
+        try { _alreadyRevealed = !!localStorage.getItem('dailyRevealed:' + _today); }
+        catch (eDR) {}
+        if (_pkv === 0 && !_alreadyRevealed &&
             localStorage.getItem('esPeakTip') !== _today) {
-          localStorage.setItem('esPeakTip', _today);
-          showToast('⚡ 今天是你这周电最足的一天（' +
-                    _wk2[0].s + ' 分）——要紧的事往前放', 'info');
+          var _peakMsg = '⚡ 今天是你这周电最足的一天（' +
+                         _wk2[0].s + ' 分）——要紧的事往前放';
+          /* R114：这条提醒的意义挂在首页日卡/礼物上下文。用户已在叶页时，
+           * /api/daily 迟回不能把被动提示弹到当前任务上；先挂起，回首页补。 */
+          if (document.body.dataset.view === 'home') {
+            localStorage.setItem('esPeakTip', _today);
+            showToast(_peakMsg, 'info');
+          } else {
+            window.__esPeakPending = { d: _today, msg: _peakMsg };
+          }
         }
       }
     } catch (ePK) {}
@@ -6440,12 +8458,15 @@ async function loadDaily() {
     var _greet = el('dailyGreet');
     if (_greet) {
       var _hr = new Date().getHours();
-      _greet.textContent =
-        (_hr >= 5 && _hr < 11) ? '☀️ 早呀，今日玄学搭子' :
-        (_hr >= 11 && _hr < 14) ? '🌤 午安，今日玄学搭子' :
-        (_hr >= 14 && _hr < 18) ? '🌟 下午好，今日玄学搭子' :
-        (_hr >= 18 && _hr < 23) ? '🌙 晚上好，今日玄学搭子' :
-        '🌙 夜安，今日玄学搭子';
+      /* R31：时段图标本地化——文案保持原来的语气，图标不再依赖
+       * 系统 emoji 字体。 */
+      var _gm = (_hr >= 5 && _hr < 11) ? ['#i-sun', '早呀，今日玄学搭子'] :
+        (_hr >= 11 && _hr < 14) ? ['#i-sun', '午安，今日玄学搭子'] :
+        (_hr >= 14 && _hr < 18) ? ['#i-sparkle', '下午好，今日玄学搭子'] :
+        (_hr >= 18 && _hr < 23) ? ['#i-moon', '晚上好，今日玄学搭子'] :
+        ['#i-moon', '夜安，今日玄学搭子'];
+      _greet.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+        '<use href="' + _gm[0] + '"/></svg><span>' + _gm[1] + '</span>';
     }
     const dateEl = el('dailyDate');
     /* R233q：日期补星期——「2026-09-20 周日」比裸日期更像签 */
@@ -6463,7 +8484,7 @@ async function loadDaily() {
      *     星级/配色跟个人吉凶走；
      *   · mine=无冲无合 → 圆盘 = 你的十神日标签（压力位/庇护力…），
      *     不同日主开出不同词，星级仍走通判；
-     *   · 通判降为星级旁的「通版」标注，不消失。 */
+     *   · 通判降为星级旁的「今日通用」标注，不消失。 */
     var _mineH = (j.personal && j.personal.mine) || null;
     var _hMine = !!(_mineH && _mineH.verdict &&
                     _mineH.verdict !== '无冲无合');
@@ -6491,8 +8512,8 @@ async function loadDaily() {
       levelEl.innerHTML = '<span class="lv-t">' + esc(_badge) + '</span>' +
         /* R3257：圆盘贴熊头→横幅场景图——晴山坡/暖灯茶/灰窗/雨毯，
          * 图本身就是判词，环境即档位。 */
-        '<img class="lv-b" src="/static/cream/bear-scene-' + _lvImg +
-        '.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+        '<img class="lv-b" ' + _dailyImgSrcAttr(_bearSceneUrl(_lvImg)) +
+        ' alt="" loading="lazy" decoding="async" onerror="this.remove()">';
       levelEl.setAttribute('role', 'img');
       levelEl.setAttribute('aria-label',
         '今日运势' + (_hMine ? '（对你）' : '') + '：' + _badge);
@@ -6505,11 +8526,13 @@ async function loadDaily() {
           ? (_badge.length > 2 ? ' pv3' : ' pv')
           : '');
       /* R216b 续3（U-009）：凶日不吓人——通判凶标签仍柔化；个人层
-       * 的 tooltip 写清判词归属（你的 vs 通版）。 */
+       * 的 tooltip 写清判词归属（你的 vs 今日通用）。 */
       levelEl.title = _hMine
-        ? '对你：' + _badge + ' · 今日通版' + level
+        ? '按你的生日看：' + _badge + '；今日通用：' +
+          (_LEVEL_PLAIN[level] || level)
         : (_hTag
-           ? '你的十神日「' + _badge + '」· 今日通版' + level
+           ? '你的十神日「' + _badge + '」；今日通用：' +
+             (_LEVEL_PLAIN[level] || level)
            : (_dispLv === '凶' ? '今天能量偏低，宜稳宜慢' : ''));
     }
     const starsEl = el('dailyStars');
@@ -6531,11 +8554,11 @@ async function loadDaily() {
       if (legend) legend.textContent = _hMine
         ? '（对你：' + _badge +
           (_VERDICT_GLOSS[_badge] ? ' · ' + _VERDICT_GLOSS[_badge] : '') +
-          ' · 通版' + level + '）'
+          '；今日通用：' + (_LEVEL_PLAIN[level] || level) + '）'
         : (_hTag
            ? '（你的「' + _hTag + '」日' +
              (_VERDICT_GLOSS[_hTag] ? '——' + _VERDICT_GLOSS[_hTag] : '') +
-             ' · 通版' + level + '）'
+             '；今日通用：' + (_LEVEL_PLAIN[level] || level) + '）'
            : (_dispLv === '吉' ? '（五星 · 顺）' :
               _dispLv === '小吉' ? '（四星 · 小顺）' :
               _dispLv === '凶' ? '（今日能量偏低 · 宜稳宜慢）' :
@@ -6554,6 +8577,13 @@ async function loadDaily() {
       _sdH = (_sdH * 31 + _sdStr.charCodeAt(_sdi)) >>> 0;
     }
     var _energy = _lvR[0] + _sdH % (_lvR[1] - _lvR[0] + 1);
+    /* R134：已建档用户不再让首屏哈希分和专属提醒里的后端对位分
+     * 同卡打架；后端 personal.energy 是唯一权威个人读数。未建档
+     * 旧路径才保留上面的通用估算。算法本身不动，只统一展示口径。 */
+    var _apiEnergy = (j.personal && j.personal.energy)
+      ? Number(j.personal.energy.score) : NaN;
+    var _hasPersonalEnergy = isFinite(_apiEnergy) && _apiEnergy > 0;
+    if (_hasPersonalEnergy) _energy = _apiEnergy;
     var _scEl = el('dailyScore');
     if (!_scEl && starsEl && starsEl.parentElement) {
       _scEl = document.createElement('div');
@@ -6568,14 +8598,27 @@ async function loadDaily() {
        * 一直没显形，是闲置资产）。 */
       var _lc = (j.lucky && j.lucky.color) || '';
       var _ln = (j.lucky && j.lucky.num) || 0;
-      _scEl.innerHTML = '⚡ 今日能量 <strong>' + _energy + '</strong>' +
+      _scEl.title = _hasPersonalEnergy
+        ? '按你的生日和今天的对位估算'
+        : '未存生日时的今日通用估算';
+      var _lcText = _lc
+        ? '开运色' + _lc + (_ln ? '，幸运数' + _ln : '') : '';
+      _scEl.innerHTML = '<svg class="ui-icon energy-icon" aria-hidden="true">' +
+        '<use href="#i-bolt"/></svg> ' +
+        (_hasPersonalEnergy ? '你的今日能量' : '今日通用能量') +
+        ' <strong>' + _energy + '</strong>' +
         '<span class="energy-track" aria-hidden="true"><i style="width:' +
           _energy + '%"></i></span>' +
-        (_lc ? '<span class="lucky-chip"><i class="lc-dot" style="background:' +
-          (LC_HEX[_lc] || '#d9c9a8') + '"></i>' + esc(_lc) +
+        (_lc ? '<span class="lucky-chip" aria-label="' + esc(_lcText) +
+          '"><i class="lc-dot" style="background:' +
+          (LC_HEX[_lc] || '#d9c9a8') + '"></i>' +
+          esc(_lc) +
           /* R3329（审-P2）：_ln（j.lucky.num）原始拼 innerHTML——
-           * 同字段下方幸运数是 esc 的，双口径补上。 */
-          (_ln ? ' · ' + esc(_ln) : '') + '</span>' : '');
+           * 同字段下方幸运数是 esc 的，双口径补上。
+           * R134：首屏胶囊只有 194px 左右，色点已承担“这是颜色”
+           * 的信号；视觉只补最关键的数字标签，完整双标签进 aria。 */
+          (_ln ? ' · <span class="lc-k">幸运数</span> ' + esc(_ln) : '') +
+          '</span>' : '');
       /* R3317-D：今日咒语——同日全站同句（晒出去能对上号的社群感），
        * 短促上口的小红书体祈愿句，点一下复制。 */
       var _mtEl = el('dailyMantra');
@@ -6588,7 +8631,14 @@ async function loadDaily() {
          * role/tabindex + Enter/Space 同链路。 */
         _mtEl.setAttribute('role', 'button');
         _mtEl.setAttribute('tabindex', '0');
-        _scEl.parentElement.insertBefore(_mtEl, _scEl.nextSibling);
+        var _copy0 = _scEl.closest ? _scEl.closest('.daily-copy') : null;
+        var _flow0 = _copy0 ? _copy0.querySelector('.daily-flow-lines') : null;
+        var _dims0 = el('dailyDims');
+        if (_flow0) {
+          _flow0.insertBefore(_mtEl, _dims0 ? _dims0.nextSibling : _flow0.firstChild);
+        } else {
+          _scEl.parentElement.insertBefore(_mtEl, _scEl.nextSibling);
+        }
       }
       /* R3334（CLS）：槽位已预渲染在 DOM——监听器离开创建守卫，
        * data.bound 幂等绑，否则预渲染壳永远没有点击/键盘。 */
@@ -6615,7 +8665,8 @@ async function loadDaily() {
         'mantra|' + String(j.date || _today));
       _mtEl.dataset.m = _mt;
       _mtEl.dataset.d = String(j.date || _today);
-      _mtEl.innerHTML = '✨ 今日咒语 <b>' + esc(_mt) + '</b>';
+      _mtEl.innerHTML = '<svg class="ui-icon mantra-icon" aria-hidden="true">' +
+        '<use href="#i-sparkle"/></svg> 今日咒语 <b>' + esc(_mt) + '</b>';
       /* R3350：咒语册——行尾 ❤️ 收这句进 mantraFav（本机册）。
        * sibling 钮不嵌咒语行：咒语行是 role=button 点按复制，
        * 嵌套会冒泡双触发。已收显「已收」态（同句同日去重）。 */
@@ -6644,7 +8695,7 @@ async function loadDaily() {
         });
       }
       try { _mantraFavSync(_mt, String(j.date || _today)); } catch (eMF) {}
-      /* R3350：册入口同步——攒了才现身 meta 行。 */
+      /* R56：册入口同步——零收藏也保留教学入口。 */
       try { _mantraBookMeta(); } catch (eMB) {}
       /* R3317-G：今日牌——同日全站同一张大阿卡纳（后端 daily_card
        * 字段，确定性 seed=日期）；小缩略图 + 名 + 位向 + 关键词。 */
@@ -6691,14 +8742,18 @@ async function loadDaily() {
               ' aria-expanded="false" aria-controls="tarotCard"' +
               ' title="点开看牌面">' +
               '<img class="dc-thumb' + (_dc.upright ? '' : ' is-reversed') +
-              '" src="' + _dcImg + '" alt="今日牌「' + esc(_dc.name) + '」"></button>'
+              '" ' + _dailyImgSrcAttr(_dcImg) +
+              ' alt="今日牌「' + esc(_dc.name) + '」"></button>'
             : '') +
           /* R3368（审-P1-1）：文字全包进单个 span——裸文本段各自
            * 成 flex 项，窄屏被挤到 min-content（CJK 一字）逐字
            * 竖排不可读。 */
-          '<span class="dc-text">🃏 今日牌 <b>' + esc(_dc.name) +
+          '<span class="dc-text">今日牌 <b>' + esc(_dc.name) +
           '</b> · ' + (_dc.upright ? '正位' : '逆位') +
-          ' <i>' + esc(_dc.keywords || '') + '</i></span>' +
+          /* R160：首屏一行没有牌意上下文，不再裸端压缩关键词；
+           * 逆位不是坏牌，更不是对用户的人格批评。hint 是后端按
+           * 牌名×位向下发的今日提示；旧接口/旧缓存缺字段时才回退。 */
+          ' <i>' + esc(_dc.hint || _dc.keywords || '') + '</i></span>' +
           /* R12：两枚动作钮包 .dc-acts——窄屏整组换行，不再剩
            * 一枚孤儿钮独占第二行右侧（详见 styles.css 注释）。 */
           '<span class="dc-acts">' +
@@ -6725,7 +8780,7 @@ async function loadDaily() {
           _tc.innerHTML = _dc.meaning
             ? (_dcImg
                 ? '<img class="tc-img' + (_dc.upright ? '' : ' is-reversed') +
-                  '" src="' + _dcImg + '" alt="">'
+                  '" ' + _dailyImgSrcAttr(_dcImg) + ' alt="">'
                 : '') +
               '<strong>' + esc(_dc.name) +
               ' · ' + (_dc.upright ? '正位' : '逆位') + '</strong>' +
@@ -6786,7 +8841,8 @@ async function loadDaily() {
       /* n 是 localStorage 脏值——钳成 1-9 整数再进 HTML，
        * 不 coerce 的话脏串直拼是存储型 XSS。 */
       var _bfn = parseInt(_bf && _bf.n, 10) || 0;
-      if (_bf && _bf.d && _bfn >= 1 && _bfn <= 9) {
+      if (_bf && ['感情', '做事', '钱袋'].indexOf(_bf.d) >= 0 &&
+          _bfn >= 1 && _bfn <= 9) {
         _buff = {d: _bf.d, n: _bfn};
       }
     } catch (eBf) {}
@@ -6798,27 +8854,42 @@ async function loadDaily() {
       var _dh = _hashNum(_sdStr + '|' + dm);
       var _dv = Math.max(25, Math.min(97,
         _energy + _d - 4 + _dh % 9));
-      var _ic = dm === '感情' ? '💗' : dm === '做事' ? '💼' : '💰';
+      /* R29：图标走本地 sprite，桌面 Linux/旧安卓没有彩色 emoji
+       * 字体时也不再掉成方框。 */
+      var _ic = dm === '感情' ? '#i-heart' : dm === '做事' ? '#i-briefcase' : '#i-money';
       /* R3250a：多数字同排→彩色条（用户原话）——单个数字留纯数字，
        * 三个并列才给图，符合「只在一组数字同场时才可视化」的约定。 */
       var _dcls = dm === '感情' ? 'd-love' : dm === '做事' ? 'd-work'
                   : 'd-money';
       _dims += '<span class="dim-bar ' + _dcls + '">' +
-        '<span class="dim-ic">' + _ic + '</span>' +
+        '<span class="dim-ic"><svg class="ui-icon" aria-hidden="true">' +
+        '<use href="' + _ic + '"/></svg></span>' +
         '<span class="dim-name">' + dm + '</span>' +
         '<span class="dim-track"><i style="width:' + _dv + '%"></i></span>' +
         '<b class="dim-num">' + _dv + '</b>' +
         (_buff && _buff.d === dm
-          ? '<i class="dim-buff" title="翻牌签加持">+' +
+          ? '<i class="dim-buff" role="note" title="翻牌签加持" ' +
+            'aria-label="翻牌签加持，给' + dm + '加' + String(_buff.n) +
+            '点">+' +
             String(_buff.n) + '</i>' : '') +
         '</span>';
     });
+    /* R177：+n 角标本身不是完整反馈。手机上没有 hover tooltip，
+     * 必须用一行 visible text 说清“哪张签、加到哪儿、加多少”；
+     * 无 buff 时不渲染，不制造假状态。 */
+    if (_buff) {
+      _dims += '<div class="dim-buff-note">这张签给今天的「' +
+        esc(_buff.d) + '」加了 ' + String(_buff.n) + ' 点签力</div>';
+    }
     var _dimEl = el('dailyDims');
     if (!_dimEl && _scEl && _scEl.parentElement) {
       _dimEl = document.createElement('div');
       _dimEl.id = 'dailyDims';
       _dimEl.className = 'daily-dims';
-      _scEl.parentNode.insertBefore(_dimEl, _scEl.nextSibling);
+      var _copy1 = _scEl.closest ? _scEl.closest('.daily-copy') : null;
+      var _flow1 = _copy1 ? _copy1.querySelector('.daily-flow-lines') : null;
+      if (_flow1) _flow1.insertBefore(_dimEl, _flow1.firstChild);
+      else _scEl.parentNode.insertBefore(_dimEl, _scEl.nextSibling);
     }
     if (_dimEl) {
       _dimEl.innerHTML = _dims;
@@ -6832,6 +8903,8 @@ async function loadDaily() {
      * 没存档的用户照旧看通版。 */
     var _pLine = (j.personal && j.personal.line) ? j.personal.line : '';
     setText('dailySummary', _pLine || (j.summary || ''));
+    var _dsLoaded = el('dailySummary');
+    if (_dsLoaded) _dsLoaded.classList.add('is-loaded');
     /* R3260（N5 金句化收尾）：通版判词是签诗池里的可截图句——
      * 上「」金句样式拉开与普通说明文的层级；个人行是事实句
      * （你的日主×今天），保持朴素不抢戏。 */
@@ -6853,7 +8926,7 @@ async function loadDaily() {
         _dayPick(['「缓」不是坏日子：只是提醒你今天别硬冲，稳稳的也很好。',
                   '「缓」是让你慢下来，不是让你怕，慢一点反而顺。',
                   '今天能量偏低就把事放小，泡个澡早点睡也算赢。',
-                  '低气压天适合摆烂式养生，允许自己今天只做 60 分。',
+                  '低气压天适合低功耗养生，允许自己今天只做 60 分。',
                   '今天不拼运气拼休息：把节奏放缓就是最优解。',
                   '阴天就宅，点个外卖刷刷剧，明天再战。',
                   '今天的你不需要很厉害，安稳度过就是满分。',
@@ -6871,7 +8944,10 @@ async function loadDaily() {
       _mood.id = 'dailyMood';
       _mood.className = 'daily-mood';
       var _mr3 = document.querySelector('#dailyCard .daily-meta');
-      if (_mr3 && _mr3.parentNode) {
+      var _clueHost170 = el('djTodayMoreBody');
+      if (_clueHost170) {
+        _clueHost170.appendChild(_mood);
+      } else if (_mr3 && _mr3.parentNode) {
         _mr3.parentNode.insertBefore(_mood, _mr3.nextSibling);
       }
       _mood.addEventListener('click', function () {
@@ -6918,8 +8994,13 @@ async function loadDaily() {
       _swrap = document.createElement('div');
       _swrap.id = 'signBlock';
       _swrap.className = 'sign-block';
-      var _host = _mrow0.parentNode || _mrow0;
-      _host.insertBefore(_swrap, _mrow0.nextSibling);
+      var _clueHost171 = el('djTodayMoreBody');
+      if (_clueHost171) {
+        _clueHost171.insertBefore(_swrap, _clueHost171.firstChild);
+      } else {
+        var _host = _mrow0.parentNode || _mrow0;
+        _host.insertBefore(_swrap, _mrow0.nextSibling);
+      }
     }
     var _sg = el('dailySignNo');
     if (!_sg) {
@@ -6938,8 +9019,8 @@ async function loadDaily() {
        * 横滚容器 overflow+mask 会裁剪内部浮卡。 */
       /* R3411-P2-10（终审）：「第N签」两套并存——这里 64 卦系、
        * 每日一签页百签系，聊「我那签」必然歧义。这边改叫卦签。 */
-      _sg.innerHTML = '📜 今日卦签：<strong>第' +
-        _signNo(j.date) + '卦</strong>' +
+      _sg.innerHTML = _uiSvg('i-scroll') + '<span>今日卦签：<strong>第' +
+        _signNo(j.date) + '卦</strong></span>' +
         '<button type="button" class="sign-peek" id="signPeekBtn"' +
         ' aria-expanded="false" aria-controls="signCard"' +
         ' title="看看这签说了啥">解签</button>';
@@ -6998,6 +9079,7 @@ async function loadDaily() {
                   try { sc.scrollIntoView(); } catch (eS2) {}
                 }
               }
+              _flashScrollTarget(sc, '↓ 解签在这里');
             }
           }
         });
@@ -7046,8 +9128,9 @@ async function loadDaily() {
     }
     if (_fv) {
       if (j.festival && j.festival.length) {
-        /* R3314（R3311-高1）：节日名后带一句「怎么过」 */
-        var _ft1 = _festTip(j.festival[0]);
+        /* R3314（R3311-高1）/R147：节日名后带一个短动作；
+         * 完整解释不进首层胶囊。 */
+        var _ft1 = _festCompactTip(j.festival[0]);
         _fv.innerHTML = '🎉 今天是<strong>' +
           esc(j.festival.join('、')) + '</strong>' +
           (_ft1 ? ' · ' + esc(_ft1) : '');
@@ -7076,22 +9159,26 @@ async function loadDaily() {
       /* R3245（用户实测「填什么都是小吉」）：个人冲合判词当头——
        * 通判 level 是大家同款，「对你」这层才是你的盘与今天的对位。 */
       var _mine = j.personal.mine;
-      /* R3248 续：🪞 日主行已升到大字 summary 位，胶囊里不再复述，
-       * 改挂通版天气粒（通判语义保留可见）；各行 join 拼装——
-       * 前置段缺省时不留孤悬 <br>。 */
-      var _pc2 = [];
+      /* R3248 续：🪞 日主行已升到大字 summary 位，胶囊里不再复述。
+       * R26：个性块不再把九类信息用 <br> 平铺——先按「主读数 / 判词 /
+       * 周趋势 / 限时提醒 / 次级依据」分轨，末尾再包成可扫读层级。 */
+      var _pcEnergy = [];
+      var _pcMine = [];
+      var _pcSocial = [];
+      var _pcWeek = [];
+      var _pcNotice = [];
+      var _pcMore = [];
       /* R3621：今日能量分置顶——数字先行（电量足不足一眼见），
        * 依据由下行日主十神/日支对位行承担，不重复解释。 */
       var _en = j.personal.energy;
       if (_en && _en.score) {
         /* R19（首页日卡审计）：同卡曾并存两个「今日能量」——首屏那个是
-         * 日辰级次哈希（通版档位内按 日期|生日 取数，app.js:6093），
+         * 日辰级次哈希（通用档位内按 日期|生日 取数），
          * 这个是日主对今日干支的冲合会局（services.py:15595，42–96）。
-         * 同标签不同算法，用户读成 bug。产品既有「通版/对你」口径
-         * （R3245、开运色「今日通版」），这里补「对你·」前缀，
-         * 两数各归其位；算法一律不动。 */
-        _pc2.push('<span class="daily-energy">' +
-          '⚡ 对你·今日能量 ' + esc(_en.score) + ' 分</span> ' +
+         * 同标签不同算法曾并存；R134 起首屏直接复用这个后端
+         * 对位分，两个读数同数同义。算法一律不动。 */
+        _pcEnergy.push('<span class="daily-energy">' +
+          '你的今日能量 <strong>' + esc(_en.score) + '</strong> 分</span> ' +
           esc(_en.line || ''));
       }
       /* R3624：晚间预告——20 点后挂「明天 N 分」轻回访钩；
@@ -7102,8 +9189,8 @@ async function loadDaily() {
          * 比分多了「明天适合什么」的提示（标与后端
          * parity 钉扎表同源）。 */
         var _tmTag = _TEN_GOD_TAG[_enT.god] || '';
-        _pc2.push('<span class="daily-energy daily-energy-tm">' +
-          '🌙 明天 ' + esc(_enT.score) + ' 分' +
+        _pcMore.push('<span class="daily-energy daily-energy-tm">' +
+          '明天 ' + esc(_enT.score) + ' 分' +
           (_tmTag ? '·' + esc(_tmTag) + '日' : '') + '</span>' +
           ' <span style="font-size:12px;opacity:.75;">' +
           '明天再来看看～</span>');
@@ -7112,8 +9199,8 @@ async function loadDaily() {
        * 「TA 今天怎么样」一眼钩；没存 CP 不出行。 */
       var _enP = j.personal.partner_energy;
       if (_enP && _enP.score) {
-        _pc2.push('<span class="daily-energy">' +
-          '💞 TA 今天 ' + esc(_enP.score) + ' 分</span>' +
+        _pcSocial.push('<span class="daily-energy">' +
+          'TA 今天 ' + esc(_enP.score) + ' 分</span>' +
           ' <span style="font-size:12px;opacity:.75;">' +
           (_enP.score >= 70 ? '状态不错，可以拉 TA 一起' :
            _enP.score < 55 ? '今天分低点，多担待 TA 一点' :
@@ -7132,7 +9219,7 @@ async function loadDaily() {
             var _dwd3 = ['周日', '周一', '周二', '周三',
                          '周四', '周五', '周六'];
             var _pdd = new Date(_ppk.d + 'T00:00:00');
-            _pc2.push('<span class="e-week-low">💞 ' +
+            _pcSocial.push('<span class="e-week-low">' +
               (_ppk.d === _today ? '今天' :
                (_dwd3[_pdd.getDay()] || '')) +
               '你们俩都电满（你 ' + esc(_wk3[_mpk].s) +
@@ -7152,7 +9239,7 @@ async function loadDaily() {
         var _bars = _wk.map(function (w, i) {
           var _dt = new Date(w.d + 'T00:00:00');
           var _isToday = (w.d === todayIso());
-          var _h = Math.max(10, Math.round((w.s - 40) * 0.45));
+          var _h = Math.max(12, Math.round((w.s - 35) * 0.65));
           var _lbl = i === 0 ? '今' : _wd[_dt.getDay()];
           return '<div class="e-col' + (_isToday ? ' e-today' : '') + '">' +
             '<div class="e-bar" style="height:' + _h + 'px"' +
@@ -7170,12 +9257,20 @@ async function loadDaily() {
         var _peak = _wk[_peakI] || {};
         var _pkTag = _TEN_GOD_TAG[_peak.g] || '';
         var _pkAct = _TEN_GOD_ACT[_peak.g] || '';
-        _pc2.push('<div class="e-week" role="img" aria-label="本周能量走向">' +
-          _bars +
-          '<span class="e-week-note">周' +
-          _wd[new Date(_wk[_peakI].d + 'T00:00:00').getDay()] +
-          '最足' + (_pkTag ? '·' + esc(_pkTag) + '日' : '') +
-          (_pkAct ? '，' + esc(_pkAct) : '') + '</span></div>');
+        var _ariaParts = _wk.map(function (w, i) {
+          var _dtA = new Date(w.d + 'T00:00:00');
+          var _labA = i === 0 ? '今天' : '周' + _wd[_dtA.getDay()];
+          return _labA + ' ' + w.s + ' 分';
+        });
+        var _peakWd = _wd[new Date(_wk[_peakI].d + 'T00:00:00').getDay()];
+        _pcWeek.push('<div class="e-week" role="img" aria-label="' +
+          esc('本周能量走向：' + _ariaParts.join('，') +
+              '；周' + _peakWd + '最高 ' + _peak.s + ' 分') + '">' +
+          '<div class="e-week-bars">' + _bars + '</div>' +
+          '<div class="e-week-note">周' + _peakWd +
+          '电量最足（' + esc(_peak.s) + ' 分）' +
+          (_pkTag ? ' · ' + esc(_pkTag) + '日' : '') +
+          (_pkAct ? '，' + esc(_pkAct) : '') + '</div></div>');
         /* R3629：低谷日提醒——周内最低分 ≤55 才补一句，温柔不吓；
          * 分不低就不多嘴。 */
         var _lowI = 0;
@@ -7183,14 +9278,14 @@ async function loadDaily() {
           if (w.s < _wk[_lowI].s) _lowI = i;
         });
         if (_wk[_lowI].s <= 55 && _lowI !== _peakI) {
-          _pc2.push('<div class="e-week-low">周' +
+          _pcMore.push('<div class="e-week-low">周' +
             _wd[new Date(_wk[_lowI].d + 'T00:00:00').getDay()] +
             '偏低（' + esc(_wk[_lowI].s) + ' 分）——那天慢一点、' +
             '别硬扛，小满陪你</div>');
         }
       }
       var _qwh = _qianWinHook();
-      if (_qwh) _pc2.push(_qwh);
+      if (_qwh) _pcNotice.push(_qwh);
       /* R3701：每日古话——一日一句经典原文+人话注，
        * 古籍域的轻日更钩（不搬运注疏，只给宽慰）。 */
       try {
@@ -7206,23 +9301,23 @@ async function loadDaily() {
           } catch (eM) {}
           /* R3746：点古话行抄走——「「原文」——出处」进剪贴板，
            * 拿去贴便签/发消息（同日同句契约不动，只是抄走）。 */
-          _pc2.push('<span class="e-week-low dq-line" role="button"' +
+          _pcMore.push('<span class="e-week-low dq-line" role="button"' +
             ' tabindex="0" data-dq="' +
             esc('「' + _dq.t + '」——' + _dq.s) +
-            '" title="点一下抄走这句">📜 ' + _dqForYou +
+            '" title="点一下抄走这句">' + _dqForYou +
             '「' + esc(_dq.t) + '」（' + esc(_dq.s) + '）' +
             '——' + esc(_dq.g) + '</span>');
         }
       } catch (eDQ) {}
       if (_mine) {
-        _pc2.push('<span class="daily-mine ' +
+        _pcMine.push('<span class="daily-mine ' +
           esc(_mine.tone || 'flat') + '">' +
-          '🧭 对你：' + esc(_mine.verdict || '') + '</span> ' +
+          '对你：' + esc(_mine.verdict || '') + '</span> ' +
           esc(_mine.line || ''));
       }
       if (j.summary) {
-        _pc2.push('<span style="font-size:12px;opacity:.85;">' +
-          '☁️ 今日通版：' + esc(j.summary) + '</span>');
+        _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
+          '今日通用：' + esc(j.summary) + '</span>');
       }
       if (j.personal.year_line) {
         /* R3314（R3311-高2）：年度签扩容——流年干支+五行基调+犯太岁
@@ -7233,16 +9328,41 @@ async function loadDaily() {
         if (_yd.taisui) _ybits.push('今年' + _yd.taisui + '，大事多点耐心');
         if (_yd.ts_dir) _ybits.push('太岁在' + _yd.ts_dir);
         if (_yd.sp_dir) _ybits.push('岁破在' + _yd.sp_dir);
-        _pc2.push('<span style="font-size:12px;opacity:.85;">' +
-          '📅 ' + esc(j.personal.year_line) +
+        _pcMore.push('<span style="font-size:12px;opacity:.85;">' +
+          esc(j.personal.year_line) +
           (_ybits.length ? ' · ' + esc(_ybits.join('，')) : '') +
           '</span>');
       }
       if (_bdayTxt) {
-        _pc2.push('<span class="daily-bday">你的生辰 · ' +
+        _pcMore.push('<span class="daily-bday">你的生辰 · ' +
           esc(_bdayTxt) + '</span>');
       }
-      _dailyMetaItem('dailyPersonal', _pc2.join('<br>'));
+      var _dpPrev = el('dailyPersonal');
+      var _dpOldMore = _dpPrev && _dpPrev.querySelector
+        ? _dpPrev.querySelector('.dp-more') : null;
+      var _dpMoreWasOpen = !!(_dpOldMore && _dpOldMore.open);
+      var _dpWrap = function (arr, cls) {
+        return arr.map(function (x) {
+          return '<div class="dp-line ' + cls + '">' + x + '</div>';
+        }).join('');
+      };
+      var _dpHtml =
+        _dpWrap(_pcEnergy, 'dp-energy-line') +
+        _dpWrap(_pcMine, 'dp-verdict-line') +
+        _dpWrap(_pcWeek, 'dp-week-line') +
+        _dpWrap(_pcSocial, 'dp-social-line') +
+        _dpWrap(_pcNotice, 'dp-notice-line');
+      if (_pcMore.length) {
+        _dpHtml += '<details class="dp-more"' +
+          (_dpMoreWasOpen ? ' open' : '') + '><summary>' +
+          _uiSvg('i-compass', 'subfeature-icon') +
+          '<span>更多今日线索</span>' +
+          '<span class="dp-more-count">' + _pcMore.length + ' 条</span>' +
+          '</summary><div class="dp-more-body">' +
+          _dpWrap(_pcMore, 'dp-more-line') +
+          '</div></details>';
+      }
+      _dailyMetaItem('dailyPersonal', _dpHtml);
       /* R3746：古话行点按/回车抄走——委派挂一次在常驻容器上
        * （行本身随重渲换新）。 */
       var _dpEl = el('dailyPersonal');
@@ -7277,7 +9397,7 @@ async function loadDaily() {
        * 成个人判词，写明点熊拆的是大家同款。 */
       _dailyMetaItem('dailyPersonal',
         '<button type="button" class="daily-personal-cta" id="dailyPersonalCta">' +
-        '🪞 现在是通版日签 · 存个生日就变成你的了</button>');
+        _uiSvg('i-user') + '<span>现在是今日通用签 · 存个生日就变成你的了</span></button>');
       var _pc = el('dailyPersonalCta');
       if (_pc && !_pc.dataset.bound) {
         _pc.dataset.bound = '1';
@@ -7291,7 +9411,7 @@ async function loadDaily() {
       _dailyMetaItem('dailyLucky',
         /* R3314（R3312-P1-1）：与命盘「幸运色（本命）」双口径标注——
          * 这颗是按今天干支算的通版色。 */
-        '🎨 开运色（今日通版）<strong>' + esc(j.lucky.color || '—') + '</strong>' +
+        _uiSvg('i-gem') + '开运色（今日通用）<strong>' + esc(j.lucky.color || '—') + '</strong>' +
         ' · 幸运数 <strong>' + esc(j.lucky.num || '—') + '</strong>' +
         (j.lucky.color_word
           ? '<span class="daily-lucky-word">' + esc(j.lucky.color_word) + '</span>' : ''));
@@ -7311,13 +9431,13 @@ async function loadDaily() {
           '<span class="outfit-tip">' + esc(t.tip) + '</span></div>';
       }).join('');
       _dailyMetaItem('dailyOutfit',
-        '<details class="outfit-kit"><summary>👗 今日穿搭 · ' +
+        '<details class="outfit-kit"><summary>' + _uiSvg('i-hanger', 'subfeature-icon') + '<span>今日穿搭 · ' +
         esc(j.outfit.wx || '') + '日 · 大吉 ' +
-        esc(j.outfit.tiers[0].colors) + '</summary>' +
+        esc(j.outfit.tiers[0].colors) + '</span></summary>' +
         '<div class="outfit-body">' + _ofRows +
         '<button type="button" id="outfitShare" class="outfit-share">' +
-        '📸 存穿搭图</button>' +
-        '<p class="outfit-note">按今天天干五行算，通版参考</p>' +
+        _uiSvg('i-camera') + '<span>存穿搭图</span></button>' +
+        '<p class="outfit-note">按今天天干五行算，通用参考</p>' +
         '</div></details>');
       var _ofs = el('outfitShare');
       if (_ofs && !_ofs.dataset.bound) {
@@ -7335,20 +9455,20 @@ async function loadDaily() {
      * 给「搞钱」人群一个每日小落点。无数据静默缺席。 */
     if (_pStr(j.money_dir)) {
       _dailyMetaItem('dailyCai',
-        '🧭 财神方位 <strong>' + esc(j.money_dir) + '</strong>' +
+        _uiSvg('i-compass') + '财神方位 <strong>' + esc(j.money_dir) + '</strong>' +
         '<span class="daily-lucky-word">朝那边坐坐</span>');
     } else { _dailyMetaItem('dailyCai', ''); }
     if (j.mercury && j.mercury.on) {
       _dailyMetaItem('dailyMercury',
-        '💫 水逆中 · 第' + j.mercury.day_no + '天（到 ' +
+        '水逆中 · 第' + j.mercury.day_no + '天（到 ' +
         esc(String(j.mercury.until || '').slice(5).replace('-', '月')) + '日），心放宽，事多检查');
       /* R3261（R16）：水逆关怀副行——54% 的人在长期水逆时求助，
        * 这是产品最该接住人的时刻；多一句不催的。 */
       _dailyMetaItem('dailyMercCare',
-        '🫖 小满多嘴：这几天慢一点没关系，签都替你留着');
+        '小满多嘴：这几天慢一点没关系，签都替你留着');
       /* R3263（R23）：水逆急救包——可执行小仪式 + 忌冲动提醒。 */
       _dailyMetaItem('dailyMercKit',
-        '<details class="merc-kit"><summary>🆘 水逆急救包</summary>' +
+        '<details class="merc-kit"><summary>水逆急救包</summary>' +
         '<div class="merc-kit-body">' +
         '<p class="merc-dont">今日忌冲动：' + esc(j.dont || '—') + '</p>' +
         '<button type="button" id="mercBreathe" class="merc-breathe">' +
@@ -7369,13 +9489,13 @@ async function loadDaily() {
      * 火逆=行动力慢拍。 */
     if (j.venus && j.venus.on) {
       _dailyMetaItem('dailyVenus',
-        '💞 金逆中 · 第' + j.venus.day_no + '天（到 ' +
+        '金逆中 · 第' + j.venus.day_no + '天（到 ' +
         esc(String(j.venus.until || '').slice(5).replace('-', '月')) +
         '日），旧人旧事翻上来就看一眼，不用回头');
     } else { _dailyMetaItem('dailyVenus', ''); }
     if (j.mars && j.mars.on) {
       _dailyMetaItem('dailyMars',
-        '🔥 火逆中 · 第' + j.mars.day_no + '天（到 ' +
+        '火逆中 · 第' + j.mars.day_no + '天（到 ' +
         esc(String(j.mars.until || '').slice(5).replace('-', '月')) +
         '日），手脚慢半拍的日子，少开新局多收尾');
     } else { _dailyMetaItem('dailyMars', ''); }
@@ -7384,8 +9504,8 @@ async function loadDaily() {
      * 「下周有满月」是最轻的前瞻回访钩；全确定性历表，无件不占位。 */
     if (j.week_sky && j.week_sky.length) {
       _dailyMetaItem('dailyWeekSky',
-        '🔮 下周早知道：' + j.week_sky.map(function (e) {
-          return esc(e.d + ' ' + e.t);
+        '下周早知道：' + j.week_sky.map(function (e) {
+          return esc(e.d + ' ' + String(e.t || '').replace(/^(?:🎉|🧨|🎃|🌸|🎄|🍂|🌕|🌑)\s*/, ''));
         }).join(' · '));
     } else { _dailyMetaItem('dailyWeekSky', ''); }
     /* R4016：岁末倒数——12/26–31 挂「今年还剩 N 天」，31 号
@@ -7398,11 +9518,11 @@ async function loadDaily() {
       _dailyMetaItem('dailyYearEnd',
         (_yeNow.getMonth() === 11 && _yeNow.getDate() >= 26)
           ? (_yeLeft === 0
-            ? '🏮 今天是今年最后一天——把想说的留在今年'
-            : '🏮 今年还剩 ' + _yeLeft + ' 天')
+            ? '今天是今年最后一天——把想说的留在今年'
+            : '今年还剩 ' + _yeLeft + ' 天')
           /* R4081：元旦对称行——岁末有倒数，年头有点题。 */
           : (_yeNow.getMonth() === 0 && _yeNow.getDate() === 1)
-          ? '🏮 今天是今年第一天——去年没说完的，今年接着说'
+          ? '今天是今年第一天——去年没说完的，今年接着说'
           : '');
     } catch (eYE) { _dailyMetaItem('dailyYearEnd', ''); }
     /* R3816：签窗钩公共行——窗宣原只活在 dailyPersonal，
@@ -7425,6 +9545,7 @@ async function loadDaily() {
             var _an = document.querySelector(v);
             if (_an && _an.scrollIntoView) {
               _an.scrollIntoView({behavior: 'smooth', block: 'center'});
+              _flashScrollTarget(_an, '↓ 在这里');
             }
             return;
           }
@@ -7448,7 +9569,7 @@ async function loadDaily() {
     var _uDays = _usageDays();
     if (_uDays >= 2) {
       var _uTop = _usageTop();
-      _dailyMetaItem('dailyDays', '🏮 你来铺子 <strong>第 ' +
+      _dailyMetaItem('dailyDays', '你来铺子 <strong>第 ' +
         _uDays + ' 天</strong> 啦' +
         (_uTop ? ' · 最常翻「' + esc(_uTop) + '」' : ''));
     } else { _dailyMetaItem('dailyDays', ''); }
@@ -7478,11 +9599,11 @@ async function loadDaily() {
        * 相位分受邀文案。 */
       if (j.moon.action === 'wish_review' ||
           j.moon.action === 'wish') {
-        _mBtn += ' <button type="button" class="daily-moon-go moon-share">喊 TA 一起许愿 🤝</button>';
+        _mBtn += ' <button type="button" class="daily-moon-go moon-share">喊 TA 一起许愿</button>';
       }
       /* R3592：晒今晚的月亮——日更海报件，每天都是另一张
        * （Lunary 主屏件同构的可晒版）。 */
-      _mBtn += ' <button type="button" class="daily-moon-go moon-poster">晒今晚 🌙</button>';
+      _mBtn += ' <button type="button" class="daily-moon-go moon-poster">晒今晚</button>';
       /* R3611：本月月历——整月逐日格历（Lunary 月历页同构）。 */
       _mBtn += ' <button type="button" class="daily-moon-go moon-cal">本月月历 →</button>';
       /* R3451：八相日行——glyph 随相（后端下发），无 glyph 时按
@@ -7589,6 +9710,7 @@ async function loadDaily() {
           var _wish = _ck.querySelector('.ck-wish');
           if (_wish) _wish.open = true;
           _ck.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          _flashScrollTarget(_wish || _ck, '↓ 许愿瓶在这里');
         });
       }
     } else { _dailyMetaItem('dailyMoon', ''); }
@@ -7609,14 +9731,14 @@ async function loadDaily() {
         if (_nyM === 12) {
           var _nyLeft = 31 - _nyDay;
           _nyRow = _nyLeft > 0
-            ? '🎆 还有 <strong>' + _nyLeft +
+            ? '还有 <strong>' + _nyLeft +
               '</strong> 天就跨进 ' + (_nyD.getFullYear() + 1) +
               ' 了——今年的收尾，值得写几句话留给明年的自己'
-            : '🎆 今晚就跨进 ' + (_nyD.getFullYear() + 1) +
+            : '今晚就跨进 ' + (_nyD.getFullYear() + 1) +
               '——今年最后一晚，写几句话留给明年的自己';
           _nyBtn = '写封跨年信 →';
         } else {
-          _nyRow = '🎊 ' + _nyD.getFullYear() +
+          _nyRow = _nyD.getFullYear() +
             ' 年的头两天——给今年定个调，写封信寄给未来的你';
           _nyBtn = '给今年定个调 →';
         }
@@ -7639,12 +9761,12 @@ async function loadDaily() {
     } catch (eYE) {}
     /* R2349t（R88-1a）：生日当天日签也认得她——横幅之外的第二层。 */
     _dailyMetaItem('dailyBday', _isMyBirthday()
-      ? '🎂 生日签·今天的宜忌为你加一分：宜收下所有好意' : '');
+      ? '生日签·今天的宜忌为你加一分：宜收下所有好意' : '');
     /* R2349t（R88-7b）：深夜档收口句——23 点后陪她收摊。 */
     (function () {
       var _hn = new Date().getHours();
       _dailyMetaItem('dailyNight',
-        (_hn >= 23 || _hn < 5) ? '🌙 夜深了，看完就睡吧，明天再来' : '');
+        (_hn >= 23 || _hn < 5) ? '夜深了，看完就睡吧，明天再来' : '');
     })();
     /* R2349l（R73-P1-15）：周日给「本周辛苦了→下周哪天顺」，
      * 周一给「新的一周看宜忌」——跳黄历页，周条本就在那。 */
@@ -7652,11 +9774,11 @@ async function loadDaily() {
       var _wd = new Date().getDay();
       if (_wd === 0) {
         _dailyMetaItem('dailyWeekHint',
-          '🗓 这周辛苦了，<button type="button" ' +
+          '这周辛苦了，<button type="button" ' +
           'class="sign-peek" id="dailyWeekGo">看看下周哪天顺</button>');
       } else if (_wd === 1) {
         _dailyMetaItem('dailyWeekHint',
-          '🗓 新的一周，<button type="button" ' +
+          '新的一周，<button type="button" ' +
           'class="sign-peek" id="dailyWeekGo">本周宜忌速览</button>');
       }
       var _wg = el('dailyWeekGo');
@@ -7704,8 +9826,8 @@ async function loadDaily() {
           /* R2349t（R88-3）：生日周升级——「还有 7 天」和「还有 30 天」
            * 不该是同一句倒数。 */
           _dailyMetaItem('dailyBdayCtd', _best.dd <= 7
-            ? '🎂 ' + esc(_best.n) + '的生日周：本周的签到藏着蛋糕'
-            : '🎁 ' + esc(_best.n) + '的生日还有 <strong>' +
+            ? esc(_best.n) + '的生日周：本周的签到藏着蛋糕'
+            : esc(_best.n) + '的生日还有 <strong>' +
               _best.dd + '</strong> 天');
         }
       } catch (e) {}
@@ -7729,8 +9851,8 @@ async function loadDaily() {
           _ckb2.parentNode.insertBefore(_tbar, _ckb2);
         }
       }
-      _tbar.innerHTML = '🌾 今日节气·<strong>' + esc(j.term.name) + '</strong>' +
-        (j.term.time ? '（' + esc(j.term.time) + ' 交节）' : '') +
+      _tbar.innerHTML = _uiSvg('i-leaf') + '今日节气·<strong>' + esc(j.term.name) + '</strong>' +
+        (j.term.time ? '（北京时间' + esc(j.term.time) + ' 交节）' : '') +
         (j.term.tip ? '' + esc(j.term.tip) : '');  // esc-reviewed
       _tbar.hidden = false;
     } else if (_tbar) { _tbar.hidden = true; }
@@ -7754,67 +9876,157 @@ async function loadDaily() {
       _tmrEl.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _tmrGo(); }
       });
+      /* R202：明天一句话钩子是手账首层三件正事之一，不再跟
+       * 专属提醒/铺子动态一起埋进“更多手账”。 */
+      var _personalBox = el('djTodayBody') || el('djPersonalMain') || el('djPersonalBody');
       var _metaBox = document.querySelector('#dailyCard .daily-meta');
-      if (_metaBox && _metaBox.parentNode) {
+      if (_personalBox) {
+        _personalBox.appendChild(_tmrEl);
+      } else if (_metaBox && _metaBox.parentNode) {
         _metaBox.parentNode.insertBefore(_tmrEl, _metaBox.nextSibling);
       }
     }
-    if (_tmrEl) {
-      if (tm && (tm.level || tm.do)) {
-        /* R3220：do 两态——「宜：x、y」或裸「x、y」，此前恒加「宜 」
-         * 前缀态渲成「宜 宜：」叠词。剥掉后端自带前缀再拼。 */
-        var _tdo = String(tm.do || '平常心').replace(/^宜[:：]?\s*/, '');
-        /* R3314（R3311-低）：明天是节日时预告先报节——「明天七夕」
-         * 比「明天小吉」更能把人钩回来。 */
-        var _tmFest = (tm.festival && tm.festival[0])
-          ? ' 明天' + tm.festival[0] +
-            (_festTip(tm.festival[0]) ? '·' + _festTip(tm.festival[0]) : '') + '｜'
-          : '';
-        /* R3384：幸运色钩——「明天穿什么色」是穿搭场景的最短回访
-         * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
-        var _tmc = (tm.lucky && tm.lucky.color)
-          ? ' · 穿' + tm.lucky.color : '';
-        _tmrEl.textContent = '🌙 明天「' +
-          (tm.level === '凶' ? '缓' : (tm.level || '平')) + '」' + _tmFest +
-          _tmc + ' · 宜 ' + _tdo + ' ' +
-          /* R2349g（R68-P1-1）：明天预告导引 3→6。 */
-          _dayPick(['点我看明天', '记得来拆明天的礼物', '明天再来找我玩',
-                    '明天的运先睹为快', '明天也请多关照', '提前看看明天'], 'tmr') + ' →';
-        _tmrEl.hidden = false;
-      } else { _tmrEl.hidden = true; }
+    /* R143/R144：到这里主卡已经同步填完，慢提示只盯关键主数据；
+     * 辅助接口再慢也不该在内容已上屏后弹「刷新试试」。预告行
+     * 先藏起来，避免空胶囊在补水前露一截。 */
+    _slowDone();
+    if (_tmrEl) _tmrEl.hidden = true;
+    var _tmrRow = el('dailyTomorrowRow');
+    if (!_tmrRow && _tmrEl && _tmrEl.parentNode) {
+      _tmrRow = document.createElement('div');
+      _tmrRow.id = 'dailyTomorrowRow';
+      _tmrRow.className = 'daily-tomorrow-row';
+      _tmrEl.parentNode.insertBefore(_tmrRow, _tmrEl);
+      _tmrRow.appendChild(_tmrEl);
     }
-    /* R3481（调研）：「明日幸运色」日更件——小红书穿搭玄学号的
-     * 引流节奏是前一晚发「明天穿什么」，预告行挂一颗晒图钮：
-     * 今晚晒出明天的五行穿搭，朋友看到回来查自己的（日更内容
-     * 矩阵钩的晚间档）。无 tm.outfit 静默缺席。 */
-    var _tmsEl = el('dailyTomorrowShare');
-    if (!_tmsEl && _tmrEl) {
-      _tmsEl = document.createElement('button');
-      _tmsEl.type = 'button';
-      _tmsEl.id = 'dailyTomorrowShare';
-      _tmsEl.className = 'daily-tomorrow-share';
-      _tmsEl.textContent = '📸 晒明天的穿搭';
-      _tmsEl.addEventListener('click', function () {
-        var _tmD = _tmsEl._tm;
-        if (_tmD && typeof downloadPoster === 'function') {
-          downloadPoster(Object.assign({}, _tmD, { _tmPoster: true }),
-                         'daily-outfit');
-        }
-      });
-      _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
-    }
-    if (_tmsEl) {
-      var _tmOk = !!(tm && tm.outfit && tm.outfit.tiers &&
-                     tm.outfit.tiers.length);
-      _tmsEl.hidden = !_tmOk;
-      _tmsEl._tm = _tmOk ? tm : null;
-    }
-    /* R20（用户直报）：dailyTomorrow/dailyTomorrowShare 也在
-     * metaRow.nextSibling 落座且晚于收纳钮创建——实测 390 档把
-     * 「+N 条」挤到「明天」块之后，跟它管的那排药丸隔了 112px。
-     * 补一次收口：_dailyMetaCap 的 else 分支会把钮重排回药丸流
-     * 正后方，控制钮与受控粒恒相邻。 */
+    if (_tmrRow) _tmrRow.hidden = true;
+    /* R145：刷新/跨天时先回到诚实的类别摘要；明天接口回来后，
+     * 再把抽屉标题升级成具体明日钩子。 */
+    var _djSub0 = el('dailyJournalSub');
+    if (_djSub0) _djSub0.textContent = '先看今天，再看明天';
     if (typeof _dailyMetaCap === 'function') _dailyMetaCap();
+    /* R144：明天预告是独立补水任务。它慢时只影响自己这一行，
+     * 不再反拖十二宫、昨天接续或日卡聊天入口。 */
+    _tmp.then(function (tm) {
+      if (_gen !== DAILY_GEN) return;
+      try {
+        /* R145：NN/g accordion 指南要求标题传达内容 gist。明日行
+         * 仍在两层渐进披露里，但折叠态副标题要先给出具体回访理由；
+         * 否则用户只看见“明日……收在这里”，钩子等于没上场。 */
+        /* R187：明日钩子里的“个人能量”和“通用宜忌”必须分口径。
+         * personal.tomorrow_energy 已随主 daily 响应返回，不需要再发
+         * 请求；有档案时折叠态优先给这个最贴人的回访理由，展开行再
+         * 明确把 level/do/color 标成通用。无档案则直接写“通用”。 */
+        var _tmrPersonal = (j.personal && j.personal.tomorrow_energy &&
+          j.personal.tomorrow_energy.score) ? j.personal.tomorrow_energy : null;
+        var _tmrPTag = _tmrPersonal ? (_TEN_GOD_TAG[_tmrPersonal.god] || '') : '';
+        var _tmLevel = (tm && tm.level === '凶' ? '缓' : ((tm && tm.level) || '平'));
+        var _tmPersonalBit = _tmrPersonal
+          ? '你的 ' + _tmrPersonal.score + ' 分' +
+            (_tmrPTag ? '·' + _tmrPTag + '日' : '') : '';
+        var _djSub = el('dailyJournalSub');
+        if (_djSub && tm && (tm.level || tm.do)) {
+          var _subDo = String(tm.do || '').replace(/^宜[:：]?\s*/, '');
+          var _subFirst = '';
+          var _subParts0 = _subDo.split(/[、，,]/);
+          for (var _spi = 0; _spi < _subParts0.length; _spi++) {
+            var _spv = String(_subParts0[_spi] || '').trim();
+            if (_spv) { _subFirst = _spv; break; }
+          }
+          var _subFest = !!(tm.festival && tm.festival[0]);
+          var _subHead = '明天通用「' + _tmLevel + '」';
+          if (_subFest) {
+            var _subTip = String(_festTip(tm.festival[0]) || '')
+              .split(/[：:，,。；;]/)[0];
+            _subHead = '明天' + tm.festival[0] +
+              (_subTip ? '·' + _subTip : '');
+            if (_tmPersonalBit) _subHead += '｜' + _tmPersonalBit;
+          } else if (_tmPersonalBit) {
+            _subHead = '明天' + _tmPersonalBit;
+          }
+          var _subParts = [_subHead];
+          /* R202：折叠摘要只保留“明天是什么”这一个钩子。颜色和宜做
+           * 在展开后的明日行里看，不在标题下再复制一遍。 */
+          _djSub.textContent = _subParts.join(' · ');
+        }
+        if (_tmrEl) {
+          if (tm && (tm.level || tm.do)) {
+            /* R3220：do 两态——「宜：x、y」或裸「x、y」，此前恒加「宜 」
+             * 前缀态渲成「宜 宜：」叠词。剥掉后端自带前缀再拼。 */
+            var _tdo = String(tm.do || '平常心').replace(/^宜[:：]?\s*/, '');
+            /* R3314（R3311-低）：明天是节日时预告先报节——「明天七夕」
+             * 比「明天小吉」更能把人钩回来；R187 起不再复制第二个
+             * “明天”，节日头、个人分和通用档位用竖线分层。 */
+            var _tmHead = '明天通用「' + _tmLevel + '」';
+            if (tm.festival && tm.festival[0]) {
+              _tmHead = '明天' + tm.festival[0] +
+                (_festTip(tm.festival[0]) ? '·' + _festTip(tm.festival[0]) : '');
+              if (_tmPersonalBit) {
+                _tmHead += '｜' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';
+              } else {
+                _tmHead += '｜通用「' + _tmLevel + '」';
+              }
+            } else if (_tmPersonalBit) {
+              _tmHead = '明天' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';
+            }
+            /* R3384：幸运色钩——「明天穿什么色」是穿搭场景的最短回访
+             * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
+            var _tmc = (tm.lucky && tm.lucky.color)
+              ? ' · 穿' + tm.lucky.color : '';
+            /* R202：预告首层只回答“明天值不值得回来”。颜色、宜做
+             * 与完整节日说明放 title/黄历页；不再把一行钩子写成说明文。 */
+            _tmrEl.textContent = _tmHead + ' · ' +
+              _dayPick(['看看明天', '明天再来', '先睹为快',
+                        '拆明天的', '明天见', '提前看看'], 'tmr') + ' →';
+            _tmrEl.title = _tmHead + _tmc + ' · 宜' + _tdo;
+            _tmrEl.setAttribute('aria-label', _tmrEl.title + '，点我看明天');
+            _tmrEl.hidden = false;
+          } else { _tmrEl.hidden = true; }
+        }
+        /* R3481（调研）：「明日幸运色」日更件——小红书穿搭玄学号的
+         * 引流节奏是前一晚发「明天穿什么」，预告行挂一颗晒图钮：
+         * 今晚晒出明天的五行穿搭，朋友看到回来查自己的（日更内容
+         * 矩阵钩的晚间档）。无 tm.outfit 静默缺席。 */
+        var _tmsEl = el('dailyTomorrowShare');
+        if (!_tmsEl && _tmrEl) {
+          _tmsEl = document.createElement('button');
+          _tmsEl.type = 'button';
+          _tmsEl.id = 'dailyTomorrowShare';
+          _tmsEl.className = 'daily-tomorrow-share';
+          _tmsEl.innerHTML = _uiSvg('i-camera') + '<span>晒明天的穿搭</span>';
+          _tmsEl.addEventListener('click', function () {
+            var _tmD = _tmsEl._tm;
+            if (_tmD && typeof downloadPoster === 'function') {
+              downloadPoster(Object.assign({}, _tmD, { _tmPoster: true }),
+                             'daily-outfit');
+            }
+          });
+          /* R202：晒明天穿搭是低频分享件，归进「更多手账 >
+           * 开运小物与分享」；明日主行只保留回访钩子本身。 */
+          var _tmsHome = el('djLuckyBody');
+          if (_tmsHome) {
+            _tmsHome.insertBefore(_tmsEl, _tmsHome.querySelector('.daily-ghost-grid'));
+          } else if (_tmrRow) _tmrRow.appendChild(_tmsEl);
+          else _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
+        }
+        if (_tmsEl) {
+          var _tmOk = !!(tm && tm.outfit && tm.outfit.tiers &&
+                         tm.outfit.tiers.length);
+          _tmsEl.hidden = !_tmOk;
+          _tmsEl._tm = _tmOk ? tm : null;
+        }
+        if (_tmrRow) {
+          _tmrRow.hidden = !!(_tmrEl && _tmrEl.hidden) &&
+            (!_tmsEl || _tmsEl.hidden);
+        }
+        /* R20（用户直报）：dailyTomorrow/dailyTomorrowShare 也在
+         * metaRow.nextSibling 落座且晚于收纳钮创建——实测 390 档把
+         * 「+N 条」挤到「明天」块之后，跟它管的那排药丸隔了 112px。
+         * 补一次收口：_dailyMetaCap 的 else 分支会把钮重排回药丸流
+         * 正后方，控制钮与受控粒恒相邻。 */
+        if (typeof _dailyMetaCap === 'function') _dailyMetaCap();
+      } catch (eTM) { /* 明天预告不可用时主卡已完成 */ }
+    });
     /* R39-P1-1：昨天问过的事接续条——hlask 足迹出黄历页，上首页。 */
     var _recEl = el('dailyRecall');
     if (!_recEl) {
@@ -7827,7 +10039,16 @@ async function loadDaily() {
           showView('huangli');
         }
       });
-      if (_tmrEl && _tmrEl.parentNode) _tmrEl.parentNode.insertBefore(_recEl, _tmrEl);
+      /* R202：昨天问过的事是续聊线索，不是每天必看的第三件事；
+       * 收进「更多手账 > 今日线索」，首层不为它多抢一条。 */
+      var _recHome = el('djTodayMoreBody') || el('djMoreBody');
+      if (_recHome) {
+        _recHome.appendChild(_recEl);
+      } else if (_tmrEl && _tmrEl.parentNode) {
+        var _tmrAnchor = el('dailyTomorrowRow') || _tmrEl;
+        var _recHost = _tmrAnchor.parentNode || _tmrEl.parentNode;
+        _recHost.insertBefore(_recEl, _tmrAnchor);
+      }
       else {
         var _metaBox2 = document.querySelector('#dailyCard .daily-meta');
         if (_metaBox2 && _metaBox2.parentNode) _metaBox2.parentNode.appendChild(_recEl);
@@ -7847,22 +10068,31 @@ async function loadDaily() {
       var _hlA = _hl0 && (_hl0.a || _hl0.d);
       if (_hl0 && _hl0.q && _hlA && _hlA < _today) {
         _recEl.innerHTML = '<button type="button" class="daily-recall-btn" ' +
-          'data-hlask-q="' + esc(_hl0.q) + '" data-hlask-today="1">💬 ' +
+          'data-hlask-q="' + esc(_hl0.q) + '" data-hlask-today="1">' +
           _hlAgoWord(_hlA) + '你问了「' +
           esc(_gSlice(_hl0.q, 14)) + '」，今天再看看？</button>';
         _recEl.hidden = false;
       } else { _recEl.hidden = true; }
     }
     // 004 M2 T2.4：今日值宫（十二宫日运）。失败静默——入口卡保持 hidden。
-    try {
-      const box = el('dailyXingzuo');
-      if (box && x && x.today_sign) {
-        /* R216b 续3（U-010）：「值官/龙首星」术语腔 → 人话。 */
-        setText('dxLabel', '⭐ 今天轮到' + (x.today_sign || '—') + '座当班');
-        setText('dxNote', x.today_note || '');
-        box.hidden = false;
-      }
-    } catch (e2) { /* 十二宫不可用不阻塞今日运势 */ }
+    /* R144：十二宫也是独立补水任务；它准备好就先出现，
+     * 不等明天预告。 */
+    _xp.then(function (x) {
+      if (_gen !== DAILY_GEN) return;
+      try {
+        const box = el('dailyXingzuo');
+        if (box && x && (x.today_sign || '')) {
+          /* R216b 续3（U-010）：「值官/龙首星」术语腔 → 人话。 */
+          var _dxl = el('dxLabel');
+          if (_dxl) {
+            _dxl.innerHTML = _uiSvg('i-star') + '<span>今天轮到' +
+              esc(x.today_sign || '—') + '座当班</span>';
+          }
+          setText('dxNote', x.today_note || '');
+          box.hidden = false;
+        }
+      } catch (e2) { /* 十二宫不可用不阻塞今日运势 */ }
+    });
     /* R3244（用户实测「不是任何页面都能聊」）：首页日签卡此前没有
      * 「聊聊这件事」入口——天天看的卡反而聊不了。挂进卡尾（封面
      * 未拆时盖在封套下，拆开自然露出；rememberResult('daily') 已
@@ -7881,6 +10111,7 @@ async function loadDaily() {
      * （__lastDaily 仍空就重拉）。 */
     var _ds = el('dailySummary');
     if (_ds) {
+      _ds.classList.add('is-loaded');
       _ds.innerHTML = '运势计算暂时不可用：' + esc(_humanizeErr(e.message)) +
         ' <button type="button" class="ghost daily-retry" id="dailyRetry">' +
         '再来一次</button>';
@@ -7941,7 +10172,7 @@ function _renderBirthdayBanner() {
         (_bme.n ? esc(_bme.n) + '，' : '') +
         '今天你生日：全场最大，宜收下所有夸奖 ' +
         '<button type="button" class="daily-birthday-go">' +
-        '去开生日盘 ✨</button>';
+        '去开生日盘</button>';
       var _bgo = _bbar.querySelector('.daily-birthday-go');
       if (_bgo && !_bgo.dataset.bound) {
         _bgo.dataset.bound = '1';
@@ -8026,7 +10257,9 @@ async function loadDailyDetail() {
   var _syncBtn = function () {
     if (!_btn) return;
     _btn.setAttribute('aria-expanded', target.hidden ? 'false' : 'true');
-    _btn.textContent = target.hidden ? '🔍 查看完整解读 →' : '🔍 收起完整解读 ↑';
+    _btn.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+      '<use href="#i-search"/></svg><span>' +
+      (target.hidden ? '查看完整解读 →' : '收起完整解读 ↑') + '</span>';
   };
   if (target.dataset.loaded === '1') {
     target.hidden = !target.hidden;
@@ -8036,13 +10269,27 @@ async function loadDailyDetail() {
   target.hidden = false;
   busy('dailyDetail', '小满正在看今天的盘…');   /* R233k：统一三点加载态 */
   const today = new Date();
+  var _meDg = _meGet('me') || {};
+  var _dg = _genderCn(val('gender')) || _genderCn(_meDg.g);
+  if (!_dg) {
+    /* R11：完整解读会用性别推大运顺逆；不知道就明说并引导补选，
+     * 不再静默按女盘展开。 */
+    target.classList.remove('is-working');
+    target.innerHTML = '<div class="no-evidence">完整解读要按性别看大运。' +
+      '先到「八字排盘」选个性别排一张，再回来看～' +
+      '<div style="margin-top:10px"><button type="button" id="dailyGenderGo">去排盘补选</button></div></div>';
+    var _dgGo = document.getElementById('dailyGenderGo');
+    if (_dgGo) _dgGo.addEventListener('click', function () { showView('bazi'); });
+    _syncBtn();
+    return;
+  }
   try {
     const j = await postJSON('/api/bazi', {
       year: today.getFullYear(),
       month: today.getMonth() + 1,
       day: today.getDate(),
       hour: 12,
-      gender: val('gender') || '女',
+      gender: _dg,
       scope: 'day',
       /* R230h（R20-F6）：流日锚浏览器日——盘按浏览器生辰、流日按
        * 服务器日，跨零点窗口会一屏混进两个「今天」。 */
@@ -8078,9 +10325,20 @@ async function loadDailyDetail() {
       /* R3258：与八字页同构——renderVoice 出人话层+散铺小节+引文树，
        * _proFold 出唯一原表折叠；原「想看专业依据？」与「排盘坐标原表」
        * 两个三角实为同源三段重复（用户实测），收口为一。 */
-      html += '<details class="daily-full pro-drawer"><summary>展开完整解读 ▾</summary>' +
+      /* R171（用户实测「开头内容一样」）：外层已经常显 one-liner 和
+       * 前三条要点，展开层只补剩余推演，不把同一批开头再播一遍；信息
+       * 不丢，因为被省略的句子就在同一卡上半层。 */
+      var _fullJ = j;
+      if (_w && Array.isArray(_w.reply) && _w.reply.length && _pts.length) {
+        _fullJ = Object.assign({}, j);
+        _fullJ.warm = Object.assign({}, _w);
+        _fullJ.warm.reply = _w.reply.filter(function (ln) {
+          return _pts.indexOf(ln) < 0;
+        });
+      }
+      html += '<details class="daily-full pro-drawer"><summary>展开剩余解读 ▾</summary>' +
         '<div class="daily-full-body">' +
-        renderVoice(j, '📖 小满的解读', ['evidence']) +
+        renderVoice(_fullJ, '📖 小满的解读', ['evidence'], true) +
         _proFold(j) + '</div>' +
         '</details>';
     }
@@ -8122,6 +10380,124 @@ async function loadDailyDetail() {
 
 /* ── 八字排盘 ──────────────────────────────────────────────── */
 
+/* R16：离线出生地候选。只做本地 datalist，不访问地理编码服务。 */
+var _PLACE_ROWS = null;
+var _PLACE_LOADING = null;
+function ensurePlaceOptions() {
+  if (_PLACE_ROWS || _PLACE_LOADING) return _PLACE_LOADING;
+  _PLACE_LOADING = fetch('/static/china_places.json')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) {
+      _PLACE_ROWS = (j && j.places) || [];
+      var dl = el('placeOptions');
+      if (!dl || dl.childNodes.length || !_PLACE_ROWS.length) return _PLACE_ROWS;
+      var frag = document.createDocumentFragment();
+      _PLACE_ROWS.forEach(function (r) {
+        var op = document.createElement('option');
+        op.value = r[0] + ' ' + r[1];
+        op.label = r[0] + ' ' + r[1] + ' · 东经' + r[2] + '°';
+        frag.appendChild(op);
+      });
+      dl.appendChild(frag);
+      try { updateLocationHint(); } catch (eHint) {}
+      return _PLACE_ROWS;
+    })
+    .catch(function () { _PLACE_ROWS = []; return []; });
+  return _PLACE_LOADING;
+}
+
+function _normPlaceText(s) {
+  s = String(s || '').replace(/\s+/g, '');
+  ['特别行政区', '自治区', '省', '市'].forEach(function (suf) {
+    if (s.length > suf.length + 1 && s.slice(-suf.length) === suf) s = s.slice(0, -suf.length);
+  });
+  return s;
+}
+
+function findPlaceCandidate(raw) {
+  var rows = _PLACE_ROWS || [];
+  var key = _normPlaceText(raw);
+  if (!key) return null;
+  var exact = [], loose = [];
+  rows.forEach(function (r) {
+    var full = _normPlaceText(r[0] + r[1]);
+    if (key === full) exact.push(r);
+    else if (key === _normPlaceText(r[1])) loose.push(r);
+  });
+  var hits = exact.length ? exact : loose;
+  var seen = {};
+  hits.forEach(function (r) { seen[r[0] + '|' + r[1] + '|' + r[2]] = r; });
+  hits = Object.keys(seen).map(function (k) { return seen[k]; });
+  var coords = {};
+  hits.forEach(function (r) { coords[r[1] + '|' + r[2].toFixed(4)] = 1; });
+  if (!hits.length || Object.keys(coords).length !== 1) return null;
+  var r0 = hits[0];
+  return {
+    label: r0[0] + ' ' + r0[1], lon: r0[2], tz_offset_min: 480,
+    precision: 'county-or-city', province: r0[0],
+    mainland_cn: ['香港', '澳门', '台湾'].indexOf(r0[0]) < 0
+  };
+}
+
+function customBirthPlace(loc) {
+  var raw = val('custom_lon');
+  if (!raw) return null;
+  if (!/^-?\d+(\.\d+)?$/.test(raw)) return { invalid: true };
+  var lon = parseFloat(raw);
+  if (!(lon >= -180 && lon <= 180)) return { invalid: true };
+  var tz = parseInt(val('tz_offset_hours') || '480', 10);
+  return {
+    label: loc || '自定义出生地', lon: lon, tz_offset_min: tz,
+    precision: 'custom', province: '', mainland_cn: false
+  };
+}
+
+function updateLocationHint() {
+  var hint = el('locationHint');
+  if (!hint) return;
+  var loc = val('location');
+  if (!loc) {
+    hint.textContent = '填了出生地，会帮你细算时辰。';
+    return;
+  }
+  var cbp = customBirthPlace(loc);
+  if (cbp && cbp.invalid) {
+    hint.textContent = '自定义经度格式不对：填 -180 到 180 的数字。';
+    return;
+  }
+  var bp = cbp || findPlaceCandidate(loc);
+  if (bp) {
+    hint.textContent = '已认出：' + bp.label + '，会帮你细算时辰。';
+  } else {
+    hint.textContent = '这个地名暂时认不出，先按你填的时间直接排。';
+  }
+}
+try {
+  /* R129：20KB 地名库只服务出生地候选，不该在首访登录墙后
+   * 无条件抢带。用户打开高级抽屉或碰出生地/经度输入时再拉；
+   * 加载完成后 ensurePlaceOptions 仍会补 datalist 并刷新提示。 */
+  var _kickPlaces = function () {
+    try { ensurePlaceOptions(); } catch (eKP) {}
+  };
+  ['location', 'custom_lon'].forEach(function (id) {
+    var _plNode = el(id);
+    if (_plNode) {
+      _plNode.addEventListener('focus', _kickPlaces);
+      _plNode.addEventListener('click', _kickPlaces);
+    }
+  });
+  var _advP = el('baziAdvanced');
+  if (_advP) _advP.addEventListener('toggle', function () {
+    if (_advP.open) _kickPlaces();
+  });
+  document.addEventListener('input', function (e) {
+    if (e && e.target && ['location', 'custom_lon'].indexOf(e.target.id) >= 0) {
+      _kickPlaces();
+      updateLocationHint();
+    }
+  });
+} catch (ePlaces) {}
+
 function baziBody() {
   const calendar = val('calendar_type') || 'solar';
   const scope = val('scope') || 'day';
@@ -8134,7 +10510,7 @@ function baziBody() {
     day: num('day'),
     hour: (hourRaw === '' || hourRaw == null) ? 12 : num('hour'),
     hour_known: !(hourRaw === '' || hourRaw == null),
-    gender: val('gender') || '女',
+    gender: _genderCn(val('gender')),
     calendar_type: calendar,
     scope: scope
   };
@@ -8181,7 +10557,53 @@ function baziBody() {
   }
   const loc = val('location');
   if (loc) body.location = loc;
+  /* R16：候选地名/自定义经度才参与真太阳时；未识别文本仍由后端
+   * 返回「未校正」收据，不拿模糊地名乱猜坐标。 */
+  var _cbp = customBirthPlace(loc);
+  var _pbp = _cbp && !_cbp.invalid ? _cbp : findPlaceCandidate(loc);
+  if (_pbp && !_cbp) {
+    var _tzSel = parseInt(val('tz_offset_hours') || '480', 10);
+    if (_tzSel !== 480) {
+      _pbp = {
+        label: _pbp.label, lon: _pbp.lon, tz_offset_min: _tzSel,
+        precision: _pbp.precision, province: _pbp.province,
+        mainland_cn: _pbp.mainland_cn
+      };
+    }
+  }
+  if ((loc || _pbp) && checked('true_solar_mode')) {
+    body.solar_time_mode = 'true_solar';
+    if (_pbp) body.birth_place = _pbp;
+    if (checked('dst_adjust')) body.dst_adjust = true;
+  }
   return body;
+}
+
+function solarReceiptHtml(st) {
+  if (!st) return '';
+  if (st.unresolved) {
+    return '<div class="warn solar-receipt"><strong>这个地名暂时认不出</strong> ' +
+      esc(st.note || '先按你填的时间直接排。') + '</div>';
+  }
+  if (!st.mode || st.mode === 'none') return '';
+  var parts = [];
+  if (typeof st.longitude_minutes === 'number') {
+    parts.push('经度 ' + (st.longitude_minutes >= 0 ? '+' : '') + st.longitude_minutes + ' 分');
+  }
+  if (st.mode === 'true_solar' && typeof st.eot_minutes === 'number') {
+    parts.push('均时差 ' + (st.eot_minutes >= 0 ? '+' : '') + st.eot_minutes + ' 分');
+  }
+  if (st.dst_adjust_minutes) parts.push('夏令时回拨 -' + st.dst_adjust_minutes + ' 分');
+  var changed = [];
+  if (st.changed_shichen) changed.push('时辰变了');
+  if (st.crossed_midnight) changed.push('日期跨了午夜');
+  return '<details class="solar-receipt solar-receipt-ok"><summary>已按' +
+    esc(st.place_label || '出生地') + '细算时辰' +
+    (changed.length ? ' · ' + esc(changed.join('、')) : '') + '</summary>' +
+    '<p>你填的 ' + esc(st.input || '') + ' → 细算后 ' + esc(st.work || '') +
+    '（' + esc(parts.join('，')) + '，共 ' + (st.total_minutes >= 0 ? '+' : '') + esc(String(st.total_minutes)) + ' 分）。</p>' +
+    '<p class="solar-note">真太阳时是传统排法之一；节气时刻不因出生地改变。' +
+    (st.precision === 'county-or-city' ? '地名经度按行政区中心近似。' : '') + '</p></details>';
 }
 
 /** 排盘结果区的 HTML 构建（抽成纯函数，可就地重画）。 */
@@ -8194,24 +10616,24 @@ function baziBody() {
  *   taohua → 粉橘花瓣 + 心形骨架（甜系少女感）
  *   其余    → 暖米金 + 极简锚（不抢主区） */
 function renderDecoration(view) {
-  /* v3（P2）：装饰条统一走 cream 图标（与首页同一套资产语言），
-   * 清除乱码 emoji；全视图覆盖，缺失视图安全返回空。 */
+  /* v3（P2）：装饰条统一走首页同一套本地线性 SVG 图标，
+   * 清除乱码 emoji 与混源位图；全视图覆盖，缺失视图安全返回空。 */
   /* R2349j（R70-P0-5）：渐变收进 CSS 类（.deco-banner.deco-<view>）——
    * 内联 style 优先级永远压过 [data-theme=dark] 补丁，深色下文案洗白。 */
   var presets = {
-    bazi:    { icon: '/static/cream/cream-icon-bazi.jpg',    txt: '你的命盘已就位' },
-    qiming:  { icon: '/static/cream/cream-icon-qiming.jpg',  txt: '好名字，自己也能换' },
-    taohua:  { icon: '/static/cream/cream-icon-taohua.jpg',  txt: '今天的桃花信号帮你看看' },
-    tarot:   { icon: '/static/cream/cream-icon-tarot.jpg',   txt: '静心抽牌，听听牌怎么说' },
-    hehun:   { icon: '/static/cream/cream-icon-hehun.jpg',   txt: '缘分配对，一拍即合' },
-    huangli: { icon: '/static/cream/cream-icon-huangli.jpg', txt: '择个好日子，事事顺心' },
-    xingzuo: { icon: '/static/cream/cream-icon-xingzuo.jpg', txt: '星空为你指路' },
-    liuyao:  { icon: '/static/cream/cream-icon-liuyao.jpg',  txt: '摇出来的卦，读给你听' }
+    bazi:    { icon: 'i-feat-bazi',    txt: '你的命盘已就位' },
+    qiming:  { icon: 'i-feat-nametag',  txt: '好名字，自己也能换' },
+    taohua:  { icon: 'i-feat-blossom',  txt: '今天的桃花信号帮你看看' },
+    tarot:   { icon: 'i-feat-tarot',   txt: '静心抽牌，听听牌怎么说' },
+    hehun:   { icon: 'i-feat-rings',   txt: '缘分配对，一拍即合' },
+    huangli: { icon: 'i-feat-huangli', txt: '择个好日子，事事顺心' },
+    xingzuo: { icon: 'i-feat-zodiac', txt: '星空为你指路' },
+    liuyao:  { icon: 'i-feat-yao',  txt: '摇出来的卦，读给你听' }
   };
   var p = presets[view];
   if (!p) return '';
   return '<div class="deco-banner deco-' + view + '">' +
-    '<img class="deco-icon-img" src="' + p.icon + '" alt="" onerror="this.classList.add(\'is-missing\')">' +
+    '<span class="deco-icon-badge" aria-hidden="true">' + _uiSvg(p.icon) + '</span>' +
     '<div class="deco-text">' + esc(p.txt) + '</div>' +
     '<div class="deco-corner"></div>' +
   '</div>';
@@ -8220,81 +10642,101 @@ function renderDecoration(view) {
 /* R218a-巡2：N-08 装饰图函数 + N-01 questionHook 依赖后端 services.py 回写 question 字段 */
 
 function buildBaziResult(j) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
   const paipan = j.paipan || {};
-  let html = '<div class="card"><h2>🔮 排盘结果</h2>';
-  /* C-003：交叉引用——八字结果页增加星座维度 */
-  if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">⭐</span>' + esc(j.cross_ref.message) + '</div>';
-  }
+  let html = '<div class="card bazi-result-card"><h2>' + _uiSvg('i-oracle') +
+    '<span>排盘结果</span></h2>' + safetyBannerHtml(j.safety || null);
   /* R233c（R40-A9）：时辰未知的盘，后端回 hour_known:false——卡面
    * 给个小标（温柔行里也写了，但徽标可扫读）。 */
   if (j.hour_known === false) {
-    html += '<div class="hour-note">⏰ 时辰按午时估算，大方向不变</div>';
+    html += '<div class="hour-note">' + _uiSvg('i-clock') +
+      '<span>时辰按午时估算，大方向不变</span></div>';
   }
+  html += _warmLead(j.warm);
   /* R218a-巡2（N-08）：装饰图——结果卡顶部加一行 SVG/CSS 装饰 banner。
    * 后续接入 /api/decoration 时把 url 套进 .deco-img 即可；本轮先给基础
    * 视觉装饰（CSS 渐变 + 文字锚定），零外部依赖、不动既有数据流。 */
-  html += renderDecoration('bazi');
+  /* R24：纯装饰 banner 和星座串台不再抢占首屏；cross-ref 移到人话
+   * 解读之后，先回答「这盘说什么」，再补「今天怎么呼应」。 */
+  var crossRefHtml = '';
+  if (j.cross_ref && j.cross_ref.message) {
+    crossRefHtml = '<div class="cross-ref"><span class="cross-ref-icon">' +
+      _uiSvg('i-star') + '</span>' + esc(j.cross_ref.message) + '</div>';
+  }
   /* R208b：❤️ 收藏钮随「我的收藏」区块一并移除（用户裁决）。 */
   // 004 M3 T3.1：分享海报按钮（原生 Canvas，零依赖，D-151a）
   // R3217：两枚分享钮原都吃 .fav-btn absolute 同点位，第二枚只右移
   // 60px 根本不够（「年度运势图」~110px 宽）——实测互叠点不到。
   // 套 .share-row 横排容器，内部按钮改 static 不再算 right 偏移。
-  html += '<div class="share-row">' +
-    '<button class="ghost fav-btn" type="button" id="shareBazi" ' +
-    'title="生成分享图">📸 分享图</button>';
+  let surpriseBtn = '';
+  let miniShareHtml = '';
   /* R3165：年度运势图——年底/生日季晒图格式（年度干支+顺劲/使劲月
-   * 榜），calc.yearly 在才出钮（兜底防空卡）。 */
+   * 榜），calc.yearly 在才出钮（兜底防空卡）。R49 降为安静小行，
+   * 不与主聊天/分享行动抢权重。 */
   if (j.calc && j.calc.yearly && j.calc.yearly.ganzhi) {
-    html += '<button class="ghost fav-btn" type="button" id="shareBaziYear" ' +
-      'title="生成今年运势图">📅 年度运势图</button>';
+    miniShareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziYear" ' +
+      'title="生成今年运势图">' + _uiSvg('i-calendar') +
+      '<span>年度运势图</span></button>';
   }
   /* R3393：人生K线分享钮——流年走势图可晒件。 */
   if (j.calc && j.calc.kline && j.calc.kline.candles) {
-    html += '<button class="ghost fav-btn" type="button" id="shareBaziKline" ' +
-      'title="生成人生K线图">📈 人生K线</button>';
+    miniShareHtml += '<button class="ghost fav-btn" type="button" id="shareBaziKline" ' +
+      'title="生成人生K线图">' + _uiSvg('i-chart') +
+      '<span>人生K线</span></button>';
   }
   /* R3456：旺你的方位——喜用→方位可晒件（中式版 astrocartography，
    * 全网调研验证的同公式品类）。五行分布在才出钮。 */
   if (j.calc && j.calc.five_elements && j.calc.five_elements.counts) {
-    /* R3462s：喜用四件收成「盘里小惊喜」折叠区（R3464 又进
-     * 算命 prompt 成五件）——钮数破 7 时 share-row 小屏吃 4 行
-     * 200px 顶穿判据 2 余量（c8_noq 186<200 实测）。一枚展开
-     * 钮+五枚 compact chip（id 不变，on() 接线零改）。 */
-    /* R3485-P2-1：id 改 saZoneToggle——share 前缀会撞上
-     * button.fav-btn[id^="share"] 的 CTA 渐变（展开钮长了一张
-     * 「生成海报」脸，与真分享钮同排语义混淆）。 */
-    html += '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
+    /* R3462s/R3485：派生件收成折叠区，id 与 on() 接线零改。
+     * R49：保留三级入口，但不再让它压过真正的读后行动。 */
+    surpriseBtn = '<button class="ghost fav-btn" type="button" id="saZoneToggle" ' +
       'aria-expanded="false" aria-controls="saZone" ' +
-      'title="盘里还藏着几件小惊喜">✨ 盘里小惊喜</button>';
+      'title="盘里还藏着几件小惊喜">' + _uiSvg('i-sparkle') +
+      '<span>盘里小惊喜</span></button>';
   }
-  html += '</div>' +
+  var extraShareHtml = '';
+  if (surpriseBtn || miniShareHtml) {
+    extraShareHtml = '<div class="bz-extra-actions">' + surpriseBtn +
+      (miniShareHtml ? '<div class="bz-share-mini">' + miniShareHtml +
+        '</div>' : '') + '</div>';
+  }
+  /* R49：结果卡显式放入唯一的聊天入口——attachChatEntry 因而不再把
+   * 第二颗「聊聊这件事」追加到全部细看折叠之后；品牌水印在卡尾手动补回。 */
+  let shareHtml = '<div class="bz-action-panel">' +
+    '<div class="result-actions result-share-actions bz-result-actions">' +
+    '<button class="chat-entry" type="button" data-chat-entry ' +
+      'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+      '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareBazi" ' +
+      'title="生成分享图">' + _uiSvg('i-download') +
+      '<span>分享图</span></button></div>' + extraShareHtml + '</div>' +
     '<div class="sa-zone" id="saZone" hidden>' +
     '<button class="ghost fav-btn" type="button" id="shareFortuneDir" ' +
-      'title="看看哪个方向旺你">🧭 旺你的方位</button>' +
+      'title="看看哪个方向旺你">旺你的方位</button>' +
     '<button class="ghost fav-btn" type="button" id="shareGuardian" ' +
-      'title="看看哪只灵兽守你">🐉 守护图腾</button>' +
+      'title="看看哪只灵兽守你">守护图腾</button>' +
     '<button class="ghost fav-btn" type="button" id="shareCrystal" ' +
-      'title="看看哪颗晶石旺你">🔮 守护水晶</button>' +
+      'title="看看哪颗晶石旺你">守护水晶</button>' +
     '<button class="ghost fav-btn" type="button" id="shareSoulart" ' +
-      'title="看看你盘里的五行色谱">🎨 灵魂色谱</button>' +
+      'title="看看你盘里的五行色谱">灵魂色谱</button>' +
     /* R3464（调研）：#deepseek算命 5600万浏览——用户爱把盘
      * 贴给各家 AI 求解读。那干脆把盘写好送他一键复制：
      * prompt 尾巴带站链，贴到哪都算我们的曝光与回流钩。 */
     '<button class="ghost fav-btn" type="button" id="sharePrompt" ' +
-      'title="把你的盘写成一段 prompt，贴给任何 AI 都能算">📋 算命 prompt</button>' +
+      'title="把你的盘写成一段 prompt，贴给任何 AI 都能算">算命 prompt</button>' +
     /* R3490：灵魂角色——日主本命对应的神话角色（Astairo
      * soul-icon 同构件，与图腾取法不同：看本命不看喜用）。 */
     '<button class="ghost fav-btn" type="button" id="shareSoulicon" '
- + '      title="看看你盘里住着哪位神话角色">🎭 灵魂角色</button>' +
+ + '      title="看看你盘里住着哪位神话角色">灵魂角色</button>' +
     /* R3491：灵魂纹样——日主定族+五行当种子的一人一纹生成式
      * 图案（soul-tattoo 同构件，可当头像/锁屏）。 */
     '<button class="ghost fav-btn" type="button" id="shareEmblem" '
- + '      title="看看你盘里长出来的守护纹样">🧿 灵魂纹样</button>' +
+ + '      title="看看你盘里长出来的守护纹样">灵魂纹样</button>' +
     /* R3494：灵魂名片——六件派生件汇总一卡（Mirror 360°
      * blueprint 同构：一图说尽「盘里的我」）。 */
     '<button class="ghost fav-btn" type="button" id="shareNamecard" '
- + '      title="一张名片收齐你盘里的六件小惊喜">📇 灵魂名片</button>' +
+ + '      title="一张名片收齐你盘里的六件小惊喜">灵魂名片</button>' +
     '</div>' +
     '<div id="fdCard"></div>' +
     '<div id="gdCard"></div>' +
@@ -8303,48 +10745,49 @@ function buildBaziResult(j) {
     '<div id="icCard"></div>' +
     '<div id="emCard"></div>' +
     '<div id="ncCard"></div>';
-  /* R3309（probe_first_screen 判据 1）：共情+一句话结论提到结果卡顶——
-   * 排在命盘图/人设卡之前时，提交后无需滚动第一眼就是它。
-   * renderVoice 传 skipLead 不再渲染这两块，DOM 里只此一份。 */
-  html += _warmLead(j.warm);
   {
+    var detailFolds = '';
     /* R215b：四柱/纳音收进折叠「看看你的生辰小卡」（R3212 单版化后恒走）。 */
     /* R215b：温柔模式首屏去工具感——四柱/纳音收进折叠「看看你的生辰小卡」，
      * 首屏只有一句人话生日线。事实零改动，只是呈现位置后移。 */
     html += '<p class="bazi-birthday">' + esc(baziBirthdayLine(paipan)) + '</p>';
     html += _birthEcho('bazi');
+    html += solarReceiptHtml(paipan.solar_time || null);
     /* R218a-03：人设卡——按日主五行分支从 copy_bank.gan_persona 选一套。
      * 视觉锚点：左条+人设短句+1-2 关键词气泡。让「我是什么命格」秒级可达。 */
     html += baziPersonaCard(j);
     if (LAST_BAZI_LUNAR) {
       /* R216b 续5（U-021）：农历输入时告知已换算，用户可核对。 */
-      html += '<p class="nayin">🗓 你输入的是农历生日，四柱按公历换算得出' +
-        '，遇到闰月也可以对照上面的日子核对。</p>';
+      html += '<p class="nayin bazi-lunar-note">' + _uiSvg('i-calendar') +
+        '<span>你输入的是农历生日，四柱按公历换算得出' +
+        '，遇到闰月也可以对照上面的日子核对。</span></p>';
     }
-    html += '<details class="paipan-fold"><summary>看看你的生辰小卡</summary>' +
-      '<div class="pill-row">';
-    /* R3233：时辰未知盘第 4 柱画「时辰未知」pill，不画默认午时。 */
-    String(_pillarsHonest(paipan.render, j.hour_known)).split(/\s+/).forEach(function (p, i) {
+    /* R24：四柱速览常显为一行 pills；完整生辰/纳音细节与四柱图一起
+     * 后移到「细看这张盘」，不再把人话正文挤出手机首屏。 */
+    var pillarPills = '<div class="pill-row">';
+    String(_pillarsFirstLine(paipan.render, j.hour_known)).split(/\s+/).forEach(function (p, i) {
       if (p.length >= 2) {
-        html += '<span class="pill" style="background:' + colorAt(i) + ';">' +
+        pillarPills += '<span class="pill" style="background:' + colorAt(i) + ';">' +
           esc(p) + '</span>';
       }
     });
-    html += '</div>';
+    pillarPills += '</div>';
+    html += '<div class="bazi-pillar-strip" aria-label="四柱速览">' + pillarPills + '</div>';
+    detailFolds += '<details class="paipan-fold"><summary>看看你的生辰小卡</summary>' +
+      pillarPills;
     if (paipan.nayin && paipan.nayin.length) {
-      html += '<p class="nayin">纳音：' + esc(paipan.nayin.join(' · ')) + '</p>';
+      detailFolds += '<p class="nayin">纳音：' + esc(paipan.nayin.join(' · ')) + '</p>';
     }
-    /* R2350b（R98-P1-5）：折叠卡里「日主/大运：逆/纳音」裸奔——
-     * 加一行小注把三个词一次翻完。 */
-    html += '<p class="nayin" style="color:var(--muted);font-size:11px">' +
+    detailFolds += '<p class="nayin" style="color:var(--muted);font-size:11px">' +
       '日主=出生那天的天干（你的本命五行）；大运=十年一轮的大方向，' +
       '「逆排」就是从月柱往前数；纳音是五行的传统叫法，当个小标签看就好</p>';
-    html += '</details>';
+    detailFolds += '</details>';
     /* R3254：命盘可视化（四柱格+五行雷达+地支关系）——用户点名
      * 的「能不能做成图」落在结果页可视区，不进折叠。
      * R3309（probe_first_screen 判据「结果区 ≤4 屏」）：展开态单卡
      * 6 屏，改默认收进折叠——点开即见图，零删减。 */
-    html += '<details class="plate-fold"><summary>🀄 看看你的四柱盘（图）</summary>' +
+    detailFolds += '<details class="plate-fold"><summary>' + _uiSvg('i-oracle') +
+      '<span>看看你的四柱盘（图）</span></summary>' +
       _baziPlate(j) + '</details>';
   }
   if (paipan.warn && paipan.warn.length) {
@@ -8365,7 +10808,13 @@ function buildBaziResult(j) {
    * 沉到人话层之后。 */
   /* R3309：skipLead——共情/L0 已在卡顶渲染过一次；foldSecs——逐条
    * 推演小节整组收折叠（结果区 ≤4 屏判据）。 */
-  html += renderVoice(j, '📖 小满的解读', ['evidence'], true, true);
+  html += renderVoice(j, '小满的解读', ['evidence'], true, true, true);
+  /* R24：读完核心人话后才出现串台提示与分享动作；动作仍是原 id、
+   * 原海报逻辑，只是不再压在正文前。 */
+  html += crossRefHtml;
+  html += shareHtml;
+  html += '<div class="result-detail-zone"><div class="result-detail-title">细看这张盘</div>' +
+    detailFolds;
   /* R3258：原三合一大折叠收敛为唯一原表折叠——推导链=上方散铺
    * 小节本体（逐字节同源），古籍=renderWarm 引文树（同源第二份），
    * 都摘掉；只留别处看不到的：排盘坐标原句 + 运算摘要 + 字段原表。 */
@@ -8376,7 +10825,12 @@ function buildBaziResult(j) {
   html += _yearlyStrip(j.calc);
   html += _klineFold(j.calc);
   html += _chengguFold(j.calc);
+  html += '</div>';
   html += tailHook('bazi');
+  /* R49：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回，卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div>';
   return html;
 }
@@ -8398,7 +10852,8 @@ function _klineFold(calc) {
     if (_easy) _notes.push('顺段：' + _easy);
     if (_hard) _notes.push('缓段：' + _hard);
     return '<details class="kline-fold">' +
-      '<summary>📈 看看你的人生走势（流年K线）</summary>' +
+      '<summary>' + _uiSvg('i-chart') +
+      '<span>看看你的人生走势（流年K线）</span></summary>' +
       '<div class="kline-wrap">' +
       '<canvas class="kline-canvas" width="680" height="250"></canvas>' +
       '<div class="kline-legend">' +
@@ -8443,7 +10898,8 @@ function _chengguFold(calc) {
         '</div>';
     }
     return '<details class="kline-fold chenggu-fold">' +
-      '<summary>⚖️ 称称你的骨重（称骨歌）</summary>' + inner + '</details>';
+      '<summary>' + _uiSvg('i-scale') +
+      '<span>称称你的骨重（称骨歌）</span></summary>' + inner + '</details>';
   } catch (e) { return ''; }
 }
 function _drawKlineEl(cv, k) {
@@ -8601,16 +11057,16 @@ var _TEN_GOD_TAG = {比肩:'同伴',劫财:'同侪',食神:'表达',伤官:'点�
 /* R3203：逐月悬停加「这个月适合做什么」——与后端 voice.TEN_GOD_ACTION
  * 首句逐字同（tengod.act.parity 钉死，改了后端忘记同步这里会直接红）。 */
 var _TEN_GOD_ACT = {
-  比肩:'找个搭子一起做，这类事同行比单干顺',
-  劫财:'聚会、AA、清闲置都挺合适',
-  食神:'把想法写出来、做出来，慢一点没关系',
-  伤官:'提新方案、改旧稿子、试试不一样的做法',
-  偏财:'谈谈钱、盘盘手头的进项渠道',
-  正财:'记账、复盘收支、把长期计划往前推一格',
-  七杀:'挑最难的那件事先攻，限时做完',
-  正官:'走流程、办手续、把该见的面见了',
-  偏印:'自己琢磨、查资料、随手记灵感',
-  正印:'请教信得过的人、复习旧知识、整理资料'};
+  比肩:'找同伴一起做，把事情分出去一点',
+  劫财:'聚一聚、分摊开销，或清理闲置',
+  食神:'把想法写下来，先做成一小步',
+  伤官:'提一个新方案，或改一版旧稿',
+  偏财:'盘点收入渠道，聊聊可能的合作',
+  正财:'记账、复盘收支，把长期计划推进一点',
+  七杀:'先处理最难、最急的一件事',
+  正官:'按流程办事，把要紧的事确认下来',
+  偏印:'查资料、独立琢磨，随手记下灵感',
+  正印:'请教信得过的人，或翻一翻旧资料'};
 
 function _yearlyStrip(calc) {
   try {
@@ -8633,8 +11089,9 @@ function _yearlyStrip(calc) {
         '</span>';
     }).join('');
     return '<div class="yearly-strip-wrap"><div class="yearly-strip-head">' +
-      '📅 ' + esc(String(y.year)) + '年逐月 · ' + esc(y.ganzhi || '') +
-      '年·' + esc(y.gan_rel || '') + '基调</div>' +
+      _uiSvg('i-calendar') + '<span>' + esc(String(y.year)) + '年逐月 · ' + esc(y.ganzhi || '') +
+      '年' + (y.note ? '（' + esc(y.note) + '）' : '') + '·' +
+      esc(y.gan_rel || '') + '基调</span></div>' +
       '<div class="yearly-strip">' + cells + '</div></div>';
   } catch (e) { return ''; }
 }
@@ -8658,7 +11115,7 @@ function _baziPlate(j) {
     /* ── 四柱解析：render 形如「戊寅年 丁巳月 丁卯日 丙午时」，
      * 时辰未知时第 4 柱已被 _pillarsHonest 换成「时辰未知」。 */
     var pillars = [];
-    String(_pillarsHonest(paipan.render, j.hour_known) || '')
+    String(_pillarsFirstLine(paipan.render, j.hour_known) || '')
       .split(/\s+/).forEach(function (t) {
         var m = t.match(/^(.{1,2})([年月日时])$/);
         if (m && /^[甲乙丙丁戊己庚辛壬癸]/.test(m[1])) pillars.push(m[1]);
@@ -8674,8 +11131,8 @@ function _baziPlate(j) {
     var POS = ['年', '月', '日', '时'];
     var cells = pillars.map(function (p, i) {
       var gan = p[0], zhi = p[1] || '';
-      /* 时辰未知的第 4 柱只画「？？」——十神是按默认午时算的，
-       * 字都是未知还挂神煞是误导，一起压掉。 */
+      /* 时辰未知的第 4 柱只画「？？」——五行/十神/关系本就不
+       * 参与未知时柱，字都是未知还挂神煞是误导，一起压掉。 */
       var missCell = (i === 3 && hourMiss);
       var gGod = missCell ? '' :
         ((i === 2) ? '日主' : (gods[POS[i] + '干'] || ''));
@@ -8884,6 +11341,7 @@ async function submitBazi(event) {
   /* R230t（R33-P1-2）：同参防抖判定提到 busy() 之前——原先 busy 先清屏
    * 再 paint 提示，把刚渲染的结果卡整段顶掉（「上面那张」已不存在）。
    * 现在命中防抖只弹 toast，结果卡原样保留。 */
+  if (_ymdFailCheck('year', 'month', 'day', 'result', { calId: 'calendar_type' })) return;
   var _bkey0 = JSON.stringify(baziBody());
   if (_bkey0 === _submitBaziLast.key &&
       performance.now() - _submitBaziLast.ts < 1500) {
@@ -8899,31 +11357,20 @@ async function submitBazi(event) {
   busy('result', '计算中…');
   try {
     const body = JSON.parse(_bkey0);   /* 复用上面防抖已算出的 body——baziBody 有 toast 副作用，不调两次 */
-    /* R230f续4（R16-P2-4b）：与出生抽屉同一套预检——空/越界不走
-     * 请求，直接站内中文提示（原来要等一轮 422）。 */
-    if (body.year == null || body.month == null || body.day == null
-        || body.year < 1900 || body.year > 2100
-        || body.month < 1 || body.month > 12 || body.day < 1
-        || body.day > (body.calendar_type === 'lunar' ? 30 : 31)) {
-      /* R233k：预检失败聚焦出错格 + toast（此前只有屏外一行灰字）。 */
-      var _fb = (body.year == null || body.year < 1900 || body.year > 2100) ? 'year'
-        : (body.month == null || body.month < 1 || body.month > 12) ? 'month' : 'day';
-      _failField(_fb, 'result', '日期看起来不太对，检查一下年月日再试～');
-      return;
-    }
     /* R2350e（R101-P2-2）：时辰/分钟/问事时辰同界前端先拦——
      * 越界免一轮后端 400。 */
-    if (_badRange('hour', 0, 23)) {
-      _failField('hour', 'result', '时辰填 0–23，不知道就留空'); return;
+    if (_optionalIntRangeFail('hour', 'result', 0, 23, '时辰填 0–23，不知道就留空')) return;
+    if (_optionalIntRangeFail('minute', 'result', 0, 59, '分钟填 0–59 的整数')) return;
+    var _cbpCheck = customBirthPlace(val('location'));
+    if (_cbpCheck && _cbpCheck.invalid) {
+      _failField('custom_lon', 'result', '自定义经度填 -180 到 180 的数字'); return;
     }
-    if (_badRange('minute', 0, 59)) {
-      _failField('minute', 'result', '分钟填 0–59'); return;
-    }
-    if (_badRange('ask_hour', 0, 23)) {
-      _failField('ask_hour', 'result', '问事时辰填 0–23'); return;
-    }
-    if (_badRange('range_hour', 0, 23)) {
-      _failField('range_hour', 'result', '区间时辰填 0–23'); return;
+    if (_optionalIntRangeFail('ask_hour', 'result', 0, 23, '问事时辰填 0–23')) return;
+    if (_optionalIntRangeFail('range_hour', 'result', 0, 23, '区间时辰填 0–23')) return;
+    /* R11：性别参与大运顺逆，不能静默默认女。显式必选，错误贴字段。 */
+    if (!_genderCn(body.gender)) {
+      _failField('gender', 'result', '排盘性别会决定大运顺逆，先选一个');
+      return;
     }
     /* R2350e（R101-P2-3）：range 端此前无年份界——1500 直发后端
      * 出 200（与 ask_date 的 1900–2100 口径不一致）。 */
@@ -8961,7 +11408,7 @@ async function submitBazi(event) {
       : { y: body.year, m: body.month, d: body.day };
     if (!_fieldsUntouched(['year','month','day','hour','minute',
                            'calendar_type','lunar_year','lunar_month',
-                           'lunar_day','gender']))
+                           'lunar_day']))
     _meSave('me', { y: _bs.y, m: _bs.m, d: _bs.d,
       h: body.hour_known ? body.hour : null, g: body.gender,
       lunar: (body.calendar_type === 'lunar')
@@ -8975,7 +11422,7 @@ async function submitBazi(event) {
       const _warmFacts = (j.warm && j.warm.details || [])
         .map(function (d) { return d.title + '：' + (d.lines || []).slice(0, 2).join('；'); })
         .slice(0, 3);
-      const _pp = paipan.render || '';
+      const _pp = _pillarsHonest(paipan.render || '', j.hour_known);
       CHAT_LAST_FACTS = (_pp ? ['四柱：' + _pp] : []).concat(_warmFacts);
       /* R2516（用户反馈「小满回复泛泛」）：把已生成的解读句喂进坐标——
        * 此前模型只有孤立标签（四柱/元素），回复只能空共情；有了解读原句
@@ -9145,13 +11592,16 @@ function doBookSummary() { return _researchStub.apply(null, ['doBookSummary'].co
 
 /** 六爻结果区 HTML 构建（抽成纯函数，可就地重画）。 */
 function buildLiuyaoResult(j) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
   const ben = j.ben || {};
   const bian = j.bian || {};
-  let html = '<div class="card"><h2>🔮 六爻卦象</h2>';
+  let html = '<div class="card ly-result-card"><h2>' + _uiSvg('i-oracle') +
+    '<span> 六爻卦象</span></h2>' + safetyBannerHtml(j.safety || null);
   /* R2350b（R98-P0-1 附带）：回显起卦时间——卦是按哪天起的心里有数。 */
   if (j.cast_at) {
-    html += '<div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">' +
-      '🕐 起卦：' + esc(j.cast_at) + '</div>';
+    html += '<div class="ly-cast-line">' + _uiSvg('i-calendar') +
+      '<span>起卦：' + esc(j.cast_at) + '</span></div>';
   }
   /* R216b 续（UX 队列 U-007）：解读先给人话结论（warm.reply 已是结论式，
    * 这里把它提到坐标区之前常显），再画卦象。
@@ -9164,17 +11614,114 @@ function buildLiuyaoResult(j) {
   if (j.question) {
     html += liuyaoQuestionHook(j.question, ben, bian, j.paipan);
   }
+  /* R43：先让用户读懂，再看卦面。reply 的行序/句首在 voice.py 中稳定：
+   * 0=卦象定性，1=节奏，其后是世应/倾向/应期/月令/动爻/变卦/格局，
+   * 末行恒为经文引导。展示层按句首分组，但不匹配具体卦名或死文案；
+   * 敏感/短回复回退成原连续渲染。 */
+  var _lyActionHtml = '<div class="result-actions ly-result-actions">' +
+    '<button class="chat-entry ly-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareLiuyao" ' +
+    'title="生成分享图">' + _uiSvg('i-download') +
+    '<span>分享图</span></button></div>';
   if (warm.reply && warm.reply.length) {   /* R3212：单版化 */
-    html += '<div class="warm-wrap"><div class="warm-l0" style="font-size:17px;">' +
-      esc(warm.one_liner || '') + '</div><div class="warm-reply">';
-    /* R2349q（R81-P1-15）：reply 截断 3→6——后端产出上限即 6 行，
-     * 原 3 行把动爻白话/变卦方向/经文引导整段吃掉。 */
-    warm.reply.slice(0, 6).forEach(function (ln) {
-      html += '<p>' + esc(ln) + '</p>';
-    });
-    html += '</div>';
+    html += '<div class="warm-wrap ly-warm-wrap"><div class="warm-l0" style="font-size:17px;">' +
+      esc(warm.one_liner || '') + '</div>';
+    var _lyr = warm.reply.filter(function (ln) { return ln; });
+    if (_lyr.length >= 4) {
+      var _lyUsed = {};
+      var _lyTake = function (pred) {
+        for (var _li = 0; _li < _lyr.length; _li++) {
+          if (!_lyUsed[_li] && pred(_lyr[_li])) {
+            _lyUsed[_li] = true;
+            return { text: _lyr[_li], index: _li };
+          }
+        }
+        return null;
+      };
+      _lyUsed[0] = true;
+      var _lyHead = _lyr[0];
+      var _lyTrend = '';
+      if (_lyr[1]) {
+        _lyUsed[1] = true;
+        _lyTrend = _lyr[1];
+      }
+      html += '<div class="ly-key-grid">' +
+        '<section class="ly-key-card ly-key-verdict">' +
+        '<div class="ly-key-label">' + _uiSvg('i-oracle') + '<span>这卦定性</span></div>' +
+        '<p>' + esc(_lyHead) + '</p></section>' +
+        '<section class="ly-key-card ly-key-rhythm">' +
+        '<div class="ly-key-label">' + _uiSvg('i-bolt') + '<span>节奏</span></div>' +
+        '<p>' + esc(_lyTrend) + '</p></section></div>';
+      var _lyKinds = [
+        { key: 'focus', label: '先看哪里', icon: 'i-compass',
+          pred: function (t) { return t.indexOf('卦里代表你的') === 0; },
+          strip: function (t) { return t; } },
+        { key: 'lean', label: '劲往哪走', icon: 'i-bolt',
+          pred: function (t) { return t.indexOf('卦面更像在说：') === 0; },
+          strip: function (t) { return t.replace(/^卦面更像在说：/, ''); } },
+        { key: 'timing', label: '时间窗口', icon: 'i-calendar',
+          pred: function (t) { return t.indexOf('什么时候容易有动静') === 0; },
+          strip: function (t) { return t.replace(/^什么时候容易有动静：/, ''); } },
+        { key: 'movement', label: '变与不动', icon: 'i-refresh',
+          pred: function (t) { return t.indexOf('动的是') === 0 || t.indexOf('没有动爻') === 0; },
+          strip: function (t) { return t; } },
+        { key: 'direction', label: '走向', icon: 'i-scroll',
+          pred: function (t) { return t.indexOf('卦象格局上') === 0 || t.indexOf('变卦与') === 0 || /^往.+卦的方向变/.test(t); },
+          strip: function (t) { return t.replace(/^卦象格局上，/, ''); } }
+      ];
+      var _lySignals = [];
+      _lyKinds.forEach(function (k) {
+        var got = _lyTake(k.pred);
+        if (got) _lySignals.push({ kind: k, text: k.strip(got.text) });
+      });
+      /* R43：动作跟在双卡答案后——用户读完「这卦是什么/节奏怎样」
+       * 就能追问或分享；信号行是继续往下读的扫读层，不把行动再压到卦面后。 */
+      html += _lyActionHtml;
+      if (_lySignals.length) {
+        html += '<div class="ly-signal-grid">';
+        _lySignals.forEach(function (sg) {
+          html += '<section class="ly-signal ly-signal-' + sg.kind.key + '">' +
+            '<div class="ly-signal-label">' + _uiSvg(sg.kind.icon) +
+            '<span>' + sg.kind.label + '</span></div>' +
+            '<p>' + esc(sg.text) + '</p></section>';
+        });
+        html += '</div>';
+      }
+      var _lyClose = null;
+      for (var _lc = 0; _lc < _lyr.length; _lc++) {
+        if (!_lyUsed[_lc] && _lyr[_lc].indexOf('卦辞爻辞') !== -1) {
+          _lyUsed[_lc] = true;
+          _lyClose = _lyr[_lc];
+          break;
+        }
+      }
+      var _lyWhy = _lyr.filter(function (ln, ix) { return !_lyUsed[ix]; });
+      if (_lyWhy.length) {
+        html += '<details class="warm-basis ly-why-fold"><summary>' + _uiSvg('i-thought') +
+          '<span>为什么这样说（' + _lyWhy.length + ' 条，展开看）</span></summary>' +
+          '<div class="ly-why-body">';
+        _lyWhy.forEach(function (ln) {
+          html += '<p>' + esc(ln) + '</p>';
+        });
+        html += '</div></details>';
+      }
+      if (_lyClose) {
+        html += '<div class="ly-close-note">' + _uiSvg('i-scroll') +
+          '<span>' + esc(_lyClose) + '</span></div>';
+      }
+    } else {
+      html += '<div class="warm-reply">';
+      _lyr.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div>' + _lyActionHtml;
+    }
     if (warm.badge) html += '<div class="warm-badge">' + esc(warm.badge) + '</div>';
     html += '</div>';
+  } else {
+    html += _lyActionHtml;
   }
   html += '<p class="paipan-line" style="color:var(--c-liuyao);">' +
     esc(ben.gua_name || '') + '（第 ' + esc(ben.gua_number) + ' 卦）</p>';
@@ -9290,10 +11837,11 @@ function buildLiuyaoResult(j) {
    * 一个折叠块，数据零删减。 */
   {
     const evAll = [].concat(j.ben_jing || [], j.bian_jing || []);
-    var _lyPro = renderInterpretation(j.interpretation, '📖 卦象解读');
+    var _lyPro = renderInterpretation(j.interpretation, '卦象解读');
     if (evAll.length || _lyPro) {
-      html += '<details class="warm-basis warm-pro-fold">' +
-        '<summary>📐 卦象推导与经文（' + evAll.length + ' 段经文，展开看）</summary>' +
+      html += '<details class="warm-basis warm-pro-fold ly-pro-fold">' +
+        '<summary>' + _uiSvg('i-search') +
+        '<span>卦象推导与经文（' + evAll.length + ' 段经文，展开看）</span></summary>' +
         (_lyPro || '') +
         (evAll.length ? renderHits(evAll, { empty: '' }) : '') +
         '</details>';
@@ -9302,17 +11850,14 @@ function buildLiuyaoResult(j) {
   /* R221b：交叉引用收口 7/7——六爻不收生日，引今天值宫 × 动爻多寡。
    * 放在 if/else 之外：温柔版与专业版都该看到这段。 */
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">☯️</span>' +
+    html += '<div class="cross-ref ly-cross-ref"><span class="cross-ref-icon">' +
+      _uiSvg('i-oracle') + '</span>' +
       esc(j.cross_ref.message) +
       crossDirBadge(j.cross_ref, 'gua_direction', '卦象') + '</div>';
   }
   /* R3154：六爻接 AI 解读块——卦象坐标+判词行进 facts，bazi 同机制 */
   html += renderAiPolish(j);
   html += tailHook('liuyao');
-  /* R2512：分享按钮挪进 build——此前 submit 后手工 createElement
-   * 挂进 .card，口吻切换重画即消失（build 不含它）。 */
-  html += '<button class="ghost fav-btn" type="button" id="shareLiuyao" ' +
-    'title="生成分享图" style="margin:10px 0 0">📸 分享图</button>';
   html += '</div>';
   return html;
 }
@@ -9359,7 +11904,9 @@ function hlInitToday() {
       });
       doHuangli(null, true);
     } else {
-      doHuangli(0, true);
+      /* R4943：进页自动查今天仍照查，但不滚——先看见黄历标题/场景条，
+       * 结果在下方；用户主动点 chip/查日期时才走 reveal。 */
+      doHuangli(0, false);
     }
   } else if (_HL.renderedOn && _HL.renderedOn !== todayIso()) {
     /* R2349k（R72-B1）：隔夜回来的卡是昨天渲染的——判词「今天」话术
@@ -9371,7 +11918,7 @@ function hlInitToday() {
     setv('hl_year', t.getFullYear());
     setv('hl_month', t.getMonth() + 1);
     setv('hl_day', t.getDate());
-    doHuangli(0, true);
+    doHuangli(0, false);   /* R4943：隔夜自动刷新同首载，不抢滚动位 */
   }
   hlLoadWeek();   /* R231d：未来 7 天速览条随进页加载（每会话一次） */
 }
@@ -9408,13 +11955,13 @@ async function hlLoadWeek() {
      * 收成一句实话，不摆一排死格。
      * R2502：不置 _hlWeekDone——下次进视图重试，离线句不再粘住。 */
     if (js.every(function (j) { return !j; })) {
-      box.innerHTML = '<div class="hl-week-title">📅 这 7 天宜忌速览</div>' +
+      box.innerHTML = '<div class="hl-week-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>这 7 天宜忌速览</span></div>' +
         '<div class="no-evidence">网还没连上，周历翻不开，联网后再进来就有了</div>';
       box.hidden = false;
       return;
     }
     var WD = ['日', '一', '二', '三', '四', '五', '六'];
-    var html = '<div class="hl-week-title">📅 这 7 天宜忌速览' +
+    var html = '<div class="hl-week-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>这 7 天宜忌速览</span>' +
       '<span class="hl-week-sub">点一天直接翻过去</span></div>' +
       '<div class="hl-week-row">';
     js.forEach(function (j, i) {
@@ -9632,8 +12179,20 @@ function _dreamArt(name) {
   return '<img class="dm-sym-art" src="/static/cream/' + f +
     '.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
 }
+function _dmActionsHtmlR46() {
+  return '<div class="result-actions dm-result-actions">' +
+    '<button class="chat-entry dm-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这个梦">' + _uiSvg('i-chat') +
+    '<span>聊聊这个梦</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareDream" ' +
+    'title="生成梦卡图">' + _uiSvg('i-download') +
+    '<span>梦卡图</span></button></div>';
+}
 function buildDreamResult(j) {
-  var html = '<div class="card dream-card"><h2>🌙 梦翻翻</h2>';
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
+  var html = '<div class="card dream-card"><h2>' + _uiSvg('i-moon') +
+    '<span> 梦翻翻</span></h2>' + safetyBannerHtml(j.safety || null);
   var syms = j.symbols || [];
   /* 回显她的梦（截 80 字）——长描述提交后能看见「我说的是这句」。 */
   var _qt = (j.echo || '').trim();
@@ -9645,9 +12204,11 @@ function buildDreamResult(j) {
   /* reply 行三分：引导行（抱抱/翻了翻/反复梦）先渲；象征行/微行动/
    * 细节分叉已由卡块承载；免责与危机行放卡尾。 */
   var _symHead = {};
-  syms.forEach(function (s) { _symHead['「' + s.name + '」'] = 1; });
+  syms.forEach(function (s) { _symHead['「' + String(s.name || '').split('/')[0] + '」'] = 1; });
   var _isSymLn = function (ln) {
-    for (var _h in _symHead) { if (ln.indexOf(_h) === 0) return true; }
+    for (var _h in _symHead) {
+      if (ln.indexOf(_h) === 0 || ln.indexOf('关于' + _h) === 0) return true;
+    }
     return false;
   };
   var _actLn = j.action ? j.action + '。' : '';
@@ -9674,6 +12235,13 @@ function buildDreamResult(j) {
       _intro.map(function (ln) { return '<p>' + esc(ln) + '</p>'; }).join('') +
       '</div>';
   }
+  /* R46：安抚之后立刻给出口和下一步——聊聊/梦卡图/小动作不再沉到
+   * 所有象征细节之后；细节仍可展开，但不再挡住行动。 */
+  html += _dmActionsHtmlR46();
+  if (j.action) {
+    html += '<div class="dm-act"><span class="dm-act-tag">' +
+      _uiSvg('i-leaf') + '<span>小动作</span></span>' + esc(j.action) + '</div>';
+  }
   if (syms.length) {
     html += '<div class="dm-syms">';
     syms.forEach(function (s, _si) {
@@ -9682,23 +12250,23 @@ function buildDreamResult(j) {
         '<div class="dm-sym-head">' + _dreamArt(s.name) +
         '<span class="dm-sym-dot" style="background:' +
         _c + '"></span><span class="dm-sym-name">「' + esc(s.name) +
-        '」</span></div><div class="dm-sym-trad">📖 ' +
-        esc(s.trad) + '</div>' +
+        '」</span></div>' +
         (s.worry ? '<div class="dm-sym-worry"><span class="dm-sym-tag">先放心</span>' +
           esc(s.worry) + '</div>' : '') +
         '<div class="dm-sym-echo">' + esc(s.echo) + '</div>' +
-        (s.ask ? '<div class="dm-sym-ask">💭 ' + esc(s.ask) + '</div>' : '') +
+        '<details class="dm-sym-fold"><summary>' + _uiSvg('i-book') +
+        '<span>册子注与细节</span></summary><div class="dm-sym-fold-body">' +
+        '<div class="dm-sym-trad"><span class="dm-mini-label">册子注</span>' +
+        esc(s.trad) + '</div>' +
+        (s.ask ? '<div class="dm-sym-ask"><span class="dm-mini-label">想想最近</span>' +
+          esc(s.ask) + '</div>' : '') +
         (s.varlines || []).map(function (vl) {
-          return '<div class="dm-sym-var">✎ ' + esc(vl) + '</div>';
+          return '<div class="dm-sym-var"><span class="dm-mini-label">细节</span>' +
+            esc(vl) + '</div>';
         }).join('') +
-        '</div>';
+        '</div></details></div>';
     });
     html += '</div>';
-  }
-  /* R3214：微行动独立锚块——唯一的可执行建议此前埋在 reply 平文里。 */
-  if (j.action) {
-    html += '<div class="dm-act"><span class="dm-act-tag">🌱 小动作</span>' +
-      esc(j.action) + '</div>';
   }
   if (_tail.length) {
     html += '<div class="warm-reply dm-tail">' +
@@ -9722,27 +12290,21 @@ function buildDreamResult(j) {
         (_dmPk === String(i) ? ' on' : '') + '" data-m="' + i +
         '" aria-pressed="' + (_dmPk === String(i)) +
         '" aria-label="' + mm.t + '" title="' + mm.t + '">' +
-        mm.e + '</button>';
+        _moodBtnFace(i) + '</button>';
     }).join('');
     html += '<div class="dm-mood" id="dmMoodRow">' +
       '<span class="mood-q">看完这个梦，心里松点了吗？</span>' +
       _dmBtns +
-      '<span class="mood-ans" id="dmMoodAns" aria-live="polite" hidden></span></div>';
+      '<span class="mood-ans" id="dmMoodAns" role="status" aria-live="polite" hidden></span></div>';
   }
-  /* 分享图——梦境海报（主动分享才出图，文本本就她写的）
-   * R3214：fav-btn 类补上——台账复看的隐藏规则只认这个类。 */
-  /* R3222：fav-btn 默认 absolute 贴右上——压在渐变头上又挤又丑，
-   * 解梦卡让它回文流落卡尾。台账复看的隐藏规则靠 fav-btn 类识别，
-   * 类名不能丢。 */
-  html += '<button type="button" class="ghost fav-btn" id="shareDream" ' +
-    'style="position:static;margin-top:10px;">📷 生成梦卡图</button>';
+  /* R46：分享图已作为次级动作提前到安抚行后；这里不再重复落地。 */
   /* R3260（R9 延伸）：深夜解梦（多是噩梦/放不下的梦）卡尾多一颗
    * 创可贴钮——与聊天空态同源 bandaid 分享类型。 */
   var _hhDm = new Date().getHours();
   if (_hhDm >= 23 || _hhDm < 5) {
-    html += '<button type="button" class="ghost fav-btn" ' +
+    html += '<button type="button" class="ghost fav-btn dm-bandaid-btn" ' +
       'id="dmBandaid" style="position:static;margin-top:6px;">' +
-      '🌙 带张创可贴走</button>';
+      _uiSvg('i-moon') + '<span>带张创可贴走</span></button>';
   }
   html += tailHook('dream');
   html += '</div>';
@@ -9766,9 +12328,9 @@ async function doDream() {
     revealResult('dmResult');
     return;
   }
-  if (feSensitive(text)) {
+  if (feSafetyKind(text)) {
     paint('dmResult', '<div class="result-card"><div class="rc-body">' +
-      esc(_SENSITIVE_CHAT_REPLY) + '</div></div>');
+      esc(feSafetyReply(text)) + '</div></div>');
     revealResult('dmResult');
     return;
   }
@@ -9802,6 +12364,8 @@ async function doDream() {
               '记下了——松了点就好，梦替你消化掉了。',
               '记下了——今晚带着它睡个好觉吧 🌙'][+mv] || '记下了。';
             _ans.hidden = false;
+            /* R184：梦后感受回执也不能刚好被底栏吞掉。 */
+            _ensureNodeAboveNavSoon('dmMoodAns');
           }
           /* 心情历那边色点跟着亮（首页在 DOM 里，静默刷） */
           try { _renderMoodRow(); } catch (eMR) {}
@@ -9820,7 +12384,7 @@ async function doDream() {
       /* R3260 R11：深夜创可贴钮绑定（重画幂等，on() 自带判重） */
       on('dmBandaid', function () {
         var _im2 = new Image();
-        _im2.src = '/static/cream/bear-scene-bad.jpg';
+        _im2.src = _bearSceneUrl('bad');
         _im2.onload = function () {
           downloadPoster({ _art: _im2, _artCap: '今夜小夜灯' },
             'bandaid');
@@ -9917,11 +12481,11 @@ function _qmScore(name, missingArr) {
 }
 function _qmBadgeHtml(score, rank) {
   var badge = '';
-  if (rank === 0) badge = '<span class="qm-badge qm-top1">⭐ 首选</span>';
-  else if (rank === 1) badge = '<span class="qm-badge qm-top2">🌟 次选</span>';
-  else if (rank === 2) badge = '<span class="qm-badge qm-top3">✨ 可选</span>';
-  return '<span class="qm-score" title="契合度评分：缺补权重·音韵·出处完整">⭐ 契合度 ' +
-    score + '</span>' + badge;
+  if (rank === 0) badge = '<span class="qm-badge qm-top1">' + _uiSvg('i-trophy') + '<span>首选</span></span>';
+  else if (rank === 1) badge = '<span class="qm-badge qm-top2">' + _uiSvg('i-star') + '<span>次选</span></span>';
+  else if (rank === 2) badge = '<span class="qm-badge qm-top3">' + _uiSvg('i-sparkle') + '<span>可选</span></span>';
+  return '<span class="qm-score" title="契合度评分：缺补权重·音韵·出处完整">' +
+    _uiSvg('i-star') + '<span>契合度 ' + score + '</span></span>' + badge;
 }
 
 /* R3206：农历组打包——选了农历就把 ymd 搬进 keys 指定的 lunar_* 键
@@ -9945,34 +12509,12 @@ async function doQiming() {
   if (!/^[一-鿿]{1,2}$/.test(val('qm_surname'))) {
     _failField('qm_surname', 'qmResult', '姓氏填一到两个汉字（复姓连着写）'); return;
   }
-  if (num('qm_year') == null || num('qm_month') == null || num('qm_day') == null) {
-    _failField(num('qm_year') == null ? 'qm_year'
-      : (num('qm_month') == null ? 'qm_month' : 'qm_day'),
-      'qmResult', '年月日先填上再算哦');
-    return;
-  }
+  if (_ymdFailCheck('qm_year', 'qm_month', 'qm_day', 'qmResult', { calId: 'qm_cal' })) return;
   var _qmLunar = val('qm_cal') === 'lunar';
-  /* R3206：农历日没有公历「某月没这天」问题（农历每月 29/30 天）——
-   * 公历日检跳过，改查农历日 1-30 界；换算合法性归后端 lunar_to_solar。 */
-  var _qb = _qmLunar ? null : _badYmdField('qm_year', 'qm_month', 'qm_day');
-  if (_qb) {
-    _failField(_qb, 'qmResult',
-      '这一天不存在。' + num('qm_month') + ' 月没有 ' + num('qm_day') + ' 号');
+  if (_optionalIntRangeFail('qm_hour', 'qmResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
+  if (!_genderCn(val('qm_gender'))) {
+    _failField('qm_gender', 'qmResult', '性别会影响排盘和名字风格，先选一个');
     return;
-  }
-  if (_qmLunar && _badRange('qm_day', 1, 30)) {
-    _failField('qm_day', 'qmResult', '农历的日填 1–30'); return;
-  }
-  /* R3348（审-中-2）：农历月界同桃花——13 月前端先拦。 */
-  if (_qmLunar && _badRange('qm_month', 1, 12)) {
-    _failField('qm_month', 'qmResult', '农历的月填 1–12'); return;
-  }
-  /* R2350e（R101-P2-1/2-2）：年份/时辰同界前端先拦，免一轮 422。 */
-  if (_badRange('qm_year', 1900, 2100)) {
-    _failField('qm_year', 'qmResult', '年份要在 1900–2100 之间'); return;
-  }
-  if (_badRange('qm_hour', 0, 23)) {
-    _failField('qm_hour', 'qmResult', '时辰填 0–23，不知道就留空'); return;
   }
   _qmBusy = true;
   busy('qmResult', '起名中…');
@@ -9987,7 +12529,7 @@ async function doQiming() {
       day: num('qm_day'),
       hour: (_qmHour === '') ? 12 : num('qm_hour'),
       hour_known: _qmHour !== '',
-      gender: val('qm_gender') || '女',
+      gender: _genderCn(val('qm_gender')),
       /* R224b（审查轨 R221a 抓到）：原来这里发 top_n: 20，而「换一批」的
        * 互斥分段能力取决于 池长//top_n —— 池 30 字时 30//20 = 1 段，
        * 第 2/3 批必然回到同一段，实测前三批交集 13-14/20（等于原地打转）。
@@ -10102,33 +12644,12 @@ var _TH_GEN = 0;   /* R2502：桃花在途代际（同 _LY_GEN） */
 async function doTaohua() {
   var _gen = ++_TH_GEN;
   /* R233k（R45-§3）：同批预检——空字段/非法日前端先拦。 */
-  if (num('th_year') == null || num('th_month') == null || num('th_day') == null) {
-    _failField(num('th_year') == null ? 'th_year'
-      : (num('th_month') == null ? 'th_month' : 'th_day'),
-      'thResult', '年月日先填上再算哦');
-    return;
-  }
+  if (_ymdFailCheck('th_year', 'th_month', 'th_day', 'thResult', { calId: 'th_cal' })) return;
   var _thLunar = val('th_cal') === 'lunar';
-  var _tb = _thLunar ? null : _badYmdField('th_year', 'th_month', 'th_day');
-  if (_tb) {
-    _failField(_tb, 'thResult',
-      '这一天不存在。' + num('th_month') + ' 月没有 ' + num('th_day') + ' 号');
+  if (_optionalIntRangeFail('th_hour', 'thResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
+  if (!_genderCn(val('th_gender'))) {
+    _failField('th_gender', 'thResult', '性别会影响排盘和桃花走势，先选一个');
     return;
-  }
-  if (_thLunar && _badRange('th_day', 1, 30)) {
-    _failField('th_day', 'thResult', '农历的日填 1–30'); return;
-  }
-  /* R3348（审-中-2）：农历月只有 1–12——此前 13 月一路发到后端
-   * 才报，与公历月界前端同口径先拦。 */
-  if (_thLunar && _badRange('th_month', 1, 12)) {
-    _failField('th_month', 'thResult', '农历的月填 1–12'); return;
-  }
-  /* R2350e（R101-P2-1/2-2）：同界预检。 */
-  if (_badRange('th_year', 1900, 2100)) {
-    _failField('th_year', 'thResult', '年份要在 1900–2100 之间'); return;
-  }
-  if (_badRange('th_hour', 0, 23)) {
-    _failField('th_hour', 'thResult', '时辰填 0–23，不知道就留空'); return;
   }
   busy('thResult', '计算中…');
   try {
@@ -10140,19 +12661,18 @@ async function doTaohua() {
       day: num('th_day'),
       hour: (_thHour === '') ? 12 : num('th_hour'),
       hour_known: _thHour !== '',
-      gender: val('th_gender') || '女'
+      gender: _genderCn(val('th_gender'))
     };
     _lunarPack(_thLunar, _LUNAR_KEYS_STD, num('th_year'), num('th_month'),
                num('th_day'), checked('th_leap'), _thBody);
     const j = await postJSON('/api/taohua', _thBody);
     if (_gen !== _TH_GEN) return;   /* R2502 */
     /* R3239：桃花表单同走统一落档器——农历换算入档、公历清旧标注。 */
-    if (!_fieldsUntouched(['th_year','th_month','th_day','th_hour',
-                           'th_gender']))
+    if (!_fieldsUntouched(['th_year','th_month','th_day','th_hour']))
       await _meSaveFromBirth('me', {
         lunar: _thLunar, y: num('th_year'), m: num('th_month'),
         d: num('th_day'), h: (_thHour === '') ? null : num('th_hour'),
-        g: val('th_gender') || '女', leap: checked('th_leap') });
+        g: _genderCn(val('th_gender')), leap: checked('th_leap') });
     _meFillAll();   /* R230y */
     _LAST_BIRTH.taohua = num('th_year') + '-' + num('th_month') +
       '-' + num('th_day') + (_thLunar ? '（农历）' : '');
@@ -10452,14 +12972,16 @@ function _shareText(view) {
 }
 
 /* R2350f（R102-P1-1）：分享链 seed 重放——接收方落地先看到分享者
- * 抽到的同一副牌/同一卦（seed 确定性），再邀她抽自己的。
+ * 抽到的同一副牌/同一卦（seed 确定性），再邀她来一局自己的。
  * 复用正式结果渲染器，零新接口、不写台账诉求由后端既有逻辑管。 */
 async function _replaySharedDraw(ssd) {
   if (!ssd || typeof postJSON !== 'function') return;
   var _who = (typeof _shareByName === 'function' && _shareByName()) || 'TA';
+  var _again = ssd.view === 'liuyao' ? '再摇属于你自己的一卦' :
+    '再抽属于你自己的那张';
   var _banner = function (t) {
     return '<div class="hl-csmsg" style="margin-bottom:8px">🎁 ' +
-      esc(_who) + ' ' + esc(t) + '，下面换成你的问题，再抽你自己的～</div>';
+      esc(_who) + ' ' + esc(t) + '，下面换成你的问题，' + _again + '～</div>';
   };
   var _post = function (path, payload) {
     return api(path, { method: 'POST', silent: true,
@@ -10512,20 +13034,32 @@ function _tarotLandingCard() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ seed: _seed, n: 1, client_date: todayIso() }) })
     .then(function (tj) {
+      return _ensureTarotManifest().then(function () { return tj; });
+    })
+    .then(function (tj) {
       var d = tj && tj.card;
       if (!d || !d.name) return;
       /* 用户已抽（ph-empty 被结果顶掉）就不覆盖。 */
       if (!box.querySelector('.ph-empty')) return;
-      box.innerHTML = '<div class="ph-empty">' +
-        '<div class="sign-card" style="text-align:left;margin-bottom:10px;">' +
-        '🃏 今日牌：<strong>' + esc(d.name) + '</strong> · ' +
-        (d.upright ? '正位' : '逆位') +
-        /* R3319-P3：正逆位与关键词粘连、含义前空格冒号怪腔——
-         * 顺读分隔。 */
-        '<span> · ' + esc(d.upright ? (d.upright_kw || '') :
-                                    (d.reversed_kw || '')) +
-        (d.meaning ? '：' + esc(d.meaning) : '') + '</span></div>' +
-        '想好要问的事，点「抽一张」，抽你自己的～</div>';
+      /* R164：参考牌首层不是字段 dump——牌名/正逆位与自然牌意分层；
+       * 压缩关键词仍属于真实抽牌卡面/深层，不进这段邀请式说明。
+       * R165：既然已经亮明是哪张参考牌，图像也必须说同一件事——
+       * 显示真实牌面（逆位倒置），不再用通用牌背制造图文矛盾。 */
+      var _img = tarotImg(d.name) || '/static/tarot/card-back.jpg';
+      var _revCls = (!d.upright && _img.indexOf('card-back.jpg') < 0)
+        ? ' is-reversed' : '';
+      box.innerHTML = '<div class="ph-empty tarot-landing">' +
+        '<div class="sign-card tarot-preview"><img class="tarot-preview-img' + _revCls +
+        '" src="' + esc(_img) + '" alt="" loading="lazy" decoding="async" ' +
+        'onerror="this.onerror=null;this.src=\'/static/tarot/card-back.jpg\'">' +
+        '<div><span class="sign-card-tag">今日参考牌</span>' +
+        '<div class="tarot-preview-head"><strong>' + esc(d.name) + '</strong>' +
+        '<span class="tarot-preview-pos">' + esc(d.upright ? '正位' : '逆位') +
+        '</span></div>' +
+        (d.meaning ? '<span class="tarot-preview-copy">' + esc(d.meaning) +
+          '</span>' : '') +
+        '</div></div>' +
+        '<span class="tarot-landing-cta">想好要问的事，点上面「抽一张」就开始了。</span></div>';
     })
     .catch(function () {});
 }
@@ -10613,8 +13147,11 @@ var _TAIL_HOOK = {
 };
 function tailHook(view) {
   var _p = _TAIL_HOOK[view];
-  return (_p && _p.length) ?
-    '<div class="tail-hook">' + esc(_dayPick(_p, 'tail|' + view)) + '</div>' : '';
+  if (!_p || !_p.length) return '';
+  /* R34：尾钩月亮是装饰结构图标，不该依赖系统 emoji 字体。 */
+  var _txt = String(_dayPick(_p, 'tail|' + view) || '').replace(/^🌙\s*/, '');
+  return '<div class="tail-hook"><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg>' +
+    '<span>' + esc(_txt) + '</span></div>';
 }
 
 /* R233v（R52-P2-7）：宜/忌白话注表按全词集（建除+星宿+神煞 42 词）
@@ -10726,7 +13263,7 @@ var TAROT_ART = {
  * 路径（结果卡/牌堆/牌册/日卡）的唯一收口，URL 挂版本号=换 URL，
  * SW/HTTP 磁盘缓存/webview 任何一层都绕不开。下次再换塔罗图，
  * 只改 _TAROT_IMG_V。 */
-var _TAROT_IMG_V = 'r9c';
+var _TAROT_IMG_V = 'r118';
 function tarotImg(name) {
   if (TAROT_MANIFEST) {
     var f = TAROT_MANIFEST[name];
@@ -10787,6 +13324,7 @@ function _moonCalShow() {
           var _w2 = _ck2.querySelector('.ck-wish');
           if (_w2) _w2.open = true;
           _ck2.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          _flashScrollTarget(_w2 || _ck2, '↓ 许愿瓶在这里');
         }
         return;
       }
@@ -10838,8 +13376,47 @@ function _trHist() {
   return _h.filter(function (e) { return e && e.n && e.d && e.d >= _cutIso; });
 }
 
-function buildTarotResult(j) {
-  let html = '<div class="card"><h2>✨ 塔罗占卜</h2>' + _festivalBand();
+/* R20：三牌牌义不再挤在 1/3 列里；展开时把正文渲染到 grid 后的
+ * 全宽面板。同一时刻只读一张。toggle 不冒泡，必须 capture。 */
+if (!window.__trMeaningAccordion) {
+  window.__trMeaningAccordion = true;
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d || !d.matches || !d.matches('.tarot-grid-three .tarot-meaning')) return;
+    var grid = d.closest('.tarot-grid-three');
+    if (!grid) return;
+    if (d.open) {
+      grid.querySelectorAll('.tarot-meaning[open]').forEach(function (other) {
+        if (other !== d) other.open = false;
+      });
+    }
+    if (grid.__trPanelTimer) clearTimeout(grid.__trPanelTimer);
+    grid.__trPanelTimer = setTimeout(function () {
+      var panel = grid.parentNode && grid.parentNode.querySelector('.tarot-meaning-panel');
+      if (!panel) return;
+      var open = grid.querySelector('.tarot-meaning[open]');
+      if (!open) { panel.hidden = true; panel.textContent = ''; return; }
+      var cell = open.closest('.tarot-cell');
+      var name = cell && cell.querySelector('.tname')
+        ? cell.querySelector('.tname').textContent : '';
+      panel.textContent = '';
+      var title = document.createElement('strong');
+      title.textContent = (name ? name + ' · ' : '') + '牌义';
+      var body = document.createElement('p');
+      body.textContent = open.getAttribute('data-meaning') || '';
+      panel.appendChild(title);
+      panel.appendChild(body);
+      panel.hidden = false;
+    }, 0);
+  }, true);
+}
+
+function buildTarotResult(j, _opts) {
+  var _sf0 = safetyBlockHtml(j.safety || null);
+  if (_sf0) return _sf0;
+  const draws = j.draws || [];
+  let html = '<div class="card tarot-result-card"><h2>' + _uiSvg('i-sparkle') +
+    '<span> 塔罗占卜</span></h2>' + _festivalBand() + safetyBannerHtml(j.safety || null);
   /* R216b 续（U-006）：工程口吻复验说明人话化；seed 编号收进 title 悬停
    * 可见（专业用户仍可复验），不再平铺在正文。 */
   /* R2350b（R98-P2-12）：确定性承诺按输入对齐——填了问题才是
@@ -10853,7 +13430,7 @@ function buildTarotResult(j) {
   /* R218a-07：综合结论首屏 hook——三张牌翻完前用户先看到一句针对问题的
    * 直接回答，再下钻逐牌解读。j.question 是用户输入关键词。 */
   if (j.question) {
-    html += tarotQuestionHook(j.question, j.draws || []);
+    html += tarotQuestionHook(j.question, draws);
   }
   /* R3606：牌的记性——同名牌近期再来会点名（Lunary「反复抽到
    * 同一张牌」同构）。先算回声再落日志：本次抽到的名只和历史
@@ -10861,7 +13438,7 @@ function buildTarotResult(j) {
   try {
     var _trH = _trHist();
     var _echo = [];
-    (j.draws || []).forEach(function (d) {
+    draws.forEach(function (d) {
       if (!d || !d.name) return;
       var _cnt = 0;
       _trH.forEach(function (e) { if (e.n === d.name) _cnt++; });
@@ -10871,9 +13448,9 @@ function buildTarotResult(j) {
       }
     });
     if (_echo.length) {
-      html += '<div class="tr-echo">🃏 ' +
-        esc(_echo.join(' · ')) + '——牌有它自己的记性' +
-        (_echo.length >= 2 ? '（两张都是老熟人）' : '') + '</div>';
+      html += '<div class="tr-echo">' + _uiSvg('i-oracle') +
+        '<span>' + esc(_echo.join(' · ')) + '——牌有它自己的记性' +
+        (_echo.length >= 2 ? '（两张都是老熟人）' : '') + '</span></div>';
     }
     var _tIso = todayIso();
     /* 同日同名同集复渲染不重复落日志（deterministic 抽牌
@@ -10908,42 +13485,187 @@ function buildTarotResult(j) {
     });
     html += '</div>';
   }
-  html += '<div class="tarot-grid">';
-  (j.draws || []).forEach(function (d, i) {
+  html += '<div class="tarot-grid' + (draws.length === 3 ? ' tarot-grid-three' : '') + '">';
+  draws.forEach(function (d, i) {
     html += '<div class="tarot-cell"><div class="tarot-card-wrap">' +
       '<div class="tarot-card-inner" data-card="' + i + '">' +
       '<div class="tarot-card-face tarot-card-back"><img class="tbimg" src="/static/tarot/card-back.jpg" alt="" onerror="this.outerHTML=\'🂠\'"></div>' +
       '<div class="tarot-card-face tarot-card-front">' + tarotFace(d) + '</div>' +
       '</div></div>' +
-      '<div class="tarot-pos">' + esc(d.position || ('第' + (i + 1) + '张')) +
-      '</div>' +
+      (draws.length > 1
+        ? '<div class="tarot-pos">' + esc(d.position || ('第' + (i + 1) + '张')) +
+          '</div>'
+        : '') +
       /* R232a（R40-A4/W5）：牌义折叠——后端算了整段 meaning 从未露出，
        * 「这张牌到底什么意思」是塔罗最高频追问。确定性文案零成本。 */
       (d.meaning
-        ? '<details class="tarot-meaning"><summary>牌义</summary>' +
-          '<p>' + esc(d.meaning) + '</p></details>'
+        ? '<details class="tarot-meaning" data-meaning="' + esc(d.meaning) +
+          '"><summary>牌义</summary>' +
+          (draws.length === 3 ? '' : '<p>' + esc(d.meaning) + '</p>') +
+          '</details>'
         : '') +
       '</div>';
   });
   html += '</div>';
+  if (draws.length === 3) {
+    html += '<div class="tarot-meaning-panel" hidden></div>';
+  }
   /* R207b：塔罗深读——多牌综合叙事 + 针对用户的具体指引。
    * 确定性模板层（同输入同输出），写死前端不动 voice 基线。 */
-  html += tarotDeepRead(j.draws || [], j.question);
-  /* R221b：交叉引用收口 7/7——塔罗不收生日，引今天值宫 × 牌面正逆同调 */
+  if (draws.length > 1) html += tarotDeepRead(draws, j.question);
+  /* R221b：交叉引用收口 7/7——塔罗不收生日，引今天值宫 × 牌面正逆同调。
+   * R24：先读完核心牌面，再补今天怎么呼应；单牌尤其不能被串台
+   * 文案把正文挤出 SE 首屏。 */
+  var tarotCrossHtml = '';
   if (j.cross_ref && j.cross_ref.message) {
-    html += '<div class="cross-ref"><span class="cross-ref-icon">🔮</span>' +
+    tarotCrossHtml = '<div class="cross-ref tr-cross-ref"><span class="cross-ref-icon">' +
+        _uiSvg('i-oracle') + '</span>' +
       esc(j.cross_ref.message) +
       crossDirBadge(j.cross_ref, 'card_direction', '牌面') + '</div>';
   }
-  html += renderVoice(j, '📖 牌面解读');
-  /* R3154：塔罗接 AI 解读块——牌面坐标+综合口径行进 facts */
-  html += renderAiPolish(j);
+  html += renderTarotWarmR44(j, _opts);
+  html += tarotCrossHtml;
+  /* renderVoice 已统一收 AI 解读块；此处不再追加第二份（同步缓存命中时
+   * 否则会出现两条一模一样的 AI 段）。 */
   html += tailHook('tarot');
-  /* R2512：分享按钮挪进 build——同 liuyao，post-paint 手工挂的节点
-   * 在口吻切换重画后消失。 */
-  html += '<button class="ghost fav-btn" type="button" id="shareTarot" ' +
-    'title="生成分享图" style="margin:10px 0 0">📸 分享图</button>';
   html += '</div>';
+  return html;
+}
+
+
+/* R44：塔罗 warm 层结构化渲染。后端 reply 稳定为「引导 + 逐牌指引
+ * （最多 5 行）+ 收尾答案」；这里只重排展示，不改一字文案。敏感/异常
+ * 短回复不满足结构时回退连续渲染。 */
+function _trIsCardReplyLineR44(ln) {
+  ln = String(ln || '');
+  return ln.indexOf('说「') >= 0 || ln.indexOf('牌给的处方') >= 0 ||
+    /[（(][正逆]位[）)]/.test(ln);
+}
+function _trReplySplitR44(lines) {
+  if (!lines || lines.length < 3) return null;
+  var cardLines = [];
+  for (var i = 1; i < lines.length && cardLines.length < 5; i++) {
+    if (!_trIsCardReplyLineR44(lines[i])) break;
+    cardLines.push(lines[i]);
+  }
+  var answers = lines.slice(1 + cardLines.length);
+  if (!cardLines.length || !answers.length) return null;
+  return { intro: lines[0], cardLines: cardLines, answers: answers };
+}
+function _trActionsHtmlR44() {
+  return '<div class="result-actions tr-result-actions">' +
+    '<button class="chat-entry tr-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
+    '<button class="ghost fav-btn share-secondary" type="button" id="shareTarot" ' +
+    'title="生成分享图">' + _uiSvg('i-download') +
+    '<span>分享图</span></button></div>';
+}
+function _trGuideRowR44(ln, idx) {
+  var text = String(ln || '');
+  var cut = text.indexOf('：');
+  var label = '第' + (idx + 1) + '张';
+  var sub = '';
+  if (cut > 0) {
+    var rawLabel = text.slice(0, cut);
+    var subMatch = rawLabel.match(/（([^）]*)）/);
+    sub = subMatch ? subMatch[1] : '';
+    label = rawLabel.replace(/（[^）]*）/g, '') || label;
+    text = text.slice(cut + 1);
+  }
+  return '<div class="tr-guide-row"><div class="tr-guide-pos">' +
+    esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') +
+    '</div><p>' + esc(text) + '</p></div>';
+}
+/* R203：次级塔罗玩法收进一个明确按钮。用 button+hidden 而不是
+ * details 套 details，键盘/读屏有真实 expanded 状态，也不制造
+ * 手风琴套手风琴。放在初始化闭包外：结果区重绑的「看看牌册」也要开它。 */
+function _tarotMoreOpen(force) {
+  var body = el('tarotMoreBody'), btn = el('tarotMoreBtn');
+  if (!body || !btn) return false;
+  var open = (typeof force === 'boolean') ? force : !!body.hidden;
+  body.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  return open;
+}
+/* R117：牌册已有 78 格收藏面，但“获得时”没有反馈——只在确有
+ * 本机首次见到的牌时点亮提醒；回看/重放不传 newNames，不伪造奖励。
+ * 放在读后动作之后，不推高 Round44 的一级聊天/分享动作。 */
+function _trCollectHtmlR117(_opts) {
+  var newNames = (_opts && Array.isArray(_opts.newNames)) ? _opts.newNames : [];
+  if (!newNames.length) return '';
+  return '<div class="tr-collect"><span class="tr-collect-ic">' +
+    _uiSvg('i-star') + '</span><span class="tr-collect-txt">新点亮 <strong>' +
+    esc(String(newNames.length)) + '</strong> 张牌，牌册给你留着了</span>' +
+    '<button class="ghost tr-collect-btn" type="button" id="trCollectOpen">看看牌册</button></div>';
+}
+function renderTarotWarmR44(j, _opts) {
+  var warm = j && j.warm;
+  if (!warm) return renderVoice(j, '牌面解读') + _trActionsHtmlR44() +
+    _trCollectHtmlR117(_opts);
+  var html = '<div class="warm-wrap tr-warm-r44">';
+  html += _warmLead(warm);
+  var lines = warm.reply || [];
+  var split = _trReplySplitR44(lines);
+  if (split) {
+    html += '<section class="tr-answer-card" aria-label="这组牌的答案">' +
+      '<div class="tr-answer-label">' + _uiSvg('i-star') +
+      '<span>这组牌的答案</span></div>';
+    split.answers.forEach(function (ln) {
+      html += '<p>' + esc(ln) + '</p>';
+    });
+    html += '</section>';
+    html += _trActionsHtmlR44();
+    html += _trCollectHtmlR117(_opts);
+    if (split.intro) {
+      html += '<div class="tr-guide-lead">' + esc(split.intro) + '</div>';
+    }
+    html += '<div class="tr-guide-list">';
+    split.cardLines.forEach(function (ln, ix) {
+      html += _trGuideRowR44(ln, ix);
+    });
+    html += '</div>';
+  } else {
+    if (lines.length) {
+      html += '<div class="warm-reply">';
+      lines.forEach(function (ln) {
+        html += '<p>' + esc(ln) + '</p>';
+      });
+      html += '</div>';
+    }
+    html += _trActionsHtmlR44();
+    html += _trCollectHtmlR117(_opts);
+  }
+  if (warm.badge) {
+    html += '<div class="warm-badge">' + esc(warm.badge) + '</div>';
+  }
+  var dets = warm.details || [];
+  if (dets.length) {
+    html += '<details class="warm-basis warm-pro-fold tr-details-fold">' +
+      '<summary>' + _uiSvg('i-search') +
+      '<span>细看逐牌依据（' + dets.length + ' 节，展开慢慢看）</span></summary>';
+    dets.forEach(function (d) {
+      html += '<div class="interp-sec"><h4>' + esc(d.title || '') +
+        '</h4><ul>';
+      (d.lines || []).forEach(function (ln) {
+        html += '<li>' + esc(annotatePowers(ln)) + '</li>';
+      });
+      html += '</ul>';
+      if (d.basis && d.basis.length) {
+        html += '<details class="warm-basis"><summary>推导依据（' +
+          esc(d.basis.length) + ' 条）</summary><ul>';
+        d.basis.forEach(function (b) {
+          html += '<li>' + esc(_basisCn(b)) + '</li>';
+        });
+        html += '</ul></details>';
+      }
+      html += '</div>';
+    });
+    html += '</details>';
+  }
+  var cites = warm.citations || [];
+  if (cites.length) html += renderCiteTree(cites);
+  html += '</div>' + renderAiPolish(j);
   return html;
 }
 
@@ -10991,17 +13713,17 @@ function _tarotClassify(question) {
  * 星星正位在场）也该有庆祝变体，好牌阵要有记忆点。 */
 var _TAROT_SUNNY_FE = { '太阳': 1, '世界': 1, '恋人': 1, '星星': 1 };
 var _TAROT_HEAVY_FE = { '死神': 1, '高塔': 1, '恶魔': 1, '月亮': 1,
-  '宝剑3': 1, '宝剑9': 1, '宝剑10': 1 };
+  '宝剑3': 1, '宝剑9': 1, '宝剑10': 1, '圣杯5': 1, '星币5': 1 };
 function _tarotHasHeavy(draws) {
   return (draws || []).some(function (d) {
     return d && _TAROT_HEAVY_FE[d.name];
   });
 }
-/* R3121（R3119 FE 侧同口径）：正位硬牌 kw0 镜像——权杖10「扛太满」
+/* R3121（R3119 FE 侧同口径）：正位硬牌 kw0 镜像——权杖10「负担过重」
  * 这类正位即吃力的牌，hook 不能只按 upright 说「顺」（BE voice.
  * _TAROT_HARD_UP 同源）。判据走 kw0 与后端一致。 */
-var _TAROT_HARD_FE = { '受困': 1, '忧惧': 1, '谷底': 1, '扛太满': 1,
-  '带伤撑着': 1, '倦怠': 1, '失落': 1, '手头紧': 1, '取巧': 1,
+var _TAROT_HARD_FE = { '受困': 1, '忧惧': 1, '谷底': 1, '负担过重': 1,
+  '带伤坚持': 1, '倦怠': 1, '失落': 1, '手头拮据': 1, '取巧': 1,
   '冲突': 1, '内耗': 1, '受挫': 1 };
 function _tarotHardCount(draws) {
   var n = 0;
@@ -11023,6 +13745,50 @@ function _trVar(draws, arr, shift) {
   return arr[(s + (shift || 0) * 7) % arr.length];
 }
 
+/* R15：塔罗同页单一方向值——hook、串牌深读、后端 warm、星座联动
+ * 都按同一优先级判：重牌安抚 > 吃力正位 > 正逆比例。 */
+function tarotDirection(draws) {
+  draws = draws || [];
+  if (!draws.length) return 'mixed';
+  if (_tarotHasHeavy(draws)) return 'care';
+  var hardN = _tarotHardCount(draws);
+  if (hardN >= 2) return 'hard';
+  var up = 0;
+  draws.forEach(function (d) { if (d && d.upright) up++; });
+  var ratio = up / draws.length;
+  if (ratio > 0.6 && hardN === 1) return 'mixed';
+  if (ratio > 0.6) return 'forward';
+  if (ratio < 0.4) return 'hold';
+  return 'mixed';
+}
+function _tarotDirectionLine(dir, q, saltDraws) {
+  var qq = String(q || '').slice(0, 18);
+  if (dir === 'care') {
+    return '**牌里有几张分量重的**，先照顾好自己，关于「' + qq +
+      '」这事可以慢一点，不急这一天。';
+  }
+  if (dir === 'hard') {
+    return '**这组牌显示担子偏重**，关于「' + qq +
+      '」，先看你手上的事哪件能分出去或放一放。';
+  }
+  if (dir === 'hold') {
+    return _trVar(saltDraws, [
+      '**牌面有些别扭**，先别急着推进，这几天多观察少动作。',
+      '**这组牌提示先慢下来**，先稳一稳，多看几天再动。',
+      '**牌面方向还不太顺**，这几天以观察为主，手上的事先别急着推。'], 1);
+  }
+  if (dir === 'mixed') {
+    return _trVar(saltDraws, [
+      '**牌面有顺有逆**，眼下先别急着变，等信号更明朗再决定。',
+      '**顺逆各半**，先保持现状，把能准备的部分备着。',
+      '**这事还没定调**，别急着全力推进，先看下一步信号。'], 1);
+  }
+  return _trVar(saltDraws, [
+    '**牌面整体是顺的**，心里那个方向可以试着往前走一小步。',
+    '**这组牌的走势比较顺**，那个方向可以往前试半步。',
+    '**正位的牌占上风**，心里那事先迈半步试试。'], 1);
+}
+
 function tarotQuestionHook(question, draws) {
   /* R2349q（R81-P0-1）：生死/重病提问不走方向模板——转介文案。 */
   /* R3418-P1-1：危机先接——「我想死」此前过 feSensitive 漏网照常
@@ -11032,67 +13798,19 @@ function tarotQuestionHook(question, draws) {
       esc(String(question).slice(0, 18)) + '」</span><p>' +
       esc(_CRISIS_FE_REPLY) + '</p></div>';
   }
-  if (feSensitive(question)) {
+  if (feSafetyKind(question)) {
     return '<div class="tarot-question-hook"><span class="tarot-hook-tag">针对「' +
       esc(String(question).slice(0, 18)) + '」</span><p>' +
-      esc(_SENSITIVE_FE_LINE) + '</p></div>';
+      esc(feSafetyReply(question)) + '</p></div>';
   }
   var cat = _tarotClassify(question);
-  var main = (draws && draws.length) ? (draws[Math.min(1, draws.length - 1)] || draws[0]) : null;
-  var upright = main && main.upright;
-  /* R2349q（R81-P2-10）：「往前走一小步」同页三连复读——收口句按牌面
-   * 盐值在三套同义写法里轮换；与深读收尾位用不同 shift 错开。 */
-  var _loveUp = [
-    '**整体是顺的**，你心里想的那个方向可以试着往前走一小步，缘分正在慢慢靠近。',
-    '**整体在顺这边**，那个方向轻轻推一下就有回应，缘分在慢慢靠拢。',
-    '**往顺的方向走**，心里想的路线可以试探着迈半步，缘分别急。'];
-  var _genUp = [
-    '**牌面整体是顺的**，你心里想的那个方向可以试着往前走一小步。',
-    '**这组牌气色不错**，那个方向可以往前试半步。',
-    '**顺位的牌占上风**，心里那事先迈半步试试水。'];
-  var lines = {
-    love: {
-      true: _trVar(draws, _loveUp, 0),
-      false: '**现在有点拧**：先别急着给关系下结论，等心里那股劲过去再决定。'
-    },
-    work: {
-      true: '**事业方向是稳的**，保持当前节奏，机会在慢慢冒头，多留意主动递过来的信号。',
-      false: '**职场的弯弯绕绕**，近期有调整的机会但建议先稳后动，别一次性求变。'
-    },
-    study: {
-      true: '**学运在上升**：最近 2 周是黄金复盘期，把重点章节重过一遍。',
-      false: '**脑子在打烊**：今晚先放一放，把最难的题留到明天状态好时再做。'
-    },
-    money: {
-      true: '**财运有起色**：非必要支出再压一压，留意收入上的小动静。',
-      false: '**钱的事先别想**，夜里做的预算都偏严，明天再看账本更清楚。'
-    },
-    health: {
-      true: '**状态在回温**：继续保持作息和喝水节奏，会越来越轻快。',
-      false: '**身体在喊停**：今天先放自己一马，好好睡一觉。身体的事，医生和检查结果最准～'
-    },
-    general: {
-      true: _trVar(draws, _genUp, 1),
-      false: '**牌面有些别扭**，先别急着推进，这几天多观察少动作。'
-    }
-  };
-  /* R3121：主位牌本身是正位硬牌时不算「顺」——权杖10 扛太满
-   * 压在主位上，顺字当头是错的（与阻碍位坎句同口径）。 */
-  var _mkw = main && String(main.upright_kw || '').split('·')[0];
-  var key = (upright && !_TAROT_HARD_FE[_mkw]) ? 'true' : 'false';
-  var line = (lines[cat] && lines[cat][key]) || lines.general[key];
-  /* R2349q（R81-P0-2）：hook 与 warm 收尾同口径——场上有重牌时
-   * 主牌正位也改安抚变体，不然同页两句互搏。 */
-  if (upright && _tarotHasHeavy(draws)) {
-    line = '**牌里有几张在提醒你的位置**，先照顾好自己，' +
-      '关于「' + String(question).slice(0, 18) + '」这事可以慢一点推进。';
-  }
-  /* R3121：正位硬牌同口径——≥2 张吃力正位时 hook 不再说「顺」，
-   * 与 BE combined 的吃力分支同一句式（同页不互搏）。 */
-  else if (upright && _tarotHardCount(draws) >= 2) {
-    line = '**这组牌好几张都在使劲**，关于「' +
-      String(question).slice(0, 18) +
-      '」，先看你手上的事哪件能卸一卸。';
+  var dir = tarotDirection(draws);
+  var line;
+  if (_ANSB_BIGQ.test(_normFEFlat(question || ''))) {
+    line = '**这是会把生活改道的大事**，牌只能帮你整理思绪，不能替你拍板；' +
+      '先把安全、钱、住处、孩子、证据和退路这些现实条件核对清楚。';
+  } else {
+    line = _tarotDirectionLine(dir, question, draws);
   }
   /* R228c：模板里的 **粗体** 要走 renderRichText——paint() 只 innerHTML，
    * 裸拼会把 ** 字面量裸露给用户（与 R227b 聊天路径同类漏网）。 */
@@ -11183,10 +13901,10 @@ function liuyaoQuestionHook(question, ben, bian, paipan) {
       esc(String(question).slice(0, 18)) + '」</span><p>' +
       esc(_CRISIS_FE_REPLY) + '</p></div>';
   }
-  if (feSensitive(question)) {
+  if (feSafetyKind(question)) {
     return '<div class="tarot-question-hook"><span class="tarot-hook-tag">针对「' +
       esc(String(question).slice(0, 18)) + '」</span><p>' +
-      esc(_SENSITIVE_FE_LINE) + '</p></div>';
+      esc(feSafetyReply(question)) + '</p></div>';
   }
   var cat = _liuyaoClassify(question);
   var moving = (ben && ben.moving_lines && ben.moving_lines.length) || 0;
@@ -11214,8 +13932,8 @@ function liuyaoQuestionHook(question, ben, bian, paipan) {
         '**对应你问的感情**：卦里有爻在动，那点心思正在长，先别催它落地。'),
       quiet: _lv('**对应你问的感情**：当下关系是稳的，珍惜眼前比追求新关系更值得。',
         '**对应你问的感情**：静卦，眼前这杯茶是温的，别为了新鲜感把它倒了。'),
-      changed: _lv('**对应你问的感情**：这段关系到了一个转折点，变卦指向什么，你心里其实有数。',
-        '**对应你问的感情**：卦在变，这段关系正拐个弯，往哪儿拐其实你心里有答案。')
+      changed: _lv('**对应你问的感情**：这段关系到了一个转折点，接下来的变化值得认真看清。',
+        '**对应你问的感情**：卦在变，这段关系正拐个弯，先看清新方向，再决定怎么迈步。')
     },
     study: {
       moving: _lv('**对应你问的学习**：方法有调整空间，动爻提示换一种思路比死磕更管用。',
@@ -11264,12 +13982,15 @@ function liuyaoQuestionHook(question, ben, bian, paipan) {
 function tarotDeepRead(draws, question) {
   if (!draws || !draws.length) return '';
   var q = (question || '').trim();
-  var html = '<div class="tarot-deep">';
+  /* 深读与后端 warm 判词同源但角度不同：默认收起，给用户一个
+   * 「串起来讲」的补充层；否则同一张牌常被两套模板连续讲两遍。 */
+  var html = '<details class="tarot-deep"><summary>' + _uiSvg('i-oracle') +
+    '<span>把这几张牌串起来讲</span></summary>';
   // 第一段：把牌串成一个故事开头
   var names = draws.map(function (d) {
     return d.name + '（' + (d.upright ? '正位' : '逆位') + '）';
   });
-  html += '<h4>🔮 这几句话想对你说</h4>';
+  html += '<h4>' + _uiSvg('i-oracle') + '<span>这几句话想对你说</span></h4>';
   if (q) {
     html += '<p>你问「' + esc(q) + '」。' +
       esc(names.join('、')) + ' ： 把它们连起来，其实是这样一个过程：</p>';
@@ -11308,42 +14029,35 @@ function tarotDeepRead(draws, question) {
         .split('·')[0];
       return '「' + pos + '」的' + d.name + '说' + kw;
     }).join('，');
-    html += '<p>一路看下来：' + esc(_flow) +
-      '——事情有它自己的节奏，你照着节奏来就行。</p>';
+    var synthesis = '一路看下来：' + esc(_flow) +
+      '——这几张牌连起来看，先抓最清楚的一步。';
+    if (draws.length === 3) {
+      html = '<p class="tarot-synthesis">' + synthesis + '</p>' + html;
+    } else {
+      html += '<p>' + synthesis + '</p>';
+    }
   }
-  // 第三段：行动建议（按主牌正/逆位给方向感，不给断言）
-  var main = draws[Math.min(1, draws.length - 1)] || draws[0];
-  /* R2349q（R81-P0-2）：深读收尾与 warm 同口径——场上有重牌时
-   * 主牌正位也不再「整体是顺的」（实测宝剑3在场收尾说顺）。 */
-  var _heavy = _tarotHasHeavy(draws);
-  var _advUp = [
-    '牌面整体是顺的：你心里想的那个方向可以试着往前走一小步，不用一下子做很大的决定。',
-    '这组牌气色不错：那个方向先迈半步试试，不用一次到位。',
-    '牌往顺的方向倒：心里那条路线可以轻轻推一下，小步就好。'];
-  var _advDn = [
-    '牌面有些别扭：先别急着推进，这几天多观察少动作，等心里那股拧劲过去了再决定。',
-    '这组牌在踩刹车：先稳一稳，多看几天再动，拧劲过了再定。',
-    '牌面方向有点拧：这几天以看为主，手上的事先按住别推。'];
-  /* R2349t（R88-5）：亮牌变体——场上有正位亮牌且无重牌时，
-   * 收尾句升档成庆祝，顺带把好运气导向分享。 */
-  var _sunny = !_heavy && draws.some(function (d) {
+  // 第三段：行动建议——与 hook/后端 warm 同一方向值，重大决定先降温。
+  var _dir = tarotDirection(draws);
+  var _isMajorQ = _ANSB_BIGQ.test(_normFEFlat(q || ''));
+  var _sunny = _dir === 'forward' && draws.some(function (d) {
     return d && d.upright && _TAROT_SUNNY_FE[d.name];
   });
-  html += '<p class="tarot-advice">' +
-    (_heavy
-      ? '牌里有几张在提醒你的位置，先照顾好自己，事情可以慢一点推进，不急这一天。'
-      : _sunny
-        ? _trVar(draws, [
-            '这组牌很亮：难得的好阵，值得晒出去让闺蜜沾沾光 ✨',
-            '牌面亮堂堂的：今天抽到的手气，可以拿去晒一晒。',
-            '亮牌扎堆：这组牌的正面能量很足，分享出去不亏。'], 2)
-        : _trVar(draws, main.upright ? _advUp : _advDn, 2)) +
+  var _adv = _isMajorQ
+    ? '这是会把生活改道的大事：牌只能帮你整理思绪，不能替你拍板。先核对安全、钱、住处、孩子、证据和退路。'
+    : _sunny
+      ? _trVar(draws, [
+          '这组牌很亮：难得的好阵，值得晒出去让闺蜜沾沾光 ✨',
+          '牌面亮堂堂的：今天抽到的手气，可以拿去晒一晒。',
+          '亮牌扎堆：这组牌的正面能量很足，分享出去不亏。'], 2)
+      : renderRichText(_tarotDirectionLine(_dir, q, draws));
+  html += '<p class="tarot-advice">' + _adv +
     /* R222b（E-302 P0）：此处原有「牌只是镜子，怎么走还是你自己说了算。」
      * ——多一个「自己」躲过了禁用词 grep（审查轨渲染后扫 innerText 才抓到）。
      * 前半句刚给了具体建议（往前走一小步 / 先别急着推进），这句免责声明
      * 正好把建议抵消掉，属用户明令禁用的套话，整句删除不做替换。 */
     '</p>';
-  html += '</div>';
+  html += '</details>';
   /* R230y（R36-P2-1）：同日同问 seed 固定——提示文案跟着结果走，
    * 口吻切换重渲时不丢。 */
   if (_trNoteDay) {
@@ -11468,16 +14182,30 @@ async function doTarot(cards, _opt) {
   const q = q0;
   if (q) body.question = q;
   body.client_date = todayIso();   /* R230m：今日值宫锚本地日 */
+  /* R117：收集反馈只能和“抽之前”的牌册比；rememberResult 会在本抽
+   * 成功后立刻写镜像，所以必须在请求前快照本机已见牌名。 */
+  var _trBeforeNames = {};
+  try {
+    _tarotMirrorNames().forEach(function (n) { _trBeforeNames[n] = 1; });
+  } catch (eBN) {}
   try {
     // /api/tarot 支持多张牌阵（含 position）；/api/tarot/draw 只给单张。
     const j = await postJSON('/api/tarot', body);
     if (_gen !== _TR_GEN) return;   /* R2502 */
-    paint('trResult', buildTarotResult(j));
+    var _trNewNames = [], _trNewSeen = {};
+    (j.draws || []).forEach(function (d) {
+      var _nm = d && d.name;
+      if (_nm && !_trBeforeNames[_nm] && !_trNewSeen[_nm]) {
+        _trNewSeen[_nm] = 1;
+        _trNewNames.push(_nm);
+      }
+    });
+    paint('trResult', buildTarotResult(j, { newNames: _trNewNames }));
     /* R3447：上一抽的当值签随本抽清场——非限定路径不留残渣。 */
     window.__trLiao = null;
     /* R3449（审-P1）：危机/敏感问句下节日条不压顶——「我不想活了」
      * 的转介行上头插🎃🦊是口吻事故；当值行也别进海报。 */
-    var _festMuted = !!(q && (feCrisis(q) || feSensitive(q)));
+    var _festMuted = !!(q && feSafetyKind(q));
     /* R3368：万圣夜限定抽的结果头顶插限定条（只认 trQH 路径，
      * 窗口期外入口本就藏着的）。 */
     if (_isHFest && !_festMuted) {
@@ -11514,6 +14242,16 @@ async function doTarot(cards, _opt) {
      * 绑定收进 rebind 登记。 */
     var _rbTr = function () {
       on('shareTarot', function () { return downloadPoster(j, 'tarot'); });
+      on('trCollectOpen', function () {
+        var dr = el('tarotAlbumDrawer');
+        if (!dr) return;
+        _tarotMoreOpen(true);
+        dr.open = true;
+        dr.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        _flashScrollTarget(dr, '↓ 牌册在这里');
+        var sm = dr.querySelector('summary');
+        if (sm) sm.focus({ preventScroll: true });
+      });
     };
     _rbTr();
     rememberResult('tarot', j, q || '');   /* R219b（P0-2）：牌名+正逆位进第一句 */
@@ -11552,15 +14290,13 @@ function _trPickNeed() {
   return (n == null) ? 3 : Math.min(Math.max(n, 1), 10);
 }
 function _trPickOpen() {
-  var panel = el('trPickPanel'), fan = el('trPickFan'), btn = el('trPickBtn');
+  var panel = el('trPickPanel'), fan = el('trPickFan');
   if (!panel || !fan) return;
   if (panel.style.display === 'block') {
     panel.style.display = 'none';
-    if (btn) btn.textContent = '🃏 自己抽一把';
     return;
   }
   panel.style.display = 'block';
-  if (btn) btn.textContent = '🃏 收起牌扇';
   _trPickState.n = _trPickNeed();
   _trPickState.picks = [];
   /* fresh shuffle：取 78 里 poolSize 个下标摆出——点的是位置不是牌名，
@@ -11577,6 +14313,14 @@ function _trPickOpen() {
       '" aria-label="第 ' + (i + 1) + ' 张牌背" aria-pressed="false"></button>';
   }).join('');
   _trPickHint();
+  /* R82：牌扇在本页中后部，打开时把完整选择区带进视口；
+   * 网格已压缩到一屏内，不需要打断式弹窗。 */
+  setTimeout(function () {
+    try {
+      panel.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });
+      _flashScrollTarget(panel, '↓ 牌在这里选');
+    } catch (eS) {}
+  }, 30);
 }
 function _trPickHint() {
   var hint = el('trPickHint'), go = el('trPickGo');
@@ -11625,9 +14369,8 @@ function _trPickTap(i) {
 function _trPickGo() {
   var st = _trPickState;
   if (st.picks.length < st.n) return;
-  var panel = el('trPickPanel'), btn = el('trPickBtn');
+  var panel = el('trPickPanel');
   if (panel) panel.style.display = 'none';
-  if (btn) btn.textContent = '🃏 自己抽一把';
   /* R2502：return 给 guardedCall——锁覆盖整个在途期，不再微任务后即放。 */
   return doTarot(st.picks);
 }
@@ -11830,40 +14573,18 @@ async function doHehun() {
        ['hh_b_year','hh_b_month','hh_b_day','TA 的','hh_b_cal']];
   for (var _hi = 0; _hi < _hs.length; _hi++) {
     var _hp = _hs[_hi];
-    if (num(_hp[0]) == null || num(_hp[1]) == null || num(_hp[2]) == null) {
-      _failField(num(_hp[0]) == null ? _hp[0]
-        : (num(_hp[1]) == null ? _hp[1] : _hp[2]),
-        'hhResult', _hp[3] + '年月日先填上哦');
-      return;
-    }
-    /* R3206：农历侧跳过公历日检（农历月 29/30 天），改界 1-30。 */
-    var _hLun = val(_hp[4]) === 'lunar';
-    var _hb = _hLun ? null : _badYmdField(_hp[0], _hp[1], _hp[2]);
-    if (_hb) {
-      _failField(_hb, 'hhResult',
-        _hp[3] + '日期不存在。' + num(_hp[1]) + ' 月没有 ' + num(_hp[2]) + ' 号');
-      return;
-    }
-    if (_hLun && _badRange(_hp[2], 1, 30)) {
-      _failField(_hp[2], 'hhResult', _hp[3] + '农历的日填 1–30');
-      return;
-    }
-    /* R3348（审-中-2）：农历月界双侧同拦（13 月此前漏到后端）。 */
-    if (_hLun && _badRange(_hp[1], 1, 12)) {
-      _failField(_hp[1], 'hhResult', _hp[3] + '农历的月填 1–12');
-      return;
-    }
-    /* R2350e（R101-P2-1/2-2）：年份/时辰同界预检（双侧）。 */
-    if (_badRange(_hp[0], 1900, 2100)) {
-      _failField(_hp[0], 'hhResult', _hp[3] + '年份要在 1900–2100 之间');
-      return;
-    }
+    if (_ymdFailCheck(_hp[0], _hp[1], _hp[2], 'hhResult',
+        { calId: _hp[4], prefix: _hp[3] })) return;
   }
-  if (_badRange('hh_a_hour', 0, 23)) {
-    _failField('hh_a_hour', 'hhResult', '时辰填 0–23，不知道就留空'); return;
+  if (_optionalIntRangeFail('hh_a_hour', 'hhResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
+  if (_optionalIntRangeFail('hh_b_hour', 'hhResult', 0, 23, '时辰填 0–23，不知道就留空')) return;
+  if (!_genderCn(val('hh_a_gender'))) {
+    _failField('hh_a_gender', 'hhResult', '你的排盘性别会决定大运顺逆，先选一个');
+    return;
   }
-  if (_badRange('hh_b_hour', 0, 23)) {
-    _failField('hh_b_hour', 'hhResult', '时辰填 0–23，不知道就留空'); return;
+  if (!_genderCn(val('hh_b_gender'))) {
+    _failField('hh_b_gender', 'hhResult', 'TA 的排盘性别会决定大运顺逆，先选一个');
+    return;
   }
   busy('hhResult', '计算中…');
   try {
@@ -11875,13 +14596,13 @@ async function doHehun() {
       a_day: num('hh_a_day'),
       a_hour: (_hhAH === '') ? 12 : num('hh_a_hour'),
       a_hour_known: _hhAH !== '',
-      a_gender: val('hh_a_gender') || '女',
+      a_gender: _genderCn(val('hh_a_gender')),
       b_year: num('hh_b_year'),
       b_month: num('hh_b_month'),
       b_day: num('hh_b_day'),
       b_hour: (_hhBH === '') ? 12 : num('hh_b_hour'),
       b_hour_known: _hhBH !== '',
-      b_gender: val('hh_b_gender') || '女',
+      b_gender: _genderCn(val('hh_b_gender')),
       /* R230z（R36-P1-2）：昵称（可空）——后端回显进结果/海报/历史
        * R3247：明星侧昵称置 null——台账标题回落「我 × TA」，
        * 明星选择不进账本；结果卡/海报仍用 j.*_name 注入显示。 */
@@ -11926,20 +14647,20 @@ async function doHehun() {
        * 昵称非空才动键（原 delete _recMe.n 语义保留）。 */
       var _optsMe = { lunar: val('hh_b_cal') === 'lunar',
         y: num('hh_b_year'), m: num('hh_b_month'), d: num('hh_b_day'),
-        h: num('hh_b_hour'), g: val('hh_b_gender') || '女',
+        h: num('hh_b_hour'), g: _genderCn(val('hh_b_gender')),
         leap: checked('hh_b_leap') };
       if (val('hh_b_name')) _optsMe.n = val('hh_b_name');
       if (!_fieldsUntouched(['hh_b_year','hh_b_month','hh_b_day',
-                             'hh_b_hour','hh_b_gender']))
+                             'hh_b_hour']))
         await _meSaveFromBirth('me', _optsMe);
       var _optsPa = { lunar: val('hh_a_cal') === 'lunar',
         y: num('hh_a_year'), m: num('hh_a_month'), d: num('hh_a_day'),
-        h: num('hh_a_hour'), g: val('hh_a_gender') || '女',
+        h: num('hh_a_hour'), g: _genderCn(val('hh_a_gender')),
         leap: checked('hh_a_leap') };
       if (val('hh_a_name')) _optsPa.n = val('hh_a_name');
       /* R3247：A 侧是明星公开生日（_celebOn('a')）不落 TA 档案。 */
       if (!_celebOn('a') && !_fieldsUntouched(['hh_a_year','hh_a_month','hh_a_day',
-                             'hh_a_hour','hh_a_gender']))
+                             'hh_a_hour']))
         await _meSaveFromBirth('me:partner', _optsPa);
       if (_oldP && (String(_oldP.y) !== String(num('hh_a_year')) ||
                     String(_oldP.m) !== String(num('hh_a_month')) ||
@@ -11951,15 +14672,15 @@ async function doHehun() {
     } else {
       var _optsMeA = { lunar: val('hh_a_cal') === 'lunar',
         y: num('hh_a_year'), m: num('hh_a_month'), d: num('hh_a_day'),
-        h: num('hh_a_hour'), g: val('hh_a_gender') || '女',
+        h: num('hh_a_hour'), g: _genderCn(val('hh_a_gender')),
         leap: checked('hh_a_leap') };
       if (val('hh_a_name')) _optsMeA.n = val('hh_a_name');
       if (!_fieldsUntouched(['hh_a_year','hh_a_month','hh_a_day',
-                             'hh_a_hour','hh_a_gender']))
+                             'hh_a_hour']))
         await _meSaveFromBirth('me', _optsMeA);
       var _optsPaB = { lunar: val('hh_b_cal') === 'lunar',
         y: num('hh_b_year'), m: num('hh_b_month'), d: num('hh_b_day'),
-        h: num('hh_b_hour'), g: val('hh_b_gender') || '女',
+        h: num('hh_b_hour'), g: _genderCn(val('hh_b_gender')),
         leap: checked('hh_b_leap') };
       if (val('hh_b_name')) _optsPaB.n = val('hh_b_name');
       /* R3247：B 侧是明星公开生日（_celebOn('b')）不落 TA 档案。 */
@@ -11967,7 +14688,7 @@ async function doHehun() {
        * 发起人——me:partner 已有内容且生日不同先两段式确认，
        * 一闪而过的 toast 不算知情。 */
       if (!_celebOn('b') && !_fieldsUntouched(['hh_b_year','hh_b_month','hh_b_day',
-                             'hh_b_hour','hh_b_gender'])) {
+                             'hh_b_hour'])) {
         var _pa0 = _meGet('me:partner');
         var _paDiff = !!(_pa0 &&
           (+_pa0.y !== +_optsPaB.y || +_pa0.m !== +_optsPaB.m ||
@@ -11984,6 +14705,7 @@ async function doHehun() {
       }
     }
     _meFillAll();
+    try { _hhSelfCompactSync(true); } catch (eHC2) {}
     /* R2350f（R102-P1-5）：双侧生日都回显——邀请态下 A 侧是 TA。 */
     _LAST_BIRTH.hehun = (window.__hhInviteMode ? 'TA ' : '') +
       num('hh_a_year') + '-' + num('hh_a_month') + '-' + num('hh_a_day') +
@@ -12091,9 +14813,9 @@ async function doHehun() {
        * 尾段四位 = 两侧历法/闰月（R3313 审-P1-4，旧 12 段 chip
        * 无尾段照常按公历解）。 */
       var _sA = [num('hh_a_year'), num('hh_a_month'), num('hh_a_day'),
-                 num('hh_a_hour'), val('hh_a_gender') || '女'];
+                 num('hh_a_hour'), _genderCn(val('hh_a_gender'))];
       var _sB = [num('hh_b_year'), num('hh_b_month'), num('hh_b_day'),
-                 num('hh_b_hour'), val('hh_b_gender') || '女'];
+                 num('hh_b_hour'), _genderCn(val('hh_b_gender'))];
       var _tA = [val('hh_a_cal') === 'lunar' ? 'l' : '',
                  checked('hh_a_leap') ? '1' : ''];
       var _tB = [val('hh_b_cal') === 'lunar' ? 'l' : '',
@@ -12102,17 +14824,25 @@ async function doHehun() {
       var ref = (_inv ? _sB : _sA).concat(_inv ? _sA : _sB,
         [_inv ? _bnE : _anE, _inv ? _anE : _bnE],
         _inv ? _tB.concat(_tA) : _tA.concat(_tB)).join('|');
+      var _favTitle = (_inv ? (_bn || '我') : (_an || '我')) + ' × ' +
+                      (_inv ? (_an || 'TA') : (_bn || 'TA'));
       try {
         await postJSON('/api/favorites', {
           type: 'hehun', ref_id: ref.slice(0, 64),
-          title: (_inv ? (_bn || '我') : (_an || '我')) + ' × ' +
-                 (_inv ? (_an || 'TA') : (_bn || 'TA'))
-        });
+          title: _favTitle
+        }, { silent: true });
         _favListInvalidate();
         showToast('已存下这对～下次点上面的标签就能直接填', 'info');
         _hhFavsRender();
       } catch (e) {
-        showToast('没存上：' + _humanizeErr(e.message), 'error');
+        if (_favDemoWriteBlocked(e) &&
+            _favLocalAdd('hehun', ref.slice(0, 64), _favTitle)) {
+          _favListInvalidate();
+          showToast('这对先存在这台设备上啦～下次点上面的标签就能直接填', 'info');
+          _hhFavsRender();
+        } else {
+          showToast('没存上：' + _humanizeErr(e.message), 'error');
+        }
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -12131,6 +14861,9 @@ async function doHehun() {
 
 
 function _xzPad(n) { return String(n).padStart(2, '0'); }
+function _xzSvg(icon) {
+  return '<svg class="ui-icon" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
 
 
 function xzDateStr() {
@@ -12174,6 +14907,10 @@ function xzSetDate(y, m, d) {
       m + ' 月 ' + days + ' 号查了', 'info');
   }
   ds.value = String(Math.min(d, days));
+  var _xzLab = el('xzDateLabel');
+  if (_xzLab) {
+    _xzLab.textContent = y + '年' + m + '月' + Math.min(d, days) + '日';
+  }
 }
 
 
@@ -12201,6 +14938,9 @@ function xzShiftDay(step) {
     return doXingzuo(true);
   }
   xzSetDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  var _xcpN = el('xzCustomPanel'), _xdtN = el('xzDateToggle');
+  if (_xcpN) _xcpN.hidden = true;
+  if (_xdtN) _xdtN.setAttribute('aria-expanded', 'false');
   /* R230d（R16-P1-1）：return 才能在 on() 在途锁里生效 */
   return doXingzuo(true);
 }
@@ -12213,6 +14953,58 @@ function xzInitDate() {
   xzSetDate(t.getFullYear(), t.getMonth() + 1, t.getDate());
 }
 
+
+/* R217：星座日运个性化焦点。只从本地档案推出星座名发给接口，
+ * 生日本体不因自动加载的星座页外发；未建档/游客路径保持原样。 */
+function xzMySign() {
+  try {
+    var me = _meGet('me');
+    if (!me || !me.m || !me.d) return '';
+    var mm = +me.m, dd = +me.d;
+    if (typeof window.__sunSign === 'function') {
+      return window.__sunSign(mm, dd) || '';
+    }
+    /* 星座视图初始化早于本命盘 IIFE 暴露 __sunSign；首屏自动请求
+     * 也必须带 focus，故保留同边界表作早期兜底。 */
+    var bounds = [[1,20,'水瓶'],[2,19,'双鱼'],[3,21,'白羊'],[4,20,'金牛'],
+      [5,21,'双子'],[6,22,'巨蟹'],[7,23,'狮子'],[8,23,'处女'],
+      [9,23,'天秤'],[10,24,'天蝎'],[11,22,'射手'],[12,22,'摩羯']];
+    for (var i = bounds.length - 1; i >= 0; i--) {
+      if (mm > bounds[i][0] || (mm === bounds[i][0] && dd >= bounds[i][1])) {
+        return bounds[i][2];
+      }
+    }
+    return '摩羯';
+  } catch (e) {}
+  return '';
+}
+function xzFocusData(j) {
+  var signs = (j && j.signs) || [];
+  var today = null;
+  for (var i = 0; i < signs.length; i++) {
+    if (signs[i] && signs[i].is_today) { today = signs[i]; break; }
+  }
+  var mine = xzMySign();
+  var focus = null;
+  if (mine) {
+    for (var k = 0; k < signs.length; k++) {
+      if (signs[k] && signs[k].sign === mine) { focus = signs[k]; break; }
+    }
+  }
+  if (!focus) focus = today;
+  var me2 = null;
+  try { me2 = _meGet('me'); } catch (eM) {}
+  return {
+    mine: mine,
+    today: today,
+    focus: focus,
+    personalized: !!(mine && focus),
+    same: !!(mine && j && mine === j.today_sign),
+    birthLabel: (me2 && me2.m && me2.d)
+      ? ('按你存的生日 ' + (+me2.m) + '月' + (+me2.d) + '日') : ''
+  };
+}
+window.__xzFocusData = xzFocusData;
 
 /* R228f：force=false（视图重进）时若同日期结果已在屏则跳过——
  * 原实现每次进星座页都重发请求并 busy() 占位，造成两次滚动跳变。
@@ -12227,20 +15019,37 @@ async function doXingzuo(force) {
   var _xzBox = el('xzResult');
   if (!force && _xzLastDate === dateStr && _xzBox && _xzBox.children.length) return;
   var _gen = ++_XZ_GEN;
+  /* R36：翻日期/重新查询时保留十二宫全览展开态；grid 默认收纳但不丢用户上下文。 */
+  var _xzGridOpen = !!(_xzBox && _xzBox.querySelector('.xz-more-signs[open]'));
   busy('xzResult', '查询中…');
   try {
-    var j = await api('/api/xingzuo?date=' + encodeURIComponent(dateStr));
+    var _xzMine0 = xzMySign();
+    var j = await api('/api/xingzuo?date=' + encodeURIComponent(dateStr) +
+      (_xzMine0 ? '&focus_sign=' + encodeURIComponent(_xzMine0) : ''));
     if (_gen !== _XZ_GEN) return;   /* 更新的请求已接管——本响应丢弃 */
+    var _fx = xzFocusData(j);
+    if (_fx.personalized) {
+      j._xz_focus = { mine: _fx.mine, today_sign: j.today_sign || '',
+        same: _fx.same, birth_label: _fx.birthLabel };
+    }
     var html = '<div class="xz-result">';
     if (j.today_sign) {
-      /* C-002-fix：星座配图 + 今日值宫 */
-      var _tk = ({'白羊':'aries','金牛':'taurus','双子':'gemini','巨蟹':'cancer','狮子':'leo','处女':'virgo','天秤':'libra','天蝎':'scorpio','射手':'sagittarius','摩羯':'capricorn','水瓶':'aquarius','双鱼':'pisces'})[j.today_sign] || 'aries';
+      /* C-002-fix：星座配图 + 今日值宫；R217：已建档用户先看自己的太阳星座，
+       * 今日当班退成明确对照，避免把轮转值宫误当“我的星座”。 */
       /* R2349k（R72-C2）：翻的不是今天时「今日当班/今日守护星」是错
        * 话术——跟查询日改说「当日」。 */
       var _xzT0 = (dateStr === todayIso()) ? '今日' : '当日';
-      html += '<div class="xz-today"><img class="xz-today-img" src="/static/cream/zodiac-' + _tk + '.jpg" alt="" onerror="this.classList.add(\'is-missing\')"><span class="xz-today-label">' + _xzT0 + '当班</span><span class="xz-today-sign">' + esc(j.today_sign) + '</span></div>';
+      var _heroSign = (_fx.personalized && _fx.mine) ? _fx.mine : j.today_sign;
+      var _heroLabel = _fx.personalized
+        ? (_fx.same ? _xzT0 + '当班 · 也是你的星座' : '你的太阳星座')
+        : _xzT0 + '当班';
+      var _tk = ({'白羊':'aries','金牛':'taurus','双子':'gemini','巨蟹':'cancer','狮子':'leo','处女':'virgo','天秤':'libra','天蝎':'scorpio','射手':'sagittarius','摩羯':'capricorn','水瓶':'aquarius','双鱼':'pisces'})[_heroSign] || 'aries';
+      html += '<div class="xz-today"><img class="xz-today-img" src="/static/cream/zodiac-' + _tk + '.jpg" alt="" onerror="this.classList.add(\'is-missing\')"><span class="xz-hero-text"><span class="xz-today-label">' + esc(_heroLabel) + '</span><span class="xz-today-sign">' + esc(_heroSign) + '</span>' +
+        ((_fx.personalized && _fx.birthLabel) ? '<span class="xz-hero-src">' + esc(_fx.birthLabel) + '</span>' : '') +
+        '</span></div>';
       /* C-002：星座详情页——爱情/事业/财运分维度 */
-      var _todayDetail = (j.signs || []).filter(function (s) { return s.is_today; })[0];
+      var _todayDetail = (_fx.personalized && _fx.focus) ? _fx.focus :
+        (j.signs || []).filter(function (s) { return s.is_today; })[0];
       /* R232b（R40-A3/W4）：值宫名+值星露出——palace/star 算好了
        * 从未显示，「今天是哪宫当班」是这张卡的标题素材。 */
       if (_todayDetail && (_todayDetail.palace || _todayDetail.star)) {
@@ -12250,7 +15059,7 @@ async function doXingzuo(force) {
           '</div>' +
           /* R2500（R144-P3-7）：宫名/星名是《星学大成》原典繁体，
            * 与卡片简体 chip 混排观感不统一——加脚注说明出处。 */
-          '<div class="xz-palace-src">宫名·星名照原典写法</div>';
+          '<div class="xz-palace-src">沿用原典叫法</div>';
         if (_todayDetail.sign_note) {
           html += '<div class="xz-palace-note">' +
             esc(_todayDetail.sign_note) + '</div>';
@@ -12258,26 +15067,30 @@ async function doXingzuo(force) {
       }
       if (_todayDetail) {
         html += '<div class="xz-detail">';
-        if (_todayDetail.love) html += '<div class="xz-dim"><span class="xz-dim-label">💕 爱情</span><span class="xz-dim-text">' + esc(_todayDetail.love) + '</span></div>';
-        if (_todayDetail.career) html += '<div class="xz-dim"><span class="xz-dim-label">💼 事业</span><span class="xz-dim-text">' + esc(_todayDetail.career) + '</span></div>';
-        if (_todayDetail.wealth) html += '<div class="xz-dim"><span class="xz-dim-label">💰 财运</span><span class="xz-dim-text">' + esc(_todayDetail.wealth) + '</span></div>';
+        if (_todayDetail.love) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-heart') + '<span>爱情</span></span><span class="xz-dim-text">' + esc(_todayDetail.love) + '</span></div>';
+        if (_todayDetail.career) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-briefcase') + '<span>事业</span></span><span class="xz-dim-text">' + esc(_todayDetail.career) + '</span></div>';
+        if (_todayDetail.wealth) html += '<div class="xz-dim"><span class="xz-dim-label">' + _xzSvg('i-money') + '<span>财运</span></span><span class="xz-dim-text">' + esc(_todayDetail.wealth) + '</span></div>';
         html += '</div>';
       }
-      if (j.today_note) html += '<p class="xz-today-note">' + esc(j.today_note) + '</p>';
-      html += '</div>';
+      if (j.today_note) {
+        if (_fx.personalized && !_fx.same) {
+          html += '<p class="xz-today-note xz-duty-note"><span class="xz-duty-label">' +
+            esc(_xzT0 + '当班：' + (j.today_sign || '')) + '</span>' +
+            '<span>' + esc(j.today_note) + '</span></p>';
+        } else {
+          html += '<p class="xz-today-note">' + esc(j.today_note) + '</p>';
+        }
+      }
     }
     if (j.signs && j.signs.length) {
       /* R3174：me 档案生日→太阳星座，十二宫里点亮「我」的宫——
        * 存过生日的用户扫一眼就知道哪张是自己的牌。 */
-      var _mySign = '';
-      try {
-        var _meX = _meGet('me');
-        if (_meX && _meX.m && _meX.d &&
-            typeof window.__sunSign === 'function') {
-          _mySign = window.__sunSign(+_meX.m, +_meX.d) || '';
-        }
-      } catch (eMS) {}
-      html += '<div class="xz-grid">';
+      var _mySign = _fx.mine || '';
+      html += '<details class="xz-more-signs"' + (_xzGridOpen ? ' open' : '') + '>' +
+        '<summary>' + _xzSvg('i-star') + '<span>看看十二宫全览</span>' +
+        '<span class="xz-more-count">' + j.signs.length + '宫</span>' +
+        '<span class="xz-more-chev" aria-hidden="true">›</span></summary>' +
+        '<div class="xz-grid">';
       j.signs.forEach(function (s) {
         var cls = s.is_today ? ' xz-active' : '';
         if (_mySign && s.sign === _mySign) cls += ' xz-mine';
@@ -12313,10 +15126,10 @@ async function doXingzuo(force) {
           (_stt ? '<span class="xz-more">三运 ›</span>' : '') +
           _tri + '</div></div>';
       });
-      html += '</div>';
+      html += '</div></details>';
     }
     /* R229z续23（R11-#5）：星座结果卡补免责 */
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">星座日运看个开心，不构成任何建议 ✨</div>';
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">星座日运图个开心，别让它替你拿主意</div>';
     html += '</div>';
     html += tailHook('xingzuo');
     paint('xzResult', html);
@@ -12351,7 +15164,9 @@ async function doXingzuo(force) {
     _xzLastDate = dateStr;   /* R228f */
     _xzRenderedOn = todayIso();   /* R2349k（R72-B2） */
     rememberResult('xingzuo', j, '');   /* R219b（P0-2）：今日值宫进第一句 */
-    revealResult('xzResult');
+    /* R4943：force=false 是「进页自动带今日运」——内容照出，但不能把
+     * 刚进叶页的人直接拽到结果中段；force=true（点查运势/翻日期）才滚动。 */
+    if (force) revealResult('xzResult');
     pollAiPolish('xzResult', j.ai_task_id);   /* R3193：AI 段落后到 */
     /* R230d（R16-P2-2）：星座分享按钮（其他五个测算页都有，独缺这里）。 */
     var xzCard2 = el('xzResult');
@@ -12359,7 +15174,7 @@ async function doXingzuo(force) {
       var xzBtn = document.createElement('button');
       xzBtn.className = 'ghost fav-btn';
       xzBtn.id = 'shareXingzuo'; xzBtn.title = '生成分享图';
-      xzBtn.textContent = '📸 分享图';   /* R231d（R37-F11） */
+      xzBtn.innerHTML = _xzSvg('i-download') + '<span>分享图</span>';
       xzBtn.style.margin = '10px 0 0';
       xzCard2.appendChild(xzBtn);
       xzBtn.addEventListener('click', function () { downloadPoster(j, 'xingzuo'); });
@@ -14003,6 +16818,41 @@ function _hlShowNeutral() {
  * 在途锁放进函数本身（submitBazi 的 _submitBaziBusy 先例）。 */
 var _hlBusy = false;
 var _hlQueued = null;   /* R230v（R34-#6）：取最新排队 */
+/* R205：黄历先让用户说“要办什么”，传统宜忌长表收成索引+白话折叠。
+ * DOM 顺序与视觉顺序一致：场景/问一嘴在前，紧凑索引其次，完整解释
+ * 仍在同一页展开；refresh 后由调用处恢复用户已展开状态。 */
+function _hlProgressiveResult(box, yi, ji, keepOpen) {
+  if (!box) return;
+  var yj = box.querySelector('.hl-yiji');
+  var inter = box.querySelector('.hl-interactive');
+  if (!yj || !inter || box.querySelector('.hl-yiji-detail')) return;
+  var nodes = [yj], n = yj.nextSibling;
+  while (n && !(n.nodeType === 1 && n.classList.contains('hl-interactive'))) {
+    nodes.push(n);
+    n = n.nextSibling;
+  }
+  var det = document.createElement('details');
+  det.className = 'hl-yiji-detail';
+  if (keepOpen) det.open = true;
+  var sm = document.createElement('summary');
+  sm.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg>' +
+    '<span class="hl-yiji-title">白话宜忌</span>' +
+    '<span class="hl-yiji-count">宜' + yi.length + ' · 忌' + ji.length + '</span>' +
+    '<span class="hl-yiji-chev" aria-hidden="true">›</span>';   // esc-reviewed：数量为数组长度
+  det.appendChild(sm);
+  nodes.forEach(function (nd) { det.appendChild(nd); });
+  box.insertBefore(det, inter);
+  box.insertBefore(inter, det);
+  var idx = document.createElement('div');
+  idx.className = 'hl-yiji-index';
+  var yiTxt = yi.length ? yi.map(function (w) { return esc(w); }).join('、') : '没什么特别适宜的';
+  var jiTxt = ji.length ? ji.map(function (w) { return esc(w); }).join('、') : '没有特别要避开的';
+  idx.innerHTML =
+    '<div class="hl-yiji-line hl-yiji-line-yi"><b>宜 ' + yi.length + ' 件</b><span>' + yiTxt + '</span></div>' +
+    '<div class="hl-yiji-line hl-yiji-line-ji"><b>忌 ' + ji.length + ' 件</b><span>' + jiTxt + '</span></div>';   // esc-reviewed：yi/ji 已逐项 esc
+  box.insertBefore(idx, det);
+}
+
 async function doHuangli(offset, reveal, spokenWord) {
   /* R230v（R34-#6）：在途期间不再静默丢弃——记最新一次请求，当前
    * 查询完成后立即补跑（连点 chip/场景只会看到最后一次意图生效）。 */
@@ -14074,6 +16924,13 @@ async function _doHuangli(offset, reveal, spokenWord) {
   var _offShown = _abs ? offset :
     Math.round((new Date(y, m - 1, d) - _tp) / 864e5);
   document.querySelectorAll('#hlChips .hl-chip').forEach(function (c) {
+    /* R206：7天速览是页内直达，不是日期开关；别让翻日状态
+     * 给它补上一个语义错误的 aria-pressed。 */
+    if (c.hasAttribute('data-toc-target')) {
+      c.classList.remove('active');
+      c.removeAttribute('aria-pressed');
+      return;
+    }
     var on = _offShown != null && Number(c.dataset.hloffset) === _offShown;
     c.classList.toggle('active', on);
     c.setAttribute('aria-pressed', String(on));   /* R228d：激活态读屏可知 */
@@ -14083,8 +16940,17 @@ async function _doHuangli(offset, reveal, spokenWord) {
   /* R228c：问一嘴输入值保活——整卡重渲染会重建输入框，已打的字
    * 随旧 DOM 一起消失；渲完后回填（见下方 paint 后）。 */
   var _askKeep = ((document.getElementById('hlAskInput') || {}).value || '');
+  /* R34：原位刷新不把用户展开过的「老黄历细节」又合上。 */
+  var _hlMoreOpen = !!document.querySelector('#hlResult .hl-more[open]');
+  var _hlYijiOpen = !!document.querySelector('#hlResult .hl-yiji-detail[open]');
   var _keepSy = null;
   var _hlBox = el('hlResult');
+  /* R206：无论是否原位刷新，请求期都标记 loading。7天直达据此
+   * 等上方结果落定；深链/显式查询的 busy 占位路径也不能漏。 */
+  if (_hlBox) {
+    _hlBox.classList.add('is-loading');
+    _hlBox.style.pointerEvents = 'none';
+  }
   if (reveal === false) {
     /* v5-fix：优先用调用方在关抽屉/页面变形前存下的位置（否则捕到的是已钳位后的值） */
     _keepSy = (_HL.keepSy != null) ? _HL.keepSy : window.scrollY;
@@ -14093,10 +16959,6 @@ async function _doHuangli(offset, reveal, spokenWord) {
      * 浏览器钳位直接吃掉滚动位，恢复 scrollTo 落在已塌缩坐标系上必然归零。
      * 根治：原位刷新不换占位——旧结果保持可见只加 loading 态（页面高度
      * 全程不变，钳位/锚定无从发生），数据到达后一次性替换。 */
-    if (_hlBox) {
-      _hlBox.classList.add('is-loading');
-      _hlBox.style.pointerEvents = 'none';
-    }
   } else {
     busy('hlResult', '翻黄历…');   /* 首查/显式查询：占位+滚到结果，行为不变 */
   }
@@ -14155,29 +17017,32 @@ async function _doHuangli(offset, reveal, spokenWord) {
           : f === '四绝' ? '四绝日：立季前一天，大事留到后天'
           : f === '岁破' ? '岁破日：日支冲太岁，大事留到改天'
           : f === '受死' ? '受死日：老通书标的大凶日，大事勿用'
-          : f === '杨公忌' ? '杨公忌日：老传统提醒稳着点，小事照常' : f;
+          : f === '杨公忌' ? '杨公忌日：老传统提醒稳着点，小事照常'
+          : f === '杨公忌（闰月异说）' ? '闰月杨公忌：各通书口径不一，知道就好' : f;
       }).join('、');
       /* R3308（审-低4）：hard_note 口径注记同行带出——「大事勿用
        * （小事可为）」，免得整卡被读成今天什么都不能做。 */
       var _hn = j.hard_note ? ('·' + j.hard_note.replace(/^日值/, '')) : '';
-      html += '<div class="hl-flag">🌙 ' + esc(_dayWord) + '逢' +
-        esc(_flTxt + _hn) + '</div>';
+      html += '<div class="hl-flag"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-moon"/></svg>' +
+        '<span>' + esc(_dayWord) + '逢' + esc(_flTxt + _hn) + '</span></div>';
     }
-    if (cs && cs.message) html += '<div class="hl-csmsg">✨ ' + esc(cs.message) + '</div>';
+    if (cs && cs.message) html += '<div class="hl-csmsg"><svg class="ui-icon hl-quote-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>' +
+      '<span>' + esc(cs.message) + '</span></div>';
     /* R2349k（R72-A2）：节日行——中秋节/立秋/母亲节这天值得说出来。 */
     if (j.festival && j.festival.length) {
       /* R2350a（R94-P1-5）：spokenWord=节日名时「中秋节是中秋节」
        * 叠词露馅——换「就是XX节」。 */
       var _fes = String(j.festival && j.festival.join ? j.festival.join('、') : '');
       var _fesTip = _festTip(j.festival[0]);
-      html += '<div class="hl-festival">🎉 ' +
-        (_fes.indexOf(_dayWord) >= 0
+      html += '<div class="hl-festival"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-gift"/></svg>' +
+        '<span>' + (_fes.indexOf(_dayWord) >= 0
           ? '就是' + esc(_fes) + '，过节啦'
           : esc(_dayWord) + '是' + esc(_fes)) +
-        (_fesTip ? ' · ' + esc(_fesTip) : '') + '</div>';
+        (_fesTip ? ' · ' + esc(_fesTip) : '') + '</span></div>';
     }
     /* R229z续21c：干支年双口径错位日（春节↔立春窗口）才出现的说明行 */
-    if (j.year_note) html += '<div style="font-size:12px;color:var(--muted);margin-top:4px;">📅 ' + esc(j.year_note) + '</div>';
+    if (j.year_note) html += '<div class="hl-note-line"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-calendar"/></svg>' +
+      '<span>' + esc(j.year_note) + '</span></div>';
     html += '</div>';
     /* 宜/忌 双色大卡 */
     html += '<div class="hl-yiji">';
@@ -14193,7 +17058,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var _cflSet = {};
     _conflict.forEach(function (w) { _cflSet[w] = 1; });
     html += '<div class="hl-yi">';
-    html += '<div class="hl-yi-t">✅ 宜</div>';
+    html += '<div class="hl-yi-t"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>宜</span></div>';
     html += yi.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
       yi.map(function (w) {
         var hot = (_HL.scene &&
@@ -14207,7 +17072,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
       }).join('') + '</div>' : '<div class="ph-empty">' + esc(_dayWord) + '没什么特别适宜的</div>';
     html += '</div>';
     html += '<div class="hl-ji">';
-    html += '<div class="hl-ji-t">🚫 忌</div>';
+    html += '<div class="hl-ji-t"><svg class="ui-icon" aria-hidden="true"><use href="#i-error"/></svg><span>忌</span></div>';
     html += ji.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;">' +
       ji.map(function (w) {
         var _g2 = JI_MAP[w] || '';
@@ -14240,7 +17105,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var HL_SCENE_ART = { '搬家': 'scene-move', '开业': 'scene-open',
       '约会': 'scene-date', '面试': 'scene-interview',
       '出行': 'scene-travel', '签约': 'scene-sign' };
-    html += '<div class="hl-interactive" style="margin-top:14px;"><div style="font-size:13px;color:var(--secondary);margin-bottom:6px;">我打算：</div><div style="display:flex;flex-wrap:wrap;gap:6px;" id="hlScenes">';
+    html += '<div class="hl-interactive" style="margin-top:14px;"><div class="hl-intent-label">我打算：<span>点场景，或直接问一句</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;" id="hlScenes">';
     html += SCENES.map(function (s) {
       /* R2349n（R77-P0-4）：chip ✓ 与判词同口径——别名命中宜侧、
        * 不命中忌侧、命中词不在冲突集里才亮 ✓（原先白话描述串当
@@ -14293,7 +17158,8 @@ async function _doHuangli(offset, reveal, spokenWord) {
       if (_fd > todayIso()) {
         html += '<button type="button" id="hlFollowBtn" ' +
           'class="hl-follow-btn" data-sc="' + esc(_HL.scene) +
-          '" data-d="' + esc(_fd) + '">🔔 到时候小满问问我</button>';
+          '" data-d="' + esc(_fd) + '"><svg class="ui-icon" aria-hidden="true"><use href="#i-bell"/></svg>' +
+          '<span>到时候小满问问我</span></button>';
       }
     }
     /* R227b-fix：问一嘴带日期词但没事项词（「明天怎么样」）——翻完那一天
@@ -14311,7 +17177,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
       '</div>' +
       /* R230z（R36-P2-5）：问一嘴足迹——问过的问题收在这里可复点 */
       '<div id="hlAskHist" class="fav-row"></div>';
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">点一个场景，看看' + esc(_dayWord) + '合不合适（✓ = 宜项里有它）</div></div>';
+    html += '</div>';
     /* 冲煞（R228a TYPE 修复）：后端给的是 {chong, chong_animal, sha_fang}
      * dict，整个 esc() 会渲染成 [object Object]——拼成「冲虎煞南」人话。 */
     var _csTxt = '';
@@ -14325,11 +17191,19 @@ async function _doHuangli(offset, reveal, spokenWord) {
     if (j.chongsha && typeof j.chongsha !== 'string' &&
         (j.chongsha.chong_animal || j.chongsha.chong)) {
       _csPlain = '属' + (j.chongsha.chong_animal || j.chongsha.chong) +
-        '的宝子' + _dayWord + (j.chongsha.sha_fang ?
+        '的朋友' + _dayWord + (j.chongsha.sha_fang ?
         '往' + j.chongsha.sha_fang + '边' : '出门') + '多留个心眼';
     }
-    if (_csTxt) html += '<div class="hl-cs" style="margin-top:12px;font-size:13px;color:var(--secondary);">' +
-      esc(_csPlain || ('冲煞：' + _csTxt)) + '</div>';
+    /* R34：冲煞/神煞/历注/时辰/交节/彭祖都是可参考但低频的「老黄历细节」。
+     * 先收成 rows，最后装进一个 details，不再裸插在场景与行动链之间。 */
+    var _hlDetailRows = [];
+    function _hlDetailRow(label, inner, cls) {
+      return '<div class="hl-detail-row' + (cls ? ' ' + cls : '') + '">' +
+        '<div class="hl-detail-label">' + esc(label) + '</div>' +
+        '<div class="hl-detail-value">' + inner + '</div></div>';
+    }
+    if (_csTxt) _hlDetailRows.push(_hlDetailRow('冲煞',
+      esc(_csPlain || ('冲煞：' + _csTxt)), 'hl-cs'));
     /* R232b（R40-A1/W1+W8）：神煞白话条——贵人/驿马临日是这张卡的
      * 灵魂（求人帮忙、出行走动），后端算了 12 键神煞前端零读点。
      * R233w（R52-P1-2）：临日判定收成后端单点（shensha.linri）——
@@ -14346,16 +17220,18 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var _unlucky = (_lr.bad || []).map(function (n) {
       return n + '临日'; });
     if (_lucky.length || _unlucky.length) {
-      html += '<div class="hl-shensha">';
+      var _ssHtml = '<div class="hl-shensha">';
       if (_lucky.length) {
-        html += '<span class="hl-ss-good">✨ ' + esc(_lucky.join('；')) + '</span>';
+        _ssHtml += '<span class="hl-ss-good"><svg class="ui-icon hl-line-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>' +
+          '<span>' + esc(_lucky.join('；')) + '</span></span>';
       }
       if (_unlucky.length) {
         /* R233g（R44-P2-12）：只报忧不指路 → 补半句怎么缓。 */
-        html += '<span class="hl-ss-bad">' + esc(_unlucky.join('；')) +
+        _ssHtml += '<span class="hl-ss-bad">' + esc(_unlucky.join('；')) +
           '，大事缓一缓再定就好</span>';
       }
-      html += '</div>';
+      _ssHtml += '</div>';
+      _hlDetailRows.push(_hlDetailRow('神煞', _ssHtml));
     }
     var _jx = [];
     /* R233g（R44-P1）：建除带白话注（星宿 28 位无注表，先只给名）。 */
@@ -14377,23 +17253,34 @@ async function _doHuangli(offset, reveal, spokenWord) {
     if (_gr.length) _jx.push('贵人在' + _gr.map(function (b) {
       return _GR_DIR[b] || b; }).join('、'));
     if (_jx.length) {
-      html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
-        esc(_jx.join(' · ')) + '</div>';
+      _hlDetailRows.push(_hlDetailRow('历注', esc(_jx.join(' · '))));
     }
     /* R2350a（R94-P1-4）：十二时辰吉凶格——亮格=吉时。 */
     if (Array.isArray(j.hours) && j.hours.length === 12) {
-      html += '<div class="hl-hours"><span style="font-size:12px;' +
-        'color:var(--muted);">时辰吉凶　</span>' +
+      /* R34：时辰不再挤成一串只靠 title；支名/时钟/吉凶都可视。 */
+      var _hourShort = { '子': '23-1', '丑': '1-3', '寅': '3-5', '卯': '5-7',
+        '辰': '7-9', '巳': '9-11', '午': '11-13', '未': '13-15',
+        '申': '15-17', '酉': '17-19', '戌': '19-21', '亥': '21-23' };
+      var _hoursHtml = '<div class="hl-hours-grid" role="list">' +
         j.hours.map(function (h) {
+          var _jiTxt = h.ji ? '吉' : '凶';
           return '<span class="hl-hour' + (h.ji ? ' hl-hour-ji' : '') +
-            '" title="' + esc(h.branch) + '时·' + esc(h.shen) +
-            (h.ji ? '（吉）' : '（凶）') + '">' + esc(h.branch) + '</span>';
-        }).join('') + '</div>';
+            '" role="listitem" aria-label="' + esc(h.branch) + '时 ' + esc(h.clock || '') +
+            ' ' + esc(h.shen) + ' ' + _jiTxt + '" title="' + esc(h.branch) + '时·' +
+            esc(h.clock || '') + '·' + esc(h.shen) + '（' + _jiTxt + '）">' +
+            '<b>' + esc(h.branch) + '</b><small>' + esc(_hourShort[h.branch] || h.clock || '—') + '</small>' +
+            '<em>' + _jiTxt + '</em></span>';
+        }).join('') + '</div>' +
+        '<div class="hl-hours-note">时辰对照：子23-1、丑1-3、寅3-5、卯5-7、辰7-9、巳9-11、' +
+        '午11-13、未13-15、申15-17、酉17-19、戌19-21、亥21-23；' +
+        '子时跨日，本表按0点换日，23点后属晚子时，部分流派归次日。</div>';
+      _hlDetailRows.push(_hlDetailRow('时辰', _hoursHtml, 'hl-hours-row'));
     }
-    /* R233w（R52-P3-9）：交节当日透明化——±15min 精度边界直接亮给用户。 */
+    /* R233w/R13：交节当日透明化——CST 交节时刻直接亮给用户。 */
     if (j.term_today) {
-      html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">' +
-        esc('交节：' + j.term_today.name + ' ' + j.term_today.time) + '</div>';
+      _hlDetailRows.push(_hlDetailRow('交节',
+        esc(j.term_today.name + ' ' + j.term_today.time +
+            '（' + (j.term_today.tz || '北京时间') + '）')));
     }
     /* R230a-2：彭祖百忌——接口一直返回但卡面从未露出（黄历标配的两句老话）。
      * 小字收在免责前，不抢戏。 */
@@ -14401,7 +17288,15 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var _pzTxt = (_pz.gan_text || '') + ((_pz.gan_text && _pz.zhi_text) ? ' · ' : '') + (_pz.zhi_text || '');
     /* R233g（R44-P2）：彭祖百忌原文前给「老话讲」引子——裸「百忌」
      * 读着吓人，其实就两句古老话。 */
-    if (_pzTxt) html += '<div style="font-size:12px;color:var(--muted);margin-top:10px;">老话讲：' + esc(_pzTxt) + '</div>';
+    if (_pzTxt) _hlDetailRows.push(_hlDetailRow('老话', esc(_pzTxt)));
+    if (_hlDetailRows.length) {
+      html += '<details class="hl-more"' + (_hlMoreOpen ? ' open' : '') + '>' +
+        '<summary><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg>' +
+        '<span class="hl-more-title">老黄历细节</span>' +
+        '<span class="hl-more-count">' + _hlDetailRows.length + '条</span>' +
+        '<span class="hl-more-chev" aria-hidden="true">›</span></summary>' +
+        '<div class="hl-more-body">' + _hlDetailRows.join('') + '</div></details>';
+    }
     /* R230a-11：黄历交叉引用——后端 _cross_ref_huangli 一直返回但卡面
      * 从未露出（星座值宫×当日干支的人话一句）。 */
     /* R2350a（R94-P1-1/P2-13）：同句双渲染——✨ 头行已有 cross_ref
@@ -14414,20 +17309,21 @@ async function _doHuangli(offset, reveal, spokenWord) {
        * 109px 高，上方空 70px、右侧空一大片，像颗钮漂在空盒里。
        * 加 cross-ref-cta 让盒子退场、钮撑满整行（见 styles.css）。 */
       html += '<div class="cross-ref cross-ref-cta"><button type="button" ' +
-        'class="thread-view" data-xview="xingzuo">⭐ 看看' +
-        esc(j.cross_ref.zodiac_sign) + '座' + esc(_dayWord) +
-        '的运势 →</button></div>';
+        'class="thread-view" data-xview="xingzuo"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg>' +
+        '<span>看看' + esc(j.cross_ref.zodiac_sign) + '座' + esc(_dayWord) +
+        '的运势 →</span></button></div>';
     }
     /* R3189：黄历卡补 AI 解读段——宜忌/值神/冲煞坐标进 facts
      * 后由 polish 串成人话；与各面同契约（无 task 时零占位）。 */
     html += renderAiPolish(j);
     html += tailHook('huangli');
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:12px;">黄历按传统历法规则计算，仅供娱乐，不构成决策依据，大事还是相信自己的判断 ✨</div>';
+    html += '<div style="font-size:12px;color:var(--muted);margin-top:12px;">黄历图个参考；大事还是听自己的判断</div>';
     /* R230d（R16-P2-6）：黄历卡没有 .card 容器，paint 的自动挂钮
      * 找不到宿主——手动挂「聊聊这件事」（其他五个视图都有）。 */
     html += '<button class="chat-entry" type="button" data-chat-entry ' +
-      'aria-label="打开小满聊天，聊聊这件事">💬 聊聊这件事</button>';
+      'aria-label="打开小满聊天，聊聊这件事"><svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg><span>聊聊这件事</span></button>';
     paint('hlResult', html);
+    _hlProgressiveResult(el('hlResult'), yi, ji, _hlYijiOpen);
     pollAiPolish('hlResult', j.ai_task_id);   /* R3189 */
     /* R228x：判词落地「挑吉日」——场景已选时异步查近期宜它的日子
      * （后端 affair+days 区间查，含口语词归一），chip 点击直接翻
@@ -14634,10 +17530,18 @@ async function _doHuangli(offset, reveal, spokenWord) {
       var _ab0 = document.getElementById('hlAskBtn');
       if (_ab0) _ab0.click();
     }
+    /* R4945：结果卡重渲染会重建输入框；保活值/待问句优先，
+     * 仍为空才把刷新前的草稿放回来。 */
+    if (_ai2) { _draftRestoreField(_ai2); _draftSaveField(_ai2); }
     if (_hlBox) { _hlBox.classList.remove('is-loading'); _hlBox.style.pointerEvents = ''; }   /* v5-fix：释放 loading 态 */
     /* v5（用户反馈）：chip 快选/场景选择/问一嘴复查一律原位刷新；
      * 只有显式点「查这一天」或首查才滚动到结果。 */
-    if (reveal !== false) revealResult('hlResult');
+    /* R206：用户已显式点「7天速览」时，晚到的黄历结果不许再把
+     * 页面抢回结果卡；周历就绪后由 toc 直达负责带路。 */
+    if (reveal !== false) {
+      var _weekJumping = _HL.weekJumpUntil && Date.now() < _HL.weekJumpUntil;
+      if (!_weekJumping) revealResult('hlResult');
+    }
     else if (_keepSy != null) {
       /* v5-fix：原位恢复同样用双重确认（同帧锚定会吞掉第一次滚动，见 revealResult 注） */
       var _t = Math.max(0, _keepSy);
@@ -14655,12 +17559,16 @@ async function _doHuangli(offset, reveal, spokenWord) {
      * ——卡已成功渲出，chips 挂掉只当没有足迹行。 */
     try { _hlAskChipsRender(); } catch (eChips) {}   /* R230z */
     if (hlShareBox && !document.getElementById('shareHuangli')) {
+      /* R34：分享是读完后的次级动作，不再 absolute 抢占黄历标题右侧。
+       * 放进结果动作行，沿用 Round24 塔罗“底部再分享”的阅读顺序。 */
+      var hlActions = document.createElement('div');
+      hlActions.className = 'result-actions hl-result-actions';
       var hlBtn = document.createElement('button');
       hlBtn.className = 'ghost fav-btn'; hlBtn.type = 'button';
       hlBtn.id = 'shareHuangli'; hlBtn.title = '生成分享图';
-      hlBtn.textContent = '📸 分享图';
-      hlBtn.style.margin = '10px 0 0';
-      hlShareBox.appendChild(hlBtn);
+      hlBtn.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-download"/></svg><span>分享图</span>';
+      hlActions.appendChild(hlBtn);
+      hlShareBox.appendChild(hlActions);
       hlBtn.addEventListener('click', function () { downloadPoster(j, 'huangli'); });
     }
   } catch (e) {
@@ -14675,7 +17583,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
         _hlBox.insertBefore(_errBar, _hlBox.firstChild);
       }
       _errBar.innerHTML = esc('刷新失败：' + _humanizeErr(e.message)) +
-        ' <button type="button" class="ghost" data-retry style="margin-left:8px;">🔄 重试</button>';
+        ' <button type="button" class="ghost" data-retry style="margin-left:8px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>重试</span></button>';
       var _rb = _errBar.querySelector('[data-retry]');
       if (_rb) _rb.addEventListener('click', function () {
         _errBar.remove();
@@ -14694,6 +17602,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
           '<input id="hlAskInput" class="hl-ask-input" type="text" maxlength="30" ' +
           'aria-label="问一嘴：哪天适不适合某事" placeholder="问一嘴：哪天适不适合面试/搬家…">' +
           '<button type="button" id="hlAskBtn" class="hl-ask-btn">问</button></div>');
+        _draftRestoreField(document.getElementById('hlAskInput'));
       }
     }
   }
@@ -14708,7 +17617,9 @@ async function _doHuangli(offset, reveal, spokenWord) {
     box.dataset.v3bound = '1';
     box.addEventListener('click', function (ev) {
       var btn = ev.target.closest('.hl-chip');
-      if (!btn || btn.id === 'hlPickBtn') return;
+      /* R206：7天速览也坐在日期行里，但它是页内跳转不是翻日；
+       * 交给 page-toc-chip 自己的直达处理器。 */
+      if (!btn || btn.id === 'hlPickBtn' || btn.hasAttribute('data-toc-target')) return;
       /* R230v（R34-#6）：在途不再拦——doHuangli 取最新排队，点中的
        * chip 立即高亮，旧响应落地即被新查询覆盖。 */
       _HL.keepSy = window.scrollY;   /* v5-fix：关抽屉会压短页面发生钳位，先把滚动位存下来 */
@@ -14726,7 +17637,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
         pick.setAttribute('aria-expanded', String(dr.open));
       }
     });
-    /* R233f（R43-P2-12）：原生点 <summary>/chip 关抽屉都不走 pick 的
+    /* R233f（R43-P2-12）：chip 关抽屉不走 pick 的
      * click——统一听抽屉 toggle 事件回写 aria-expanded。 */
     var _hpd = document.getElementById('hlPickDrawer');
     if (_hpd) _hpd.addEventListener('toggle', function () {
@@ -14775,9 +17686,9 @@ async function _doHuangli(offset, reveal, spokenWord) {
         _hlShowLine(_CRISIS_FE_REPLY);
         return;
       }
-      if (feSensitive(q)) {
+      if (feSafetyKind(q)) {
         _HL.scene = ''; _HL.findMode = false;
-        _hlShowLine(_SENSITIVE_CHAT_REPLY);
+        _hlShowLine(feSafetyReply(q));
         return;
       }
       /* R230z（R36-P2-5）：足迹落库——记问题+被问的目标日。
@@ -14941,7 +17852,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
             _lsUnionWrite('chat:events', _ea,
               function (x) { return x && x.k; }, 10);
           }
-          _fb.textContent = '✅ 记下啦，到时候小满问你';
+          _fb.textContent = '记下啦，到时候小满问你';
           _fb.disabled = true;
         } catch (eFB) {}
         return;
@@ -14990,7 +17901,10 @@ function activateRsec(secId) {
   document.querySelectorAll('.rtab[data-rsec]').forEach(function (b) {
     var on = b.dataset.rsec === secId;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));   /* R228d：激活态读屏可知 */
+    /* R50：按 W3C tabs pattern 用 aria-selected + roving tabindex；
+     * data-rsec/面板 id 仍保留给既有 probe 与功能契约。 */
+    b.setAttribute('aria-selected', String(on));
+    b.setAttribute('tabindex', on ? '0' : '-1');
   });
   document.querySelectorAll('.rsec').forEach(function (s) {
     s.classList.toggle('active', s.id === secId);
@@ -15035,7 +17949,8 @@ function activateBssec(key) {
   document.querySelectorAll('.rtab[data-rsec2]').forEach(function (b) {
     var on = b.dataset.rsec2 === key;
     b.classList.toggle('active', on);
-    b.setAttribute('aria-pressed', String(on));   /* R228d */
+    b.setAttribute('aria-selected', String(on));
+    b.setAttribute('tabindex', on ? '0' : '-1');
   });
   document.querySelectorAll('.bssec').forEach(function (s) {
     s.classList.toggle('active', s.id === entry.panel);
@@ -15048,6 +17963,10 @@ function activateBssec(key) {
 }
 
 var _PH_OPEN_GEN = 0;   /* R233k：历史复看代际号 */
+/* R121：loc 占位 id 必须跨 tab/同秒唯一。此前只到秒，同类快速
+ * 连排会先撞键；加页签随机段+序号，云端行到达仍按 type+ts 就近归并。 */
+var _PH_LOC_TAB = Math.random().toString(36).slice(2, 8);
+var _PH_LOC_SEQ = 0;
 
 /* R2363（R116-P0-1）：部署态容器盘每次睡醒清零——排盘台账顺手镜像
  * localStorage（本机=用户设备，云清不丢）。云端正常时云端为准、
@@ -15179,7 +18098,7 @@ function _mirrorWriteWarn() {
   /* R2400（R127-P2-6）：隐身/禁写态此前静默零持久化——提示一次。 */
   if (_MIRROR_WARNED) return;
   _MIRROR_WARNED = true;
-  try { showToast('浏览器不让存本机留档（隐私模式？），关了这页就留不下', 'warn'); } catch (e0) {}
+  try { showToast('浏览器不让把档案留在这台设备（隐私模式？），关了这页就留不下', 'warn'); } catch (e0) {}
 }
 function _phMirrorLoad() {
   _phMirrorMigrate();
@@ -15195,8 +18114,17 @@ function _phMirrorLoad() {
           !Array.isArray(_m.details))) {
       _m = { items: {}, details: {} };
     }
-    _m.del = _phMirrorDelLoad();
+    /* R121：loc 归并墓碑也要能跨过下一次 load。此前这里直接用
+     * 独立用户删除墓碑覆盖镜像里持久化的 del，loc 摘碑只在当次
+     * 写入内存里有效，另一个 tab 晚些写旧快照仍可能让占位行复活。 */
+    var _persistedDel = (_m.del && typeof _m.del === 'object' &&
+      !Array.isArray(_m.del)) ? _m.del : {};
+    _m.del = Object.assign({}, _persistedDel, _phMirrorDelLoad());
     if (!Array.isArray(_m.dorder)) _m.dorder = [];
+    /* R121：evict 是 details 缓存淘汰标，不是用户删除墓碑。
+     * 只认对象形状；坏形状若放行，后面的并集/摘帽会静默失真。 */
+    if (!(_m.evict && typeof _m.evict === 'object' &&
+          !Array.isArray(_m.evict))) _m.evict = {};
     /* R2400（R138-P1-2）：镜像键去 rowid 化——清盘后服务端 id 从 1
      * 重排，新记录会按 id 顺序顶掉同号旧归档（无声丢档）。镜像键改
      * `id|ts` 复合；旧版裸 id 键在这里一次性换键。 */
@@ -15207,6 +18135,17 @@ function _phMirrorLoad() {
         delete _m[w][k];
         _m[w][k + '|' + String((_it && _it.ts) || '')] = _it;
       });
+    });
+    /* R122：items 只许是摘要。R3316 让 loc 新建即镜像时把完整
+     * result 也塞进了 items，详情 LRU 等于被这份隐形副本架空；
+     * 老镜像读入即剥掉，完整内容只走 details 的 25 条帽。 */
+    Object.keys(_m.items || {}).forEach(function (k) {
+      var _it0 = _m.items[k];
+      if (_it0 && _it0.result) {
+        var _sum0 = Object.assign({}, _it0);
+        delete _sum0.result;
+        _m.items[k] = _sum0;
+      }
     });
     /* R2400（R139-P1-1）：墓碑从「挡写」升级为「摘尸」——跨 tab 删除
      * 与在途响应竞态后，已删条目会借镜像回写复活成幽灵「本机留档」。
@@ -15255,6 +18194,65 @@ function _lsUnionWrite(key, arr, idFn, cap, orFields) {
   if (cap) arr = arr.slice(0, cap);
   localStorage.setItem(key, JSON.stringify(arr));
 }
+/* R121：镜像内 del 同时承载用户删除墓碑与 loc 归并墓碑。
+ * loc 是瞬态占位，最多留 200 个；非 loc 与独立用户墓碑帽同口径，
+ * 防长年使用后元数据挤占详情配额。 */
+function _phMirrorCapTombs(m) {
+  if (!m || !m.del) return;
+  var _loc = [], _other = [];
+  Object.keys(m.del).forEach(function (k) {
+    if (k.indexOf('loc:') === 0) _loc.push(k); else _other.push(k);
+  });
+  if (_loc.length > 200) {
+    _loc.slice(0, _loc.length - 200).forEach(function (k) { delete m.del[k]; });
+  }
+  if (_other.length > 200) {
+    _other.slice(0, _other.length - 200).forEach(function (k) { delete m.del[k]; });
+  }
+}
+/* R121：details 缓存淘汰标集中记账。它只表示“本地缓存帽摘掉了
+ * 这条详情”，绝不能写进 paipan_mirror_del_v1 的用户删除墓碑；
+ * 最多留 100 个，防镜像元数据自己长胖。 */
+function _phMirrorEvictMark(m, key) {
+  if (!m || !key) return;
+  if (!(m.evict && typeof m.evict === 'object' && !Array.isArray(m.evict))) {
+    m.evict = {};
+  }
+  if (m.evict[key]) delete m.evict[key];
+  m.evict[key] = 1;
+  var _ks = Object.keys(m.evict);
+  if (_ks.length > 100) {
+    _ks.slice(0, _ks.length - 100).forEach(function (k) {
+      delete m.evict[k];
+    });
+  }
+}
+/* R121：统一执行 25 条详情帽。dorder 队尾=最近打开；没有 dorder
+ * 的旧详情视作最旧先摘。摘帽必须记账，否则 _phMirrorSave 的
+ * 并发并集会把刚摘掉的详情又从盘上副本无差别并回来。 */
+function _phMirrorCapDetails(m) {
+  if (!m || !m.details) return;
+  var _seen = {}, _known = [];
+  (m.dorder || []).forEach(function (k) {
+    if (!_seen[k] && m.details[k]) { _seen[k] = 1; _known.push(k); }
+  });
+  var _orphans = [];
+  Object.keys(m.details).forEach(function (k) {
+    if (!_seen[k]) { _seen[k] = 1; _orphans.push(k); }
+  });
+  var _ord = _orphans.concat(_known);
+  while (_ord.length > 25) {
+    var _old = _ord.shift();
+    delete m.details[_old];
+    _phMirrorEvictMark(m, _old);
+  }
+  m.dorder = _ord;
+  if (m.evict) {
+    Object.keys(m.details).forEach(function (k) {
+      delete m.evict[k];
+    });
+  }
+}
 function _phMirrorSave(m) {
   try {
     /* R3306-P2：多 tab 并发写互丢——写前重读并集合并：本 tab 没有
@@ -15263,12 +18261,21 @@ function _phMirrorSave(m) {
     var _cur = _phMirrorLoad();
     if (_cur && _cur.details) {
       var _tomb = Object.assign({}, _cur.del || {}, m.del || {});
+      /* R121：并集只能补“另一 tab 新增的详情”，不能复活本批已经
+       * 按 LRU 摘掉的缓存。evict 与用户删除 del 分账：del 压同代
+       * 记录，evict 只压 details 缓存键。当前批次里真实存在的详情
+       * 视作重新打开/新写，先摘掉对应 evict。 */
+      var _evict = Object.assign({}, _cur.evict || {}, m.evict || {});
+      Object.keys(m.details || {}).forEach(function (k) {
+        delete _evict[k];
+      });
       ['items', 'details'].forEach(function (w) {
         var _dst = m[w] || {};
         Object.keys(_cur[w] || {}).forEach(function (k) {
           /* 墓碑是「裸 id → 已删那代的 ts」，只压同代尸首——同号新代
            * （服务端 id 重排后新记录）照收，与 _phMirrorLoad 摘尸同口径。 */
           if (!(k in _dst)) {
+            if (w === 'details' && _evict[k]) return;
             var _ts = _tomb[k.split('|')[0]];
             if (!(_ts != null &&
                   String((_cur[w][k] || {}).ts || '') === String(_ts))) {
@@ -15279,11 +18286,14 @@ function _phMirrorSave(m) {
         m[w] = _dst;
       });
       m.del = _tomb;
+      m.evict = _evict;
       var _seen = {}, _ord = [];
       (m.dorder || []).concat(_cur.dorder || []).forEach(function (k) {
         if (!_seen[k] && m.details[k]) { _seen[k] = 1; _ord.push(k); }
       });
       m.dorder = _ord;
+      _phMirrorCapDetails(m);
+      _phMirrorCapTombs(m);
     }
     var _s = JSON.stringify(m);
     /* 同值不写——跨 tab storage 事件会因无变化写入互相唤起打转 */
@@ -15298,6 +18308,7 @@ function _phMirrorSave(m) {
     while (_ord.length && !_ok) {
       var _oldest = _ord.shift();
       delete m.details[_oldest];
+      _phMirrorEvictMark(m, _oldest);
       m.dorder = (m.dorder || []).filter(function (k) { return k !== _oldest; });
       try { localStorage.setItem(_phMirrorKey(), JSON.stringify(m)); _ok = true; }
       catch (e2) {}
@@ -15328,14 +18339,29 @@ function _phMirrorList(m, items) {
      * `loc:<type>:<ts>` 本机档；云端行到达时同 type + ts 邻位（150s）
      * 即同条：摘占位行、详情重键到云端 id|ts，列表不再双显。 */
     var _cts = Date.parse(String(it.ts || ''));
-    if (!isNaN(_cts)) {
+    /* R121：loc 占位归并只准在“云端行到达”时发生。rememberResult
+     * 新建的本机 loc 记录本身也走这里；若它也扫旧 loc，快速连排
+     * 同类记录会在 150s 窗口内互相顶替（实测 26 条只剩 2 条）。 */
+    if (!isNaN(_cts) && String(it.id || '').indexOf('loc:') !== 0) {
+      /* R121：一条云端行只吸收“最接近”的一个 loc 占位。此前无差别
+       * 扫掉 150s 内所有同类 loc——快速连排即使本地没互顶，第一批
+       * 云端行到达仍会塌成一条。逐条最近匹配，多个云端行才能各自
+       * 接管各自的本机占位。 */
+      var _bestK = '', _bestDiff = Infinity, _bestLo = null;
       Object.keys(m.items).forEach(function (lk) {
         var _lo = m.items[lk];
         if (!_lo || String(_lo.id || '').indexOf('loc:') !== 0) return;
         if ((_lo.type || 'bazi') !== (it.type || 'bazi')) return;
         var _lts = Date.parse(String(_lo.ts || ''));
-        if (isNaN(_lts) || Math.abs(_lts - _cts) > 150000) return;
-        delete m.items[lk];
+        if (isNaN(_lts)) return;
+        var _diff = Math.abs(_lts - _cts);
+        if (_diff <= 150000 && _diff < _bestDiff) {
+          _bestDiff = _diff; _bestK = lk; _bestLo = _lo;
+        }
+      });
+      if (_bestLo) {
+        var _lo = _bestLo;
+        delete m.items[_bestK];
         /* 摘碑抑尸：_phMirrorSave 落盘前会从盘上副本做并集——
          * 不压同代墓碑，loc 行刚摘又被合并回来。 */
         m.del = m.del || {};
@@ -15351,9 +18377,13 @@ function _phMirrorList(m, items) {
               ? String(it.id) + '|' + String(it.ts || '') : k;
           });
         }
-      });
+      }
     }
-    m.items[String(it.id) + '|' + String(it.ts || '')] = it;
+    /* R122：列表摘要不携带完整 result。详情归 details/LRU；
+     * 否则同一份排盘在 items+details 双份存放，缓存帽形同虚设。 */
+    var _sumIt = Object.assign({}, it);
+    delete _sumIt.result;
+    m.items[String(it.id) + '|' + String(it.ts || '')] = _sumIt;
   });
   /* 只留最近 60 条列表摘要 */
   var _ks = Object.keys(m.items).sort(function (a, b) {
@@ -15365,13 +18395,13 @@ function _phMirrorDetail(m, rec) {
   if (!rec || rec.id == null) return;
   var _k = String(rec.id) + '|' + String(rec.ts || '');
   m.details[_k] = rec;
-  /* 详情最重——按「最近打开」序只留 25 条（dorder 队尾=最新） */
+  /* 重新打开/新写即撤销这条缓存淘汰标。 */
+  if (m.evict) delete m.evict[_k];
+  /* 详情最重——按「最近打开」序只留 25 条（dorder 队尾=最新）；
+   * 淘汰统一走 _phMirrorCapDetails 记账，防并发并集复活。 */
   m.dorder = (m.dorder || []).filter(function (k) { return k !== _k; });
   m.dorder.push(_k);
-  while (m.dorder.length > 25) {
-    var _old = m.dorder.shift();
-    delete m.details[_old];
-  }
+  _phMirrorCapDetails(m);
 }
 function _phMirrorDrop(m, id) {
   /* R2400（R127-P1-1）：删=摘条目+盖墓碑（记原 ts 防跨代误压；
@@ -15396,25 +18426,124 @@ function _phMirrorDrop(m, id) {
     return k !== _pid && k.indexOf(_pfx) !== 0;
   });
 }
+function _lsRemoveKeyFamily(base) {
+  /* R7：分账号镜像键是 base:<owner>——清理必须精确匹配旧全局键，
+   * 同时前缀覆盖所有账号分键；否则换号/忘掉后旧结果会复活。 */
+  try {
+    var _ks = [];
+    for (var _i = 0; _i < localStorage.length; _i++) {
+      var _k = localStorage.key(_i);
+      if (_k && (_k === base || _k.indexOf(base + ':') === 0)) _ks.push(_k);
+    }
+    _ks.forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (eR) {}
+    });
+  } catch (e0) {}
+}
 function _phMirrorClear() {
-  try { localStorage.removeItem(_phMirrorKey()); } catch (e0) {}
-  try { localStorage.removeItem(_phMirrorDelKey()); } catch (e1) {}
+  _lsRemoveKeyFamily('paipan_mirror_v1');
+  _lsRemoveKeyFamily('paipan_mirror_del_v1');
+  /* R120：收集账本与排盘镜像同生命周期——换主/忘掉不得跨号残留。 */
+  _lsRemoveKeyFamily('tr:collect');
+  try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
+}
+/* R120：塔罗收集小账本——牌名 → 首次点亮日期。排盘镜像只是
+ * 可淘汰/可清删的证据缓存，不能承担 78 格图鉴的永久所有权；
+ * 这个键最多几十张牌名，按账户隔离且随备份/忘掉链路走。 */
+function _tarotCollectionKey() { return 'tr:collect:' + _phOwnerTag(); }
+function _tarotCollectionClean(c) {
+  var out = {};
+  if (!(c && typeof c === 'object' && !Array.isArray(c))) return out;
+  Object.keys(c).slice(0, 120).forEach(function (n) {
+    var d = c[n];
+    if (n && n.length <= 32 && typeof d === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(d)) out[n] = d;
+  });
+  return out;
+}
+function _tarotCollectionLoad() {
+  try {
+    return _tarotCollectionClean(
+      JSON.parse(localStorage.getItem(_tarotCollectionKey()) || '{}'));
+  } catch (e) { return {}; }
+}
+function _tarotCollectionAdd(names, firstDates) {
+  var list = [], seen = {};
+  (names || []).forEach(function (n) {
+    if (typeof n !== 'string' || !n || n.length > 32 || seen[n]) return;
+    seen[n] = 1; list.push(n);
+  });
+  if (!list.length) return [];
+  try {
+    var cur = _tarotCollectionLoad();
+    var added = [], iso = todayIso();
+    list.forEach(function (n) {
+      var _fd = firstDates && firstDates[n];
+      if (!cur[n]) {
+        cur[n] = (/^\d{4}-\d{2}-\d{2}$/.test(_fd || '') ? _fd : iso);
+        added.push(n);
+      }
+    });
+    if (added.length) {
+      localStorage.setItem(_tarotCollectionKey(), JSON.stringify(cur));
+    }
+    return added;
+  } catch (e) {
+    _mirrorWriteWarn();
+    return [];
+  }
+}
+/* 并集合入当前 owner 的账本；同牌保留更早的首次点亮日。
+ * 备份/游客转账号只管把收集事实交给“现在的人”，不把旧 owner
+ * 后缀原样种回去造成静默不可见。 */
+function _tarotCollectionMergeInto(c) {
+  var inc = _tarotCollectionClean(c);
+  var names = Object.keys(inc);
+  if (!names.length) return 0;
+  try {
+    var cur = _tarotCollectionLoad(), changed = false;
+    names.forEach(function (n) {
+      if (!cur[n] || String(inc[n]) < String(cur[n])) {
+        cur[n] = inc[n];
+        changed = true;
+      }
+    });
+    if (changed) {
+      localStorage.setItem(_tarotCollectionKey(), JSON.stringify(cur));
+    }
+    return names.length;
+  } catch (e) {
+    _mirrorWriteWarn();
+    return 0;
+  }
 }
 /* R2400（R138-P0-1）：从排盘镜像聚合抽过的塔罗牌名——清盘后图鉴
- * 不再谎称 0/78。 */
+ * 不再谎称 0/78。R120 起先并永久小账本，再把仍在镜像里的旧牌
+ * 顺势迁移进账本，避免镜像淘汰/清删后收集倒退。 */
 function _tarotMirrorNames() {
   var _out = {};
+  Object.keys(_tarotCollectionLoad()).forEach(function (n) { _out[n] = 1; });
+  var _mirror = [], _mirrorDates = {};
   try {
     var _m = _phMirrorLoad();
     Object.keys(_m.details || {}).forEach(function (k) {
       var _r = _m.details[k];
       if (!_r || _r.type !== 'tarot') return;
+      var _rd = String(_r.ts || '').slice(0, 10);
       var _j = _r.result || {};
       ((_j.draws) || []).forEach(function (d) {
-        if (d && d.name) _out[d.name] = 1;
+        if (d && d.name) {
+          _out[d.name] = 1;
+          _mirror.push(d.name);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(_rd) &&
+              (!_mirrorDates[d.name] || _rd < _mirrorDates[d.name])) {
+            _mirrorDates[d.name] = _rd;
+          }
+        }
       });
     });
   } catch (e) {}
+  if (_mirror.length) _tarotCollectionAdd(_mirror, _mirrorDates);
   return Object.keys(_out);
 }
 /* R2400（R127-P1-2）：清盘后 id 重排——同号详情若不是同一条
@@ -15441,40 +18570,19 @@ function _phMirrorDetailFor(m, id) {
   return _det;
 }
 
-/* R2400（R127-P1-3）：本机留档列表渲染——云端空、断网/5xx 两处
- * 共用；渲染了返回 true，空镜像返回 false 走原错误/空态。 */
-function _phRenderMirrorList(listEl, m) {
-  var _localItems = Object.keys(m.items || {}).map(function (k) {
+/* R2400（R127-P1-3）：本机留档列表行规范化——云端空、断网/5xx、
+ * 服务端禁用三处共用。只整理摘要行；分组/筛选/动作语义统一交给
+ * 历史模块的现代列表，不再另养一套容易失控的 flat 模板。 */
+function _phMirrorRows(m) {
+  return Object.keys((m && m.items) || {}).map(function (k) {
     return m.items[k];
   }).sort(function (a, b) {
     return String(b.ts || '').localeCompare(String(a.ts || ''));
+  }).map(function (it) {
+    return { id: it.id, ts: it.ts, name: it.name, type: it.type,
+             question: it.question,
+             result_summary: it.result_summary };
   });
-  if (!_localItems.length) return false;
-  /* R3306-P3：断网回落本机留档时别说「清盘」——把普通断网说成
-   * 服务重启清掉是谎报，用户会误判数据丢了。 */
-  var _phFbTitle = (navigator && navigator.onLine === false)
-    ? '📴 离线中，先看你设备上留下的本机备份（未打开过的只有摘要行）'
-    : '☁️ 云端记录被服务重启清掉了，下面是你设备上留下的本机备份' +
-      '（未打开过的只有摘要行）';
-  listEl.innerHTML = '<div class="ph-empty" style="margin-bottom:10px;">' +
-    _phFbTitle + '</div>' +
-    _localItems.map(function (it) {
-      var _t = _fmtWhen(it.ts);
-      var _tL = _PH_TYPE_LABEL[it.type] || '记录';
-      var _r = (it.result_summary && it.result_summary.paipan_render) || '';
-      /* R3200：类型筛选——镜像行同带 data-type。 */
-      return '<div class="ph-item" data-id="' + esc(String(it.id)) + '"' +
-        ' data-type="' + esc(it.type || 'bazi') + '">' +
-        '<div class="ph-head"><span class="ph-type ph-t-' +
-        esc(it.type || 'bazi') + '">' + esc(_tL) + '</span>' +
-        '<span class="ph-name">' + esc(it.name || ('记录 #' + it.id)) + '</span>' +
-        '<span class="ph-ts">' + esc(_t) + '</span>' +
-        '<span class="ph-type" style="opacity:.7;">本机留档</span></div>' +
-        '<div class="ph-render">' + esc(_r) + '</div>' +
-        '<div class="ph-actions"><button type="button" class="ghost ph-open">查看</button>' +
-        '<button type="button" class="ghost ph-del">删除</button></div></div>';
-    }).join('');
-  return true;
 }
 
 /* R3249i（UX-AUDIT D·轻测试前门）：五行人格——只填年月日，出
@@ -15506,30 +18614,30 @@ function _rgEnter() {
 var _JIAO = [
   { key: 'sheng', name: '圣筊', faces: ['yang', 'yin'], verdict: '放手去做',
     lines: [
-      '筊杯都点头了——你心里那个答案就是它。',
-      '一阴一阳，稳了。这事你早想好，只是要个人推你一把。',
+      '筊杯都点头了——顺着更踏实的方向走。',
+      '一阴一阳，稳了。犹豫到这儿，可以先迈一小步。',
       '去吧，这天替你担着。做完了来打个卡。',
       '筊杯说行。纠结到这儿为止，后面是行动的事。',
-      '神明没拦你——那你自己也别拦自己了。',
+      '筊杯没有阻拦——如果心里也愿意，就试试看。',
       '放手做。就算磕绊，也是往对的方向磕。'
     ] },
   { key: 'xiao', name: '笑筊', faces: ['yin', 'yin'], verdict: '缓一缓再说',
     lines: [
-      '筊杯笑了——不是不行，是现在火候没到。',
+      '筊杯笑了——这件事还没到能定的时候。',
       '两个平面：事没说死，先放着，明天再称称。',
       '笑而不答。可能是你问得太急，先睡一觉再说。',
       '筊杯打太极——这事还有没想清的角落，再盘盘。',
       '不催你。今天先收集信息，答案自己会浮出来。',
-      '神明在笑你——问的不是真问题？换个问法明天再来。'
+      '笑而不答——换个更具体的问法，明天再来。'
     ] },
   { key: 'yin', name: '阴筊', faces: ['yang', 'yang'], verdict: '先放下',
     lines: [
       '筊杯摇头——这条路今天别走。省下力气给别的事。',
-      '两凸相对：硬做只会内耗。放下不是认输，是绕道。',
-      '神明摆手。恭喜你，它替你挡了一刀。',
-      '这事不对。你心里其实也知道，对不对？',
+      '两凸相对：硬做只会内耗。先放下不等于认输，有时是在绕开消耗。',
+      '筊杯摇头——先避开这条路，也算省下一次消耗。',
+      '这件事阻力很大。先停一停，把风险想清再决定。',
       '先放一放。真的重要的事，过两天还会回来找你。',
-      '筊杯说别去。信它一回，今天的好运在别的事上。'
+      '筊杯说先别去。今天的力气，留给更合适的事。'
     ] }
 ];
 /* R3418-P0：闸后回复卡——不出筊动画不掷三态，直接上转介句
@@ -15543,7 +18651,11 @@ function _orReplyCard(box, line) {
   var ag = el('orAgain');
   if (ag) ag.addEventListener('click', function () {
     var t = el('orText');
-    if (t) { t.value = ''; try { t.focus(); } catch (e2) {} }
+    if (t) {
+      t.value = '';
+      _draftClear('orText');
+      try { t.focus(); } catch (e2) {}
+    }
   });
 }
 var _OR_BIGQ_LINE = '这事比掷筊大——筊杯不敢替你做主。' +
@@ -15555,23 +18667,23 @@ var _OR_BIGQ_LINE = '这事比掷筊大——筊杯不敢替你做主。' +
  * 记 2 票五行倾向 + 1 票收/放轴；得票最多的行定原型，轴定修饰语。 */
 var _SQ_KEYS = ['木', '火', '土', '金', '水'];
 var _SQ_ARCH = {
-  '木': { key: 'm', name: '森语者', glyph: '🌿',
+  '木': { key: 'm', name: '森语者', glyph: '🌿', icon: 'i-leaf',
     vibe: '你看世界的方式是生长——哪里有空隙往哪长',
     good: '学东西快、恢复力惊人、自带新鲜空气',
     watch: '坑开太多的时候，记得挑一两个好好收尾' },
-  '火': { key: 'f', name: '燃灯者', glyph: '🔥',
+  '火': { key: 'f', name: '燃灯者', glyph: '🔥', icon: 'i-flame',
     vibe: '你是把场子点亮的人——热闹因你而起',
     good: '行动快、感染力足、冷场你永远先开口',
     watch: '烧得旺也要留火种给自己，别只照亮别人' },
-  '土': { key: 'e', name: '大山', glyph: '⛰️',
+  '土': { key: 'e', name: '大山', glyph: '⛰️', icon: 'i-mountain',
     vibe: '你是朋友们的地基——不慌不忙但一直在',
     good: '靠谱、稳得住、答应的事一定落地',
     watch: '什么都自己扛的时候，允许别人替你扛一次' },
-  '金': { key: 'g', name: '星刃', glyph: '✨',
+  '金': { key: 'g', name: '星刃', glyph: '✨', icon: 'i-gem',
     vibe: '你眼里有尺——该断的断、该亮的亮',
     good: '判断力准、审美在线、不拖泥带水',
     watch: '尺子也量自己的时候，下手轻一点' },
-  '水': { key: 'w', name: '潮汐', glyph: '💧',
+  '水': { key: 'w', name: '潮汐', glyph: '💧', icon: 'i-drop',
     vibe: '你看人看得透——表面平静，底下全是感知',
     good: '共情深、想得远、最懂别人没说出口的那半句',
     watch: '接住太多情绪的时候，记得给自己放个假' },
@@ -15613,6 +18725,37 @@ var _SQ_Q = [
         { t: '好聊，你最懂我',         e: '水', a: '收' }] },
 ];
 var _sqAns = [];
+/* R35：同卡分步态。只记录当前题与是否回改；答案/判定算法不变。 */
+var _sqStep = 0;
+var _sqEditing = false;
+var _sqAdvanceTimer = 0;
+var _sqKeyboardNav = false;
+function _sqSvg(icon, cls) {
+  return '<svg class="ui-icon ' + (cls || '') + '" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
+function _sqDoneCount() {
+  return _sqAns.filter(function (v) { return v !== undefined; }).length;
+}
+function _sqShowQuestion(i) {
+  _sqStep = Math.max(0, Math.min(_SQ_Q.length - 1, i));
+  _sqEditing = true;
+  clearTimeout(_sqAdvanceTimer);
+  _sqRenderStep();
+}
+function _sqQueueStepRender() {
+  _sqAdvanceTimer = setTimeout(function () {
+    _sqRenderStep();
+    /* R35：键盘答题自动前进后不丢焦点；鼠标/触屏不抢焦点。 */
+    if (_sqKeyboardNav) {
+      _sqKeyboardNav = false;
+      var f = document.querySelector('.sq-opt[tabindex="0"]') ||
+        document.querySelector('.sq-review summary');
+      if (f && f.focus) {
+        try { f.focus({ preventScroll: true }); } catch (eF) { f.focus(); }
+      }
+    }
+  }, 180);
+}
 /* 五行关系自带一份：_WX_SHWO/KEWO/WOKE 在本文件后部才赋值，
  * _sqInit 在 init 阶段跑时它们还是 undefined——小测模块不能
  * 依赖后部的表（实测 init 抛 TypeError 面板空白）。 */
@@ -15679,6 +18822,79 @@ function _sqPairTxt(kA, kB) {
     ' 容易被带着走';
   return '各有各的节奏：不同步但正好互补';
 }
+/* R35：一题一屏渲染。前 8 题点选后自动前进；答完后收成完成态，
+ * 题目速览只用于回改，不再把 8 题长墙摊给用户。 */
+function _sqRenderStep() {
+  var st = el('sqStage');
+  if (!st) return;
+  var total = _SQ_Q.length;
+  var done = _sqDoneCount();
+  if (_sqStep < 0) _sqStep = 0;
+  if (_sqStep >= total) _sqStep = total - 1;
+  var pct = Math.round((done / total) * 100);
+  var complete = done >= total && !_sqEditing;
+  var curNo = complete ? total : (_sqStep + 1);
+  var progTxt = complete
+    ? '已完成 ' + done + '/' + total
+    : '第 ' + curNo + '/' + total + ' 题';
+  var metaTxt = complete
+    ? '约1分钟'
+    : '已答 ' + done + '/' + total + ' · 约1分钟';
+  var html = '<div class="sq-step-head"><span id="sqProg">' + progTxt + '</span>' +
+    '<span class="sq-step-meta">' + metaTxt + '</span></div>' +
+    '<div class="sq-bar" role="progressbar" aria-label="答题进度" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + done + '">' +
+    '<span style="width:' + pct + '%"></span></div>';
+  if (complete) {
+    html += '<div class="sq-complete">' +
+      '<div class="sq-done-line">' + _sqSvg('i-check') + '<b>' + total + ' 题都答完了</b></div>' +
+      '<div class="sq-done-copy">结果就在下面；想改哪题，从题目速览直接跳回去。</div>' +
+      '<details class="sq-review"><summary><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg>' +
+      '<span>题目速览 · 改答案</span><span class="sq-review-count">' + total + '题</span>' +
+      '<span class="sq-review-chev" aria-hidden="true">›</span></summary>' +
+      '<div class="sq-review-grid">' +
+      _SQ_Q.map(function (qq, i) {
+        return '<button type="button" class="sq-jump" data-sqjump="' + i + '" title="' + esc((i + 1) + '. ' + qq.q) + '">' +
+          '<b>' + (i + 1) + '</b><span>' + esc(qq.q) + '</span></button>';
+      }).join('') + '</div></details></div>';
+    st.innerHTML = html;   // esc-reviewed：题库全静态字面量
+    return;
+  }
+  var qi = _sqStep;
+  var qq = _SQ_Q[qi];
+  var sel = _sqAns[qi];
+  var focusable = (sel !== undefined) ? sel : 0;
+  html += '<div class="sq-q"><div class="sq-q-t" id="sqQT">' + (qi + 1) + '. ' + esc(qq.q) + '</div>' +
+    '<div class="sq-opts" role="radiogroup" aria-labelledby="sqQT">';
+  qq.o.forEach(function (o, oi) {
+    html += '<button type="button" class="chat-chip sq-opt' + (sel === oi ? ' on' : '') + '" role="radio" ' +
+      'aria-checked="' + (sel === oi ? 'true' : 'false') + '" tabindex="' + (oi === focusable ? '0' : '-1') + '" ' +
+      'data-sqi="' + qi + '" data-sqo="' + oi + '">' +
+      esc(o.t) + '</button>';
+  });
+  html += '</div></div>' +
+    '<div class="sq-nav"><button type="button" class="ghost sq-nav-btn" data-sqback ' +
+      (qi === 0 ? 'disabled' : '') + '>上一题</button>' +
+    '<button type="button" class="ghost sq-nav-btn" data-sqnext ' +
+      (sel === undefined ? 'disabled' : '') + '>' + (done >= total || qi === total - 1 ? '看结果' : '下一题') + '</button></div>';
+  st.innerHTML = html;   // esc-reviewed：题库全静态字面量
+}
+/* R204：小测默认收成明确入口；展开/收起只控制显示，不重建题目，
+ * 已答进度留在原内存状态里。函数放在初始化闭包外，页内目录和受邀
+ * 深链都能打开。 */
+function _sqSetOpen(force) {
+  var body = el('sqBody'), btn = el('sqToggle');
+  if (!body || !btn) return false;
+  var open = (typeof force === 'boolean') ? force : !!body.hidden;
+  body.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  var bt = btn.querySelector('.sq-toggle-copy b');
+  var sub = btn.querySelector('.sq-toggle-copy i');
+  if (bt) bt.textContent = open ? '收起小测' : '开始8题小测';
+  if (sub) sub.textContent = open
+    ? '题目就在这里，凭第一反应选'
+    : '约1分钟 · 凭第一反应选';
+  return open;
+}
 function _sqInit() {
   var p = el('sqPanel');
   if (!p) return;
@@ -15695,36 +18911,45 @@ function _sqInit() {
       '」——测完你的，看看你俩合不合</div>'
     : '';
   if (_SQ_PAIR) {
-    var _pa = _SQ_PAIR[1], _pb = _SQ_PAIR[2], _aN = '', _bN = '', _aG = '', _bG = '';
+    var _pa = _SQ_PAIR[1], _pb = _SQ_PAIR[2], _aN = '', _bN = '', _aI = '', _bI = '';
     for (var _k2 in _SQ_ARCH) {
-      if (_SQ_ARCH[_k2].key === _pa) { _aN = _SQ_ARCH[_k2].name; _aG = _SQ_ARCH[_k2].glyph; }
-      if (_SQ_ARCH[_k2].key === _pb) { _bN = _SQ_ARCH[_k2].name; _bG = _SQ_ARCH[_k2].glyph; }
+      if (_SQ_ARCH[_k2].key === _pa) { _aN = _SQ_ARCH[_k2].name; _aI = _SQ_ARCH[_k2].icon; }
+      if (_SQ_ARCH[_k2].key === _pb) { _bN = _SQ_ARCH[_k2].name; _bI = _SQ_ARCH[_k2].icon; }
     }
     _h += '<div class="sq-pair sm-card">' +
-      '<div class="sq-arch">⚡ ' + esc(_aG) + ' ' + esc(_aN) +
-      ' × ' + esc(_bG) + ' ' + esc(_bN) + '</div>' +
-      '<div class="sm-tip sq-compat">💞 ' +
-      esc(_sqPairTxt(_pa, _pb)) + '</div>' +
+      '<div class="sq-arch">' + _sqSvg('i-bolt', 'sq-arch-icon') +
+      _sqSvg(_aI, 'sq-arch-icon') + '<span>' + esc(_aN) + '</span>' +
+      '<small> × </small>' + _sqSvg(_bI, 'sq-arch-icon') + '<span>' + esc(_bN) + '</span></div>' +
+      '<div class="sm-tip sq-compat">' + _sqSvg('i-heart') + '<span>' +
+      esc(_sqPairTxt(_pa, _pb)) + '</span></div>' +
       '<div class="sm-note">这是你们俩的原型对对碰——' +
       '被喊来的话，下面 8 题测你的</div>' +
       '<button class="ghost fav-btn" type="button" id="sqbCopy" ' +
-      'title="复制这条对对碰链接">🔗 复制对对碰链接</button></div>';
+      'title="复制这条对对碰链接">' + _sqSvg('i-save') + '<span>复制对对碰链接</span></button></div>';
   }
   _h += '<div class="sq-intro">八道小题，凭第一反应选——' +
-        '测测你的灵魂原型是哪一种</div>';
-  _SQ_Q.forEach(function (qq, i) {
-    _h += '<div class="sq-q"><div class="sq-q-t">' + (i + 1) +
-      '. ' + esc(qq.q) + '</div><div class="sq-opts" role="group">';
-    qq.o.forEach(function (o, oi) {
-      _h += '<button type="button" class="chat-chip sq-opt" ' +
-        'data-sqi="' + i + '" data-sqo="' + oi + '">' +
-        esc(o.t) + '</button>';
-    });
-    _h += '</div></div>';
-  });
-  _h += '<div class="sq-progress" id="sqProg">已答 0/' +
-        _SQ_Q.length + '</div>';
+        '测测你的灵魂原型是哪一种</div>' +
+        '<div id="sqStage" aria-live="polite"></div>';
   p.innerHTML = _h;   // esc-reviewed：题库全静态字面量
+  _sqRenderStep();
+  /* R204：被朋友喊来/对对碰回流时，小测本身就是目的地，
+   * 不让受邀者再猜入口在哪里；展开后把它直接带到眼前。 */
+  if (_peer) {
+    _sqSetOpen(true);
+    setTimeout(function () {
+      var sqc = el('sqCard');
+      if (!sqc || window.scrollY > 40) return;
+      sqc.scrollIntoView({ behavior: 'auto', block: 'start' });
+      try { sqc.focus({ preventScroll: true }); } catch (eF) {}
+      /* 字体/上图晚到会把刚对齐的题卡再顶偏；只在用户尚未
+       * 自己滚动时补一次位，深链落地不跟用户抢滚动。 */
+      var _sqSy0 = window.scrollY;
+      setTimeout(function () {
+        if (!sqc.isConnected || Math.abs(window.scrollY - _sqSy0) > 4) return;
+        sqc.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }, 650);
+    }, 160);
+  }
   if (_SQ_PAIR) {
     on('sqbCopy', function () {
       var txt = '我俩的灵魂原型对对碰——你也来测一个：' +
@@ -15762,17 +18987,34 @@ function _sqPick(qi, oi) {
   var qq = _SQ_Q[qi];
   if (!qq || !qq.o[oi]) return;
   _sqAns[qi] = oi;
-  /* 单选态：同题其他选项退亮 */
+  /* 单选态先就地反馈，180ms 后再切题——点选颜色/aria 有机会被看见。 */
   var grp = document.querySelectorAll(
     '.sq-opt[data-sqi="' + qi + '"]');
   grp.forEach(function (b) {
-    b.classList.toggle('on', +b.getAttribute('data-sqo') === oi);
+    var on = +b.getAttribute('data-sqo') === oi;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.setAttribute('tabindex', on ? '0' : '-1');
   });
-  var done = _sqAns.filter(function (v) {
-    return v !== undefined; }).length;
-  var pr = el('sqProg');
-  if (pr) pr.textContent = '已答 ' + done + '/' + _SQ_Q.length;
-  if (done >= _SQ_Q.length) _sqDone();
+  clearTimeout(_sqAdvanceTimer);
+  var done = _sqDoneCount();
+  if (done >= _SQ_Q.length) {
+    _sqDone();
+    _sqEditing = false;
+    _sqQueueStepRender();
+    return;
+  }
+  var next = -1;
+  for (var k = qi + 1; k < _SQ_Q.length; k++) {
+    if (_sqAns[k] === undefined) { next = k; break; }
+  }
+  if (next < 0) {
+    for (var k2 = 0; k2 < qi; k2++) {
+      if (_sqAns[k2] === undefined) { next = k2; break; }
+    }
+  }
+  if (next >= 0) _sqStep = next;
+  _sqQueueStepRender();
 }
 function _sqDone() {
   var votes = { '木': 0, '火': 0, '土': 0, '金': 0, '水': 0 };
@@ -15790,24 +19032,26 @@ function _sqDone() {
   var compat = peer ? _sqRelTxt(arch.key, peer) : '';
   var box = el('sqResult');
   if (!box) return;
+  var _firstResult = !box.querySelector('.sq-card');
   box.innerHTML =
     '<div class="sq-card sm-card">' +
-    '<div class="sq-arch">' + esc(arch.glyph) + ' ' + esc(arch.name) +
-      '<small> · ' + esc(_SQ_AX[axw]) + '</small></div>' +
-    '<div class="sm-tip">🧭 ' + esc(arch.vibe) + '</div>' +
-    '<div class="sm-tip">✨ 你的强项：' + esc(arch.good) + '</div>' +
-    '<div class="sm-tip">💡 小满提一句：' + esc(arch.watch) + '</div>' +
-    (compat ? '<div class="sm-tip sq-compat">' + esc(compat) + '</div>' : '') +
+    '<div class="sq-arch">' + _sqSvg(arch.icon, 'sq-arch-icon') + '<span>' + esc(arch.name) +
+      '<small> · ' + esc(_SQ_AX[axw]) + '</small></span></div>' +
+    '<div class="sm-tip">' + _sqSvg('i-compass') + '<span>' + esc(arch.vibe) + '</span></div>' +
+    '<div class="sm-tip">' + _sqSvg('i-sparkle') + '<span>你的强项：' + esc(arch.good) + '</span></div>' +
+    '<div class="sm-tip">' + _sqSvg('i-bell') + '<span>小满提一句：' + esc(arch.watch) + '</span></div>' +
+    (compat ? '<div class="sm-tip sq-compat">' + _sqSvg('i-heart') + '<span>' +
+      esc(compat.replace(/^💞\s*/, '')) + '</span></div>' : '') +
     '<div class="sm-note">五型是按你选的答案投出来的——' +
       '换批答案会换型，图个像不像</div>' +
     '<button class="ghost fav-btn" type="button" id="sqShare" ' +
-      'title="生成灵魂原型分享图">📸 晒出我的原型</button>' +
+      'title="生成灵魂原型分享图">' + _sqSvg('i-download') + '<span>晒出我的原型</span></button>' +
     '<button class="ghost fav-btn" type="button" id="sqInvite" ' +
-      'title="复制链接喊 TA 也来测">🔗 喊 TA 也来测</button>' +
+      'title="复制链接喊 TA 也来测">' + _sqSvg('i-user') + '<span>喊 TA 也来测</span></button>' +
     (peer ? '<button class="ghost fav-btn" type="button" id="sqTell" ' +
-      'title="把你的原型回传给出题人">📣 告诉 TA 我测出来是啥</button>' : '') +
+      'title="把你的原型回传给出题人">' + _sqSvg('i-chat') + '<span>告诉 TA 我测出来是啥</span></button>' : '') +
     '<button class="ghost fav-btn" type="button" id="sqAgain" ' +
-      'title="重答一遍">🔁 再测一次</button>' +
+      'title="重答一遍">' + _sqSvg('i-refresh') + '<span>再测一次</span></button>' +
     '</div>';
   on('sqShare', function () {
     /* 海报「合拍」行只带判词本体——整条带「💞 你俩的合拍：
@@ -15886,14 +19130,14 @@ function _sqDone() {
   });
   on('sqAgain', function () {
     _sqAns = [];
+    _sqStep = 0;
+    _sqEditing = false;
+    clearTimeout(_sqAdvanceTimer);
     var res = el('sqResult');
     if (res) res.innerHTML = '';
-    document.querySelectorAll('.sq-opt.on').forEach(function (b) {
-      b.classList.remove('on'); });
-    var pr2 = el('sqProg');
-    if (pr2) pr2.textContent = '已答 0/' + _SQ_Q.length;
+    _sqRenderStep();
   });
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (_firstResult) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function doOracle() {
@@ -15908,8 +19152,7 @@ function doOracle() {
   }
   /* R3418-P0：三重闸与 _ansbFlip 同罐——筊杯原是全站唯一无闸
    * 自由文本入口，「要不要自杀」曾出圣筊「放手去做」（字面劝死）。 */
-  if (feCrisis(q)) { _orReplyCard(box, _CRISIS_FE_REPLY); return; }
-  if (feSensitive(q)) { _orReplyCard(box, _SENSITIVE_CHAT_REPLY); return; }
+  if (feSafetyKind(q)) { _orReplyCard(box, feSafetyReply(q)); return; }
   if (_ANSB_BIGQ.test(_normFEFlat(q))) {
     _orReplyCard(box, _OR_BIGQ_LINE); return;
   }
@@ -15934,7 +19177,11 @@ function doOracle() {
     if (v) v.hidden = false;
     var ag = el('orAgain');
     if (ag) ag.addEventListener('click', function () {
-      if (ta) { ta.value = ''; try { ta.focus(); } catch (e2) {} }
+      if (ta) {
+        ta.value = '';
+        _draftClear('orText');
+        try { ta.focus(); } catch (e2) {}
+      }
     });
   }, 950);
 }
@@ -15942,33 +19189,37 @@ function doOracle() {
 async function doRenge() {
   var box = el('rgResult');
   if (!box) return;
+  if (_ymdFailCheck('rg_year', 'rg_month', 'rg_day', 'rgResult')) return;
   var y = num('rg_year'), m = num('rg_month'), d = num('rg_day');
-  if (y == null || m == null || d == null) {
-    /* R3320-P2：人格此前空字段只 toast——与兄弟视图同口径
-     * 改就地红框+聚焦+就地区提示。 */
-    _failField(y == null ? 'rg_year'
-      : (m == null ? 'rg_month' : 'rg_day'),
-      'rgResult', '年月日都填上才能看型哦');
-    return;
-  }
-  /* R3320-P2：rg_* 无任何本地日期校验——32 号/13 月直达后端
-   * 422。与 bazi 同口径前端先拦。 */
-  var _rb = _badYmdField('rg_year', 'rg_month', 'rg_day');
-  if (_rb) {
-    _failField(_rb, 'rgResult',
-      '这一天不存在。' + m + ' 月没有 ' + d + ' 号');
-    return;
-  }
-  if (_badRange('rg_year', 1900, 2100)) {
-    _failField('rg_year', 'rgResult', '年份要在 1900–2100 之间');
+  var _rgMe = _meGet('me') || {};
+  var _rgG = _genderCn(val('rg_gender')) || _genderCn(_rgMe.g);
+  if (!_rgG) {
+    _failField('rg_gender', 'rgResult', '排盘性别会决定大运顺逆，先选一个');
     return;
   }
   busy('rgResult', '小满正在看你是哪一型…');
   try {
     var j = await postJSON('/api/bazi', {
-      year: y, month: m, day: d, hour: 12, gender: '女', scope: 'day',
+      year: y, month: m, day: d, hour: 12, gender: _rgG, scope: 'day',
       ask_date: todayIso()
     });
+    /* R9（第九轮表单）：人格页是很多人的第一入口——主动改过生日
+     * 并测算成功后写回 me，后面排盘/桃花不再重填。只认 data-touched：
+     * 档案自动回填后的自动开测不得把 lunar 标注冲掉，默认示例值也不落档。 */
+    var _rgTouched = ['rg_year', 'rg_month', 'rg_day'].some(function (id) {
+      var _n = el(id);
+      return _n && _n.dataset.touched === '1';
+    });
+    if (_rgTouched && !_fieldsUntouched(['rg_year', 'rg_month', 'rg_day'])) {
+      /* 人格页只有公历输入：生日一旦改了，旧档案上的农历标注不能
+       * 继续贴在新公历生日上；同一坐标自动回填/重测则原样保留。 */
+      var _rgOld = _meGet('me');
+      var _rgSame = !!(_rgOld && Number(_rgOld.y) === y &&
+        Number(_rgOld.m) === m && Number(_rgOld.d) === d);
+      var _rgRec = { y: y, m: m, d: d, g: _rgG };
+      if (!_rgSame) _rgRec.lunar = null;
+      _meSave('me', _rgRec);
+    }
     var w = j.warm || {};
     var pts = Array.isArray(w.reply) ? w.reply : [];
     /* R3251（用户实测「五行人格要形象一点，展示出一个大树或者
@@ -15986,7 +19237,7 @@ async function doRenge() {
       '壬':'water','癸':'water'}[_rgGan] || '';
     var _rgElCn = {'wood':'木','fire':'火','earth':'土',
       'metal':'金','water':'水'}[_rgEl] || '';
-    var html = '<div class="card renge-card">';
+    var html = '<div class="card renge-card"><div class="rg-top">';
     if (_rgEl) {
       html += '<div class="rg-hero">' +
         '<img class="rg-persona" src="/static/cream/persona-' + _rgEl +
@@ -15996,6 +19247,7 @@ async function doRenge() {
         '<span class="rg-el-tag">' + esc(_rgElCn) + '型' +
         (_rgGan ? ' · 日主' + esc(_rgGan) : '') + '</span></div>';
     }
+    html += '<div class="rg-id">';
     var _nick = '';
     for (var _ri = 0; _ri < Math.min(pts.length, 5); _ri++) {
       var _mm = String(pts[_ri]).match(/「(.{2,8}?)」/);
@@ -16027,17 +19279,31 @@ async function doRenge() {
       html += '<div class="rg-fes" aria-label="五行配比">' + _bars + '</div>';
     } catch (eFE) {}
     if (w.one_liner) html += '<p class="renge-l0">' + esc(w.one_liner) + '</p>';
+    /* R47：轻人格结果先有“我是谁”，马上能聊/分享，再读解释；
+     * 低频社交动作收进更多玩法，结束五颗按钮墙。 */
+    html += '<div class="result-actions rg-result-actions">' +
+      '<button class="chat-entry rg-chat-primary" type="button" data-chat-entry ' +
+      'aria-label="打开小满聊天，聊聊这型">' + _uiSvg('i-chat') +
+      '<span>聊聊这型</span></button>' +
+      '<button class="ghost fav-btn share-secondary" type="button" id="rgPoster" ' +
+      'title="生成人格分享图">' + _uiSvg('i-download') +
+      '<span>分享图</span></button></div></div></div>';
     pts.slice(0, 3).forEach(function (ln) {
       html += '<p class="renge-line">' + esc(ln) + '</p>';
     });
-    html += '<div class="renge-actions">' +
-      '<button type="button" class="ghost" id="rgPoster">📸 分享图</button>' +
-      '<button type="button" class="ghost" id="rgXhs">📕 复制小红书文案</button>' +
-      '<button type="button" class="ghost" id="rgFull">看完整命盘 →</button>' +
+    html += '<button type="button" class="ghost rg-full-link" id="rgFull">' +
+      _uiSvg('i-search') + '<span>看完整命盘</span></button>' +
+      '<details class="rg-more"><summary>' + _uiSvg('i-sparkle') +
+      '<span>复制文案 · 帮 TA 测</span></summary><div class="rg-more-actions">' +
+      '<button type="button" class="ghost" id="rgXhs">' + _uiSvg('i-scroll') +
+      '<span>复制小红书文案</span></button>' +
       /* R3260（N6 社交回路）：「帮TA也测一型」——人格测试天然是
        * 接力素材，一键把表单还给 TA 的生日。 */
-      '<button type="button" class="ghost" id="rgAgain">帮 TA 也测一型</button>' +
-      '</div></div>';
+      '<button type="button" class="ghost" id="rgAgain">' + _uiSvg('i-user') +
+      '<span>帮 TA 也测一型</span></button>' +
+      '</div></details>' +
+      '<div class="card-brand">' + _uiSvg('i-bear') +
+      '<span>小满的解忧铺</span></div></div>';
     box.classList.remove('is-working');
     box.innerHTML = html;
     rememberResult('bazi', j, '我是哪一型');
@@ -16082,12 +19348,11 @@ async function doRenge() {
     });
     var _ga = el('rgAgain');
     if (_ga) _ga.addEventListener('click', function () {
-      /* 帮TA测：表单还回出厂值（不回填我的档案——那是我的型），
-       * 结果区清回空态，焦点落回年份格。 */
+      /* R74：帮TA测清空为真正的空白表单，不再回填出厂假生日。 */
       var _fy2 = el('rg_year'), _fm2 = el('rg_month'), _fd2 = el('rg_day');
-      if (_fy2) _fy2.value = '2000';
-      if (_fm2) _fm2.value = '6';
-      if (_fd2) _fd2.value = '15';
+      if (_fy2) _fy2.value = '';
+      if (_fm2) _fm2.value = '';
+      if (_fd2) _fd2.value = '';
       box.innerHTML = '<div class="ph-empty">换 TA 的生日——看看 TA 是哪一型～</div>';
       if (_fy2) { _fy2.focus(); try { _fy2.select(); } catch (eS) {} }
       try { box.scrollIntoView({ block: 'nearest' }); } catch (eV) {}
@@ -16119,6 +19384,55 @@ async function doRenge() {
  * （func-card/scene-chip 委托链），FAB 整条监听就永远挂不上，
  * 聊天入口死透。抽成独立 init 放最前执行，并整体 try 包住：
  * 聊天是慰藉型产品的命根子，它不许被别的功能连坐。 */
+/* R4945：自由文本草稿——移动端随时被打断，未发送的长输入不该
+ * 因刷新/云同步/误触返回消失。draft: 键只留本机：进 wipe/换主清扫
+ * 口径，但 _NO_BACKUP_RE 拦在云备份外（未发送心事不该上云）。 */
+var DRAFT_FIELD_IDS = {
+  chatInput: 1, hlAskInput: 1, tr_question: 1, hh_question: 1,
+  dm_text: 1, orText: 1, ly_question: 1, qm_avoid: 1,
+  /* R48：未来信也是未发送心事——误点遮罩/返回/刷新后仍回本机，
+   * 不进云备份；成功寄出才清。 */
+  flText: 1,
+  /* R9（第九轮表单）：八字问句也是未发送心事——与塔罗/合婚同口径
+   * 只留本机，不进云备份。 */
+  question: 1
+};
+function _draftKey(id) { return 'draft:' + id; }
+function _draftSaveField(f) {
+  if (!f || !f.id || !DRAFT_FIELD_IDS[f.id]) return;
+  try {
+    var v = String(f.value || '');
+    if (v) localStorage.setItem(_draftKey(f.id), v);
+    else localStorage.removeItem(_draftKey(f.id));
+  } catch (e) {}
+}
+function _draftRestoreField(f) {
+  if (!f || !f.id || !DRAFT_FIELD_IDS[f.id]) return;
+  try {
+    var v = localStorage.getItem(_draftKey(f.id));
+    if (v && !String(f.value || '')) {
+      f.value = v;
+      /* R9：恢复值要视同一次输入——解梦字数条等 input 监听
+       * 不能停在 0/400 的假初始态。 */
+      try { f.dispatchEvent(new Event('input', { bubbles: true })); } catch (eI) {}
+    }
+  } catch (e) {}
+}
+function _draftClear(id) {
+  try { localStorage.removeItem(_draftKey(id)); } catch (e) {}
+}
+(function _draftBind() {
+  document.addEventListener('input', function (e) {
+    _draftSaveField(e.target);
+  }, true);
+  document.addEventListener('focusin', function (e) {
+    _draftRestoreField(e.target);
+  }, true);
+  Object.keys(DRAFT_FIELD_IDS).forEach(function (id) {
+    _draftRestoreField(document.getElementById(id));
+  });
+})();
+
 function initChatSidebar() {
   var sb = el('recentSidebar');
   var tgl = el('recentToggle');
@@ -16134,6 +19448,7 @@ function initChatSidebar() {
   if (sb) { sb.inert = true; sb.setAttribute('aria-hidden', 'true'); sbFocusable(sb, false); }
   function _setRecent(open) {
     if (!sb) return;
+    var _wasOpen = sb.classList.contains('open');
     sb.classList.toggle('open', open);
     if (!open) sb.style.bottom = '';   /* R3204：关栏清键盘态残留 */
     sb.inert = !open;
@@ -16146,12 +19461,28 @@ function initChatSidebar() {
       tgl.classList.toggle('is-open', open);
     }
     if (bd) bd.classList.toggle('open', open);
+    /* R4942：FAB 直开路径走 _setRecent 而非 chatOpen；同一遮挡修正
+     * 也要在这里生效，否则游客提示仍盖住首条气泡。 */
+    if (open) {
+      try {
+        var _tst = el('toastStack');
+        if (_tst) _tst.querySelectorAll(
+          '.toast-item:not(.toast-error):not(.toast-warn)').forEach(
+          function (_t) { _t.remove(); });
+      } catch (eTst) {}
+    }
+    if (open) {
+      try { _chatContextLineUpdate(); } catch (eCL) {}   /* R4944 */
+    }
     _mainInert(open);   /* R228n：Tab 不许穿透到遮罩下的主区 */
+    try { bottomNavSync(); } catch (eBN2) {}
     /* 关闭时若焦点还在侧栏里，还给悬浮入口钮 */
     if (!open && sb.contains(document.activeElement) && tgl) {
       try { tgl.focus(); } catch (e) {}
     }
+    if (open && !_wasOpen) _chatPushHistory();
   }
+  window.__setRecentSidebar = _setRecent;
   /* R228d：Esc 关侧栏（全站此前只有海报层有 Esc）
    * R230d（R16-P2-3）：Esc 同时收拢开着的 <details> 抽屉
    * （hlPickDrawer 等——此前 Esc 对它们无效，只能再点一次开关钮）。
@@ -16170,12 +19501,12 @@ function initChatSidebar() {
        * 下一次 Tab 从头爬——先还给 summary 再关。 */
       var _ae = document.activeElement;
       if (_ae && d.contains(_ae)) {
-        var _sm = d.querySelector('summary');
+        var _sm = d.id === 'hlPickDrawer' ? el('hlPickBtn') : d.querySelector('summary');
         if (_sm && _sm.focus) { try { _sm.focus(); } catch (eF) {} }
       }
       d.open = false;
     });
-    if (sb && sb.classList.contains('open')) { _setRecent(false); }
+    if (sb && sb.classList.contains('open')) { chatClose(); }
   });
   /* 2026-11-19 续修兜底：捕获段直开——冒泡链任何一环被上层
    * stopPropagation 或 inert 吞掉时，FAB 仍保底开栏（幂等：
@@ -16198,10 +19529,11 @@ function initChatSidebar() {
     /* R210b（US5 用户裁决）：侧栏全宽度抽屉化——桌面端恢复与移动端
      * 一致的 open/closed 抽屉语义（R209b 的 collapsed 常驻方案废除；
      * collapsed 类仍保留为强制收起兼容探针）。 */
-    _setRecent(!sb.classList.contains('open'));
+    if (sb.classList.contains('open')) chatClose();
+    else _setRecent(true);
   });
-  if (cls) cls.addEventListener('click', function () { _setRecent(false); });
-  if (bd) bd.addEventListener('click', function () { _setRecent(false); });
+  if (cls) cls.addEventListener('click', function () { chatClose(); });
+  if (bd) bd.addEventListener('click', function () { chatClose(); });
   /* R3368（积压-滑关）：移动端抽屉此前只能点 ✕/遮罩关——
    * 右抽屉自然手势是向右滑走。整栏监听，横向位移 >64px 且
    * 横向占优（不抢纵向聊天滚动）即收。 */
@@ -16219,7 +19551,7 @@ function initChatSidebar() {
       var _dy = e.changedTouches[0].clientY - _sw0.y;
       _sw0 = null;
       if (_dx > 64 && Math.abs(_dx) > Math.abs(_dy) * 1.5) {
-        _setRecent(false);
+        chatClose();
       }
     }, { passive: true });
     sb.addEventListener('touchcancel', function () { _sw0 = null; },
@@ -16238,7 +19570,7 @@ function initChatSidebar() {
     if (!t || t.nodeType !== 1) return;
     if (sb.contains(t) || (tgl && tgl.contains(t))) return;
     if (t.closest && t.closest('[data-chat-entry]')) return;
-    _setRecent(false);
+    chatClose();
     /* 收栏后同一次点击不许点穿到下层元素（遮罩吃点击的原有
      * 语义）——记下坐标，随后的 click 捕获段吞掉。 */
     _swallowPt = { x: e.clientX, y: e.clientY, ts: Date.now() };
@@ -16305,12 +19637,73 @@ function initViews() {
     _fmb.setAttribute('aria-expanded', open ? 'true' : 'false');
     var _nm = _fmb.querySelector('.func-name');
     var _ds = _fmb.querySelector('.func-desc');
-    if (_nm) _nm.textContent = open ? '收起 ↑' : '更多玩法 🎐';
-    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有 12 个 · 点开看看';
+    if (_nm) _nm.textContent = open ? '收起玩法' : '更多玩法';
+    if (_ds) _ds.textContent = open ? '回到常用入口' : '还有13个玩法';
+    _fmb.setAttribute('aria-label', open ? '收起更多玩法，回到常用入口' : '更多玩法，还有 13 个，点开看看');
   });
-  /* R200b（US3）：顶层返回条 → 回首页（簇页/叶页通用） */
+  /* R200b（US3）→R97：顶层返回条是真 Back，不是伪装成 Back 的
+   * Home。旧实现 showView('home') 会再推一颗首页历史，用户随后按
+   * 浏览器 Back 反而回到刚离开的叶页。深链落地已垫首页条目；这里
+   * 优先弹出当前页，只有无可用历史时才兜底回首页。 */
   var back = el('viewBack');
-  if (back) back.addEventListener('click', function () { showView('home'); });
+  if (back) back.addEventListener('click', function () {
+    var canPop = false;
+    try { canPop = !!(window.history && history.length > 1); } catch (eH) {}
+    if (canPop) {
+      try { history.back(); return; } catch (eHB) {}
+    }
+    showView('home');
+  });
+  /* R7：长叶页条件回顶。NN/g 口径：>4 屏才需要；文字标签；
+   * 只在用户下滚数屏后出现反向滚动意图时亮出，不常驻抢 chrome。 */
+  (function _backTopBind() {
+    var btn = el('backTop');
+    if (!btn) return;
+    var _lastY = window.scrollY || 0;
+    var _up = 0;
+    function _hide() { btn.hidden = true; }
+    function _reset() {
+      _lastY = window.scrollY || 0;
+      _up = 0;
+      _hide();
+    }
+    window.__backTopReset = _reset;
+    function _overlayOpen() {
+      try {
+        return !!(document.querySelector('.recent-sidebar.open') ||
+                  document.getElementById('posterModal') ||
+                  document.querySelector('.celeb-backdrop:not([hidden])'));
+      } catch (e) { return false; }
+    }
+    function _update() {
+      var home = el('homeMain');
+      var leaf = document.querySelector('.view.active');
+      if (!leaf || (home && !home.hidden)) { _reset(); return; }
+      var y = window.scrollY || 0;
+      var dy = _lastY - y;
+      _lastY = y;
+      if (_overlayOpen()) { _up = 0; _hide(); return; }
+      var doc = document.documentElement;
+      var height = Math.max(doc ? doc.scrollHeight : 0,
+        document.body ? document.body.scrollHeight : 0);
+      if (height <= window.innerHeight * 4) { _up = 0; _hide(); return; }
+      if (Date.now() < (+window.__backTopQuietUntil || 0)) {
+        _up = 0; _hide(); return;
+      }
+      if (dy > 3) _up += dy;
+      else if (dy < -12) _up = 0;
+      if (y < 100) { _up = 0; _hide(); return; }
+      if (y > window.innerHeight * 1.5 && _up >= 80) btn.hidden = false;
+    }
+    window.addEventListener('scroll', _update, { passive: true });
+    window.addEventListener('resize', _update, { passive: true });
+    btn.addEventListener('click', function () {
+      _hide();
+      _up = 0;
+      window.scrollTo({ top: 0, behavior: _rmBehavior() });
+    });
+    _reset();
+  })();
   /* R3841：签窗期功能卡徽——开窗中把「每日一签」副标换成当窗
    * 件名（🎃/🌸/🧧），非窗期原样。app.js defer 后段在 init()
    * 之后才执行——_QIAN_CNY_WIN 等 var 彼时未赋值，挂 load 再判
@@ -16321,11 +19714,11 @@ function initViews() {
         '.func-card[data-view="qian"] .func-desc');
       var _qf0 =
         (typeof _qianHwFest === 'function' && _qianHwFest())
-          ? '🎃 捣蛋签开着' :
+          ? '捣蛋签开着' :
         (typeof _qianLoveFest === 'function' && _qianLoveFest())
-          ? '🌸 桃花签开着' :
+          ? '桃花签开着' :
         (typeof _qianCnyFest === 'function' && _qianCnyFest())
-          ? '🧧 新春福签开着' : null;
+          ? '新春福签开着' : null;
       /* R3871：窗前倒计时徽——开窗前 1-5 天副标也报「N 天后开」
        * （与 _qianWinTease 同口径，窗内徽优先）。 */
       if (!_qf0) {
@@ -16338,9 +19731,9 @@ function initViews() {
           var _td3 = Math.round(
             (new Date(_n6.getFullYear(), 10, 6) - _d6) / 86400000);
           if (_hd3 >= 1 && _hd3 <= 5) {
-            _qf0 = '🎃 捣蛋签 ' + _cdWhen(_hd3) + '开';
+            _qf0 = '捣蛋签 ' + _cdWhen(_hd3) + '开';
           } else if (_td3 >= 1 && _td3 <= 5) {
-            _qf0 = '🌸 桃花签 ' + _cdWhen(_td3) + '开';
+            _qf0 = '桃花签 ' + _cdWhen(_td3) + '开';
           } else if (typeof _QIAN_CNY_WIN !== 'undefined') {
             var _cO3 = null;
             for (var _ck3 in _QIAN_CNY_WIN) {
@@ -16352,7 +19745,7 @@ function initViews() {
             }
             var _cd4 = _cO3 ? Math.round((_cO3 - _d6) / 86400000) : 99;
             if (_cd4 >= 1 && _cd4 <= 5)
-              _qf0 = '🧧 新春福签 ' + _cdWhen(_cd4) + '开';
+              _qf0 = '新春福签 ' + _cdWhen(_cd4) + '开';
           }
         } catch (eQ3) {}
       }
@@ -16416,11 +19809,81 @@ function initViews() {
       try { showView(sc); } catch (e) {}
     });
   });
+  /* R61/R211：只有长页才保留页内目录。in-page link 的职责是“说清楚
+   * 目的地并直达”；若目的地是 details，先展开再滚动，避免用户点了
+   * 却只见折叠标题。短页不再为眼前内容重复摆目录。 */
+  document.querySelectorAll('.page-toc-chip[data-toc-target]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      /* R72：黄历等页的目的地由接口异步渲染。用户在网络慢时点目录，
+       * 目标可能尚未进 DOM；短轮询等它出现，而不是让入口静默失效。 */
+      function _tocJump(attempt) {
+        if ((btn.getAttribute('data-toc-target') || '') === 'sqCard' &&
+            typeof _sqSetOpen === 'function') _sqSetOpen(true);
+        var openId = btn.getAttribute('data-toc-open') || '';
+        if (openId) {
+          var drawer = el(openId);
+          if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;
+        }
+        if ((btn.getAttribute('data-toc-target') || '') === 'hlWeek' &&
+            typeof _HL !== 'undefined') {
+          _HL.weekJumpUntil = Date.now() + 8000;
+        }
+        var targetId = btn.getAttribute('data-toc-target') || '';
+        var target = el(targetId);
+        /* R206：hlWeek 在 hlResult 后面。结果卡仍在原位 loading 时，
+         * 周历虽然已渲染，但它上方随时会长高；此时先跳只会停在旧坐标。
+         * 等结果落定再跳，用户看到的就是真实目的地。 */
+        var waitAbove = targetId === 'hlWeek' &&
+          !!(el('hlResult') && el('hlResult').classList.contains('is-loading'));
+        if (!target || target.hidden || waitAbove) {
+          /* 7天要等上方结果落定，慢网可能超过旧 6s 窗口；
+           * 仍是用户显式直达，延到 12s 后诚实地停在原处。 */
+          var maxAttempt = targetId === 'hlWeek' ? 80 : 40;
+          if (attempt < maxAttempt) {
+            window.setTimeout(function () { _tocJump(attempt + 1); }, 150);
+          }
+          return;
+        }
+        target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});
+        /* R204/R201：目录跳转也是用户主动“带路”。输入框不能可靠
+         * 画伪元素箭头时，落到它所属卡片；details/卡片则直接亮自己。 */
+        var _cueHost = target;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '') &&
+            target.closest) _cueHost = target.closest('.card') || target;
+        /* R206：7天速览仍在结果/接口之后异步落位。用户已经点了
+         * 直达，自动结果锚定不许把它再顶走；短窗内只在用户没
+         * 自己滚动时把目标首段补回视口。 */
+        _flashScrollTarget(_cueHost, '↓ 在这里', null,
+          (btn.getAttribute('data-toc-target') || '') === 'hlWeek');
+        var wait = (window.matchMedia &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 30 : 360;
+        window.setTimeout(function () {
+          var focusTarget = null;
+          if (target.tagName === 'DETAILS') {
+            focusTarget = target.querySelector('summary');
+          } else if (target.matches('input,textarea,select,button,[tabindex]')) {
+            focusTarget = target;
+          } else {
+            if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            focusTarget = target;
+          }
+          if (focusTarget && focusTarget.focus) {
+            try { focusTarget.focus({preventScroll: true}); }
+            catch (e) { focusTarget.focus(); }
+          }
+        }, wait);
+      }
+      _tocJump(0);
+    });
+  });
   /* 心情周记卡生成钮——view-moodweek 内静态按钮，guardedCall 忙态
    * 覆盖海报懒加载全程。 */
   on('moodWeekShare', function () { return _shareMoodWeek(); });
   /* R3255：侧栏绑定搬去 initChatSidebar()（initViews 之前独立执行）；
    * 「我的解读」折叠段与计数刷新随历史记录功能删除。 */
+  /* R109：宫格/入口卡的真实处理器已挂上。head click-ahead 捕获器
+   * 读到这个标记后就不再接管后续点击，避免重放重复。 */
+  window.__funcCardsReady = true;
 }
 
 function initBazi() {
@@ -16437,13 +19900,13 @@ function initBazi() {
   if (_tt) {
     var _ttIcon = function () {
       var _ut = uiTheme();
-      var _map = { aa: ['🌙', '切换深色模式', 'false'],
-                   dark: ['☀️', '切回浅色模式', 'true'],
-                   system: ['🌓', '跟随系统', 'false'] };
+      var _map = { aa: ['切换深色模式', 'false'],
+                   dark: ['切回浅色模式', 'true'],
+                   system: ['跟随系统', 'false'] };
       var _st = _map[_ut] || _map.aa;
-      _tt.textContent = _st[0];
-      _tt.setAttribute('aria-label', _st[1]);
-      _tt.setAttribute('aria-pressed', _st[2]);
+      _tt.dataset.mode = _ut;
+      _tt.setAttribute('aria-label', _st[0]);
+      _tt.setAttribute('aria-pressed', _st[1]);
     };
     _ttIcon();
     _tt.addEventListener('click', function () {
@@ -16456,6 +19919,8 @@ function initBazi() {
                    system: '以后跟着系统走啦' };
       showToast(_msg[_t] || '主题已切换', 'info');
     });
+    /* R138：主题切换真实处理器已挂上；click-ahead 只在缺标时放弃。 */
+    window.__themeToggleReady = true;
   }
   /* R206b（US1）：聊天抽屉绑定。chatEntry 是动态按钮（结果区重绘），
    * 用委托绑到 document。 */
@@ -16568,6 +20033,23 @@ function initBazi() {
   if (_ci) _ci.addEventListener('focusin', function () {
     _vvSyncTwice();
   });
+}
+
+/* R50：古籍页签键盘导航。W3C tabs pattern 允许自动激活；这里同级
+ * 左/右/Home/End 移动焦点并激活，roving tabindex 由 activate* 维护。 */
+function _tabArrowNavigate(tab, key) {
+  var sel = tab.hasAttribute('data-rsec') ? '.rtab[data-rsec]' : '.rtab[data-rsec2]';
+  var list = Array.prototype.slice.call((tab.parentNode || document).querySelectorAll(sel));
+  var at = list.indexOf(tab);
+  if (at < 0) return;
+  var next = null;
+  if (key === 'ArrowRight' || key === 'ArrowDown') next = list[(at + 1) % list.length];
+  if (key === 'ArrowLeft' || key === 'ArrowUp') next = list[(at - 1 + list.length) % list.length];
+  if (key === 'Home') next = list[0];
+  if (key === 'End') next = list[list.length - 1];
+  if (!next || next === tab) return;
+  next.focus();
+  next.click();
 }
 
 function initReading() {
@@ -16711,8 +20193,33 @@ function initReading() {
     }
   });
 
+  document.addEventListener('keydown', function (e) {
+    var keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+    if (keys.indexOf(e.key) < 0) return;
+    var tab = e.target.closest && e.target.closest('.rtab[data-rsec],.rtab[data-rsec2]');
+    if (!tab) return;
+    e.preventDefault();
+    _tabArrowNavigate(tab, e.key);
+  });
+
   // 事件委托：标签页 + 动态生成的按钮（书目卡片/线程/历史/收藏）
   document.addEventListener('click', function (e) {
+    /* R50：长证据展开/收起。原文一直在 .ev-text；这里只切视觉高度。 */
+    var evbtn = e.target.closest('[data-ev-toggle]');
+    if (evbtn) {
+      var evItem = evbtn.closest('.ev-item');
+      if (evItem) {
+        var evOpen = evItem.classList.toggle('ev-open');
+        evbtn.setAttribute('aria-expanded', String(evOpen));
+        var evSpan = evbtn.querySelector('span');
+        if (evSpan) {
+          var evLen = evbtn.getAttribute('data-ev-len') || '';
+          evSpan.textContent = evOpen ? '收起全段' :
+            '读全段' + (evLen ? '（' + evLen + ' 字）' : '');
+        }
+      }
+      return;
+    }
     const rtab = e.target.closest('.rtab[data-rsec]');
     if (rtab) {
       activateRsec(rtab.dataset.rsec);
@@ -16875,6 +20382,64 @@ function initReading() {
   });
 }
 
+/* R125：提醒状态的单一真相在 localStorage；底部提醒卡与手账里的
+ * 打卡提醒只是两个入口，开关后必须同步，不能一处说开一处说关。 */
+function _remindTimeValid(v) {
+  return typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) &&
+    +v.slice(0, 2) <= 23 && +v.slice(3) <= 59;
+}
+function _remindTimePref() {
+  try {
+    var v = localStorage.getItem('notify:time');
+    if (_remindTimeValid(v)) return v;
+  } catch (e) {}
+  return '21:00';
+}
+function _retentionDrawerSync() {
+  var dr = el('retentionDrawer');
+  if (!dr) return;
+  var sub = dr.querySelector('.retention-sub');
+  if (!sub) return;
+  var on = false, hm = '';
+  try {
+    on = localStorage.getItem('remind:1') === '1';
+    hm = localStorage.getItem('notify:time') || '';
+  } catch (eR) {}
+  if (!_remindTimeValid(hm)) hm = '';
+  /* R128：默认只露一行入口；已有偏好不整块撑开，状态就写在这
+   * 一行里。用户一眼知道提醒开没开/日历几点，点进去仍可关可改。 */
+  if (on && hm) sub.textContent = '已开 · 日历 ' + hm;
+  else if (on) sub.textContent = '提醒已开';
+  else if (hm) sub.textContent = '日历 ' + hm;
+  else sub.textContent = '桌面 / 提醒';
+}
+function _remindSyncToggles() {
+  var on = false;
+  try { on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
+  var nb = el('notifySoftAsk');
+  if (nb) {
+    nb.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';
+    nb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    nb.title = on ? '再点一次关掉打开提醒' : '每天你打开铺子时提醒你领今日签';
+  }
+  var cr = el('checkinRemind');
+  if (cr) cr.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';
+  _retentionDrawerSync();
+}
+function _remindTimeSyncUi() {
+  var hm = _remindTimePref();
+  var cal = el('dailyIcs');
+  if (cal) cal.textContent = '存进日历 · ' + hm;
+  try {
+    document.querySelectorAll('.notify-time-opt').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.t === hm ? 'true' : 'false');
+    });
+  } catch (eQ) {}
+  /* R128：日历时间本身也是折叠摘要的一部分；只改时间、没碰开
+   * 关时，摘要也要就地跟上，不必等下次进铺。 */
+  _retentionDrawerSync();
+}
+
 function initDivination() {
   /* R233k（R45-§3）：铜钱起卦只发 seed，年/月/日/时辰四框填了不入参
    * ——切 coins 时收起，切回时间再展开。 */
@@ -16886,6 +20451,9 @@ function initDivination() {
         var f = el(id);
         if (f && f.closest('.field')) f.closest('.field').style.display = hide ? 'none' : '';
       });
+      /* R68：铜钱起卦不吃时辰，时辰对照表同样不该留在主按钮前。 */
+      var _lyCheat = el('ly_hour_cheat');
+      if (_lyCheat) _lyCheat.style.display = hide ? 'none' : '';
       /* R3259（用户实测「固定编号没用」）：时间起卦按日时推算，
        * seed 压根不入参——抽屉却可填，填了被静默丢弃。对称收起：
        * 哪种方式不吃的输入就不让它露头。 */
@@ -16901,16 +20469,33 @@ function initDivination() {
    * 此前静默截尾，用户不知道被砍）。 */
   var _dmTa = el('dm_text');
   if (_dmTa) {
+    /* R46：首填先 compact，输入变长再长高（封顶后内部滚动）——
+     * 不再默认用四行空白把示例梦和提交钮一起压出首屏。 */
+    var _dmFit = function () {
+      _dmTa.style.height = 'auto';
+      var _h = Math.max(80, Math.min(180, _dmTa.scrollHeight));
+      _dmTa.style.height = _h + 'px';
+    };
+    _dmTa._fitR46 = _dmFit;
     _dmTa.addEventListener('input', function () {
       var c = el('dmCount');
       if (c) c.textContent = _dmTa.value.length + '/400';
+      _dmFit();
     });
+    /* R9：草稿在监听器注册前就可能已恢复——初始化先同步一次，
+     * 不让写了 100 字的梦境显示 0/400。 */
+    var _dmC0 = el('dmCount');
+    if (_dmC0) _dmC0.textContent = _dmTa.value.length + '/400';
+    _dmFit();
     var _dmView = document.getElementById('view-dream');
     if (_dmView) _dmView.addEventListener('click', function (ev) {
       var b = ev.target && ev.target.closest
         ? ev.target.closest('.dm-chip') : null;
       if (!b) return;
       _dmTa.value = b.getAttribute('data-dm') || '';
+      _draftSaveField(_dmTa);
+      var _dmFold = document.querySelector('.dm-chip-fold');
+      if (_dmFold) _dmFold.open = false;
       _dmTa.dispatchEvent(new Event('input', { bubbles: true }));
       try { _dmTa.focus(); } catch (e) {}
     });
@@ -16920,6 +20505,29 @@ function initDivination() {
   on('orSubmit', function () { return doOracle(); });
   var _orView = document.getElementById('view-oracle');
   if (_orView) _orView.addEventListener('click', function (ev) {
+    /* R35：小测导航/题目速览同走委托，按钮随 sqStage 重渲也不丢。 */
+    var nav = ev.target && ev.target.closest
+      ? ev.target.closest('[data-sqback],[data-sqnext],[data-sqjump]') : null;
+    if (nav) {
+      if (nav.disabled) return;
+      if (nav.hasAttribute('data-sqjump')) {
+        _sqShowQuestion(+nav.getAttribute('data-sqjump'));
+        return;
+      }
+      if (nav.hasAttribute('data-sqback')) {
+        _sqShowQuestion(_sqStep - 1);
+        return;
+      }
+      if (_sqAns[_sqStep] === undefined) return;
+      if (_sqDoneCount() >= _SQ_Q.length || _sqStep >= _SQ_Q.length - 1) {
+        _sqEditing = false;
+        clearTimeout(_sqAdvanceTimer);
+        _sqRenderStep();
+      } else {
+        _sqShowQuestion(_sqStep + 1);
+      }
+      return;
+    }
     /* R3492：灵魂原型小测——题卡选项点击走委托（data-sqi/idx）。
      * 判在 or-chip 之前：原写法 `if(!b)return` 会把 sq-opt
      * 点击全挡掉。 */
@@ -16928,6 +20536,7 @@ function initDivination() {
     if (q) {
       var _qi = +q.getAttribute('data-sqi'),
           _oi = +q.getAttribute('data-sqo');
+      _sqKeyboardNav = ev.detail === 0;
       if (!isNaN(_qi) && !isNaN(_oi)) _sqPick(_qi, _oi);
       return;
     }
@@ -16937,8 +20546,29 @@ function initDivination() {
     var ta2 = el('orText');
     if (!ta2) return;
     ta2.value = b.getAttribute('data-or') || '';
+    _draftSaveField(ta2);
     try { ta2.focus(); } catch (e) {}
   });
+  if (_orView) _orView.addEventListener('keydown', function (ev) {
+    /* R35/W3C radio pattern：方向键在三个选项间移动并选中。 */
+    var q = ev.target && ev.target.closest
+      ? ev.target.closest('.sq-opt') : null;
+    if (!q) return;
+    var key = ev.key || '';
+    if (['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].indexOf(key) < 0) return;
+    ev.preventDefault();
+    var opts = Array.prototype.slice.call(q.parentElement.querySelectorAll('.sq-opt'));
+    var ix = opts.indexOf(q);
+    if (ix < 0) return;
+    if (key === 'Home') ix = 0;
+    else if (key === 'End') ix = opts.length - 1;
+    else ix = (ix + ((key === 'ArrowDown' || key === 'ArrowRight') ? 1 : -1) + opts.length) % opts.length;
+    if (opts[ix]) {
+      opts[ix].focus();
+      opts[ix].click();
+    }
+  });
+  on('sqToggle', function () { _sqSetOpen(); });
   _sqInit();
   on('qmSubmit', doQiming);
   on('thSubmit', doTaohua);
@@ -16955,7 +20585,10 @@ function initDivination() {
   /* R2502：包一层隔断 click 事件实参——doTarot 的 cards 形参不应
    * 收到 MouseEvent（靠 Array.isArray 收编只是兜底）。 */
   /* R3249i：五行人格轻测试入口 */
-  on('rgSubmit', function () { return doRenge(); });
+  /* R11：老客进页会自动开测一次；用户趁在途改生日再点，不能吞掉
+   * 最后一次意图（否则结果停在自动盘，主动测算也不写回档案）。 */
+  on('rgSubmit', function () { return doRenge(); }, true);
+  on('tarotMoreBtn', function () { _tarotMoreOpen(); });
   on('trSubmit', function () { return doTarot(); });
   /* R3249e（UX-AUDIT C·塔罗）：三档快捷钮——抽一张/三张/自己抽，
    * 新客不碰牌阵下拉。按钮仍走 doTarot/_trPickOpen 原有路径。 */
@@ -17016,6 +20649,7 @@ function initDivination() {
     var _qi = el('tr_question');
     if (_qi && !(_qi.value || '').trim()) {
       _qi.value = '那件我一直不敢问的事';
+      _draftSaveField(_qi);
     }
     /* R3449（审-P2）：锚日挂旗——放行窗是哪个就锚哪天的签
      * （doTarot 顶层够不着 _trHFest 局部函数，走旗值传递）。
@@ -17087,6 +20721,7 @@ function initDivination() {
     var _qx = el('tr_question');
     if (_qx && !(_qx.value || '').trim()) {
       _qx.value = '我心里默念的圣诞心愿';
+      _draftSaveField(_qx);
     }
     window.__trXFest = true;
     return doTarot(null, { n1: 1 });
@@ -17164,11 +20799,11 @@ function initDivination() {
           '</span></div>' +
           (got.r ? '<p class="pile-read">' + esc(got.r) + '</p>' : '') +
           '<button type="button" class="ghost pile-share" id="pileShare">' +
-          '📤 分享我这堆</button>' +
+          '分享我这堆</button>' +
           /* R3337（审-中）：pick-a-pile 最大晒点是牌面本身——
            * 补一张带牌面的海报入口（复用塔罗海报管线）。 */
           '<button type="button" class="ghost pile-share" id="pilePoster">' +
-          '🖼 存图带走</button>';
+          '存图带走</button>';
         var ps = el('pileShare');
         if (ps && !ps.dataset.bound) {
           ps.dataset.bound = '1';
@@ -17273,7 +20908,6 @@ function initDivination() {
     });
   });
   /* R2350k：自己抽——牌扇开合 + 点选委托 + 成局。 */
-  on('trPickBtn', _trPickOpen);
   on('trPickGo', _trPickGo);
   /* R2350l：牌阵选了 → 藏张数框（张数跟着牌阵走）。
    * R2354（R112-P1-1）：换阵/换张数时牌扇开着要失效已选列表。 */
@@ -17303,11 +20937,70 @@ function initDivination() {
     var dr = el('tarotAlbumDrawer');
     if (dr && !dr.dataset.bound) {
       dr.dataset.bound = '1';
+      var _albumMeta = {};
+      var _taClearSel = function (box) {
+        box.querySelectorAll('.tarot-cell.got').forEach(function (b) {
+          b.classList.remove('sel');
+          b.setAttribute('aria-pressed', 'false');
+        });
+      };
+      var _taClose = function (box) {
+        var detail = el('tarotAlbumDetail');
+        if (detail) detail.innerHTML = '';
+        _taClearSel(box);
+      };
+      var _taOpen = function (box, btn) {
+        var detail = el('tarotAlbumDetail');
+        if (!detail) return;
+        if (btn.classList.contains('sel')) {
+          _taClose(box);
+          return;
+        }
+        var name = btn.getAttribute('data-tcard') || '';
+        var meta = _albumMeta[name] || {};
+        var img = tarotImg(name);
+        _taClearSel(box);
+        btn.classList.add('sel');
+        btn.setAttribute('aria-pressed', 'true');
+        detail.innerHTML = '<div class="ta-detail">' +
+          (img ? '<img class="ta-detail-img" src="' + esc(img) + '" alt="' + esc(name) + '牌面" loading="lazy" decoding="async">' : '') +
+          '<div class="ta-detail-main"><div class="ta-detail-top">' +
+          '<strong>' + esc(name) + '</strong>' +
+          '<button class="ghost ta-detail-close" type="button" data-tclose="1">收起</button></div>' +
+          '<div class="ta-kws"><span><em>正位</em>' + esc(meta.up || '这张牌的注解暂时翻不到') + '</span>' +
+          '<span><em>逆位</em>' + esc(meta.rev || '这张牌的注解暂时翻不到') + '</span></div>' +
+          (meta.meaning ? '<p>' + esc(meta.meaning) + '</p>' : '') +
+          '</div></div>';
+        /* 详情跟在被点的那张牌后面，并占满网格一行；若插在网格顶部，
+         * 用户点到底部牌时详情会发生在视口外。 */
+        btn.after(detail);
+        detail.focus({ preventScroll: true });
+        detail.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        _flashScrollTarget(detail, '↓ 注解在这里');
+      };
       dr.addEventListener('toggle', function () {
         if (!dr.open) return;
         api('/api/paipan/tarot_collection', { silent: true }).then(function (cj) {
           var box = el('tarotAlbum');
           if (!box || !cj || !Array.isArray(cj.deck)) return;
+          _albumMeta = cj.meta || {};
+          if (!box.dataset.albumBound) {
+            box.dataset.albumBound = '1';
+            box.addEventListener('click', function (e) {
+              var closer = e.target.closest('[data-tclose]');
+              if (closer && box.contains(closer)) {
+                var _selBeforeClose = box.querySelector('.tarot-cell.got.sel');
+                _taClose(box);
+                if (_selBeforeClose) {
+                  _selBeforeClose.focus({ preventScroll: true });
+                  _selBeforeClose.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+                }
+                return;
+              }
+              var btn = e.target.closest('.tarot-cell.got[data-tcard]');
+              if (btn && box.contains(btn)) _taOpen(box, btn);
+            });
+          }
           var got = {};
           (cj.collected || []).forEach(function (n) { got[n] = 1; });
           var cnt = (cj.collected || []).length;
@@ -17315,26 +21008,29 @@ function initDivination() {
            * 但抽过的牌其实躺在排盘镜像详情里（result.draws[].name）。
            * 云端 0 + 镜像有 = 聚合镜像牌名照常渲染，文案说真话。 */
           var _mNames = _tarotMirrorNames();
-          var _mirrorOnly = !cnt && _mNames.length;
           _mNames.forEach(function (n) { got[n] = 1; });
-          if (_mirrorOnly) cnt = Object.keys(got).length;
+          cnt = Object.keys(got).length;
           box.innerHTML = '<div class="tarot-album-count">' +
-            (_mirrorOnly
-              ? '云端牌册被服务重启清掉了，你设备上还亮着 <strong>' +
-                cnt + '</strong> / ' + esc(String(cj.total)) + ' 张'
-              : '已收集 <strong>' + cnt + '</strong> / ' +
-                esc(String(cj.total)) + ' 张：多抽几签，把牌册点亮 ✨') +
+            (cnt
+              ? '已点亮 <strong>' + cnt + '</strong> / ' +
+                esc(String(cj.total)) + ' 张 · 多抽几签，把牌册慢慢集齐'
+              : '还没点亮牌 · 抽一签，第一盏就亮了') +
             '</div>' +
+            '<div class="tarot-album-detail" id="tarotAlbumDetail" tabindex="-1" aria-live="polite"></div>' +
             '<div class="tarot-album-grid">' +
             cj.deck.map(function (n) {
               /* R2500（R144-P2-3）：已收集格换 mini 牌面缩略图——
                * 78 格全「？」文本收藏感弱，牌册是小红书晒图面。 */
               var _ti = got[n] ? tarotImg(n) : null;
-              return '<div class="tarot-cell' + (got[n] ? ' got' : '') +
-                '">' +
-                (_ti ? '<img class="tarot-cell-img" src="' + esc(_ti) +
+              var _inner = (_ti ? '<img class="tarot-cell-img" src="' + esc(_ti) +
                        '" alt="" loading="lazy">' : '') +
-                esc(got[n] ? n : '？') + '</div>';
+                '<span class="tarot-cell-name">' + esc(got[n] ? n : '？') + '</span>';
+              /* R119：收藏不是终点——已点亮牌必须能回看牌意。用真 button
+               * 保住键盘/读屏路径；未点亮格仍只是图鉴占位，不假装修可点。 */
+              return got[n]
+                ? '<button type="button" class="tarot-cell got" data-tcard="' + esc(n) +
+                  '" aria-pressed="false" aria-label="查看' + esc(n) + '牌意">' + _inner + '</button>'
+                : '<div class="tarot-cell">' + _inner + '</div>';
             }).join('') + '</div>';
         }).catch(function () {
           /* R2400（R124-P1-2）：静默 catch 此前抽屉停在
@@ -17349,8 +21045,8 @@ function initDivination() {
   on('hhSubmit', doHehun);
   /* R3160：TA 档案免测入口——「想聊感情/想知道 TA 是怎样的人」不必
    * 先跑一遍合婚：生日+昵称直接落 me:partner（纯 localStorage，
-   * 不发请求）。字段还停在出厂示例值就不写——假生日喂给聊天比
-   * 没有更糟。受邀模式下 TA=A 侧（发起人）。 */
+   * 不发请求）。R74 后字段出厂为空；仍保持“没填就不写”的守卫。
+   * 受邀模式下 TA=A 侧（发起人）。 */
   on('hhSavePartner', async function () {
     var _p = window.__hhInviteMode ? 'hh_a_' : 'hh_b_';
     /* R3247：明星侧不存档案——公开生日玩梗不写 TA 档；用户改过
@@ -17360,8 +21056,13 @@ function initDivination() {
       showToast('这是明星的公开生日，就不往 TA 档案里存啦～', 'info');
       return;
     }
-    if (_fieldsUntouched([_p+'year', _p+'month', _p+'day', _p+'hour', _p+'gender'])) {
-      showToast('先填一下 TA 的真实生日再存，现在还是示例值', 'warn');
+    if (_fieldsUntouched([_p+'year', _p+'month', _p+'day', _p+'hour'])) {
+      showToast('先填一下 TA 的生日再存', 'warn');
+      return;
+    }
+    var _pgSave = _genderCn(val(_p+'gender'));
+    if (!_pgSave) {
+      _failField(_p+'gender', 'hhResult', '排盘性别会决定大运顺逆，先选一个');
       return;
     }
     /* R3313（审-P1-3）：原 _meSave 直存 y/m/d——TA 选「农历」的原始
@@ -17370,12 +21071,54 @@ function initDivination() {
     var _opts = {
       lunar: val(_p+'cal') === 'lunar',
       y: num(_p+'year'), m: num(_p+'month'), d: num(_p+'day'),
-      h: num(_p+'hour'), g: val(_p+'gender') || '女',
+      h: num(_p+'hour'), g: _pgSave,
       leap: checked(_p+'leap')
     };
+    /* R9（第九轮表单）：这颗「先存 TA」此前无校验裸写——2 月 31 日、
+     * 25 点也弹“存好啦”。先就地拦，折叠 details 会自动展开到出错格。 */
+    if (_opts.y == null || _opts.m == null || _opts.d == null) {
+      _failField(_opts.y == null ? _p+'year'
+        : (_opts.m == null ? _p+'month' : _p+'day'),
+        'hhResult', 'TA 的年月日都填上才能存哦');
+      return;
+    }
+    var _pyId = _p+'year', _pmId = _p+'month', _pdId = _p+'day', _phId = _p+'hour';
+    if (_opts.y < 1900 || _opts.y > 2100) {
+      _failField(_pyId, 'hhResult', '年份要在 1900–2100 之间');
+      return;
+    }
+    if (_opts.lunar) {
+      if (_opts.m < 1 || _opts.m > 12 || _opts.d < 1 || _opts.d > 30) {
+        _failField((_opts.m < 1 || _opts.m > 12) ? _pmId : _pdId,
+          'hhResult', '农历月要在 1–12，农历日要在 1–30');
+        return;
+      }
+    } else {
+      var _pb = _badYmdField(_pyId, _pmId, _pdId);
+      if (_pb) {
+        _failField(_pb, 'hhResult',
+          '这一天不存在。' + _opts.m + ' 月没有 ' + _opts.d + ' 号');
+        return;
+      }
+      var _dt = new Date(_opts.y, _opts.m - 1, _opts.d);
+      var _today = new Date();
+      _today.setHours(0, 0, 0, 0);
+      if (_dt > _today) {
+        _failField(_pyId, 'hhResult', '这个生日还没到呢');
+        return;
+      }
+    }
+    if (_opts.h != null && (_opts.h < 0 || _opts.h > 23)) {
+      _failField(_phId, 'hhResult', '小时是 0–23 之间的数字');
+      return;
+    }
     if (val(_p+'name')) _opts.n = val(_p+'name');
-    await _meSaveFromBirth('me:partner', _opts);
-    showToast('TA 的生日存好啦：只留在这台设备上。之后聊感情，小满能对上 TA 的盘', 'ok');
+    var _saved = await _meSaveFromBirth('me:partner', _opts);
+    if (_saved) {
+      showToast('TA 的生日存好啦：只留在这台设备上。之后聊感情，小满能对上 TA 的盘', 'ok');
+    } else {
+      _failField(_pyId, 'hhResult', 'TA 的生日没存上，先看看日期对不对');
+    }
   });
   /* R3247：明星合盘选择器——抽屉首次拉开才拉名单（vendored 小文件，
    * 本地即发）；搜索框按 名字/tag/note 过滤；点 chip 填 B 侧。 */
@@ -17447,7 +21190,12 @@ function initDivination() {
   /* R230d（R16-P1-1）：包装函数必须 return 异步调用——否则
    * Promise.resolve(undefined) 下个微任务就释放 on() 的 _busy 锁，
    * 双击实发两遍请求（实测 xzSubmit/xzNext 各发 2 次）。 */
-  on('xzSubmit', function () { return doXingzuo(true); });
+  on('xzSubmit', function () {
+    var _xc = el('xzCustomPanel'), _xt = el('xzDateToggle');
+    if (_xc) _xc.hidden = true;
+    if (_xt) _xt.setAttribute('aria-expanded', 'false');
+    return doXingzuo(true);
+  });
   /* R2349l（R73-P1-7）：星座速配——12 星座双 select + 四象兼容判词。 */
   (function () {
     var _SIGNS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女',
@@ -17497,7 +21245,7 @@ function initDivination() {
         renderAiPolish(mj) +
         /* R2350d（R100-P1-4）：速配卡补分享钮——最低成本的晒点。 */
         '<button class="ghost fav-btn" type="button" id="shareXzm" ' +
-        'title="生成分享图" style="margin-top:10px;">📸 分享图</button>';
+        'title="生成分享图" style="margin-top:10px;">分享图</button>';
       pollAiPolish('xzmResult', mj.ai_task_id);   /* R3155：AI 段落后到 */
       var _sxm = box.querySelector('#shareXzm');
       if (_sxm) _sxm.addEventListener('click', function () {
@@ -17521,6 +21269,14 @@ function initDivination() {
   /* R233k（R45-P1-2）：翻页钮不进在途锁——锁会把连点整个吞掉
    * （实测连点「→」3 次只走 1 天）。乐观先改日期再发请求，
    * _XZ_GEN 代际号把过期响应丢掉，连点几天就翻几天。 */
+  var _xdt = el('xzDateToggle'), _xcp = el('xzCustomPanel');
+  if (_xdt && _xcp) {
+    _xdt.addEventListener('click', function () {
+      xzInitDate();
+      _xcp.hidden = !_xcp.hidden;
+      _xdt.setAttribute('aria-expanded', _xcp.hidden ? 'false' : 'true');
+    });
+  }
   var _xzp = el('xzPrev'), _xzn = el('xzNext');
   if (_xzp) _xzp.addEventListener('click', function () { xzShiftDay(-1); });
   if (_xzn) _xzn.addEventListener('click', function () { xzShiftDay(1); });
@@ -17541,12 +21297,18 @@ function initDivination() {
   on('xzToday', function () {
     var t = new Date();
     xzSetDate(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    var _xcpT = el('xzCustomPanel'), _xdtT = el('xzDateToggle');
+    if (_xcpT) _xcpT.hidden = true;
+    if (_xdtT) _xdtT.setAttribute('aria-expanded', 'false');
     return doXingzuo(true);
   });
   on('xzTomorrow', function () {
     var t = new Date();
     t.setDate(t.getDate() + 1);
     xzSetDate(t.getFullYear(), t.getMonth() + 1, t.getDate());
+    var _xcpM = el('xzCustomPanel'), _xdtM = el('xzDateToggle');
+    if (_xcpM) _xcpM.hidden = true;
+    if (_xdtM) _xdtM.setAttribute('aria-expanded', 'false');
     return doXingzuo(true);
   });
   ['xz_year', 'xz_month', 'xz_day'].forEach(function (id) {
@@ -17592,8 +21354,8 @@ function initDivination() {
      * 安卓先给快捷方式，并说清真安装+离线要等 https。 */
     var _how = !window.isSecureContext
       ? (_ios
-        ? '点底部分享→「添加到主屏幕」，现在打开就是全屏 App（离线要等 https）'
-        : '一键安装需要 https（当前是 http 打开）。先浏览器菜单→「添加到主屏幕」用着；开 https 后才能真安装+离线')
+        ? '点底部分享→「添加到主屏幕」，以后就能像 App 一样打开'
+        : '现在还不能一键安装。先点浏览器菜单→「添加到主屏幕」')
       : _wx ? '点右上「···」→「在 Safari 打开」，再点分享→「添加到主屏幕」'
         : (_xhs ? '点右上「···」→「在浏览器打开」，再点分享→「添加到主屏幕」'
         : (_ios ? '点底部分享按钮→「添加到主屏幕」'
@@ -17628,26 +21390,52 @@ function initDivination() {
   } catch (eSA) {}
   /* R3264（R40）：久归深拥——关闭横幅 / 开聊天。 */
   on('returnChat', function () {
+    /* R52：点 CTA 本身就是承接动作——与 × 一样当日收起，避免聊完
+     * 回来横幅仍占着首屏。R87：移动端的小注也同步收起。 */
+    var _rb1 = el('returnBanner');
+    if (_rb1) _rb1.hidden = true;
+    var _rn1 = el('iaReturnNote');
+    if (_rn1) _rn1.hidden = true;
+    try { localStorage.setItem('returnBannerDismissed', todayIso()); } catch (eSR) {}
     try { chatOpen(); } catch (eC) {}
   });
   on('returnDismiss', function () {
     var _rb2 = el('returnBanner');
     if (_rb2) _rb2.hidden = true;
+    var _rn2 = el('iaReturnNote');
+    if (_rn2) _rn2.hidden = true;
     try { localStorage.setItem('returnBannerDismissed', todayIso()); } catch (eS) {}
   });
-  /* R3264（R38）：通知软提示——先解释价值，再请求浏览器权限。
-   * 本地 reminders 需要后端/VAPID 才真推，这里只做权限软询问。 */
+  /* R3264（R38）→R125：通知软提示是 in-app 开张提醒，不开
+   * Notification 权限。它是可逆 toggle；日历时间若用户已经选过，
+   * 这里绝不能又重置回 21:00。 */
+  var _nrTime = el('notifySoftRow');
+  if (_nrTime && !_nrTime.dataset.timeBound) {
+    _nrTime.dataset.timeBound = '1';
+    _nrTime.addEventListener('click', function (e) {
+      var tb = e.target && e.target.closest &&
+        e.target.closest('.notify-time-opt');
+      if (!tb || !_nrTime.contains(tb) || !_remindTimeValid(tb.dataset.t)) return;
+      try { localStorage.setItem('notify:time', tb.dataset.t); } catch (eW) {}
+      _remindTimeSyncUi();
+    });
+  }
+  _remindTimeSyncUi();
+  _remindSyncToggles();
   on('notifySoftAsk', function () {
-    /* R3314（R3309-P1）→R3420-P1-1：不再请求 Notification 权限——
-     * 提醒是纯 in-app toast，请求权限等于白要一次系统授权。
-     * notify:time 照写（.ics 导出的提醒钟点消费它）。 */
-    try {
-      localStorage.setItem('notify:time', '21:00');
-      localStorage.setItem('remind:1', '1');
-    } catch (eT) {}
-    showToast('好啦，以后你每天打开铺子小满都喊你领签～', 'ok');
-    var _nr2 = el('notifySoftRow');
-    if (_nr2) _nr2.hidden = true;
+    var _on = false;
+    try { _on = localStorage.getItem('remind:1') === '1'; } catch (eR) {}
+    if (_on) {
+      try { localStorage.removeItem('remind:1'); } catch (eOff) {}
+      _remindSyncToggles();
+      showToast('好，打开提醒关掉了', 'info');
+      return null;
+    }
+    try { localStorage.setItem('remind:1', '1'); } catch (eT) {}
+    _remindTimeSyncUi();
+    _remindSyncToggles();
+    showToast('好，打开提醒开了；你下次进铺子还没抽时会提醒', 'ok');
+    return null;
   });
   /* R3264（R29）：今日护身符——基于日签响应生成 lucky 海报。 */
   on('shareLucky', function () {
@@ -17668,6 +21456,95 @@ function initDivination() {
     _wapLast = _nw;
     if (window.__lastDaily) return downloadWallpaper(window.__lastDaily);
     showToast('今日运势还没出来，等它算好再做开运图～', 'warn');
+    return null;
+  });
+  /* R3325→R125：恢复被 R76 开运图合并误删的 .ics 日历提醒。
+   * 它不是推送：用户亲手下载文件，系统日历接管。明天起每天一次、
+   * 30 天；时间来自用户刚选的 notify:time。固定 UID 让重复导入
+   * 至少有机会去重，浮动的本地时间不把用户硬绑到北京时区。 */
+  on('dailyIcs', function () {
+    var hm = _remindTimePref();
+    try { localStorage.setItem('notify:time', hm); } catch (eNT) {}
+    /* R128：下载动作本身会把内存默认钟点落成用户偏好；折叠摘要
+     * 也要就地从「桌面 / 提醒」变成对应日历时间。 */
+    _retentionDrawerSync();
+    var _st = new Date();
+    _st.setDate(_st.getDate() + 1);
+    var _h2 = hm.split(':');
+    _st.setHours(+_h2[0], +_h2[1], 0, 0);
+    var _en = new Date(_st.getTime() + 15 * 60000);
+    var _pd = function (n) { return ('0' + n).slice(-2); };
+    var _fmtLocal = function (d) {
+      return d.getFullYear() + _pd(d.getMonth() + 1) + _pd(d.getDate()) +
+        'T' + _pd(d.getHours()) + _pd(d.getMinutes()) + '00';
+    };
+    var _nw3 = new Date();
+    var _ds = _nw3.getUTCFullYear() + _pd(_nw3.getUTCMonth() + 1) +
+      _pd(_nw3.getUTCDate()) + 'T' + _pd(_nw3.getUTCHours()) +
+      _pd(_nw3.getUTCMinutes()) + _pd(_nw3.getUTCSeconds()) + 'Z';
+    var _icsEsc = function (s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;')
+        .replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    };
+    var _byteLen = function (s) {
+      return unescape(encodeURIComponent(s)).length;
+    };
+    var _icsFold = function (line) {
+      /* RFC5545：内容行建议 ≤75 octets；中文按 UTF-8 字节数折，
+       * 后续行带一个空格续行。按字符折，不切断多字节字。 */
+      var parts = [], cur = '', n = 0;
+      Array.from(line).forEach(function (ch) {
+        var cb = _byteLen(ch), lim = parts.length ? 74 : 75;
+        if (n + cb > lim) {
+          parts.push(cur); cur = ch; n = cb;
+        } else {
+          cur += ch; n += cb;
+        }
+      });
+      parts.push(cur);
+      return parts.join('\r\n ');
+    };
+    var _summary = _icsEsc('小满喊你来领今日签');
+    var _desc = _icsEsc('今天的运势和开运色更新啦，来看看小满给你留了什么话～');
+    var _origin = '';
+    try {
+      _origin = String(window.location && window.location.origin || '');
+    } catch (eLO) {}
+    var _urlLine = /^https?:\/\//.test(_origin)
+      ? 'URL:' + _origin + '/' : '';
+    var _lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//xiaoman//books//CN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:xiaoman-daily-remind@books',
+      'DTSTAMP:' + _ds,
+      'DTSTART:' + _fmtLocal(_st),
+      'DTEND:' + _fmtLocal(_en),
+      'RRULE:FREQ=DAILY;COUNT=30',
+      _urlLine,
+      'SUMMARY:' + _summary,
+      'DESCRIPTION:' + _desc,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M',
+      'DESCRIPTION:' + _summary, 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'];
+    var _ics = _lines.filter(Boolean).map(_icsFold).join('\r\n') + '\r\n';
+    try {
+      var _bb = new Blob([_ics], { type: 'text/calendar;charset=utf-8' });
+      var _aa = document.createElement('a');
+      var _bu = URL.createObjectURL(_bb);
+      _aa.href = _bu;
+      _aa.download = 'xiaoman-remind.ics';
+      document.body.appendChild(_aa);
+      _aa.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(_bu);
+        _aa.remove();
+      }, 800);
+      showToast('日历提醒文件已生成；按提示加进日历后，30 天每天 ' + hm +
+        ' 喊你来领签', 'ok');
+    } catch (eIC) {
+      showToast('这台设备下载不了日历文件', 'warn');
+    }
     return null;
   });
 }
@@ -17719,6 +21596,44 @@ function _favMirrorDrop(id) {
 function _favMirrorClear() {
   try { localStorage.removeItem(_FAV_MIRROR_KEY); } catch (e) {}
 }
+/* R41：公网演示站写闸禁止把昵称/生日碎片写进共享库，但「心水名单/
+ * 测过的 CP」本是个人私域动作。识别这个确定写闸后落本机镜像；
+ * 普通校验、401/403 与网络错误不走这条兜底。 */
+function _favDemoWriteBlocked(e) {
+  var msg = (e && e.message) || '';
+  return !!(e && e.status === 400 &&
+    (msg.indexOf('公开演示站') >= 0 ||
+     msg.indexOf('写入功能被关掉') >= 0 ||
+     msg.indexOf('只能看不能改') >= 0));
+}
+function _favLocalAdd(type, refId, title) {
+  var typ = String(type || '').slice(0, 24);
+  var ref = String(refId || '').slice(0, 128);
+  var ttl = String(title || '').slice(0, 64);
+  if (!typ || !ref) return null;
+  var list = _favMirrorLoad();
+  var found = null;
+  list.forEach(function (f) {
+    if (f && f.type === typ && String(f.ref_id || '') === ref) found = f;
+  });
+  if (!found) {
+    found = {
+      id: 'local:' + typ + ':' + ref,
+      type: typ,
+      ref_id: ref,
+      title: ttl,
+      created_at: new Date().toISOString()
+    };
+    list.unshift(found);
+  } else if (ttl && found.title !== ttl) {
+    found.title = ttl;
+  }
+  _favMirrorSave(list);
+  return found;
+}
+function _favIsLocalId(id) {
+  return String(id || '').indexOf('local:') === 0;
+}
 /* R3338（审-低）：在途合并在 resolve 后即刻失效——同一屏冷启的
  * hehun/qiming/history 三处渲染串行续在 await 后，仍然各发一条 GET。
  * 加 3s TTL 短缓存共享（收藏会增删，不能长 memoize；写路径手动失效）。 */
@@ -17749,9 +21664,12 @@ async function _favList() {
         if (_orphans.length) {
           _orphans.forEach(function (f) {
             try {
+              /* R41：演示写闸下回流必定 400；这不是用户操作失败，
+               * 静默放弃即可，本机镜像仍是当前可读真相。 */
               postJSON('/api/favorites', { type: String(f.type).slice(0, 24),
                                            ref_id: String(f.ref_id).slice(0, 128),
-                                           title: String(f.title || '').slice(0, 64) });
+                                           title: String(f.title || '').slice(0, 64) },
+                       { silent: true }).catch(function () {});
             } catch (eP) {}
           });
           try {
@@ -17759,9 +21677,24 @@ async function _favList() {
             _sv = (_j2 && _j2.favorites) || _sv;
           } catch (eR) {}
         }
-        _favMirrorSave(_sv);
-        _favListCache = _sv; _favListAt = Date.now();
-        return _sv;
+        /* R41：read-your-writes——服务端有可回流行时也不能把刚存进
+         * 本机的 local: 条目从 UI 里洗掉。按 type+ref 去重合并；
+         * 回流成功后服务端行优先，local 壳自然消失。 */
+        var _merged = (_sv || []).slice();
+        var _mhave = {};
+        _merged.forEach(function (f) {
+          _mhave[String(f.type) + '|' + String(f.ref_id)] = 1;
+        });
+        (_loc || []).forEach(function (f) {
+          var k = f && (String(f.type) + '|' + String(f.ref_id));
+          if (f && f.type && f.ref_id && !_mhave[k]) {
+            _merged.push(f);
+            _mhave[k] = 1;
+          }
+        });
+        _favMirrorSave(_merged);
+        _favListCache = _merged; _favListAt = Date.now();
+        return _merged;
       }
       /* 云端空 + 本机有 = 睡醒清盘——用本机留档续，不吞镜像。 */
       _favListCache = _loc; _favListAt = Date.now();
@@ -17815,15 +21748,19 @@ async function _hhDailyRender(ref) {
   var body = {
     a_year: +p[0], a_month: +p[1], a_day: +p[2],
     a_hour: p[3] === '' ? 12 : +p[3], a_hour_known: p[3] !== '',
-    a_gender: p[4] || '女',
+    a_gender: _genderCn(p[4]),
     b_year: +p[5], b_month: +p[6], b_day: +p[7],
     b_hour: p[8] === '' ? 12 : +p[8], b_hour_known: p[8] !== '',
-    b_gender: p[9] || '男',
+    b_gender: _genderCn(p[9]),
     /* R3431-P2（审）：全站唯一没传 client_date 的锚点——海外
      * 时区用户零点前后看到的指数按服务器 CST 翻篇，与本地
      * 「今天」错位一天。 */
     client_date: todayIso()
   };
+  if (!body.a_gender || !body.b_gender) {
+    /* R11：旧 chip 若缺性别，不偷偷按默认性别算今日合拍。 */
+    box.hidden = true; box.innerHTML = ''; return;
+  }
   var title = p.slice(10, 12).filter(Boolean).join(' × ') || '你们';
   var j;
   try {
@@ -17833,8 +21770,8 @@ async function _hhDailyRender(ref) {
   window.__hhDaily = { title: title, score: j.score, line: j.line,
     tag: j.tag, ganzhi: j.ganzhi, date: j.date };
   box.innerHTML =
-    '<div class="hh-daily-head"><span class="hh-daily-title">💞 今日合拍指数 · ' +
-    esc(title) + '</span><span class="hh-daily-date">' + esc(j.date) +
+    '<div class="hh-daily-head"><span class="hh-daily-title">' + _uiSvg('i-heart') +
+    '<span>今日合拍指数 · ' + esc(title) + '</span></span><span class="hh-daily-date">' + esc(j.date) +
     ' · ' + esc(j.ganzhi) + '日</span></div>' +
     '<div class="hh-daily-body"><span class="hh-daily-score">' +
     esc(String(j.score)) + '</span><span class="hh-daily-unit">分</span>' +
@@ -17845,7 +21782,8 @@ async function _hhDailyRender(ref) {
      * 每天不一样的摆动若无解释会被读成「我们变不合适了」。 */
     '<div class="hh-daily-note">日子每天在轮转，分和昨天不一样很正常</div>' +
     '</div></div>' +
-    '<button type="button" class="ghost hh-daily-share" data-hhdaily="share">📸 晒今天</button>';
+    '<button type="button" class="ghost hh-daily-share" data-hhdaily="share">' +
+    _uiSvg('i-download') + '<span>晒今天</span></button>';
   box.hidden = false;
 }
 
@@ -17923,7 +21861,8 @@ async function _qmFavsRender() {
   var favs = (await _favList()).filter(function (f) { return f.type === 'qiming'; });
   row.hidden = !favs.length;
   if (!favs.length) { row.innerHTML = ''; return; }
-  row.innerHTML = '<span class="fav-row-label">♥ 心水名单：</span>' +
+  row.innerHTML = '<span class="fav-row-label qm-fav-label">' +
+    _uiSvg('i-heart') + '<span>心水名单：</span></span>' +
     favs.map(function (f) {
       return '<span class="fav-chip is-static">' + esc(f.title || '') +
         '<button type="button" class="fav-chip-x" data-qm-fav-del="' +
@@ -17938,7 +21877,10 @@ function _qmFavMark(favs) {
   var names = {};
   (favs || []).forEach(function (f) { names[f.title] = 1; });
   document.querySelectorAll('#qmResult .qm-fav').forEach(function (b) {
-    if (names[b.dataset.favName]) { b.textContent = '♥'; b.classList.add('on'); }
+    if (names[b.dataset.favName]) {
+      b.innerHTML = _uiSvg('i-heart');
+      b.classList.add('on');
+    }
   });
 }
 
@@ -17982,7 +21924,7 @@ function _hlAskChipsRender() {
  * 前缀把对应结果容器标 .is-stale（淡化+「参数改过了」角标），
  * paint() 落地新结果时摘掉。只在容器里已有真实结果时才标。 */
 var _STALE_MAP = [
-  [/^(year|month|day|hour|minute|question|location|gender|calendar_type|scope|f_lunar_leap|ask_date|ask_hour|range_start|range_end|range_hour)$/, 'result'],
+  [/^(year|month|day|hour|minute|question|location|custom_lon|tz_offset_hours|true_solar_mode|dst_adjust|gender|calendar_type|scope|f_lunar_leap|ask_date|ask_hour|range_start|range_end|range_hour)$/, 'result'],
   [/^b_(year|month|day|hour|gender|nick)$/, 'birthResult'],
   [/^ly_/, 'lyResult'], [/^qm_/, 'qmResult'], [/^th_/, 'thResult'],
   [/^hh_/, 'hhResult'], [/^tr_/, 'trResult'], [/^hl_(year|month|day)$/, 'hlResult'],
@@ -18009,9 +21951,14 @@ function _markStale(fid) {
     var _f = e.target;
     if (!_f || !_f.id) return;
     _markStale(_f.id);
+    if (_ev === 'input' && _f.classList.contains('date-part') &&
+        _f.value.length < _f.maxLength && _f.dataset.datemaxHit) {
+      delete _f.dataset.datemaxHit;
+    }
     /* R2350f（R101-P2-8）：maxlength 静默截断——「张小可爱」变「张小」
      * 用户不察觉。顶到上限时吱一声（每字段只报一次，删短了再允许报）。 */
     if (_ev === 'input' && _f.maxLength > 0 &&
+        !_f.classList.contains('date-part') &&
         _f.value.length >= _f.maxLength && !_f.dataset.maxHit) {
       _f.dataset.maxHit = '1';
       showToast('这栏最多 ' + _f.maxLength + ' 个字哦', 'info');
@@ -18033,11 +21980,45 @@ document.addEventListener('click', function (ev) {
     /* R233f（R43-P3-15）：disabled=true 会瞬间把焦点甩回 BODY——
      * 改用 dataset.inflight 防重，焦点位不丢。 */
     qf.dataset.inflight = '1';
-    postJSON('/api/favorites', { type: 'qiming', ref_id: nm.slice(0, 64), title: nm })
-      .then(function () {
-        qf.textContent = '♥'; qf.classList.add('on');
+    postJSON('/api/favorites', { type: 'qiming', ref_id: nm.slice(0, 64), title: nm },
+        { silent: true })
+      .then(function (rj) {
+        qf.innerHTML = _uiSvg('i-heart');
+        qf.classList.add('on');
+        /* R219-巡检：写入响应本来就带服务端 id；先落本机镜像再拉列表，
+         * 冷启/读写交错时心水名单也保持 read-your-writes，不等下一趟
+         * 可能在写入前已经发出的 favorites 读请求。 */
+        if (rj && rj.id != null) {
+          var _qmRef = nm.slice(0, 64);
+          var _qmMirror = _favMirrorLoad().filter(function (f) {
+            return !(f && f.type === 'qiming' && String(f.ref_id || '') === _qmRef);
+          });
+          _qmMirror.unshift({
+            id: rj.id,
+            type: 'qiming',
+            ref_id: _qmRef,
+            title: nm,
+            created_at: new Date().toISOString()
+          });
+          _favMirrorSave(_qmMirror);
+        }
         _favListInvalidate();
         showToast(_dayPick(['收进心水名单啦','放进心水夹了～','这个名字归你了'], 'fav'), 'info');
+        _qmFavsRender();
+      })
+      .catch(function (e) {
+        if (!_favDemoWriteBlocked(e)) {
+          showToast('没收进心水名单，稍后再试', 'warn');
+          return;
+        }
+        if (!_favLocalAdd('qiming', nm.slice(0, 64), nm)) {
+          showToast('没收进心水名单，稍后再试', 'warn');
+          return;
+        }
+        qf.innerHTML = _uiSvg('i-heart');
+        qf.classList.add('on');
+        _favListInvalidate();
+        showToast('这个名字先存在这台设备上啦', 'info');
         _qmFavsRender();
       })
       /* R2353（R110-P2-7）：.finally 未 gate——Chromium<63/iOS<13.4
@@ -18052,12 +22033,22 @@ document.addEventListener('click', function (ev) {
     /* R233k（R45-§8）：裸 fetch 无超时/无 inflight，双击双发。 */
     if (qd.dataset.inflight === '1') return;
     qd.dataset.inflight = '1';
+    /* R41：本机收藏 id 不是服务端整数 id；直接摘镜像，不打 422。 */
+    if (_favIsLocalId(qd.dataset.qmFavDel)) {
+      _favListInvalidate();
+      _favMirrorDrop(qd.dataset.qmFavDel);
+      _qmFavsRender();
+      qd.dataset.inflight = '0';
+      return;
+    }
     api('/api/favorites/' + encodeURIComponent(qd.dataset.qmFavDel),
         { method: 'DELETE', silent: true })
       .then(function () { _favListInvalidate(); _favMirrorDrop(qd.dataset.qmFavDel); _qmFavsRender(); })
       .catch(function (e) {
-        /* R2363：404 = 云端已清——视同摘成功，镜像摘掉再渲。 */
-        if (/(404|不存在)/.test(e && e.message || '')) {
+        /* R2363：404 = 云端已清——视同摘成功，镜像摘掉再渲。
+         * R41：演示写闸下服务端本来就不可写，本机镜像同口径摘除。 */
+        if (/(404|不存在)/.test(e && e.message || '') || _favDemoWriteBlocked(e)) {
+          _favListInvalidate();
           _favMirrorDrop(qd.dataset.qmFavDel); _qmFavsRender();
         } else { showToast('摘失败，稍后再试', 'warn'); }
       })
@@ -18079,11 +22070,19 @@ document.addEventListener('click', function (ev) {
   if (hd) {
     if (hd.dataset.inflight === '1') return;
     hd.dataset.inflight = '1';
+    /* R41：本机 CP id 不是服务端整数 id；直接摘镜像，不打 422。 */
+    if (_favIsLocalId(hd.dataset.hhFavDel)) {
+      _favListInvalidate();
+      _favMirrorDrop(hd.dataset.hhFavDel);
+      _hhFavsRender();
+      hd.dataset.inflight = '0';
+      return;
+    }
     api('/api/favorites/' + encodeURIComponent(hd.dataset.hhFavDel),
         { method: 'DELETE', silent: true })
       .then(function () { _favListInvalidate(); _favMirrorDrop(hd.dataset.hhFavDel); _hhFavsRender(); })
       .catch(function (e) {
-        if (/(404|不存在)/.test(e && e.message || '')) {
+        if (/(404|不存在)/.test(e && e.message || '') || _favDemoWriteBlocked(e)) {
           _favListInvalidate(); _favMirrorDrop(hd.dataset.hhFavDel); _hhFavsRender();
         } else { showToast('摘失败，稍后再试', 'warn'); }
       })
@@ -18130,6 +22129,138 @@ var _PH_BUILDERS = {
 var _PH_TYPE_LABEL = { bazi: '命盘', taohua: '桃花', hehun: '合婚',
                        tarot: '塔罗', liuyao: '六爻', qiming: '起名',
                        dream: '解梦' };
+
+/* ── R7：叶页空态「上次测过」原地回看 ─────────────────────────
+ * 不在首页加卡、不依赖云端台账；只读当前账号本机镜像 details。
+ * details 才有完整 result，items 只剩摘要时绝不亮死入口。 */
+var _RV_CONTAINERS = { bazi: 'result', taohua: 'thResult', hehun: 'hhResult',
+  tarot: 'trResult', liuyao: 'lyResult', qiming: 'qmResult', dream: 'dmResult' };
+function _rvWhen(ts) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ts || ''));
+  if (!m) return '上次';
+  var now = new Date();
+  var _pad = function (n) { return String(n).padStart(2, '0'); };
+  var today = now.getFullYear() + '-' + _pad(now.getMonth() + 1) + '-' + _pad(now.getDate());
+  if ((m[1] + '-' + m[2] + '-' + m[3]) === today) return '今天';
+  return parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日';
+}
+function _rvLatest(type) {
+  try {
+    var m = _phMirrorLoad();
+    var best = null, bts = '';
+    Object.keys(m.details || {}).forEach(function (k) {
+      var r = m.details[k];
+      if (!r || r.type !== type) return;
+      if (!(r.result && typeof r.result === 'object' &&
+            Object.keys(r.result).length)) return;
+      var ts = String(r.ts || '');
+      if (!best || ts >= bts) { best = r; bts = ts; }
+    });
+    return best;
+  } catch (e) { return null; }
+}
+function _rvRemember(type, rec) {
+  /* 回看本身不打乱镜像 ts；但把它放回 LAST_RESULT，让「聊聊这件事」
+   * 接着这张卡聊，而不是退化成泛聊。body 未入镜像是既有边界。 */
+  try {
+    LAST_RESULT[type] = { json: rec.result || {}, question: '', body: {},
+                          ts: Date.now() };
+    var _js = JSON.stringify(LAST_RESULT[type]);
+    if (_js.length < 200000) sessionStorage.setItem('lastResult:' + type, _js);
+  } catch (e) {}
+}
+function _rvOpen(type) {
+  var rec = _rvLatest(type);
+  if (!rec) {
+    try { _rvRenderEntries(); } catch (eR) {}
+    return;
+  }
+  var cid = _RV_CONTAINERS[type];
+  var host = el(cid);
+  var builder = _PH_BUILDERS[type];
+  if (!host || !builder) return;
+  /* R111：回看塔罗必须带真牌面。manifest 是进功能视图后异步惰性拉
+   * 的；跨天冷启直接点「展开回看」时，若立刻 build，tarotImg 还拿
+   * 不到文件名，翻面后也只能落 emoji 兜底。等同一条 ensure 就绪再
+   * 重进本函数；ensure 失败也会落定 {}，不会递归死等。 */
+  if (type === 'tarot' && !TAROT_MANIFEST &&
+      typeof _ensureTarotManifest === 'function') {
+    var _rvWasEmpty111 = !!host.querySelector('.ph-empty');
+    try {
+      _ensureTarotManifest().then(function () {
+        /* 等图档目录时用户可能已离开塔罗，或已经重新抽了一张；迟到的
+         * 回看不能替新页面/新结果重画并滚动。只在仍处于塔罗且空态未
+         * 被新结果替换时补开。 */
+        if (document.body && document.body.dataset.view === 'tarot' &&
+            (!_rvWasEmpty111 || !!host.querySelector('.ph-empty'))) {
+          _rvOpen(type);
+        }
+      });
+      return;
+    } catch (eTM) {}
+  }
+  try {
+    _rvRemember(type, rec);
+    var label = _PH_TYPE_LABEL[type] || '记录';
+    var html = '<div class="replay-meta">回看 ' + esc(label) + ' · ' +
+      esc(_rvWhen(rec.ts)) + ' · 原页动作钮已收起，聊天与分享仍可用</div>' +
+      '<button type="button" class="ghost replay-share">分享这张图</button>' +
+      builder(rec.result || {});
+    paint(cid, html);
+    host.classList.add('is-replay');
+    /* R111：正常抽牌的翻牌 timer 只住在 doTarot 流程里；回看重建结果
+     * 后若不补 flipped，用户看到的就是牌背。回看是查证据，不是重新
+     * 抽签，直接亮正面（.is-replay 里 transition 关闭）。 */
+    if (type === 'tarot') {
+      host.querySelectorAll('.tarot-card-inner').forEach(function (n) {
+        n.classList.add('flipped');
+      });
+    }
+    var share = host.querySelector('.replay-share');
+    if (share) share.addEventListener('click', function () {
+      try {
+        var rj = Object.assign({}, rec.result || {},
+          { _posterDate: String(rec.ts || '').slice(0, 10) });
+        var p = downloadPoster(rj, type);
+        if (p && p.catch) p.catch(function () {});
+      } catch (eS) {
+        showToast('分享图生成失败：' + _humanizeErr(eS && eS.message), 'warn');
+      }
+    });
+    try {
+      host.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });
+      _flashScrollTarget(host, '↓ 回看在这里');
+    } catch (eV) {}
+    _rvRenderEntries();
+  } catch (e) {
+    showToast('上次那张没翻开：' + _humanizeErr(e && e.message), 'warn');
+  }
+}
+function _rvRenderEntries() {
+  Object.keys(_RV_CONTAINERS).forEach(function (type) {
+    var host = el(_RV_CONTAINERS[type]);
+    if (!host) return;
+    var btn = el('rvBtn-' + type);
+    if (!btn) {
+      host.insertAdjacentHTML('beforebegin',
+        '<button type="button" class="replay-link" id="rvBtn-' + type + '" hidden></button>');
+      btn = el('rvBtn-' + type);
+      if (btn) btn.addEventListener('click', function () { _rvOpen(type); });
+    }
+    if (!btn) return;
+    var empty = !!host.querySelector('.ph-empty');
+    var rec = _rvLatest(type);
+    if (empty && rec) {
+      btn.hidden = false;
+      btn.innerHTML = '<span>↩ 上次测过' + esc(_PH_TYPE_LABEL[type] || '这个') +
+        ' · ' + esc(_rvWhen(rec.ts)) + '</span><i>展开回看</i>';
+    } else {
+      btn.hidden = true;
+    }
+  });
+}
+window.__rvRenderEntries = _rvRenderEntries;
+try { _rvRenderEntries(); } catch (eRV0) {}
 
 /* R3200：历史类型筛选——按品类 chip 过滤 .ph-item[data-type]。
  * 只筛当前页（limit=50 内），不碰服务端。 */
@@ -18259,24 +22390,60 @@ function init() {
   try { initChatSidebar(); } catch (eCS) { console.warn('[init] chatSidebar', eCS); }
   /* R3255：初始化互相隔离——一个模块抛错不再把后面的入口全拖死。 */
   try { initViews(); } catch (eV) { console.warn('[init] views', eV); }
+  try { initBottomNav(); } catch (eBN) { console.warn('[init] bottomNav', eBN); }
   try { initBazi(); } catch (eB) { console.warn('[init] bazi', eB); }
   try { initReading(); } catch (eR) { console.warn('[init] reading', eR); }
   try { initDivination(); } catch (eD) { console.warn('[init] divination', eD); }
   _meFillAll();   /* R230y（R36-P1-4）：生日 profile 代入同人表单 */
-  /* R3264（R38）→R3420-P1-1：软提示行不再查 Notification 权限——
-   * 功能是 in-app toast，denied 用户也该有入口。已布防不再重复露。 */
+  /* R3264（R38）→R3420-P1-1→R125：提醒行不收 Notification 权限；
+   * 也不再因打开提醒已开而整行消失——日历提醒和“关闭”状态仍要可见。 */
   try {
     var _nr = el('notifySoftRow');
-    if (_nr && localStorage.getItem('remind:1') !== '1') {
-      _nr.hidden = false;
-    }
+    if (_nr) _nr.hidden = false;
   } catch (eN) {}
   /* R3207：时辰对照表——「知道子时不知道几点」的用户此前要切出去查；
    * 每个出生时辰输入框尾巴挂一张可展开的 12 时辰表。 */
   ['hour', 'th_hour', 'qm_hour', 'hh_a_hour', 'hh_b_hour', 'b_hour',
    'ly_hour', 'ask_hour', 'range_hour']
     .forEach(_hourCheatAttach);
+  /* R68：时辰对照挂载晚于 initDivination；补一次方式同步，
+   * 让默认铜钱起卦把无关的 ly_hour_cheat 一并收起。 */
+  var _lymInit = el('ly_method');
+  if (_lymInit) _lymInit.dispatchEvent(new Event('change'));
   _chatChipsPersonalize();   /* R231g（R39-P2-3）：聊天空态 chips 个性化 */
+  /* R79：已建档的移动回访者带任务回来——快捷入口物理提到礼物卡前。
+   * R208：前提炼的是“轻量心事直达”，不是整副功能宫格。宫格留在
+   * 礼物卡后，否则两层导航会把第一签压到底栏后。≤359px 小屏心事chip
+   * 本身要折两行，内容优先，不再前移。必须动 DOM 而不是 CSS order：
+   * 视觉/键盘/读屏顺序保持一致。 */
+  try {
+    if (window.matchMedia) {
+      var _mq79 = window.matchMedia('(min-width:360px) and (max-width:560px)');
+      var _syncHomeActions79 = function () {
+        var _me79 = _meGet('me') || {};
+        var _main79 = el('homeMain');
+        var _gift79 = document.querySelector('#homeMain > .home-gift');
+        var _acts79 = document.querySelector('#homeMain > .ia-group[data-group="ask"]');
+        var _quick79 = el('homeQuick');
+        var _grid79 = el('funcGrid');
+        if (!_main79 || !_gift79 || !_acts79 || !_quick79 || !_grid79) return;
+        var _kids79 = Array.prototype.slice.call(_main79.children);
+        var _before79 = _kids79.indexOf(_quick79) >= 0 &&
+          _kids79.indexOf(_quick79) < _kids79.indexOf(_gift79);
+        var _should79 = !!(_mq79.matches && _me79.y && _me79.m && _me79.d);
+        if (_should79 && !_before79) {
+          _main79.insertBefore(_quick79, _gift79);
+          _main79.classList.add('home-actions-first');
+        } else if (!_should79 && _before79) {
+          _acts79.insertBefore(_quick79, _grid79);
+          _main79.classList.remove('home-actions-first');
+        }
+      };
+      _syncHomeActions79();
+      if (_mq79.addEventListener) _mq79.addEventListener('change', _syncHomeActions79);
+      else if (_mq79.addListener) _mq79.addListener(_syncHomeActions79);
+    }
+  } catch (eHA) {}
   /* R3264（R40）：久归深拥——≥3 天没来时首页给温暖横幅。 */
   try {
     var _last = localStorage.getItem('usage:last') || '';
@@ -18286,8 +22453,12 @@ function init() {
       var _diff = Math.round(
         (Date.parse(todayIso() + 'T00:00:00') - Date.parse(_last + 'T00:00:00')) / 86400000);
       if (_diff >= 3) {
+        /* R87：同一触发同时解锁两处响应式承载——CSS 让桌面只见
+         * 横幅、移动只见标题行小注。 */
         var _rb = el('returnBanner');
         if (_rb) _rb.hidden = false;
+        var _rn = el('iaReturnNote');
+        if (_rn) _rn.hidden = false;
       }
     }
   } catch (eR) {}
@@ -18314,6 +22485,183 @@ function init() {
    * R231d（R39-P0-4）：封面抽成可复挂载——跨零点换日时第二天的
    * 拆礼物仪式不缺席（原先 cover remove 后隔夜 tab 永久失去封面）。 */
   var _dailyCoverHtml = null;
+  /* R127：游客点“先进铺逛逛”后不该立刻撞上第二张生辰表单。
+   * 封套是 disclosure trigger：未建档时先只占一件礼物的位置；
+   * 用户明确想拆，才展开真实生辰表单。表单可收起，不写成永久偏好。 */
+  function _hasBirthProfile() {
+    try {
+      var _m = _meGet('me');
+      return !!(_m && _m.y && _m.m && _m.d);
+    } catch (eHB) { return false; }
+  }
+  /* R210：首访手机态先让“拆第一件礼物”成为唯一主任务。五个
+   * 心事 chip 是直接任务入口，继续直出；完整宫格和留铺子入口
+   * 延后到 quick win 之后。用户也可显式点开入口先看目录——
+   * 这是渐进披露，不是删导航。 */
+  var _firstFocusOpened = !!window.__ff210Opened;
+  function _syncHomeFirstFocus() {
+    var _btn = el('funcFirstMore');
+    var _mobile = false;
+    try {
+      _mobile = !!(window.matchMedia &&
+        window.matchMedia('(max-width:720px)').matches);
+    } catch (eMQ) {}
+    var _firstDay = true;
+    try {
+      var _vd210 = String(localStorage.getItem('visits') || '')
+        .split(',').filter(Boolean);
+      var _ti210 = todayIso();
+      _firstDay = _vd210.length <= 1 &&
+        (!_vd210.length || _vd210[0] === _ti210);
+    } catch (eV) {}
+    var _on = !!(_mobile && !_firstFocusOpened && _firstDay &&
+      !_hasBirthProfile() && el('dailyCover'));
+    document.body.classList.toggle('home-first-focus', _on);
+    if (_btn) {
+      _btn.hidden = !_on;
+      if (!_on) _btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+  window.__syncHomeFirstFocus = _syncHomeFirstFocus;
+  try {
+    var _ffmq = window.matchMedia('(max-width:720px)');
+    if (_ffmq.addEventListener) _ffmq.addEventListener('change', _syncHomeFirstFocus);
+    else if (_ffmq.addListener) _ffmq.addListener(_syncHomeFirstFocus);
+  } catch (eFFM) {}
+  var _ffbtn0 = el('funcFirstMore');
+  if (_ffbtn0 && !_ffbtn0.dataset.bound) {
+    _ffbtn0.dataset.bound = '1';
+    _ffbtn0.addEventListener('click', function () {
+      _firstFocusOpened = true;
+      window.__ff210Opened = true;
+      this.setAttribute('aria-expanded', 'true');
+      _syncHomeFirstFocus();
+      var _fg210 = el('funcGrid');
+      if (_fg210 && _fg210.focus) {
+        try { _fg210.focus({ preventScroll: true }); } catch (eF210) {}
+      }
+    });
+  }
+  function _syncGenericRevealAria() {
+    var _cov = el('dailyCover');
+    if (!_cov) return;
+    var _g = _cov.querySelector('.daily-cover-txt');
+    var _ct = _cov.querySelector('.daily-cover-label');
+    if (_g && _ct) {
+      _g.setAttribute('aria-label',
+        '拆开今日礼物：' + (_ct.textContent || '看看今天的运'));
+    }
+  }
+  function _syncDailyAskCover() {
+    var _cov = el('dailyCover'), _ask = el('dailyAsk');
+    if (!_cov || !_ask || _hasBirthProfile()) return;
+    var _open = !_ask.hidden;
+    var _ct = _cov.querySelector('.daily-cover-label');
+    var _cs = _cov.querySelector('.daily-cover-subtxt');
+    var _bp = el('dailyBirthOpen');
+    /* R172：封面主行动固定给零门槛通用签；生日是旁边的增强路径，
+     * 表单展开状态只反映在生日按钮上，不再把整个封面变成表单开关。 */
+    if (_ct) _ct.textContent = '先看今天的通用小签';
+    if (_cs) {
+      _cs.textContent = _open
+        ? '填生日只用于排盘，也可以先看通用签'
+        : '不用生日也能先看 ·';
+    }
+    if (_bp) {
+      /* 档案被清除/云端空档覆盖时，生日增强入口必须回来。 */
+      _bp.hidden = false;
+      _bp.setAttribute('aria-controls', 'dailyAsk');
+      _bp.setAttribute('aria-expanded', _open ? 'true' : 'false');
+    }
+    _syncGenericRevealAria();
+  }
+  function _setDailyAskOpen(open, focusFirst) {
+    var _ask = el('dailyAsk');
+    if (!_ask) return;
+    _ask.hidden = !open;
+    try {
+      var _col = _ask.querySelector('.da-collapse');
+      if (_col) {
+        var _rv = !!localStorage.getItem('dailyRevealed:' + todayIso());
+        _col.textContent = _rv ? '稍后再填' : '先看通用小签';
+      }
+    } catch (eCL) {}
+    _syncDailyAskCover();
+    if (open && focusFirst) {
+      setTimeout(function () {
+        try {
+          var _first = ['y', 'm', 'd'].map(function (k) {
+            return _ask.querySelector('[data-k="' + k + '"]');
+          }).filter(function (f) {
+            return f && !String(f.value || '').trim();
+          })[0] || _ask.querySelector('[data-k="y"]');
+          if (_first) _first.focus({ preventScroll: true });
+        } catch (eF127) {}
+      }, _rmBehavior() === 'auto' ? 0 : 120);
+    }
+  }
+  /* R151a：聊天路标受控打开生日表单。只展开/聚焦，绝不代填或
+   * 代交；档案已完整时返回 false，让调用方改走排盘修改路径。 */
+  window.__openDailyAsk = function (focusFirst) {
+    if (_hasBirthProfile()) return false;
+    _setDailyAskOpen(true, focusFirst !== false);
+    return true;
+  };
+  /* 云端档案晚到时，封面不能再继续说“第一次要先写生日”。 */
+  function _resetCoverAfterBirth() {
+    /* 封面可能已经因通用签先拆而不存在；清补生日提示不能依附封面。 */
+    var _np0 = el('dailyPersonalize');
+    if (_np0) _np0.remove();
+    var _cov = el('dailyCover');
+    if (!_cov) return;
+    var _ct = _cov.querySelector('.daily-cover-label');
+    var _cs = _cov.querySelector('.daily-cover-subtxt');
+    /* 只把“未建档通用签”的初始话术换回普通礼物话术；二访 mini
+     * 缎带已经写好的「第 N 次开铺/好久不见」必须保留。 */
+    if (_ct && ['先看今天的通用小签', '拆开今天的小礼物',
+        '填好生日，拆开今天'].indexOf(_ct.textContent) >= 0) {
+      _ct.textContent = '点开看看，今天你的玄学搭子运';
+    }
+    if (_cs && ['不用生日也能先看 ·', '填生日只用于排盘，也可以先看通用签',
+        '第一次要先写下生日', '填完就能拆'].indexOf(_cs.textContent) >= 0) {
+      _cs.textContent = '每天的礼物都不一样';
+    }
+    var _bp = el('dailyBirthOpen');
+    if (_bp) _bp.hidden = true;
+    _syncGenericRevealAria();
+  }
+  /* R172：通用签不是终点。拆开后给一条可跳过的补生日提示，
+   * 把信息收集移到价值已经交付之后；提示本身不挡内容。 */
+  function _mountPersonalizeNudge() {
+    if (_hasBirthProfile()) return;
+    try {
+      if (!localStorage.getItem('dailyRevealed:' + todayIso())) return;
+    } catch (eDR) { return; }
+    if (el('dailyPersonalize')) return;
+    var _card = el('dailyCard'), _anchor = el('dailyCheckin');
+    if (!_card || !_anchor || !_card.contains(_anchor)) return;
+    var _box = document.createElement('div');
+    _box.className = 'daily-personalize';
+    _box.id = 'dailyPersonalize';
+    _box.innerHTML = '<span>今天先看的是通用小签。补生日后，结果会更贴近你的盘；生日只用于排盘。</span>' +
+      '<button type="button" id="dailyPersonalizeGo">补生日</button>';
+    /* R176：打卡区现在在 daily-main 里；提示跟在它后面，不能再
+     * 插在首签前把第一次 quick win 往下推。 */
+    _anchor.parentNode.insertBefore(_box, _anchor.nextSibling);
+    var _go = el('dailyPersonalizeGo');
+    if (_go) {
+      _go.addEventListener('click', function () {
+        _setDailyAskOpen(true, true);
+        try {
+          var _ask = el('dailyAsk');
+          if (_ask) {
+            _ask.scrollIntoView({ block: 'center', behavior: _rmBehavior() });
+            _flashScrollTarget(_ask, '↓ 生日填在这里');
+          }
+        } catch (eSA) {}
+      });
+    }
+  }
   /* R39-P1-3：第 N 次开铺——来访日集合存 localStorage（cap 400），
    * 回访者封面文案区别于首访。 */
   function _bindDailyCover(_cov) {
@@ -18321,9 +22669,18 @@ function init() {
     var _n = _visitCount();
     /* R2349l（R73-obs1）：二访起封面降为顶部缎带——礼物仪式留着，
      * 但不再整卡遮罩把功能入口压在首屏外。 */
-    var _mini = _n > 1;
+    /* R20：没填生日的回访者仍在 onboarding 漏斗里，不能降成 mini 缎带——
+     * 否则封面文案导向表单，视觉却退回两张竞争卡。 */
+    var _me0 = null;
+    try { _me0 = _meGet('me'); } catch (eM0) {}
+    var _mini = _n > 1 && !!(_me0 && _me0.y && _me0.m && _me0.d);
     if (_mini) {
       _cov.classList.add('mini');
+      /* R4946（并行审-P0）：mini 缎带本意是「不再整卡遮罩」，
+       * 结果内容全裸展开把功能宫格压到 5 屏外。拆开前只留紧凑
+       * 今日摘要+主打卡面，其余小工具等拆开后完整回来。 */
+      var _cardMini = _cov.closest('.daily-card');
+      if (_cardMini) _cardMini.classList.add('mini-compact');
       var _im = _cov.querySelector('img');
       if (_im) _im.src = '/static/cream/daily-gift-bear.png';
       /* 缎带是卡内静态流元素——挪到卡顶，露出「今天有礼物」的头位。 */
@@ -18332,35 +22689,45 @@ function init() {
         _cardM.insertBefore(_cov, _cardM.firstElementChild);
       }
     }
-    if (_n > 1) {
-      var _ct = _cov.querySelector('.daily-cover-txt');
+    if (_mini) {
+      var _ct = _cov.querySelector('.daily-cover-label');
       /* R233n：有昵称喊名字——回访承接更贴。 */
       var _mn = (_meGet('me') || {}).n;
       /* R2349g（R68-P2）：回访封面固定模板只有 N 在变，第 2 次到第
        * 400 次逐字节相同——换 4 句池按日轮换。 */
-      if (_ct) _ct.textContent = '🎀 ' +
+      if (_ct) _ct.textContent =
         (_mn ? _mn + '，' : '') +
         /* R2350c（R97-P2-1）：_n>1 时 _mini 恒真——revisit-mini 池
          * 永命中，「第 N 次开铺」四句是死代码。缎带文案直接吃
          * revisit 池（mini 只是封面形态，文案照样能报第几次来）。 */
-        _dayPick(['小满第 ' + _n + ' 次为你开铺，拆开看看今天的运',
-                  '第 ' + _n + ' 次见面啦，今天也给你包了礼物',
-                  '又来啦，第 ' + _n + ' 次开铺，今天的运在里面',
-                  '第 ' + _n + ' 次重逢，今天的包裹热着呢'],
+        _dayPick(['小满第 ' + _n + ' 次为你开铺',
+                  '第 ' + _n + ' 次见面啦',
+                  '又来啦，第 ' + _n + ' 次开铺',
+                  '第 ' + _n + ' 次重逢，包裹还热着'],
                  'revisit');
       /* R2349t（R88-8/1b）：生日 > 久归 > 常规 N 次的承接优先级——
        * 断几天回来的用户落进和第二天回来一样的文案，是最亏的一屏。 */
       var _gapC = _visitsGap();
       if (_ct && _isMyBirthday()) {
-        _ct.textContent = '🎂 ' + (_mn ? _mn + '，' : '') +
-          '生日礼物已包好：拆你这一年的第一签';
+        _ct.textContent = (_mn ? _mn + '，' : '') + '生日礼物已包好';
       } else if (_ct && _gapC > 3) {
-        _ct.textContent = '🎀 ' + (_mn ? _mn + '，' : '') + _dayPick([
-          '好久不见：这几天过得怎么样，今天的运在里面',
-          '好几天没见啦，小满一直留着你的位置',
-          '回来啦：攒了几天的运气，都在这包里'], 'revisit-gap');
+        _ct.textContent = (_mn ? _mn + '，' : '') + _dayPick([
+          '好久不见，位置还留着',
+          '好几天没见，灯还亮着',
+          '回来啦，攒的运都在'], 'revisit-gap');
       }
+      /* R107：mini 缎带不是通知条而是每日第一行动。视觉 CTA 之外，
+       * 读屏也不能只听到承接句——动作词进 aria-label（仍单一点击目标，
+       * 不嵌套按钮）。 */
+      if (_ct) {
+        _cov.setAttribute('aria-label',
+          '拆开今日礼物：' + (_ct.textContent || '看看今天的运'));
+      }
+      _syncGenericRevealAria();
     }
+    /* R127/R172：未建档封面不受回访文案影响；它承诺先给通用签，
+     * 生日只作为旁边可选择的增强路径。 */
+    _syncDailyAskCover();
     /* R3243（用户实测·重构）：表单挪出封套成独立副卡——绑定移到
      * _bindDailyAsk（判档显隐+提交+历法联动），封面只管拆开。 */
     /* R231f（R38-P1-2）+ R232c（R41-P1-1 修）：封面遮罩只挡鼠标不挡
@@ -18403,16 +22770,63 @@ function init() {
      * inert 会留下，MO 还会在下次变异时打回去）。 */
     var _cleanup = function () {
       if (_mo) { _mo.disconnect(); _mo = null; }
+      /* R129：本页点击和跨标签页拆开都走这里；此刻才把礼物内
+       * 非首屏图片补回真实 src。 */
+      try { _hydrateDailyLazyMedia(); } catch (eHD) {}
       if (_card0) {
         Array.prototype.forEach.call(_card0.children, function (c) {
           c.removeAttribute('inert');
         });
       }
+      if (_card0) _card0.classList.remove('mini-compact');
       if (_cov.parentNode) _cov.remove();
+      _syncHomeFirstFocus();
     };
     window.__dailyCoverCleanup = _cleanup;
+    /* R151a/R172：聊天路标进打卡区/许愿瓶/粉碎机前，只需要拆开
+     * 今日内容；未建档同样先看通用签，不再被生日表单截停。 */
+    window.__openDailyForAction = function () {
+      var _covGate = el('dailyCover');
+      if (_covGate && !_covGate.classList.contains('open')) {
+        _covGate.click();
+        return 'reveal';
+      }
+      return 'open';
+    };
+    /* R108：mini 拆开后只在第一张扣牌确实被底部导航/视口藏起来时
+     * 做最小位移。异步日卡可能晚到并再次撑高版面，所以未落定时
+     * 等它落定再量；已可见则不滚。 */
+    var _nudgeFirstCheckin = function () {
+      if (!_mini) return;
+      try {
+        if (document.body.dataset.view && document.body.dataset.view !== 'home') return;
+        var _ckv = el('dailyCheckin');
+        var _firstCk = _ckv && _ckv.querySelector('.checkin-opt');
+        if (!_firstCk) return;
+        var _nav = document.querySelector('.bottom-nav');
+        var _navOn = !!(_nav && getComputedStyle(_nav).display !== 'none');
+        var _limit = _navOn ? _nav.getBoundingClientRect().top
+                            : window.innerHeight;
+        var _fr = _firstCk.getBoundingClientRect();
+        if (!_fr.height) return;
+        var _delta = (_fr.bottom + 14) - _limit;
+        if (_delta > 1) {
+          if (_delta > window.innerHeight * 0.8) {
+            _ckv.scrollIntoView({ behavior: _rmBehavior(), block: 'center' });
+          } else {
+            /* 多让 20px：图片/字体/异步日卡在平滑滚动途中仍会
+             * 轻微撑高；只按当时底边算，280px 窄屏最后仍会被
+             * 底部导航咬住几像素。 */
+            window.scrollBy({ top: _delta + 20, behavior: _rmBehavior() });
+          }
+        }
+      } catch (eN) {}
+    };
     var _reveal = function () {
       try { if (window.__onDayFlip) window.__onDayFlip(); } catch (eF) {}
+      /* R108：拆开也是用户主动作。被动峰日/轻提示若正压在扣牌区，
+       * 先给仪式让位；warn/error 仍保留。 */
+      _clearPassiveToasts();
       _cov.classList.add('open');
       /* R41-P3-2：隔夜未拆次日再拆——key 按点击时刻的今天写，
        * 不能复用绑定时算好的昨天。 */
@@ -18420,55 +22834,76 @@ function init() {
       catch (e) {}
       setTimeout(function () {
         _cleanup();
-        /* R38-P3-3：开封后焦点移交首个内容控件，不再丢回 body 从头爬 */
-        var _dm = el('dailyMore');
+        _mountPersonalizeNudge();
+        /* R38-P3-3：开封后焦点移交内容区，不再丢回 body 从头爬。
+         * R21：不能落在「完整解读」按钮上——它现在位于两层手账抽屉之后，
+         * 浏览器为聚焦它会直接跳过今日结论和四签仪式。 */
+        var _dm = el('dailyCard');
         if (_dm && _dm.focus) { try { _dm.focus(); } catch (e) {} }
+        /* R108：mini 缎带是回访用户的每日仪式入口。拆开后焦点落卡顶
+         * 是对的，但 320×568/390×700 里第一张扣牌会完整躲在底部
+         * 导航后——动作存在却看不见。日卡还在路上时等它落定再评；
+         * 已落定/超过 6s 则按当前版面兜底，避免弱网死等。 */
+        if (_mini) {
+          var _dlP = null, _dlDone = true, _compensated = false;
+          try {
+            _dlP = window.__dailyLoadPromise;
+            _dlDone = window.__dailyLoadDone !== false;
+          } catch (eDL) {}
+          var _runNudge = function () {
+            if (_compensated) return;
+            _compensated = true;
+            setTimeout(_nudgeFirstCheckin, 100);
+          };
+          if (_dlP && !_dlDone) {
+            try {
+              Promise.resolve(_dlP).then(_runNudge, _runNudge);
+              setTimeout(_runNudge, 6000);
+            } catch (eP) { _runNudge(); }
+          } else {
+            setTimeout(_runNudge, 80);
+          }
+        }
       }, 500);
     };
-    /* R3243（用户实测）：封套点开前的表单门——
-     * · 年月日填全 → 当点了「包好我的礼物」（存档→专属→自拆）；
-     * · 填了一半 → 不拆，提示补完并聚焦首个空格（手误点开不再
-     *   直接糊一个通版结果）；
-     * R3248（用户实测）：全空也不拆了——礼物必须照着你的盘包，
-     * 年月日填全才开（时辰可空）。每人拆出来的签才真正不一样。 */
+    /* R172（首访重构）：封面主动作不再兼作生辰表单门。
+     * 未建档也先给通用小签；想更准的人走旁边的生日增强路径，
+     * 表单内仍做完整校验，绝不代填/代交。 */
     var _tryReveal = function () {
-      /* 已存完整档案 → 直接拆（表单显隐只是陈旧 DOM，不拦主人）。 */
-      var _meR = _meGet('me');
-      if (_meR && _meR.y && _meR.m && _meR.d) { _reveal(); return; }
-      var _af = el('dailyAsk');
-      if (_af && !_af.hidden) {
-        var _need = ['y', 'm', 'd'], _filled = 0;
-        _need.forEach(function (k) {
-          var f = _af.querySelector('[data-k="' + k + '"]');
-          if (f && String(f.value).trim()) _filled++;
-        });
-        var _hF = _af.querySelector('[data-k="h"]');
-        var _hHas = !!(_hF && String(_hF.value).trim());
-        if (_filled === 3) { _dailyAskGo(_af); return; }
-        showToast((_filled > 0 || _hHas)
-          ? '生日填了一半呢，补完再拆更准哦'
-          : '先填好你的生辰，小满才能把礼物包成你的 🎁', 'info');
-        var _fe = _need.map(function (k) {
-          return _af.querySelector('[data-k="' + k + '"]');
-        }).filter(function (f) {
-          return f && !String(f.value).trim();
-        })[0];
-        if (_fe) {
-          try {
-            _fe.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            _fe.focus();
-          } catch (eFc) {}
-        }
-        return;
-      }
+      /* 已存完整档案 → 直接拆。未建档也先给通用签：R172 起生日只负责
+       * 增强排盘，不再站在「第一次能否看到今日内容」的门口。 */
       _reveal();
     };
+    var _generic = el('dailyGenericReveal');
+    if (_generic && !_generic.dataset.bound) {
+      _generic.dataset.bound = '1';
+      _generic.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        _tryReveal();
+      });
+    }
+    var _birthPath = el('dailyBirthOpen');
+    if (_birthPath && !_birthPath.dataset.bound) {
+      _birthPath.dataset.bound = '1';
+      _birthPath.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (_hasBirthProfile()) { _reveal(); return; }
+        _setDailyAskOpen(true, true);
+        /* R220：封套里的生日增强路径也属于用户主动“带路”。只聚焦
+         * 不够——触屏没有焦点环，和拆签后的补生日提示同口径给出
+         * 落点闪烁，用户知道页面为什么换位。 */
+        try {
+          var _askB = el('dailyAsk');
+          if (_askB) {
+            _askB.scrollIntoView({ block: 'center', behavior: _rmBehavior() });
+            _flashScrollTarget(_askB, '↓ 生日填在这里');
+          }
+        } catch (eB220) {}
+      });
+    }
     _cov.addEventListener('click', _tryReveal);
-    _cov.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault(); _tryReveal();
-      }
-    });
+    /* R109：封面真实处理器已挂上；head click-ahead 捕获器自此让位。 */
+    window.__dailyCoverReady = true;
   }
   /* R3243：独立副卡绑定——判档显隐（me 有完整生日才藏）、历法
    * 联动闰月、按钮/Enter 提交。表单不在封套里，任何视口都完整
@@ -18478,34 +22913,18 @@ function init() {
     if (!_ask) return;
     var _meA = _meGet('me');
     var _hasMe = !!(_meA && _meA.y && _meA.m && _meA.d);
-    /* R34（用户实测「刷新时功能区出现小空隙、多刷几次又没了」）：
-     * 冷启动时云端拉回尚未落地，_meGet('me') 为空——此前据此判
-     * 「没档案」→ 取消隐藏 195px 的生辰副卡 → 工具区被顶下去约
-     * 210px；等拉回落地再判一次又藏回去，整页回跳。缓存热时 me
-     * 即刻在本机，看不出问题，正是「多刷几次又没了」的由来。
-     * 已登录但档案还没到的窗口里先保持隐藏，等档案落地再判；连等
-     * 四轮（约 6s）仍没有才放行——多半离线或真没档案，此时晚出现
-     * 也远好过先跳一下再收回。 */
-    if (!_hasMe) {
-      if (!_ask.dataset.waitPull) {
-        _ask.dataset.waitPull = '1';
-        _ask.hidden = true;
-        var _n = 0;
-        (function _w() {
-          setTimeout(function () {
-            var _m = _meGet('me');
-            if (_m && _m.y && _m.m && _m.d) { _ask.hidden = true; return; }
-            if (++_n < 4) { _w(); return; }
-            _ask.hidden = false;
-            _bindDailyAsk();
-          }, 1500);
-        })();
-        return;
-      }
+    /* R127：未建档时不再自动摊出生辰表单。它已经不再是首屏
+     * 常驻漏斗，而是封面点击后的按需步骤；重复 sync（云端拉回、
+     * 档案写入）只在档案完整时强制收起，绝不打断用户刚展开的输入。 */
+    if (_hasMe) {
+      _ask.hidden = true;
+      _resetCoverAfterBirth();
+      _syncHomeFirstFocus();
+      return;
     }
-    _ask.hidden = _hasMe;
-    if (_hasMe) return;
-    if (_ask.dataset.bound) return;         /* 幂等——重复调用只刷显隐 */
+    _syncDailyAskCover();
+    _syncHomeFirstFocus();
+    if (_ask.dataset.bound) return;         /* 幂等——重复调用不重建监听 */
     _ask.dataset.bound = '1';
     /* R3244：档案残档（只存了年之类）回显已存值——别让人重填
      * 一遍；用户手改过的字段不受 _meFill 覆盖，此处是首绑时
@@ -18519,7 +22938,10 @@ function init() {
           }
         });
         var _gE = _ask.querySelector('[data-k="g"]');
-        if (_gE && _meA.g) _gE.value = _meA.g;
+        if (_gE && _meA.g) {
+          var _gcPre = _genderCn(_meA.g);
+          if (_gcPre) _gE.value = _gcPre;
+        }
         var _calE0 = _ask.querySelector('.da-cal');
         if (_calE0 && _meA.lunar) {
           _calE0.value = 'lunar';
@@ -18541,6 +22963,18 @@ function init() {
     if (_askBtn) {
       _askBtn.addEventListener('click', function () { _dailyAskGo(_ask); });
     }
+    var _collapse = _ask.querySelector('.da-collapse');
+    if (_collapse) {
+      _collapse.addEventListener('click', function () {
+        _setDailyAskOpen(false, false);
+        try {
+          var _cov = el('dailyCover');
+          /* R172：「先看通用小签」必须真的给出内容，不能像旧版
+           * 「先不填」一样只是把用户退回封面。 */
+          if (_cov) _cov.click();
+        } catch (eC127) {}
+      });
+    }
     _ask.addEventListener('keydown', function (e) {
       /* R3233：不在 <form> 里，输入框 Enter 补提交；R3240：只拦
        * INPUT——select/checkbox 的 Enter 是控件自身语义。 */
@@ -18549,6 +22983,7 @@ function init() {
         _dailyAskGo(_ask);
       }
     });
+    _syncHomeFirstFocus();
   }
   /* R3232：礼物表单提交——校验 →（农历先换公历）→ 存 me →
    * 日卡带 bday 重拉（专属判词行）→ 礼物自己打开。
@@ -18567,44 +23002,49 @@ function init() {
     function _bad(k, tip) {
       var f = node.querySelector('[data-k="' + k + '"]');
       if (f) {
-        f.setAttribute('aria-invalid', 'true');
-        var clr = function () {
-          f.removeAttribute('aria-invalid');
-          f.removeEventListener('input', clr);
-        };
-        f.addEventListener('input', clr);
+        /* R190：首用生日错误也贴字段；toast 只是补充通知，不是唯一指示。 */
+        _markFieldError(f, tip, 'dailyAsk_' + k);
         /* R3320-P3：红框但不聚焦——软键盘收起后用户看不见错在哪。 */
         try { f.focus(); } catch (eFoc) {}
       }
       showToast(tip, 'warn');
     }
-    var y = Number(_daVal('y')), m = Number(_daVal('m')), d = Number(_daVal('d'));
+    var yraw = _daVal('y'), mraw = _daVal('m'), draw = _daVal('d');
+    var y = Number(yraw), m = Number(mraw), d = Number(draw);
     var hraw = _daVal('h'), h = (hraw === '' ? null : Number(hraw));
     var calEl = node.querySelector('.da-cal');
     var cal = calEl ? calEl.value : 'solar';
     var leapEl = node.querySelector('.da-leap');
     var leap = !!(leapEl && leapEl.checked);
-    if (!y || y < 1900 || y > 2100 || !/^\d+$/.test(_daVal('y'))) {
+    if (yraw === '') { _bad('y', '出生年先填上哦'); return; }
+    if (!y || y < 1900 || y > 2100 || !/^\d+$/.test(yraw)) {
       _bad('y', '出生年填 1900–2100 的整数'); return;
     }
-    if (!m || m < 1 || m > 12 || !/^\d+$/.test(_daVal('m'))) {
+    if (mraw === '') { _bad('m', '月份先填上哦'); return; }
+    if (!m || m < 1 || m > 12 || !/^\d+$/.test(mraw)) {
       _bad('m', '月份填 1–12'); return;
     }
+    if (draw === '') { _bad('d', '出生日先填上哦'); return; }
     var _dmax = (cal === 'lunar') ? 30 : 31;
-    if (!d || d < 1 || d > _dmax || !/^\d+$/.test(_daVal('d'))) {
+    if (!d || d < 1 || d > _dmax || !/^\d+$/.test(draw)) {
       _bad('d', cal === 'lunar' ? '农历的日填 1–30' : '日填 1–31'); return;
     }
     if (h !== null && (!(h >= 0 && h <= 23) || !/^\d+$/.test(hraw))) {
       _bad('h', '时辰填 0–23，不知道就留空'); return;
     }
     /* 公历存在性校验——2/31、4/31 这类「范围合法但不存在」的日
-     * 此前直接落档，me 存进不存在的生日。Date 往返比对分量。 */
+     * 此前直接落档，me 存进不存在的生日。按表单顺序先于性别拦。 */
     if (cal !== 'lunar') {
       var _dt = new Date(y, m - 1, d);
       if (_dt.getFullYear() !== y || _dt.getMonth() !== m - 1 ||
           _dt.getDate() !== d) {
-        _bad('d', '这个日子不存在——再看看哪天'); return;
+        _bad('d', m + '月没有' + d + '号'); return;
       }
+    }
+    var _gEl0 = node.querySelector('.da-gender');
+    var _gc0 = _genderCn(_gEl0 && _gEl0.value);
+    if (!_gc0) {
+      _bad('g', '性别会决定大运顺逆，先选一个'); return;
     }
     _askBusy = true;
     var _btn = node.querySelector('.da-btn');
@@ -18619,9 +23059,8 @@ function init() {
         if (!_cj || !_cj.solar) throw new Error('农历没换算成');
         sy = _cj.year; sm = _cj.month; sd = _cj.day;
       }
-      var _gEl = node.querySelector('.da-gender');
       _meSave('me', { y: sy, m: sm, d: sd, h: h,
-        g: (_gEl && _gEl.value === '男') ? '男' : '女',
+        g: _gc0,
         /* R3233：与主表单同口径——档案记公历坐标+农历原值标注，
          * 小档案条「（农历x年x月x日）」才有据。 */
         lunar: (cal === 'lunar')
@@ -18669,10 +23108,21 @@ function init() {
     _bindDailyCover(_cov);
   })();
   _bindDailyAsk();
+  _syncHomeFirstFocus();
   window.__mountDailyCover = _mountDailyCover;
   /* R34：供云端拉回落地后同步重判生辰副卡显隐用 */
   window.__syncDailyAsk = _bindDailyAsk;
-  loadDaily();
+  /* R108：记录首趟日卡请求的落定状态。mini 拆封的滚动补偿要等
+   * 异步内容撑高完再量，否则生产慢网下先判“可见”、后被顶回导航后。 */
+  window.__dailyLoadDone = false;
+  window.__dailyLoadPromise = loadDaily();
+  try {
+    Promise.resolve(window.__dailyLoadPromise).then(function () {
+      window.__dailyLoadDone = true;
+    }, function () {
+      window.__dailyLoadDone = true;
+    });
+  } catch (eDLP) { window.__dailyLoadDone = true; }
   /* R2349（R65-P1-4）：iOS 不发 beforeinstallprompt——第二次来访
    * 起主动弹手动装桌面引导（首访不打扰）。延迟到 loadDaily 之后
    * 避免与拆礼物封面同时出现。 */
@@ -18690,24 +23140,48 @@ function init() {
   /* R219b（P0-4）：loadRecent 随历史记录功能删除（不再有 /api/history）。 */
   loadFavorites();
   /* R208b：loadNews 随「今日关注」面板移除 */
-  /* R3338（审-中）：warmPoster 启动即拉 app_poster.js（~100KB）与
-   * 首屏关键资源争带——挪进 requestIdleCallback/setTimeout 空闲窗，
-   * 省流量/慢网（saveData、effectiveType≤3g）直接放弃预热（真点画布
-   * 时再拉，代价只是那一次点击多等一会儿）。 */
+  /* R3338（审-中）→R198：warmPoster 启动即拉 app_poster.js（~62KB
+   * 压缩）与首屏关键资源争带——挪进 requestIdleCallback/setTimeout 空闲窗，
+   * 省流量/慢网直接放弃预热（真点画布时再拉，代价只是那一次点击多等
+   * 一会儿）。R198 修正原实现只匹配 2g、漏掉 3g；slow4G 常报
+   * effectiveType=4g 但 downlink/rtt 已很差，因此与 index.html 的
+   * __xmNet 同一组判断。 */
   try {
-    var _conn = navigator.connection || navigator.mozConnection ||
-                navigator.webkitConnection;
-    var _netOk = !(_conn && (_conn.saveData ||
-                 /(^|-)2g/.test(_conn.effectiveType || '')));
+    var _xn = window.__xmNet;
+    if (!_xn) {
+      var _conn = navigator.connection || navigator.mozConnection ||
+                  navigator.webkitConnection;
+      var _et = (_conn && _conn.effectiveType) || '';
+      var _down = (_conn && typeof _conn.downlink === 'number') ? _conn.downlink : 0;
+      var _rtt = (_conn && typeof _conn.rtt === 'number') ? _conn.rtt : 0;
+      var _verySlow = !!(_conn && _conn.saveData) ||
+                      _et === 'slow-2g' || _et === '2g' ||
+                      (_down > 0 && _down < 0.8) || _rtt >= 500;
+      _xn = {
+        verySlow: _verySlow,
+        constrained: _verySlow || _et === '3g' ||
+                     (_down > 0 && _down < 2) || _rtt >= 250
+      };
+    }
+    var _netOk = !_xn.constrained;
     var _warm = function () {
       try { warmPoster(); } catch (eWP) {}
     };
+    var _warmLater = function () {
+      setTimeout(function () {
+        if (window.requestIdleCallback) {
+          window.requestIdleCallback(_warm, { timeout: 9000 });
+        } else {
+          setTimeout(_warm, 3500);
+        }
+      }, 2500);
+    };
+    /* R129：requestIdleCallback 也可能在 load 前、关键资源仍在
+     * 争带时空闲。海报 chunk 只服务分享/存图，等 load 后再进空闲窗；
+     * 用户若先点分享，downloadPoster 仍会即时按需加载。 */
     if (_netOk) {
-      if (window.requestIdleCallback) {
-        window.requestIdleCallback(_warm, { timeout: 6000 });
-      } else {
-        setTimeout(_warm, 3500);
-      }
+      if (document.readyState === 'complete') _warmLater();
+      else window.addEventListener('load', _warmLater, { once: true });
     }
   } catch (eWC) {}
 
@@ -18920,12 +23394,24 @@ function init() {
       try { renderCheckin(todayIso()); } catch (eWL2) {}
       return;
     }
+    /* R125：提醒是两个入口共享的一份偏好；A tab 开关/改钟点，
+     * B tab 的底部卡与手账按钮也要就地同步。 */
+    if (e.key === 'remind:1' || e.key === 'notify:time') {
+      try { _remindTimeSyncUi(); } catch (eNT1) {}
+      try { _remindSyncToggles(); } catch (eNT2) {}
+      return;
+    }
     /* R3306-P3：心情历/心情罐跨 tab——A 记了心情 B 的行原地亮。
-     * journal:/ritual:/usage:/rlast:/read:scroll:/notify:/remind:/
-     * threads_seen_v1/returnBannerDismissed 属低频或纯统计件，
-     * 有意不跟——下次自然渲染时读到新值。 */
+     * journal:/ritual:/usage:/rlast:/read:scroll:/threads_seen_v1/
+     * returnBannerDismissed 属低频或纯统计件，有意不跟——下次自然
+     * 渲染时读到新值。 */
     if (e.key.indexOf('mood:') === 0 || e.key.indexOf('moodlv:') === 0) {
       try { _renderMoodRow(); } catch (eM3) {}
+      /* R126：A tab 记下今日心情后，B tab 的奖励区也要从“记心情”
+       * 顺位切换到下一步（首次打卡时可能是账号保留提示）。 */
+      try {
+        if (e.key === 'mood:' + todayIso()) renderCheckin(todayIso());
+      } catch (eM5) {}
       /* 心情周记视图开着就就地重渲（函数内判 active，零成本）。 */
       try { _renderMoodWeek(); } catch (eM6) {}
       return;
@@ -18957,6 +23443,8 @@ function init() {
       /* R2502：跨 tab 被动刷新不清正在读的详情（行没了才收）。 */
       try { if (window.__loadPaipanHistory) window.__loadPaipanHistory(true); }
       catch (eP) {}
+      /* R7：镜像新增/删除后，各叶页空态回看入口跨 tab 跟新。 */
+      try { if (window.__rvRenderEntries) window.__rvRenderEntries(); } catch (eRV) {}
       return;
     }
     /* R2349（R65-P2-3）：补其余个人键的跨 tab 同步——A 拆了礼物 B 的
@@ -18977,6 +23465,12 @@ function init() {
     }
     if (e.key === 'installTipDismissed' && e.newValue) {
       var _it = el('installTip'); if (_it) _it.remove();
+      return;
+    }
+    /* R126：账号保留提示的“先不了/去看看”在任一标签生效后，
+     * 其它已打开标签的同一条提示也即时退场。 */
+    if (e.key === 'acctCareDismissed' && e.newValue) {
+      var _ac = el('ckAcctCare'); if (_ac) _ac.remove();
       return;
     }
     /* R3265（R3250-P2）：voiceMode 键已无写入方——口吻跨 tab 死
@@ -19003,6 +23497,7 @@ function init() {
       ['year', 'month', 'day', 'hour', 'gender',
        'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
        'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+       'rg_year', 'rg_month', 'rg_day', 'rg_gender',
        'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
        'hh_a_gender', 'hh_a_name',
        'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
@@ -19019,6 +23514,7 @@ function init() {
       try { LAST_RESULT = {}; } catch (eLR) {}
       try { _renderMeStrip(); } catch (eMS2) {}
       try { renderCheckin(todayIso()); } catch (eRC2) {}
+      try { if (window.__syncDailyAsk) window.__syncDailyAsk(); } catch (eDAw) {}
       return;
     }
     if (e.key === 'me' || e.key === 'me:partner') {
@@ -19026,9 +23522,15 @@ function init() {
        * 不能走重填（早退后字段仍留旧生辰，再提交即复活）——
        * 清掉本 tab 里档案代入的字段。 */
       if (e.newValue === null) {
+        /* R172：清档必须同时清会话内存档；否则 _meGet 回落旧对象，
+         * 另一 tab 删除生日后本页仍以为档案存在。 */
+        try {
+          if (window.__meSessionMap) delete window.__meSessionMap[e.key];
+        } catch (eMSM) {}
         ['year', 'month', 'day', 'hour', 'gender',
          'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
          'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
+         'rg_year', 'rg_month', 'rg_day', 'rg_gender',
          'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
          'hh_a_gender', 'hh_a_name',
          'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
@@ -19045,6 +23547,9 @@ function init() {
         try { _renderMeStrip(); } catch (eMS) {}
         try { renderCheckin(todayIso()); } catch (eRC) {}
       } else { _meFillAll(); }
+      /* R127：档案跨 tab 写全/删除时，首页封面的生辰披露状态也
+       * 就地同步；否则另一页还会停留在“先写生日”的旧门槛。 */
+      try { if (window.__syncDailyAsk) window.__syncDailyAsk(); } catch (eDAx) {}
       /* R3343：档案变了——合拍对可能换了人，强行再对一次
        * （pair_id 重算，ck 不符的旧交集自动不顶包）。 */
       try { _coupleSync(true); } catch (eCPx) {}
@@ -19405,15 +23910,15 @@ function init() {
         if (_vp === 'hehun' && _invFull) {
           /* R2400（R130-P1-1）：进邀请态先把 A 侧清零——init 早段的
            * _meFillAll 已按默认映射把受邀者自己的生日填过这些格子，
-           * 没给的字段不能留着那份值冒充发起人的盘。性别是必填位，
-           * 没带就占位「女」（与提交/后端回落口径一致）。 */
+           * 没给的字段不能留着那份值冒充发起人的盘。性别决定大运顺逆，
+           * R11 起没带就保持空白，由受邀者/发起人显式补选。 */
           ['hh_a_year','hh_a_month','hh_a_day','hh_a_hour','hh_a_name'
           ].forEach(function (_cid) {
             var _ce = document.getElementById(_cid);
             if (_ce) { _ce.value = ''; delete _ce.dataset.me; }
           });
           var _ag0 = document.getElementById('hh_a_gender');
-          if (_ag0) { _ag0.value = '女'; delete _ag0.dataset.me; }
+          if (_ag0) { _ag0.selectedIndex = 0; delete _ag0.dataset.me; }
           [['ay','hh_a_year',1],['am','hh_a_month',1],['ad','hh_a_day',1],
            ['ah','hh_a_hour',1],['ag','hh_a_gender',0],['an','hh_a_name',0]
           ].forEach(function (p) {
@@ -19478,13 +23983,9 @@ function init() {
           /* R2348（R66-P2）：邀请态下 B 侧档案源=me——置位后补跑一次
            * 回填（init 早段的 _meFillAll 还按默认映射填过 hh_b）。 */
           try { _meFillAll(); } catch (eM) {}
-          /* R2349p（R80-P2）：受邀者=B=「我」，面向小红书女性用户——
-           * 档案没带性别时出厂默认「男」不合适；昵称例也从阿哲换成中性。 */
+          /* R2349p（R80-P2）：昵称例换成中性。性别 R11 起显式必选，
+           * 不再替受邀者猜女/男。 */
           try {
-            var _bgr = document.getElementById('hh_b_gender');
-            if (_bgr && !_bgr.dataset.me && _bgr.selectedIndex <= 0) {
-              _bgr.value = '女';
-            }
             var _bnm = document.getElementById('hh_b_name');
             if (_bnm) _bnm.placeholder = '可空，如：小梨';
           } catch (eN) {}
@@ -19728,6 +24229,82 @@ function init() {
       }
     }
   } catch (e) {}
+  try { _hhSelfCompactSync(false); } catch (eHCS) {}
+  /* R109：click-ahead 重放。head 捕获器只记绑定前的最后一次首屏
+   * 主动作；这里不复制业务语义，直接对真实节点补发一次 click，
+   * 因此 cover/宫格/场景/底部导航/聊天/账号/主题仍走各自原有处理器。
+   * 目标级 ready 标记缺失时放弃重放，避免半初始化状态制造第二故障。 */
+  try {
+    var _etq = window.__earlyTap;
+    window.__earlyTap = null;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('.early-tap'),
+      function (n) { n.classList.remove('early-tap'); });
+    if (_etq && Date.now() - Number(_etq.ts || 0) < 12000) {
+      var _ett = null;
+      if (_etq.kind === 'cover') {
+        _ett = el('dailyCover');
+      } else if (_etq.kind === 'chatfab') {
+        _ett = el('recentToggle');
+      } else if (_etq.kind === 'auth' || _etq.kind === 'more' ||
+                 _etq.kind === 'theme' || _etq.kind === 'acctentry' ||
+                 _etq.kind === 'birthpath') {
+        _ett = el(_etq.key);
+      } else if (_etq.kind === 'scene') {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.scene-chip[data-scene]'),
+          function (n) {
+            if (!_ett && n.getAttribute('data-scene') === _etq.key) _ett = n;
+          });
+      } else if (_etq.kind === 'view') {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.func-card[data-view]'),
+          function (n) {
+            if (!_ett && n.getAttribute('data-view') === _etq.key) _ett = n;
+          });
+      } else if (_etq.kind === 'bnav') {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.bottom-nav-btn[data-bnav]'),
+          function (n) {
+            if (!_ett && n.getAttribute('data-bnav') === _etq.key) _ett = n;
+          });
+      }
+      if (_ett) {
+        setTimeout(function () {
+          try {
+            /* 账号模块在 init() 之后的脚本尾段才同步绑定；ready
+             * 必须放到整脚本跑完后的这一拍再判。 */
+            var _ok = (((_etq.kind === 'cover' || _etq.kind === 'birthpath') &&
+                !!window.__dailyCoverReady)) ||
+              (_etq.kind === 'auth' && !!window.__acctReady) ||
+              (_etq.kind === 'view' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'scene' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'more' && !!window.__funcCardsReady) ||
+              (_etq.kind === 'theme' && !!window.__themeToggleReady) ||
+              (_etq.kind === 'acctentry' && !!window.__dailyAcctReady) ||
+              (_etq.kind === 'bnav' && !!window.__bottomNavReady) ||
+              (_etq.kind === 'chatfab' && !!window.__setRecentSidebar);
+            if (_ok) _ett.click();
+          } catch (eRC) {}
+        }, 0);
+      }
+    }
+    /* R109：就绪后捕获器本身也摘下——它是 boot 设施，不应成为
+     * 后续每次点击的常驻输入成本。 */
+    if (typeof window.__earlyTapOff === 'function') window.__earlyTapOff();
+  } catch (eETR) {}
+  /* R139：deep-link 启动壳只在目标视图确已接管后撤。若在 showView
+   * 前移走，慢网用户会重新看见错误首页；若目标未激活就移走，则把
+   *  loading 假象换成另一种坏页。 */
+  try {
+    var _dbv = document.documentElement.getAttribute('data-deep-view');
+    var _dbt = _dbv ? el('view-' + _dbv) : null;
+    if (_dbv && document.body && document.body.dataset.view === _dbv &&
+        _dbt && _dbt.classList.contains('active')) {
+      document.documentElement.classList.remove('deep-boot');
+      document.documentElement.removeAttribute('data-deep-view');
+    }
+  } catch (eDBR) {}
 }
 
 /* R3259（UX-STRATEGY-NEXT N3）：心情回路——74% 用户为缓解焦虑而来，
@@ -19742,18 +24319,37 @@ var _MOOD_META = [
   { e: '😐', t: '一般般', c: '#B9AE9C' },
   { e: '🙂', t: '还不错', c: '#D9B36A' },
   { e: '🥳', t: '状态满分', c: '#8FA86F' }];
+/* R51：心情脸本地化——这些图形承担选项含义，不能押用户系统 emoji
+ * 字体。保留 _MOOD_META.e 只作旧文案/海报兜底，交互界面统一走 SVG。 */
+function _moodIcon(i, cls) {
+  var ids = ['i-mood-tired', 'i-mood-meh', 'i-mood-good', 'i-mood-great'];
+  return _uiSvg(ids[+i] || 'i-mood-meh', cls || 'mood-face');
+}
+function _moodBtnFace(i) {
+  /* R184：心情/梦后感受不是通用图标语义。四个圆脸仅靠表情细节
+   * 会让用户猜档位；NN/g 图标研究要求非通用图标配文字。可见
+   * 文本仍对读屏隐藏，因为按钮 aria-label 已给出同一名称。 */
+  var _mt = (_MOOD_META[i] && _MOOD_META[i].t) || '';
+  return '<span class="mood-face-wrap" aria-hidden="true">' +
+    _moodIcon(i) + '</span>' +
+    '<span class="mood-txt" aria-hidden="true">' + esc(_mt) + '</span>' +
+    /* R185：选中不能只靠粉色描边/放大；补本地 SVG 勾选徽标，
+     * 让“已登记”在灰度/色弱/强光下也有形状证据。 */
+    '<span class="mood-check" aria-hidden="true">' +
+    _uiSvg('i-check', 'mood-check-svg') + '</span>';
+}
 /* R3262（R17）：心情罐子——每攒满 7 个色点解锁一张小满场景图，
  * 不惩罚断签，只讲「收下了多少」。场景表长即封顶（现 6 张），
  * 缺图时静默不展示。 */
 var _MOOD_JAR_SCENES = [
-  { k: '窗边茶', url: '/static/cream/bear-scene-good.jpg' },
-  { k: '雨毯堡', url: '/static/cream/bear-scene-mid.jpg' },
-  { k: '小夜灯', url: '/static/cream/bear-scene-sml.jpg' },
-  { k: '坏天气', url: '/static/cream/bear-scene-bad.jpg' },
+  { k: '晴山坡', url: _bearSceneUrl('good') },
+  { k: '灰窗台', url: _bearSceneUrl('mid') },
+  { k: '暖茶窗', url: _bearSceneUrl('sml') },
+  { k: '坏天气', url: _bearSceneUrl('bad') },
   /* R3315（R3310-P2）：场景深度扩到 6——4 张封顶后色点还在涨
    * 却没有下一站，长期用户失钩。两张新图同风格补齐。 */
-  { k: '暖被窝', url: '/static/cream/bear-scene-cozy.jpg' },
-  { k: '雨灯路', url: '/static/cream/bear-scene-lantern.jpg' }];
+  { k: '暖被窝', url: _bearSceneUrl('cozy') },
+  { k: '雨灯路', url: _bearSceneUrl('lantern') }];
 var _MOOD_REPLY = {
   '0g': '累就别硬撑——今天盘面有暗劲帮你，事可以缓一缓，人先歇口气。',
   '0l': '累的时候更要对自己松一点——盘面不硬的日子，少排一件事、早点收工就是赚。',
@@ -19773,7 +24369,7 @@ var _MOOD_WEEK_LINES = {
   tired: [
     '这周辛苦了——能记下来的日子，都是你在照顾自己的证据。',
     '累攒了一周，小满先给你倒杯热茶：歇够了再往前走。',
-    '连着几天喊累不是矫情，是日子真的沉——先把自己照顾好。',
+    '连着几天喊累，说明日子真的沉——先把自己照顾好。',
     '这周的疲惫小满都看见了，把事往外推一推不丢人。',
     '累了这么多天还肯记一笔，说明你心里一直给自己留着位置。',
     '这周电量见底不怪你——硬的日子，少排一件就是赚。',
@@ -19842,17 +24438,10 @@ if (document.readyState === 'loading') {
   /* R233t（R51-P2-18c）：老用户点朋友分享链接也要有承接语境——
    * welcomeBar 跳过、toast 一句即可。 */
   if (_seen) {
-    /* R2349m（R58-B-001 后半）：二次回访补一句指路——迎新条已撤，
-     * 日签卡入口对回访者值得再点一次名（只此一次）。 */
-    try {
-      if (!window.localStorage.getItem('ret_tip') &&
-          !location.search) {
-        window.localStorage.setItem('ret_tip', '1');
-        setTimeout(function () {
-          showToast('日签每天更新：点第一张卡看今天的 ✨', 'ok');
-        }, 1500);
-      }
-    } catch (e) {}
+    /* R52：一次性「点第一张卡」toast 退役。NN/g onboarding 口径是能
+     * 通过使用学会的界面不再加教学；实测它在 320px 折三行并盖住日卡
+     * 正文，且与久归横幅同时打断。ret_tip 键仍保留在备份/导入白名单里，
+     * 只为兼容旧档，不再新写。 */
     try {
       var _qs = new URLSearchParams(location.search);
       /* R2349s（R86-P1-7）：剥参过的别名视图从内存里捞回 from/view。 */
@@ -20011,7 +24600,7 @@ if (document.readyState === 'loading') {
         checkin: '朋友在攒连签，打卡一下，今天的签就归你 ✍️',
         'checkin-week': '朋友在晒她的一周签运：你的也攒一个 🗓️',
         'checkin-month': '朋友在晒她的一月签运：你的也攒一个 🗓️',
-        /* R3332-中：原句指路的「📊 生成本周小报」钮只活在聊天空态且
+        /* R3332-中：原句指路的「生成本周小报」钮只活在聊天空态且
          * 要 _weekVisits>0——新受邀者永远到不了，指路指死路。改成欢迎条
          * 直挂真按钮（_shareWeekly 0 天也出稀疏周报卡，不报错）。 */
         weekly: '朋友在晒她的一周小满周报——你的也出一份 📊',
@@ -20111,7 +24700,7 @@ if (document.readyState === 'loading') {
         var _wcta = document.createElement('button');
         _wcta.type = 'button';
         _wcta.className = 'welcome-cta';
-        _wcta.textContent = '📊 生成我的本周小报';
+        _wcta.textContent = '生成我的本周小报';
         _wcta.addEventListener('click', function () {
           try { _shareWeekly(); } catch (eSW) {}
         });
@@ -20124,14 +24713,14 @@ if (document.readyState === 'loading') {
         var _wcta2 = document.createElement('button');
         _wcta2.type = 'button';
         _wcta2.className = 'welcome-cta';
-        _wcta2.textContent = '🩹 领这张创可贴';
+        _wcta2.textContent = '领这张创可贴';
         _wcta2.addEventListener('click', function () {
           try {
             var _nh = new Date().getHours();
             var _night = (_nh >= 23 || _nh < 5);
             var _im = new Image();
-            _im.src = _night ? '/static/cream/bear-scene-bad.jpg'
-                             : '/static/cream/bear-scene-mid.jpg';
+            _im.src = _night ? _bearSceneUrl('bad')
+                             : _bearSceneUrl('mid');
             _im.onload = function () {
               downloadPoster({ _art: _im,
                 _artCap: _night ? '今夜小夜灯' : '慢慢来的日子' },
@@ -20157,11 +24746,12 @@ if (document.readyState === 'loading') {
           var _wcta4 = document.createElement('button');
           _wcta4.type = 'button';
           _wcta4.className = 'welcome-cta';
-          _wcta4.textContent = '📝 去打卡攒小记';
+          _wcta4.textContent = '去打卡攒小记';
           _wcta4.addEventListener('click', function () {
             var _ck2 = el('dailyCard');
             if (_ck2 && _ck2.scrollIntoView) {
               _ck2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              _flashScrollTarget(_ck2, '↓ 打卡在这里');
             }
           });
           bar.insertBefore(_wcta4, bar.querySelector('.welcome-close'));
@@ -20185,6 +24775,8 @@ if (document.readyState === 'loading') {
                 ? _ck.querySelector('.ck-wish') : null;
               if (_wf) _wf.open = true;
             }
+            _flashScrollTarget(_q3.get('wish') && _wf ? _wf : _ck,
+              _q3.get('wish') && _wf ? '↓ 许愿瓶在这里' : '↓ 打卡在这里');
           });
           bar.insertBefore(_wcta3, bar.querySelector('.welcome-close'));
         }
@@ -20243,53 +24835,48 @@ if (document.readyState === 'loading') {
  * 到了只报名字没下文。按子串命中（服务端节日名带别名变体），
  * 一句确定性暖心行动，不发明运势。 */
 var _FEST_TIP = [
-  ['春节', '新年第一天：给家人发个消息，比什么仪式都开运'],
-  ['大年初一', '新年第一天：给家人发个消息，比什么仪式都开运'],
-  ['除夕', '今晚守岁别熬太晚，岁末把旧心事留在旧年'],
-  ['中秋', '月亮最圆的一晚：给想你的人回个消息'],
-  ['七夕', '牛郎织女都见面了——想见的人，今天就去见'],
+  ['春节', '新年第一天：给牵挂的人送去一句问候'],
+  ['大年初一', '新年第一天：给牵挂的人送去一句问候'],
+  ['除夕', '今晚守岁别熬太晚，把这一年的心事轻轻放下'],
+  ['中秋', '月亮最圆的一晚：给挂念的人送句问候'],
+  ['七夕', '表达心意不必隆重，真诚就好'],
   ['情人节', '爱与被爱都值得庆祝，先对自己好一点'],
-  ['女神节', '今天是你的节日：把自己放在第一顺位'],
-  ['妇女节', '今天是你的节日：把自己放在第一顺位'],
-  ['女生节', '今天是你的节日：把自己放在第一顺位'],
-  /* R3411-P2-11（终审）：12/31 日签卡的跨年仪式行讲同一句
-   * 「写一句给明年的自己」——同一句话讲两遍。tip 换角度。 */
+  ['女神节', '今天是你的节日：好好照顾自己'],
+  ['妇女节', '今天是你的节日：好好照顾自己'],
+  ['女生节', '今天是你的节日：好好照顾自己'],
+  /* R3411-P2-11：跨年仪式行已讲“给明年的自己”，tip 换角度。 */
   ['跨年', '今年最后一晚：零点前给这一年收个尾'],
-  ['元旦', '新年第一天：立个小一点的愿望，容易灵'],
+  ['元旦', '新年第一天：写下一个小而具体的愿望'],
   ['元宵', '花灯如昼：今晚适合和家人朋友聚一聚'],
   ['端午', '吃个粽子讨个平安，湿热天多照顾自己'],
-  ['母亲节', '给妈妈发条消息吧，她在等'],
-  ['父亲节', '给爸爸发条消息吧，他不太会说但在等'],
-  ['教师节', '想起哪位老师就告诉她，一句话就好'],
-  ['国庆', '难得的假期：出去走走或好好躺着，都算数'],
-  ['圣诞', '叮当作响的日子：给在乎的人挑个小礼物'],
-  ['平安夜', '今晚吃颗苹果讨个平安，早点回家'],
-  ['万圣', '南瓜灯的日子：可以鬼混，但别熬夜'],
-  /* R3668：Q4 对账补尖——感恩节/双十二缺 tip。 */
-  ['感恩', '把「谢谢」说出口的日子：给那个人发条消息'],
-  ['双十一', '购物车满不满都要记得：你最贵'],
-  ['双十二', '年底最后一次大促：囤点让自己开心的'],
-  ['521', '表白日：喜欢就说出来，最坏也就是现在'],
-  ['儿童', '谁还不是个宝宝：今天允许自己幼稚一回'],
-  ['愚人', '玩笑归玩笑，今天别人的话留三分'],
+  ['母亲节', '如果方便，给妈妈送句问候'],
+  ['父亲节', '如果方便，给爸爸送句问候'],
+  ['教师节', '想起哪位老师，就送去一句感谢'],
+  ['国庆', '难得的假期：出去走走或好好休息，都算数'],
+  ['圣诞', '给在乎的人准备一份小小心意'],
+  ['平安夜', '今晚吃颗苹果讨个平安，夜里注意保暖'],
+  ['万圣', '南瓜灯的日子：可以尽兴玩耍，也要早点休息'],
+  ['感恩', '把「谢谢」说出口：给想感谢的人发条消息'],
+  ['双十一', '购物节也可以很克制：先列预算，再决定要不要下单'],
+  ['双十二', '年底最后一次大促：只买真正需要的东西'],
+  ['521', '表白日：喜欢可以真诚表达，也尊重对方的回应'],
+  ['儿童', '给自己一点童趣，放松一天'],
+  ['愚人', '玩笑要有分寸，别拿别人的在意取乐'],
   ['植树', '种点什么吧——阳台一盆也算'],
-  ['劳动', '劳动者的节日：今天允许自己躺平'],
+  ['劳动', '劳动者的节日：今天好好休息'],
   ['青年', '青春正好：去做一件想了很久的事'],
-  /* R3411-P2-2（终审）：原句「今天的求财方位写在下面财神方位行」
-   * 只在日签卡为真——黄历结果页/节日带没有那行，明天预告版还
-   * 「明天破五·今天…」时态打架。改全表面安全口径（指向日签卡，
-   * 不带「今天」时态）。 */
+  /* R3411-P2-2：黄历页没有“下面财神方位行”；指向首页日签卡，
+   * 不带“今天”时态。 */
   ['破五', '初五接财神：求财方位去首页日签卡看，迎一迎'],
   ['人日', '人人生日：今天对自己好一点，也算过生日'],
   ['填仓', '填满谷仓的日子：收拾下钱包和冰箱，讨个有余'],
-  /* R3411-P2-3（终审）：「最冷的一段」只在三九/四九成立——八九
-   * 已近惊蛰还说最冷是错时令。去掉最冷断言。 */
+  /* R3411-P2-3：八九已近惊蛰，不能断言“最冷的一段”。 */
   ['数九', '数九寒天：把自己裹暖和了再出门'],
-  ['寒食', '不动火的日子：点个外卖也算应景，肠胃轻一天'],
+  ['寒食', '不动火的日子：吃些清淡冷食，让肠胃轻一天'],
   ['入伏', '入伏了：接下来的热是正经的，清淡饮食早点睡'],
   ['腊八', '喝碗热粥暖暖身子，年味从今天开始了'],
   ['小年', '扫尘祭灶：把家里收拾出一块干净的角落'],
-  ['重阳', '登高望远的好日子，也给家里老人打个电话'],
+  ['重阳', '登高望远的好日子，方便的话也给长辈送句问候'],
   ['龙抬头', '抬头的日子：剪个头发换个心情'],
   ['花朝', '百花生辰：给自己带一枝花回家'],
   ['上巳', '春日水边：出去走走，沾沾春气'],
@@ -20298,12 +24885,60 @@ var _FEST_TIP = [
   ['中元', '追思的日子：心里记挂着的人，今天点一盏灯']
 ];
 
+/* R147：首层节日胶囊专用短动作。这里不是把完整 tip 机械截断：
+ * 机械截断会把行动和前提切断，丢掉原句的分寸。
+ * 每条都保留原 tip 的行动方向，完整解释仍在主动阅读层。 */
+var _FEST_COMPACT_TIP = [
+  ['春节', '给牵挂的人送问候'], ['大年初一', '给牵挂的人送问候'],
+  ['除夕', '放下这一年的心事'], ['中秋', '给挂念的人送问候'],
+  ['七夕', '真诚表达心意'], ['情人节', '先对自己好一点'],
+  ['女神节', '好好照顾自己'], ['妇女节', '好好照顾自己'],
+  ['女生节', '好好照顾自己'], ['跨年', '零点前给今年收个尾'],
+  ['元旦', '写下一个小愿望'], ['元宵', '和家人朋友聚一聚'],
+  ['端午', '吃个粽子讨个平安'], ['母亲节', '给妈妈送句问候'],
+  ['父亲节', '给爸爸送句问候'], ['教师节', '给老师送句感谢'],
+  ['国庆', '出去走走或好好休息'], ['圣诞', '准备一份小小心意'],
+  ['平安夜', '吃颗苹果讨个平安'], ['万圣', '尽兴玩也早点休息'],
+  ['感恩', '向想感谢的人道谢'], ['双十一', '先列预算再下单'],
+  ['双十二', '只买真正需要的'], ['521', '真诚表达心意'],
+  ['儿童', '给自己一点童趣'], ['愚人', '玩笑要有分寸'],
+  ['植树', '种点什么吧'], ['劳动', '今天好好休息'],
+  ['青年', '去做想了很久的事'], ['破五', '迎一迎财神'],
+  ['人日', '今天对自己好一点'], ['填仓', '收拾钱包和冰箱'],
+  ['数九', '裹暖和再出门'], ['寒食', '让肠胃轻一天'],
+  ['入伏', '清淡饮食早点睡'], ['腊八', '喝碗热粥'],
+  ['小年', '收拾出干净角落'], ['重阳', '给长辈送句问候'],
+  ['龙抬头', '剪个头发换心情'], ['花朝', '给自己带一枝花'],
+  ['上巳', '出去走走沾春气'], ['寒衣', '添衣，也记挂故人'],
+  ['下元', '心里的结松一松'], ['中元', '给记挂的人点盏灯'],
+];
+
 function _festTip(festName) {
   var _n = String(festName || '');
   for (var _ti = 0; _ti < _FEST_TIP.length; _ti++) {
     if (_n.indexOf(_FEST_TIP[_ti][0]) >= 0) return _FEST_TIP[_ti][1];
   }
   return '';
+}
+
+/* R147：首页首层节日胶囊只保留一个可扫读动作；完整节日解释仍
+ * 留给结果页/黄历/明日预告等主动阅读层。优先用手写短句表，
+ * 避免跨年夜这类双节日把胶囊挤到第二行。 */
+function _festCompactTip(festName) {
+  var _n = String(festName || '');
+  for (var _ci0 = 0; _ci0 < _FEST_COMPACT_TIP.length; _ci0++) {
+    if (_n.indexOf(_FEST_COMPACT_TIP[_ci0][0]) >= 0) {
+      return _FEST_COMPACT_TIP[_ci0][1];
+    }
+  }
+  /* 新节日忘了补短句时的兜底：只取第一小句；正式节日都应进
+   * `_FEST_COMPACT_TIP`，避免机械截断出歧义。 */
+  var _s = String(_festTip(festName) || '');
+  if (!_s) return '';
+  var _ci = _s.search(/[：:]/);
+  if (_ci >= 0 && _ci <= 12) _s = _s.slice(_ci + 1);
+  _s = _s.split(/[，,。；;]/)[0].replace(/这一年/g, '今年').trim();
+  return _s;
 }
 
 /* R2349t（R88-2b）：节日/节气带——结果页与黄历页同一句时令。
@@ -20386,12 +25021,13 @@ function _smCard(j) {
     _a.traits.map(function (t) {
       return '<span class="sm-trait">' + esc(t) + '</span>';
     }).join('') + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_a.tip) + '</div>' +
-    '<div class="sm-timing">⏳ ' + esc(_smTiming(j)) + '</div>' +
+    '<div class="sm-tip">' + _uiSvg('i-sparkle') + '<span>' + esc(_a.tip) + '</span></div>' +
+    '<div class="sm-timing">' + _uiSvg('i-calendar') + '<span>' + esc(_smTiming(j)) + '</span></div>' +
     '<div class="sm-note">样子是想象，信号是真的——画像按你的盘' +
       '推出气质型，不是真的脸</div>' +
     '<button class="ghost fav-btn" type="button" id="smShare" ' +
-      'title="生成正缘画像分享图">📸 晒出 TA 的画像</button>' +
+      'title="生成正缘画像分享图">' + _uiSvg('i-download') +
+      '<span>晒出 TA 的画像</span></button>' +
     '</div>';
   return { html: _h, arch: _a };
 }
@@ -20414,6 +25050,7 @@ function _smOpen(j) {
     _im.onerror = function () { _j2(null); };
   });
   _smBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_smBox, '↓ 在这里');
 }
 
 /* R3456 旺你的方位：中式 astrocartography——八字喜用→方位+城市
@@ -20449,6 +25086,8 @@ var _FD_DIR = {
 var _WX_WOKE = { '木':'土', '火':'金', '土':'水', '金':'木', '水':'火' };
 var _WX_KEWO = { '木':'金', '火':'水', '土':'木', '金':'火', '水':'土' };
 var _WX_SHWO = { '木':'水', '火':'木', '土':'火', '金':'土', '水':'金' };
+var _FD_WX_ICON = { '木': 'i-leaf', '火': 'i-flame', '土': 'i-mountain',
+  '金': 'i-gem', '水': 'i-drop' };
 var _FD_TOPIC = {
   all: { n: '综合旺方', tip: function (d) { return d.tip; } },
   cai: { n: '求财', k: '财位',
@@ -20537,16 +25176,17 @@ function _fdCard(j, tp) {
       '<button class="ghost fav-btn fd-tp" type="button" ' +
         'id="fdT_tao" data-tp="tao">桃花人缘</button>' +
     '</div>' +
-    '<div class="fd-dir">' + _p.d.glyph + ' <strong>' +
+    '<div class="fd-dir">' + _uiSvg(_FD_WX_ICON[_p.wx] || 'i-compass') +
+      ' <strong>' +
       esc(_p.d.dir) + '</strong></div>' +
-    '<div class="sm-tip">🧭 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">🏙️ ' + esc(_p.d.vibe) +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.d.vibe) +
       (_p.d.cities ? '——像' + esc(_p.d.cities) + '这类' : '') + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.tip) + '</div>' +
     '<div class="sm-note">方位按你盘里的十神推，图个顺劲儿——' +
       '真搬家还得看工作在哪儿</div>' +
     '<button class="ghost fav-btn" type="button" id="fdShare" ' +
-      'title="生成旺方分享图">📸 晒出我的旺方</button>' +
+      'title="生成旺方分享图">晒出我的旺方</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -20572,6 +25212,7 @@ function _fdOpen(j, tp) {
     return downloadPoster(Object.assign({}, j, _o), 'fortune_dir');
   });
   _fdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_fdBox, '↓ 在这里');
 }
 
 /* R3457 守护图腾：soul-animal 同构——日主+五行→灵兽原型+守护语+
@@ -20638,19 +25279,19 @@ function _gdCard(j) {
     '<img class="sm-hero" src="' + esc(_p.b.img) + '" alt="' +
       esc(_p.b.name) + '" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="gd-beast">' + _p.b.glyph + ' <strong>' +
+    '<div class="gd-beast"><strong>' +
       esc(_p.b.name) + '</strong></div>' +
-    '<div class="sm-tip">🛡️ ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">✨ ' + esc(_p.b.vibe) + '</div>' +
-    '<div class="sm-tip">💬 ' + esc(_p.b.guard) + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.b.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.b.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.b.guard) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.b.tip) + '</div>' +
     '<div class="sm-note">图腾按你盘里的喜用推，图个念想——' +
       '真养宠物还得看缘分跟房东</div>' +
     '<button class="ghost fav-btn" type="button" id="gdShare" ' +
-      'title="生成守护图腾分享图">📸 晒出我的守护图腾</button>' +
+      'title="生成守护图腾分享图">晒出我的守护图腾</button>' +
     /* R3486：守护图腾锁屏——烘焙灵兽底图一人一张的拥有感。 */
     '<button class="ghost fav-btn" type="button" id="gdWap" ' +
-      'title="下载守护图腾锁屏壁纸">📱 做我的锁屏</button>' +
+      'title="下载守护图腾锁屏壁纸">做我的锁屏</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -20678,6 +25319,7 @@ function _gdOpen(j) {
     return downloadWallpaper(_wo, { beast: true });
   });
   _gdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_gdBox, '↓ 在这里');
 }
 
 /* R3461 守护水晶：喜用→晶石原型+佩戴贴士+可晒海报（水晶手串
@@ -20787,10 +25429,10 @@ function _crBracelet(j) {
   _push(_wxP, '喜用');
   _push(_wxT, '最浓');
   var _txt = beads.map(function (b) {
-    return b.glyph + b.name + '（' + b.role + '）';
+    return b.name + '（' + b.role + '）';
   }).join(' + ');
   var _short = beads.map(function (b) {
-    return b.glyph + b.name; }).join(' + ');
+    return b.name; }).join(' + ');
   return { beads: beads, text: _txt, short: _short };
 }
 function _crCard(j) {
@@ -20803,18 +25445,18 @@ function _crCard(j) {
     '<img class="sm-hero" src="' + esc(_CR_IMG[_p.wx] || '') + '" alt="' +
       esc(_p.g.name) + '" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="cr-gem">' + _p.g.glyph + ' <strong>' +
+    '<div class="cr-gem"><strong>' +
       esc(_p.g.name) + '</strong></div>' +
-    '<div class="sm-tip">🔮 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">✨ ' + esc(_p.g.vibe) + '</div>' +
-    '<div class="sm-tip">📿 ' + esc(_p.g.wear) + '</div>' +
-    (_br.beads.length ? '<div class="sm-tip">📿 三珠手串：' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.g.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.g.wear) + '</div>' +
+    (_br.beads.length ? '<div class="sm-tip">三珠手串：' +
       esc(_br.text) + '</div>' : '') +
-    '<div class="sm-tip">💡 ' + esc(_p.g.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.g.tip) + '</div>' +
     '<div class="sm-note">晶石按你盘里的喜用推，图个念想——' +
       '真想买先量好预算，别冲动消费</div>' +
     '<button class="ghost fav-btn" type="button" id="crShare" ' +
-      'title="生成守护水晶分享图">📸 晒出我的守护晶</button>' +
+      'title="生成守护水晶分享图">晒出我的守护晶</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -20834,6 +25476,7 @@ function _crOpen(j) {
     return downloadPoster(Object.assign({}, j, _o), 'crystal');
   });
   _crBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_crBox, '↓ 在这里');
 }
 
 /* R3462 灵魂色谱：五行权重→生成式星云艺术可晒件（Astairo
@@ -20899,18 +25542,18 @@ function _saCard(j) {
         return b2.frac - a.frac; })[0] : null;
   var _h = '<div class="sa-card sm-card">' +
     '<div class="sa-strip">' + _strip + '</div>' +
-    '<div class="sm-tip">🎨 ' + esc(_leg) + '</div>' +
+    '<div class="sm-tip">' + esc(_leg) + '</div>' +
     (_top
-      ? '<div class="sm-tip">✨ 你盘里最浓的是' + esc(_top.wx) +
+      ? '<div class="sm-tip">你盘里最浓的是' + esc(_top.wx) +
         /* R3480：「土气」=老土歧义，行名改「行」。 */
         '行——色谱里它占最大一片</div>'
       : '') +
     '<div class="sm-note">色谱按你盘里五行权重画，一人一幅</div>' +
     '<button class="ghost fav-btn" type="button" id="saShare" ' +
-      'title="生成灵魂色谱分享图">📸 晒出我的色谱</button>' +
+      'title="生成灵魂色谱分享图">晒出我的色谱</button>' +
     /* R3479：星云壁纸——一人一幅的锁屏，比晒图更贴的拥有感。 */
     '<button class="ghost fav-btn" type="button" id="saWap" ' +
-      'title="下载灵魂色谱锁屏壁纸">📱 做我的锁屏</button>' +
+      'title="下载灵魂色谱锁屏壁纸">做我的锁屏</button>' +
     '</div>';
   return { html: _h, data: _d };
 }
@@ -20931,6 +25574,7 @@ function _saOpen(j) {
     return downloadWallpaper(_wo, { nebula: true });
   });
   _saBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_saBox, '↓ 在这里');
 }
 
 /* ── R3464（调研）：算命 prompt 一键复制——把盘摘要写成一段
@@ -20938,7 +25582,9 @@ function _saOpen(j) {
  * 比较解读正是当下流行玩法，贴出去一次就是一次曝光+回流钩。 */
 function _promptText(j, body) {
   var _pillars = (j && j.paipan && j.paipan.render)
-    ? _pillarsHonest(j.paipan.render, !!j.hour_known) : '';
+    /* R12：已知时辰响应缺省 hour_known 键，不能用 !!undefined 判 false；
+     * _pillarsHonest 内部只把严格 false 当未知。 */
+    ? _pillarsHonest(j.paipan.render, j.hour_known) : '';
   var _dm = (j && j.paipan && j.paipan.day_master) || '';
   var _counts = (j && j.calc && j.calc.five_elements &&
                  j.calc.five_elements.counts) || {};
@@ -20947,7 +25593,9 @@ function _promptText(j, body) {
     /* R3465-P1（审子实锤）：农历生日不带历法标注贴出去，外部
      * AI 会按公历重排——全盘错。标上「农历」，公历不标（默认）。 */
     _bd = (body.calendar_type === 'lunar' ? '农历 ' : '') +
-      body.year + '年' + (body.month || '?') + '月' +
+      body.year + '年' +
+      (body.calendar_type === 'lunar' && body.lunar_leap ? '闰' : '') +
+      (body.month || '?') + '月' +
       (body.day || '?') + '日' +
       (body.hour_known && body.hour != null ? ' ' + body.hour + '时'
         : '（时辰未知）') +
@@ -21037,20 +25685,20 @@ function _icCard(j) {
     '<img class="sm-hero" src="' + esc(_p.f.img) + '" alt="' +
       esc(_p.f.name) + '" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="ic-fig">' + _p.f.glyph + ' <strong>' +
+    '<div class="ic-fig"><strong>' +
       esc(_p.f.name) + '</strong></div>' +
-    '<div class="sm-tip">🧭 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">✨ ' + esc(_p.f.vibe) + '</div>' +
-    '<div class="sm-tip">💬 ' + esc(_p.f.role) + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.f.tip) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.f.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.f.role) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.f.tip) + '</div>' +
     '<div class="sm-note">角色按你日主推，图个像不像——' +
       '真人生剧本还得自己写</div>' +
     '<button class="ghost fav-btn" type="button" id="icShare" ' +
-      'title="生成灵魂角色分享图">📸 晒出我的角色</button>' +
+      'title="生成灵魂角色分享图">晒出我的角色</button>' +
     /* R78（用户实测：守护图腾/灵魂纹样/灵魂色谱都有锁屏钮，
        唯独灵魂角色没有）——补上，与 _gdCard 的 #gdWap 同款。 */
     '<button class="ghost fav-btn" type="button" id="icWap" ' +
-      'title="下载灵魂角色锁屏壁纸">📱 做我的锁屏</button>' +
+      'title="下载灵魂角色锁屏壁纸">做我的锁屏</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -21081,6 +25729,7 @@ function _icOpen(j) {
     return downloadWallpaper(_wo, { soulicon: true });
   });
   _icBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_icBox, '↓ 在这里');
 }
 
 /* R3491 灵魂纹样（Astairo soul-tattoo 同构第七件）：日主定纹样
@@ -21266,16 +25915,16 @@ function _emCard(j) {
   var _h = '<div class="em-card sm-card">' +
     '<canvas class="em-cv" width="240" height="240" ' +
       'aria-label="灵魂纹样图"></canvas>' +
-    '<div class="sm-tip">🧿 ' + esc(_p.e.glyph) + ' ' +
-      esc(_p.e.name) + '——' + esc(_p.e.vibe) + '</div>' +
-    '<div class="sm-tip">🧭 ' + esc(_p.why) + '</div>' +
-    '<div class="sm-tip">💡 ' + esc(_p.e.tip) + '</div>' +
+    '<div class="sm-tip"><strong>' + esc(_p.e.name) + '</strong>——' +
+      esc(_p.e.vibe) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.why) + '</div>' +
+    '<div class="sm-tip">' + esc(_p.e.tip) + '</div>' +
     '<div class="sm-note">纹样按你日主和五行分布生成，一人一纹——' +
       '图个念想，真纹身还得三思</div>' +
     '<button class="ghost fav-btn" type="button" id="emShare" ' +
-      'title="生成灵魂纹样分享图">📸 晒出我的纹样</button>' +
+      'title="生成灵魂纹样分享图">晒出我的纹样</button>' +
     '<button class="ghost fav-btn" type="button" id="emWap" ' +
-      'title="下载纹样大图（可当头像/锁屏）">💠 纹样原图</button>' +
+      'title="下载纹样大图（可当头像/锁屏）">纹样原图</button>' +
     '</div>';
   return { html: _h, pick: _p };
 }
@@ -21301,6 +25950,7 @@ function _emOpen(j) {
     return downloadWallpaper(_wo, { emblem: true });
   });
   _emBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_emBox, '↓ 在这里');
 }
 
 /* R3494 灵魂名片（Mirror 360° blueprint 同构第九件）：六件派生
@@ -21335,15 +25985,15 @@ function _ncCard(j) {
     if (_ncTitle) {
       rows.push({ ic: '🏷️', k: '称号', g: '', v: _ncTitle });
     }
-    /* R3554：功课 XP 上名片——与打卡行/海报同口径（章×10）。 */
-    var _ncXp = 0;
+    /* R3554/R157：功课章上名片——章数本身就是进度，不再折算空心积分。 */
+    var _ncStamp = 0;
     for (var _nx = 0; _nx < localStorage.length; _nx++) {
       var _nk = localStorage.key(_nx);
-      if (_nk && /^wq:\d{4}-\d{2}-\d{2}$/.test(_nk)) _ncXp++;
+      if (_nk && /^wq:\d{4}-\d{2}-\d{2}$/.test(_nk)) _ncStamp++;
     }
-    if (_ncXp > 0) {
-      rows.push({ ic: '📜', k: '功课', g: '',
-        v: _ncXp + ' 章 · 缘力 ' + (_ncXp * 10) });
+    if (_ncStamp > 0) {
+      rows.push({ ic: '📜', k: '功课章', g: '',
+        v: '累计 ' + _ncStamp + ' 枚' });
     }
     /* R3577：攒下的好运上名片——社交足迹与称号/功课并列
      * （命盘件外的「别人给的」一维）。 */
@@ -21371,7 +26021,7 @@ function _ncCard(j) {
     }
   } catch (eNC) {}
   /* R3603：夸夸版行集——同一份 picks 换「夸」句式，供
-   * 「🎤 夸夸我」海报用（Roast/Hype 玩乐态，句句有据）。 */
+   * 「夸夸我」海报用（Roast/Hype 玩乐态，句句有据）。 */
   var _hype = [
     { k: '开场', v: '盘一摊开，五行没有一行是来凑数的' },
     { k: '旺方', v: _fd.d.dir + '旺你——往那边去，路都给你让道' },
@@ -21392,18 +26042,18 @@ function _ncCard(j) {
     '<img class="sm-hero" src="' + esc(_NC_IMG[_ncWx] || '') + '" alt="' +
       '命盘印记" width="150" height="150" loading="lazy" ' +
       'decoding="async" onerror="this.remove()">' +
-    '<div class="nc-head">📇 <strong>灵魂名片</strong></div>';
+    '<div class="nc-head"><strong>灵魂名片</strong></div>';
   rows.forEach(function (r) {
-    _h += '<div class="sm-tip nc-row">' + r.ic + ' <strong>' + r.k +
-      '</strong> ' + esc((r.g ? r.g + ' ' : '') + r.v) + '</div>';
+    _h += '<div class="sm-tip nc-row"><strong>' + r.k +
+      '</strong> ' + esc(r.v) + '</div>';
   });
   _h += '<div class="sm-note">六件各按你盘里的五行推——' +
       '点开各卡看细账，名片图个念想</div>' +
     '<button class="ghost fav-btn" type="button" id="ncShare" ' +
-      'title="生成灵魂名片分享图">📸 晒出我的名片</button>' +
+      'title="生成灵魂名片分享图">晒出我的名片</button>' +
     /* R3603：夸夸我——玩乐态夸奖海报（与名片同一份 picks）。 */
     '<button class="ghost fav-btn" type="button" id="ncHype" ' +
-      'title="让命盘狠狠夸夸你">🎤 夸夸我</button>' +
+      'title="让命盘狠狠夸夸你">夸夸我</button>' +
     '</div>';
   return { html: _h, rows: rows, hype: _hype, wx: _ncWx };
 }
@@ -21425,6 +26075,7 @@ function _ncOpen(j) {
     return downloadPoster(Object.assign({}, j, _o), 'hype');
   });
   _ncBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_ncBox, '↓ 在这里');
 }
 
 /* R3471：小惊喜卡直达键——聊天路标 sa* 锚与 ?view=bazi&sa= 深链
@@ -21446,6 +26097,9 @@ function _openSaByKey(k) {
   var _tg = el('saZoneToggle');
   if (_tg) _tg.setAttribute('aria-expanded', 'true');
   var j = _r.json;
+  var _saTargetMap = { F: 'fdCard', G: 'gdCard', C: 'crCard',
+                       S: 'saCard', R: 'icCard', E: 'emCard',
+                       N: 'ncCard', P: 'saZone' };
   if (k === 'F') _fdOpen(j); else if (k === 'G') _gdOpen(j);
   else if (k === 'C') _crOpen(j); else if (k === 'S') _saOpen(j);
   else if (k === 'R') _icOpen(j);
@@ -21457,6 +26111,16 @@ function _openSaByKey(k) {
    * 失败时 bad toast 已点名折叠区钮指路（上修）。 */
   else if (k === 'P') _promptCopy(j, _r.body || {});
   else return false;
+  /* R201：聊天路标直开小惊喜卡时，结果卡本身也要亮一下；
+   * 不然跨页+自动滚动后用户只看到一排陌生卡片。 */
+  try {
+    var _saTid = _saTargetMap[k];
+    if (_saTid) {
+      setTimeout(function () {
+        _flashScrollTarget(document.getElementById(_saTid), '↓ 在这里');
+      }, 80);
+    }
+  } catch (eSF) {}
   return true;
 }
 
@@ -21616,40 +26280,26 @@ function _openSaByKey(k) {
 const CHECKIN_OPT_POOL = ['开运蛋', '吃瓜运', '摸鱼运', '破水逆运',
   '暴富签', '甜甜运', '上岸运', '顺顺签'];
 /* R3317-D：今日咒语池——同日全站同句（晒出去能对上号的社群感）。
- * 小红书体祈愿句：短、上口、可截图，不含算命/预测类违规词。 */
+ * R167：短句保留可复制/可收藏的陪伴感，但不再用营销口号
+ * 或结果承诺；写成安稳、可执行的自我提醒。 */
 var _MANTRA_POOL = [
-  '水逆退散，钱包回暖', '霉运清零，好事常来', '烦恼退退退',
-  '好运充值成功', '今天也是被幸运点名的人', '诸事顺利，心想事成',
-  '今日好运已到账', '难事先放一放，先吃饭', '小确幸浓度拉满',
-  '今天走路都带风', '好运气从这里开始', '所求皆所愿，所行皆坦途',
-  '今日份快乐已签收', '好事正在派送中', '今天不谈烦心事',
-  '运气这回事，我信', '顺顺当当过今天', '小满即圆满',
-  '今天的好事不止一件', '心宽的人运气不会差', '福气正在路上',
-  '今天适合好好待自己', '困难退散，快乐翻倍', '愿望清单推进中',
-  '今天的我是限量版', '好运会迟到但不会缺席', '日子一天天，越来越甜',
-  '今天也为小目标蓄力', '好运与好心态双向奔赴', '不急不慌，好事不慌',
-  '今天的快乐额度无限', '所愿皆成，所遇皆暖', '把烦恼调成静音',
-  '今天是个好日子', '好心态是最好的好运', '小满未满，一切都刚好'];
+  '先把今天过好', '慢一点也在前进', '先照顾好自己', '今天只做能做的事', '事情多就一件件来', '把烦恼放下一点', '认真吃饭，好好睡觉', '小事做好，也算收获', '不着急，一步步来', '今天先从这里开始', '把该休息的时间留给自己', '先把眼前这件事看清', '今天允许自己喘口气', '把手边的事先做好', '少点纠结，多点行动', '愿望拆小，今天走一步', '愿今天少一点磕绊', '先稳住，再出发', '今天也值得被温柔对待', '把担心写下来，把心放轻', '认真过今天', '不必一次到位，持续就好', '疲惫时先休息，不硬撑', '把好心情留一点给自己', '今天的努力都算数', '一件做完，就少一件', '别和自己较劲', '先开始一小步', '今天有话慢慢说', '先把觉睡好', '给自己一点耐心', '今天的小步也算路', '把普通日子过踏实', '收好这一点好意头', '心事先放这，人先吃饭', '小满未满，慢慢就好'
+];
 /* R233j（R46-P1）：与 copy_bank.json checkin.feedback 对齐。
  * R2349g（R68-P2）：此前「对齐」注释在说谎——json 缺 4 签+default，
- * 已补齐（options/feedback 全 9 池）。前端这份仍是唯一消费方。 */
+ * 已补齐。R167：生日签也入 JSON 镜像；键名/条数/哈希分发不动，
+ * 只把回执从网梗和结果承诺改成真实陪伴。前端这份仍是唯一消费方。 */
 const CHECKIN_FEEDBACK = {
-  '开运蛋': ['今天这个运简直像开了挂，冲鸭！', '好运来敲门，接住了别撒手！', '哇这个运，今天走路都带风～', '恭喜抽到隐藏款好运！', '好运正在派送中，今天请保持微笑收货～', '开运蛋孵化成功，今天就是你的幸运日本日！'],
-  '吃瓜运': ['瓜运当头，记得带好小板凳前排围观！', '今天的瓜管够，吃瓜吃到撑～', '前方瓜田已备好，快来蹲！', '今日瓜源充足，放心吃～', '瓜田守护者就是你，今天的瓜又大又甜～', '吃瓜群众已就位，精彩剧情马上开场！'],
-  '摸鱼运': ['摸鱼运爆棚，快乐一下不过分！', '摸鱼时长建议不超过15分钟哦～', '今日摸鱼许可证已签发，适度摸～', '摸鱼有理，偷懒无罪，今天你最大～', '摸鱼搭子已上线，劳逸结合才是真谛～', '摸鱼运加持，记得摸完鱼把正事也收个尾～'],
-  '破水逆运': ['霉运走开，今天就是好运本运！', '破水逆运！诸事皆宜的一天开始了～', '水逆已被小满击退，今天顺顺顺！', '退退退！水逆已被赶走，好运来～', '水逆退散符已生效，今天横着走都没事～', '霉运清零成功，接下来都是上坡路！'],
-  '暴富签': ['暴富签已签收，财神今天站你这边！', '今天的你是被钱眷顾的体质，大胆冲～', '暴富签生效中：先定一个小目标！', '财运雷达全开，今天的羊毛记得薅～', '今天的理财灵感特别灵，记下来！', '暴富签加持，偏财正财都向你靠拢～'],
-  '甜甜运': ['甜甜运已加载，今天的糖度超标！', '今天的空气都是蜜桃味的～', '甜甜运在线，笑一下好运加倍～', '今天是被人间温柔包围的一天～', '甜甜运送达：有人正在偷偷想你～', '甜系 buff 已挂，今天甜度管够～'],
-  '上岸运': ['上岸运满格：目标已经在向你招手！', '今天离上岸又近了一步，稳住！', '上岸运护航，该背的背该做的做～', '岸就在前方，今天别停！', '上岸签加持，努力会被看见的～', '今天做的每道题都在铺路，上岸稳了～'],
-  '顺顺签': ['顺顺签生效，今天一路绿灯！', '今天主打一个事事顺遂～', '顺顺签到手，水逆什么的都不存在～', '今天的节奏刚好，顺势而行就行～', '顺顺签保佑：想要的都在路上～', '今天宜顺水推舟，忌跟自己较劲～'],
-  '生日签': ['生日签到手：今天你是全场主角，愿望尽管许！',
-             '生日这天的签最灵：许个愿，运气加倍奉还！',
-             '生日签已签收：今天所有好事都默认归你～',
-             '生日快乐！这张签是限定款：今天只管开心。',
-             '生日签生效：今天宜收下所有好意与蛋糕～',
-             '限定签get：今天宇宙偏心你，理直气壮一点！'],
-  /* 兜底：存档里的旧签名轮换出池后仍可读回执 */
-  '_default': ['这个签收好了，今天的运归你管～', '好运已领取，今天的能量满格！', '签已到手，今天的日子你做主～']
+  '开运蛋': ['这张签先收好，今天从小事里攒点顺劲', '好意头先收下，手边的小事照常做好', '今天给自己一点期待，也把节奏放稳', '签已收下，认真过的今天就算数', '把这份好意头装进口袋，慢慢走', '今天先讨个好彩头，再去做好手里的事'],
+  '吃瓜运': ['热闹可以看，自己的节奏也别丢', '今天有瓜就轻松吃，别让八卦占满时间', '围观图个乐，手里的正事留点位置', '瓜可以吃，话到嘴边留点分寸', '看看热闹放松一下，别把自己卷进去', '今天留一点轻松，笑一笑再继续'],
+  '摸鱼运': ['累了就歇一会儿，恢复精神不算偷懒', '这张签提醒你，喘口气也是正经事', '短暂停一下，回来再把手上的事收好', '休息也该算进今天的安排，别把自己耗到见底', '先放松十分钟，再决定下一步', '摸一会儿鱼可以，别忘了照顾真正要紧的事'],
+  '破水逆运': ['把最近的倒霉事先放下，今天重新开始', '不顺利不等于一直不顺，先把眼前这件做好', '这张签陪你收个尾，别让坏情绪跟着走', '过去几天的卡顿先翻篇，今天慢慢来', '转运不靠硬撑，先照顾好状态', '把不顺心折起来放一边，脚下这一步更重要'],
+  '暴富签': ['想求财就先看清账，今天适合做点实在整理', '这张签提醒你，照顾好钱袋子也算照顾自己', '钱财的事别凭冲动，先把预算和收支看明白', '今天适合盘点收入支出，小钱也值得记录', '把钱的事捋清楚，心里会踏实一点', '这份好意头先收着，行动从记账开始'],
+  '甜甜运': ['今天给自己加一点甜，认真吃一顿饭也算', '把喜欢的小事安排上，心情会轻一点', '这张签提醒你，温柔对待自己不是浪费', '今天适合收集一点开心，哪怕很小也算', '把温暖的话说出口，让在意的人听见', '给今天留一点轻松，别只顾着赶路'],
+  '上岸运': ['目标还远也没关系，今天推进一小步就够', '这张签陪你稳住节奏，该准备的一项一项来', '别被结果吓住，先把今天该做的做完', '努力不需要一次到位，能坚持推进就已经很好', '今天适合查漏补缺，把不会的地方标出来', '上岸靠的是每天一小步，这一步也算'],
+  '顺顺签': ['今天顺着节奏走，能完成一件是一件', '这张签图个顺意，先把手头的事做好', '顺利不一定是大事，少点磕绊就很好', '今天宜稳住，别和自己较劲', '把复杂的先放一放，简单的先完成', '愿今天少一点磕绊，手上的事一件件来'],
+  '生日签': ['生日签收好，今天的愿望认真写下来', '生日快乐，今天先好好照顾自己', '这张限定签送给你，愿新的一岁更踏实', '今天可以大方收下祝福，也别忘了许愿', '生日这天，开心和休息都算数', '把今天的快乐留下来，新的一岁慢慢来'],
+  '_default': ['这张签先收好，今天按自己的节奏来', '好意头收下了，手里的每一步更实在', '签已到手，今天从这里好好开始']
 };
 /* R3249c（UX-AUDIT A3 · 用户实测「四个运不知道是干嘛的」）：
  * 签名全是圈内黑话（上岸=考公圈、摸鱼=职场梗、水逆=占星圈），
@@ -21675,6 +26325,43 @@ const CHECKIN_ART = {
   '上岸运': 'sign-ashore', '顺顺签': 'sign-lucky',
   '生日签': 'sign-birthday'
 };
+/* R159：小满寄语册——7 星奖励不能只在达成当天闪现。
+ * 页文案按页码固定（不按当天轮换），同一页刷新后仍是同一句；
+ * 池子故意写成像店主留下的短话，不写抽象哲理。 */
+var _XMWORD_POOL = [
+  '你来这么多天，我都记住啦',
+  '坚持拆开每一天的人，运气不会太差',
+  '你在认真过日子，星星都看得见',
+  '这七天你都在，我记得',
+  '一天一天来，你真的做到了',
+  '这一周的认真，先替你收在这里',
+  '能每天留一点时间给自己，已经很好'
+];
+function _xmwordText(page) {
+  var p = Math.max(1, parseInt(page, 10) || 1);
+  return _XMWORD_POOL[(p - 1) % _XMWORD_POOL.length];
+}
+function _xmwordBookHtml(stars) {
+  var n = Math.max(0, parseInt(stars, 10) || 0);
+  var open = Math.floor(n / 7);
+  var need = 7 - (n % 7);
+  var cards = '';
+  for (var page = 1; page <= open + 1; page++) {
+    if (page <= open) {
+      cards += '<div class="ck-xmword is-open"><b>第 ' + page + ' 页</b>' +
+        '<p>' + esc(_xmwordText(page)) + '</p></div>';
+    } else {
+      cards += '<div class="ck-xmword is-lock"><b>第 ' + page + ' 页</b>' +
+        '<span>再攒 ' + need + ' 颗</span></div>';
+    }
+  }
+  var sum = open ? '小满寄语册（' + open + ' 页）'
+    : '小满寄语册：再攒 ' + need + ' 颗开第一页';
+  return '<details class="ck-album ck-xmwords"><summary>' +
+    _uiSvg('i-book', 'subfeature-icon') + '<span>' + sum + '</span></summary>' +
+    '<div class="ck-album-body"><div class="ck-xmword-list">' + cards +
+    '</div></div></details>';
+}
 /* R230y（R36-P1-3）：打卡沉淀——checkin:* 键保留最近 90 天，
  * 渲染连续天数 + 近 7 天点阵 + 「昨天你选了X」召回。 */
 function _checkinAll() {
@@ -21697,6 +26384,18 @@ function _checkinAll() {
 /* R3325-D：写给未来的自己——写信弹层。送达日三档：一个月后/
  * 下个生日（有档案）/一年后；存 futureLetters，到日在打卡区浮出。 */
 function _flWriteOpen() {
+  /* R22：弹层关掉后焦点要回到写信入口；先记下打开前位置。
+   * Chrome 会把 <details open> 也纳入 history 恢复，history.back()
+   * 关层时可能把手账抽屉一起收掉——同时记下祖先抽屉状态。 */
+  var _prevFocus = document.activeElement;
+  var _origin = (_prevFocus && _prevFocus !== document.body &&
+    document.contains(_prevFocus)) ? _prevFocus : el('flWrite');
+  var _openDetails = [];
+  for (var _op = _origin && _origin.parentElement; _op; _op = _op.parentElement) {
+    if (_op.tagName === 'DETAILS') {
+      _openDetails.push({ node: _op, open: _op.open });
+    }
+  }
   var old = document.getElementById('flModal');
   if (old) old.remove();
   var bd = document.createElement('div');
@@ -21721,10 +26420,13 @@ function _flWriteOpen() {
   bd.innerHTML = '<div class="poster-modal fl-modal" role="dialog" ' +
     'aria-modal="true" aria-label="写给未来的自己">' +
     '<div class="poster-modal-head"><span class="poster-modal-title">' +
-    '✉️ 写给未来的自己</span>' +
+    _uiSvg('i-mail') + '<span>写给未来的自己</span></span>' +
     '<button type="button" class="poster-modal-close" id="flClose" ' +
     'aria-label="关闭">×</button></div>' +
+    /* R22：正文必须有独立滚动/内边距层；此前直接贴弹层边缘。 */
+    '<div class="fl-modal-body">' +
     '<textarea id="flText" rows="5" maxlength="500" ' +
+    'aria-label="写给未来自己的信正文" ' +
     'placeholder="写给以后的你——愿望、叮嘱、现在的心情都行…"></textarea>' +
     '<div class="fl-row"><label for="flWhen">什么时候送到：</label>' +
     '<select id="flWhen">' +
@@ -21743,9 +26445,9 @@ function _flWriteOpen() {
     'max="' + _isoShift(todayIso(), 3650) + '"></div>' +
     '<button type="button" class="btn primary fl-send" id="flSend">' +
     '封好，寄出去</button>' +
-    '<p class="fl-note">信只给你一个人看，小满也偷看不了；' +
-    /* R3431-P3-5（审）：寄出后不可改期——寄前明示。 */
-    '寄出去日子就定啦——挑个想收到的那天再封。</p></div>';
+    /* R137（用户直报解释语奇怪）：只留用户行动需要的两个事实；
+     * 原来的绝对隐私承诺并不比备份链路更真，删。 */
+    '<p class="fl-note">没写完会自动存草稿；寄出后日期不能改。</p></div></div>';
   document.body.appendChild(bd);
   /* R3432-P1-2（审）：flModal 原来是裸弹层——返回键不关层
    * （层悬在已翻走的页上）、无 Esc、Tab 3 站逃逸到主区、无
@@ -21768,6 +26470,19 @@ function _flWriteOpen() {
       window.__flPushed = false;
       try { history.back(); } catch (eHB) {}
     }
+    /* R22：Esc/×/点遮罩后焦点不回 BODY 重爬；若入口刚因重绘换掉，
+     * 退而聚焦当前 #flWrite。history.back 的会话状态恢复是异步的，
+     * 等它落完后再把祖先抽屉恢复到打开弹层前的样子。 */
+    setTimeout(function () {
+      _openDetails.forEach(function (d) {
+        if (d.node && document.contains(d.node) && d.open) d.node.open = true;
+      });
+      var _back = (_prevFocus && _prevFocus !== document.body &&
+        document.contains(_prevFocus)) ? _prevFocus : el('flWrite');
+      if (_back && _back.focus) {
+        try { _back.focus({ preventScroll: true }); } catch (eFB2) {}
+      }
+    }, 90);
   };
   bd._flClose = close;
   bd._flKey = function (e) {
@@ -21902,14 +26617,28 @@ function _flWriteOpen() {
       : ((_sel && _sel.options && _sel.options[_sel.selectedIndex])
         ? _sel.options[_sel.selectedIndex].textContent.split('（')[0]
         : lt.deliver);
+    /* R48：寄出成功不是离开手账——重绘计数时把写信入口所在抽屉留在
+     * 打开态，否则 close 的焦点归还会落到不可见按钮上。 */
+    var _journalWasOpen = !!(document.querySelector('.ck-journal') &&
+      document.querySelector('.ck-journal').open);
     close();
+    _draftClear('flText');
     showToast('信寄出啦，' + _lbl + ' 那天会送回来', 'ok');
     renderCheckin(todayIso());
+    if (_journalWasOpen) {
+      var _cj = document.querySelector('.ck-journal');
+      if (_cj) _cj.open = true;
+    }
   });
   var t = el('flText');
   if (t) t.focus();
 }
 
+function _flCnDate(iso) {
+  var p = String(iso || '').split('-');
+  if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return String(iso || '');
+  return (+p[0]) + '年' + (+p[1]) + '月' + (+p[2]) + '日';
+}
 function _isoShift(dateKey, n) {
   var d = new Date(dateKey + 'T00:00:00');
   d.setDate(d.getDate() + n);
@@ -21932,7 +26661,7 @@ function _qianWinHook() {
           _now2.getFullYear(), _now2.getMonth(), _now2.getDate()))
           / 86400000);
         if (_ddays >= 1 && _ddays <= 5) {
-          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🎃 捣蛋签 ' +
+          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">捣蛋签 ' +
             _cdWhen(_ddays) + '开张——那几天来抽一支宜动签</span>');
         } else if (typeof _qianHwFest === 'function' &&
                    _qianHwFest()) {
@@ -21951,7 +26680,7 @@ function _qianWinHook() {
             /* R4041：末日前一天「明天截止」第二压点。 */
             var _hwSoon = _now2.getMonth() === 9 &&
                           _now2.getDate() === 31;
-            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🎃 捣蛋签' +
+            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">捣蛋签' +
               (_hwLast ? '今晚截止——最后一支宜动签别错过' :
                _hwFirst ? '今天开张——抽支宜动签讨个彩头' :
                _hwSoon ? '明天截止——宜动签还剩两天' :
@@ -21969,7 +26698,7 @@ function _qianWinHook() {
                 });
             } catch (eHN) {}
             if (_hwN >= 2) {
-              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🎃 捣蛋签连抽 ' +
+              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">捣蛋签连抽 ' +
                 _hwN + ' 天了——窗开到 11/1</span>');
             }
           }
@@ -21995,7 +26724,7 @@ function _qianWinHook() {
                 var _hwNm = (typeof QIAN !== 'undefined' &&
                              QIAN[_hwLast - 1])
                   ? QIAN[_hwLast - 1].name : '';
-                showToast('🎃 捣蛋签收官了——你抽到 ' + _hwC +
+                showToast('捣蛋签收官了——你抽到 ' + _hwC +
                   ' 支宜动签' + (_hwNm ? '，最新是「' + _hwNm + '」' : '') +
                   '，去签页再看看', 'info');
               }
@@ -22013,7 +26742,7 @@ function _qianWinHook() {
           _tqNow.getFullYear(), _tqNow.getMonth(),
           _tqNow.getDate())) / 86400000);
         if (_tqDays >= 1 && _tqDays <= 5) {
-          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🌸 桃花签 ' +
+          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">桃花签 ' +
             _cdWhen(_tqDays) + '开张——想心里那个人就来抽一支</span>');
         } else if (typeof _qianLoveFest === 'function' &&
                    _qianLoveFest()) {
@@ -22028,7 +26757,7 @@ function _qianWinHook() {
                            _tqNow.getDate() === 6;
             var _tqSoon = _tqNow.getMonth() === 10 &&
                           _tqNow.getDate() === 10;
-            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🌸 桃花签' +
+            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">桃花签' +
               (_tqLast ? '今晚截止——最后一支桃花签别错过' :
                _tqFirst ? '今天开张——想心里那个人就来抽一支' :
                _tqSoon ? '明天截止——桃花签还剩两天' :
@@ -22044,7 +26773,7 @@ function _qianWinHook() {
                 });
             } catch (eTN) {}
             if (_tqN >= 2) {
-              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🌸 桃花签连抽 ' +
+              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">桃花签连抽 ' +
                 _tqN + ' 天了——窗开到 11/11</span>');
             }
           }
@@ -22069,7 +26798,7 @@ function _qianWinHook() {
                 var _tqNm = (typeof QIAN !== 'undefined' &&
                              QIAN[_tqLast - 1])
                   ? QIAN[_tqLast - 1].name : '';
-                showToast('🌸 桃花签收官了——你抽到 ' + _tqC +
+                showToast('桃花签收官了——你抽到 ' + _tqC +
                   ' 支' + (_tqNm ? '，最新是「' + _tqNm + '」' : '') +
                   '，明年再开', 'info');
               }
@@ -22147,7 +26876,7 @@ function _qianWinHook() {
         var _cyDays = _cyOpen
           ? Math.round((_cyOpen - _cyT0) / 86400000) : 99;
         if (_cyDays >= 1 && _cyDays <= 5) {
-          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🧧 新春福签 ' +
+          _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">新春福签 ' +
             _cdWhen(_cyDays) + '开张——过年讨彩头，抽支吉签</span>');
         } else if (typeof _qianCnyFest === 'function' &&
                    _qianCnyFest()) {
@@ -22171,7 +26900,7 @@ function _qianWinHook() {
           if (!_cyDk) {
             /* R3684/R3691：窗内单日点名——元宵末日「今晚截止」
              * ＞初五迎财神＞通用未抽行。 */
-            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🧧 ' +
+            _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">' +
               ((typeof _qianCnyLastDay === 'function' &&
                 _qianCnyLastDay())
                 ? '元宵佳节——福签今晚截止，讨最后一支彩头'
@@ -22202,7 +26931,7 @@ function _qianWinHook() {
                 });
             } catch (eCN) {}
             if (_cyN >= 2) {
-              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">🧧 新春福签连抽 ' +
+              _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0">新春福签连抽 ' +
                 _cyN + ' 天了——窗开到元宵</span>');
             }
           }
@@ -22243,7 +26972,7 @@ function _qianWinHook() {
                 var _cyNm2 = (typeof QIAN !== 'undefined' &&
                               QIAN[_cyLast2 - 1])
                   ? QIAN[_cyLast2 - 1].name : '';
-                showToast('🧧 新春福签收官了——你抽到 ' + _cyN2 +
+                showToast('新春福签收官了——你抽到 ' + _cyN2 +
                   ' 支' + (_cyNm2 ? '，最新是「' + _cyNm2 + '」' : '') +
                   '，明年再讨彩头', 'info');
               }
@@ -22263,7 +26992,8 @@ function _qianWinHook() {
             ? _ylStats(_ylY0) : {ck: 0, md: 0, j: 0};
           if (_ylS0.ck >= 10 || _ylS0.md >= 12 || _ylS0.j >= 3) {
             _qh.push('<span class="e-week-low qw-nav" role="button" tabindex="0" ' +
-              'data-dv="#yearlyLetter">🏮 这一年小满给你写了封信——往下翻翻看 →</span>');
+              'data-dv="#yearlyLetter">' + _uiSvg('i-mail') +
+              '<span>这一年小满给你写了封信——往下翻翻看 →</span></span>');
           }
         }
       } catch (eYL) {}
@@ -22430,7 +27160,8 @@ function _identityPhrase() {
     '桃花': '你正在成为敢问感情的人',
     '五行人格': '你正在成为认识自己底色的人'
   };
-  return '小满的话：' + (_map[_top] || '你正在成为会照顾自己的人');
+  /* R157：这是日常身份反馈，不是 7 星奖励；不占奖励名。 */
+  return _map[_top] || '你正在成为会照顾自己的人';
 }
 /* R3260（UX-STRATEGY-NEXT §五·诚实缺口）：本机使用足迹——纯
  * localStorage，零上传零画像外泄。一鱼两吃：①我们第一次知道
@@ -22441,6 +27172,19 @@ var _USAGE_LABEL = { home: '日签', bazi: '排盘', liuyao: '六爻',
   xingzuo: '星座', huangli: '黄历', dream: '解梦', renge: '五行人格',
   book: '书库', read: '古籍', study: '研学', moodweek: '周记',
   mantra: '咒语册' };
+/* R77（用户直报）：rlast:<view> 是存储键，不是界面语言。账号足迹
+ * 展开时只许出现用户看得懂的中文功能名；未知/未来键统一“其他功能”，
+ * 永远不走 `|| pg` 把拼音/内部 ID 原样漏上屏。存储键本身不改。 */
+var _RLAST_LABEL = {
+  home: '首页', daily: '今日签', account: '账号',
+  bazi: '八字排盘', taohua: '桃花运', tarot: '塔罗占卜',
+  liuyao: '六爻占卜', hehun: '八字合婚', huangli: '黄历',
+  qiming: '五行起名', xingzuo: '星座日运', xzm: '星座速配',
+  dream: '解梦', renge: '五行人格', oracle: '替你决定',
+  mochi: '默契挑战', qian: '每日一签', ansb: '答案之书',
+  muyu: '敲敲木鱼', birth: '本命盘'
+};
+function _rlastLabel(pg) { return _RLAST_LABEL[pg] || '其他功能'; }
 function _usageTrack(view) {
   try {
     if (!localStorage.getItem('usage:first'))
@@ -22670,10 +27414,11 @@ function _wlRow(dateKey) {
   var _m = _isoShift(dateKey,
     -((new Date(dateKey + 'T00:00:00').getDay() + 6) % 7));
   var _c = _dayPick(_WL_C, 'wlc|' + _m);
-  return '<div class="ck-quest ck-wl">🍀 本周旺运：' +
+  return '<div class="ck-quest ck-wl">' + _uiSvg('i-sparkle') +
+    '<span>本周旺运：' +
     '<i class="wl-dot" style="background:' + _c.h + '"></i>' +
     esc(_c.n) + ' · ' + esc(_dayPick(_WL_I, 'wli|' + _m)) +
-    ' · ' + esc(_dayPick(_WL_F, 'wlf|' + _m)) + '</div>';
+    ' · ' + esc(_dayPick(_WL_F, 'wlf|' + _m)) + '</span></div>';
 }
 function _renderMoodWeek() {
   /* 只在周记视图在屏时渲——storage 跨 tab 同步也走这里，早退零成本。 */
@@ -22681,6 +27426,11 @@ function _renderMoodWeek() {
   if (!vw || !vw.classList.contains('active')) return;
   var body = el('moodWeekBody');
   if (!body) return;
+  var _monthWasOpen = false;
+  try {
+    var _oldFold = body.querySelector('.mw-month-fold');
+    _monthWasOpen = !!(_oldFold && _oldFold.open);
+  } catch (eMO) {}
   var w = _moodWeekData();
   var html = '<div class="mw-dots" role="list" aria-label="最近七天心情点阵">';
   w.days.forEach(function (d, i) {
@@ -22692,15 +27442,18 @@ function _renderMoodWeek() {
       (d.m !== null
         ? '<span class="mw-dot" style="background:' + _MOOD_META[d.m].c +
           '" title="' + esc(_MOOD_META[d.m].t) + '"></span>' +
-          '<span class="mw-e">' + _MOOD_META[d.m].e + '</span>'
+          '<span class="mw-e">' + _moodIcon(d.m, 'mw-face') + '</span>'
         : '<span class="mw-dot empty" title="未记"></span>' +
-          '<span class="mw-e">·</span>') +
+          '<span class="mw-e mw-e-empty" aria-hidden="true">·</span>') +
       '<span class="mw-dt">' + esc(md) + '</span></div>';
   });
   html += '</div>';
-  /* R3524：这个月的心情日历——本地 mood: 键排进当月格子，
-   * 记过的天按心情色染格、今天描边；一格没记时整块缺席，
-   * 不当催记告示。R3530：←→ 翻上/下月回看。 */
+
+  /* R3524/R3530：这个月的心情日历——本地 mood: 键排进当月格子，
+   * 记过的天按心情色染格、今天描边，←→ 翻上/下月回看。
+   * R51：月历先产成回顾层变量，不再抢在本周判词前。没有任何心情键时
+   * 整块缺席；有记录时收进 details，摘要保留信息 scent（已记几天）。 */
+  var monthHtml = '';
   try {
     var _off = (typeof _mwMonthOff === 'number' ? _mwMonthOff : 0);
     var _td0 = todayIso();
@@ -22710,6 +27463,16 @@ function _renderMoodWeek() {
     var _firstDow = (new Date(_yy, _mm - 1, 1).getDay() + 6) % 7;
     var _hasAny = false;
     var _mCount = 0, _mFreq = [0, 0, 0, 0];
+    var _anyMoodKey = false;
+    for (var _ak = 0; _ak < localStorage.length; _ak++) {
+      var _akk = localStorage.key(_ak);
+      if (_akk && /^mood:\d{4}-\d{2}-\d{2}$/.test(_akk) &&
+          localStorage.getItem(_akk) !== null &&
+          localStorage.getItem(_akk) !== '') {
+        _anyMoodKey = true;
+        break;
+      }
+    }
     var _calRows = '';
     ['一', '二', '三', '四', '五', '六', '日'].forEach(function (_w) {
       _calRows += '<span class="mw-cal-h">' + _w + '</span>';
@@ -22734,51 +27497,77 @@ function _renderMoodWeek() {
           (_isTd ? ' today' : '') + '"><i></i>' + _dayN + '</span>';
       }
     }
-    /* R3530：标题挂翻页——当月只给 ← 回看（未来月不去）；
-     * 回看月两头都给。任何月没记录也渲染壳子供翻回去。 */
-    var _mtTitle = (_off === 0 ? '这个月的心情'
-                  : _yy + ' 年 ' + _mm + ' 月的心情');
-    var _nav = '<button type="button" class="mw-nav" data-mw="-1" ' +
-      'aria-label="上个月">←</button>' +
-      (_off < 0
-        ? '<button type="button" class="mw-nav" data-mw="1" ' +
-          'aria-label="下个月">→</button>' : '');
-    html += '<div class="mw-month"><p class="mw-month-t">' +
-      _mtTitle + ' <span class="mw-navs">' + _nav + '</span></p>' +
-      (_hasAny
-        ? '<div class="mw-cal" role="list">' + _calRows + '</div>'
-        : '<p class="mw-month-s">这个月还没记过</p>');
-    if (_hasAny) {
-      var _mTop = -1, _mTopN = 0;
-      _mFreq.forEach(function (n, i) {
-        if (n > _mTopN) { _mTopN = n; _mTop = i; }
-      });
-      html +=
-        /* R3525：月度小结行——几天有记+主色调；≥8 天才敢说「多是」，
-         * 少了只报数（与小规律同口径的诚实阈）。 */
-        '<p class="mw-month-s">记下 ' + _mCount + ' 天' +
-        (_mCount >= 8 && _mTop >= 0
-          ? '，多是「' + esc(_MOOD_META[_mTop].t) + '」' : '') +
-        '</p>';
+    if (_anyMoodKey || _hasAny || _off !== 0) {
+      var _mtTitle = (_off === 0 ? '这个月的心情'
+                    : _yy + ' 年 ' + _mm + ' 月的心情');
+      var _nav = '<button type="button" class="mw-nav" data-mw="-1" ' +
+        'aria-label="上个月">←</button>' +
+        (_off < 0
+          ? '<button type="button" class="mw-nav" data-mw="1" ' +
+            'aria-label="下个月">→</button>' : '');
+      var _inner = '<div class="mw-month"><p class="mw-month-t">' +
+        _mtTitle + ' <span class="mw-navs">' + _nav + '</span></p>' +
+        (_hasAny
+          ? '<div class="mw-cal" role="list">' + _calRows + '</div>'
+          : '<p class="mw-month-s">这个月还没记过</p>');
+      if (_hasAny) {
+        var _mTop = -1, _mTopN = 0;
+        _mFreq.forEach(function (n, i) {
+          if (n > _mTopN) { _mTopN = n; _mTop = i; }
+        });
+        _inner += '<p class="mw-month-s">记下 ' + _mCount + ' 天' +
+          (_mCount >= 8 && _mTop >= 0
+            ? '，多是「' + esc(_MOOD_META[_mTop].t) + '」' : '') +
+          '</p>';
+      }
+      _inner += '</div>';
+      monthHtml = '<details class="mw-month-fold"' +
+        ((_monthWasOpen || _off !== 0) ? ' open' : '') + '><summary><span>' +
+        _uiSvg('i-calendar') + '<span>' + esc(_mtTitle) +
+        (_hasAny ? '（记下 ' + _mCount + ' 天）' : '（还没记过）') +
+        '</span></span></summary>' + _inner + '</details>';
     }
-    html += '</div>';
   } catch (eCal) {}
+
+  /* R51：空态不只解释——完全没记录时把第一行动作放到判词前；
+   * 已有周数据时先读本周判词再补记/改记。写回同一个 mood:<today>
+   * 键，首页心情行/罐子/周记仍共用一条数据真源。 */
+  var _tm = _moodDayGet(todayIso());
+  var todayHtml = '<div class="mw-today"><div class="mw-today-q">今天这会儿呢？</div>' +
+    '<div class="mw-mood-picker" role="group" aria-label="记录今天的心情">';
+  _MOOD_META.forEach(function (mm, i) {
+    todayHtml += '<button type="button" class="mw-mood-b' +
+      (_tm === i ? ' on' : '') + '" data-m="' + i +
+      '" aria-pressed="' + (_tm === i) + '" aria-label="' + esc(mm.t) + '">' +
+      '<span class="mw-mood-ico" aria-hidden="true">' + _moodIcon(i) + '</span>' +
+      '<span class="mw-mood-t">' + esc(mm.t) + '</span></button>';
+  });
+  todayHtml += '</div></div>';
+
+  if (w.recorded === 0) html += todayHtml;
+
   if (w.recorded > 0 && w.main >= 0) {
     html += '<div class="mw-main"><span class="mw-main-e">' +
-      _MOOD_META[w.main].e + '</span><div class="mw-main-t">' +
+      _moodIcon(w.main, 'mw-main-icon') + '</span><div class="mw-main-t">' +
       '<p class="mw-main-line">这周多是「' + esc(_MOOD_META[w.main].t) +
       '」</p><p class="mw-verdict">' + esc(w.verdict) + '</p></div></div>';
   } else {
-    html += '<div class="mw-main"><span class="mw-main-e">🫙</span>' +
+    html += '<div class="mw-main"><span class="mw-main-e mw-main-empty">' +
+      _uiSvg('i-jar', 'mw-main-icon') + '</span>' +
       '<div class="mw-main-t"><p class="mw-main-line">这周还没攒下心情点</p>' +
       '<p class="mw-verdict">' + esc(w.verdict) + '</p></div></div>';
   }
+  if (w.recorded !== 0) html += todayHtml;
+
   html += '<div class="mw-stats">';
-  html += '<span class="mw-stat">📅 这周记下 ' + w.recorded + '/7 天</span>';
+  html += '<span class="mw-stat">' + _uiSvg('i-calendar') +
+    '<span>这周记下 ' + w.recorded + '/7 天</span></span>';
   if (w.streak > 0)
-    html += '<span class="mw-stat">🔥 连续记录 ' + w.streak + ' 天</span>';
+    html += '<span class="mw-stat">' + _uiSvg('i-flame') +
+      '<span>连续记录 ' + w.streak + ' 天</span></span>';
   if (w.jarTotal > 0)
-    html += '<span class="mw-stat">🏺 心情罐已攒 ' + w.jarTotal + ' 个色点</span>';
+    html += '<span class="mw-stat">' + _uiSvg('i-jar') +
+      '<span>心情罐已攒 ' + w.jarTotal + ' 个色点</span></span>';
   /* R3519：小规律预热钩——8 条才够出声（_ckPatternFind 阈值），
    * 未达标先给个小目标；达标了规律本行就在上方/月信里。 */
   try {
@@ -22789,20 +27578,23 @@ function _renderMoodWeek() {
           localStorage.getItem(_pkk) !== null) _pTotal++;
     }
     if (w.pattern && w.pattern.txt) {
-      html += '<span class="mw-stat">📊 你的小规律：' +
-        esc(w.pattern.txt) + '</span>';
+      html += '<span class="mw-stat">' + _uiSvg('i-chart') +
+        '<span>你的小规律：' + esc(w.pattern.txt) + '</span></span>';
     } else if (_pTotal > 0 && _pTotal < 8) {
-      html += '<span class="mw-stat">📊 再记 ' + (8 - _pTotal) +
-        ' 天心情，小满就能告诉你一条小规律</span>';
+      html += '<span class="mw-stat">' + _uiSvg('i-chart') +
+        '<span>再记 ' + (8 - _pTotal) +
+        ' 天心情，小满就能告诉你一条小规律</span></span>';
     }
   } catch (ePH) {}
   if (w.prevText)
-    html += '<span class="mw-stat mw-prev">📊 ' + esc(w.prevText) + '</span>';
+    html += '<span class="mw-stat mw-prev">' + _uiSvg('i-chart') +
+      '<span>' + esc(w.prevText) + '</span></span>';
   html += '</div>';
   /* R3535：周记同款旺运行——聊天文案承诺「周记里也能翻到」。 */
   try {
     html += _wlRow(todayIso());
   } catch (eWL2) {}
+  if (monthHtml) html += monthHtml;
   /* R3610：回看闪回行（Lunary flashback 同构）——上月同一天
    * 写过小记/记过心情就翻出一段；没有就不吭声，不催。 */
   try {
@@ -22814,7 +27606,7 @@ function _renderMoodWeek() {
     var _fbM = localStorage.getItem('mood:' + _fbIso);
     if ((_fbJ && String(_fbJ).trim()) ||
         (_fbM !== null && _MOOD_META[+_fbM])) {
-      var _fbT = '🔙 上个月的今天（' + (+_fbIso.slice(5, 7)) + '/' +
+      var _fbT = '上个月的今天（' + (+_fbIso.slice(5, 7)) + '/' +
         (+_fbIso.slice(8, 10)) + '）：';
       if (_fbJ && String(_fbJ).trim()) {
         var _fs = String(_fbJ).trim();
@@ -22823,7 +27615,8 @@ function _renderMoodWeek() {
       } else {
         _fbT += '你记的是「' + _MOOD_META[+_fbM].t + '」';
       }
-      html += '<p class="mw-flash">' + esc(_fbT) + '</p>';
+      html += '<p class="mw-flash">' + _uiSvg('i-back') +
+        '<span>' + esc(_fbT) + '</span></p>';
     }
   } catch (eFB) {}
   /* R3616：往期小记（Lunary diary of weeks 同构）——最近 8 个
@@ -22847,10 +27640,11 @@ function _renderMoodWeek() {
           _wq = ' 那周小满想对你说：「' + _wqq.t + '」';
         }
       } catch (eWQ) {}
-      _arch += '<div class="mw-arch"><p class="mw-arch-t">💌 ' +
+      _arch += '<div class="mw-arch"><p class="mw-arch-t">' +
+        _uiSvg('i-mail') + '<span>' +
         (+_wk.slice(5, 7)) + '/' + (+_wk.slice(8, 10)) + '–' +
         (+_wEnd.slice(5, 7)) + '/' + (+_wEnd.slice(8, 10)) +
-        ' 那周</p><p class="mw-arch-b">' + esc(
+        ' 那周</span></p><p class="mw-arch-b">' + esc(
           (_wl.n === 0
             ? '那周你来记下 ' + _wl.m + ' 天心情'
             : '那周你打卡 ' + _wl.n + ' 天') +
@@ -22859,12 +27653,35 @@ function _renderMoodWeek() {
     if (_arch) html += '<div class="mw-archives">' +
       '<p class="mw-arch-h">往期小记</p>' + _arch + '</div>';
   } catch (eArch) {}
-  html += '<p class="mw-note">只在本机生成，不发任何人；图个乐呵，不当诊断。</p>';
+  html += '<p class="mw-note">这份周记只在你的设备上生成；图个乐呵，不当诊断。</p>';
   body.innerHTML = html;
   /* R3526：月历格点击回看——委派一次挂上（重渲覆盖不换监听）。 */
   if (!body._mdBound) {
     body._mdBound = true;
     body.addEventListener('click', function (e) {
+      /* R51：就地记录今天——与首页心情行写同一个键和同一份年度汇总。 */
+      var _mb = e.target && e.target.closest
+        ? e.target.closest('.mw-mood-b') : null;
+      if (_mb) {
+        var _mi = String(_mb.getAttribute('data-m') || '');
+        if (_MOOD_META[+_mi]) {
+          try {
+            localStorage.setItem('mood:' + todayIso(), _mi);
+            _mdYBump(todayIso(), _mi);
+          } catch (eMW) {}
+          try {
+            var _lvNow = localStorage.getItem('mood:lv') || 'l';
+            _renderMoodRow(_lvNow);
+          } catch (eMR) {}
+          showToast('今天的心情记下啦', 'ok');
+          _renderMoodWeek();
+          try {
+            var _nf = body.querySelector('.mw-mood-b[data-m="' + _mi + '"]');
+            if (_nf) _nf.focus();
+          } catch (eMF) {}
+        }
+        return;
+      }
       /* R3530：←→ 翻页回看。 */
       var _nv = e.target && e.target.closest
         ? e.target.closest('.mw-nav') : null;
@@ -22895,8 +27712,7 @@ function _shareMoodWeek() {
   /* 生成周记卡——走 downloadPoster 懒链；小满插画按主情绪挑罐子
    * 同款场景图，拉不到也照出卡（右下角吉祥物贴纸兜底）。 */
   var data = _moodWeekData();
-  var _artMap = { 0: 'bear-scene-cozy.jpg', 1: 'bear-scene-mid.jpg',
-    2: 'bear-scene-good.jpg', 3: 'bear-scene-lantern.jpg' };
+  var _artMap = { 0: 'cozy', 1: 'mid', 2: 'good', 3: 'lantern' };
   if (data.main >= 0) {
     var _im = new Image();
     _im.onload = function () {
@@ -22904,7 +27720,7 @@ function _shareMoodWeek() {
       downloadPoster(data, 'moodweek');
     };
     _im.onerror = function () { downloadPoster(data, 'moodweek'); };
-    _im.src = '/static/cream/' + _artMap[data.main];
+    _im.src = _bearSceneUrl(_artMap[data.main]);
   } else {
     downloadPoster(data, 'moodweek');
   }
@@ -23112,21 +27928,61 @@ function _xmShopLine() {
   try {
     if (window.__lastDaily && window.__lastDaily.mercury &&
         window.__lastDaily.mercury.on) {
-      return '💫 水逆这些天，小满把店里的每件小事都多看了一遍';
+      return '水逆这些天，小满把店里的每件小事都多看了一遍';
     }
   } catch (eM) {}
-  return (h >= 23 || h < 5) ? '🏮 小满还醒着，灯给你留着' :
-    h < 10 ? '🍵 小满刚开门，在擦柜台' :
-    h < 14 ? '📜 小满在理今天的签' :
-    h < 18 ? '🫖 小满在店里翻书煮茶' :
-    h < 22 ? '🕯️ 小满在灯下理签' : '🏮 小满还醒着，灯给你留着';
+  return (h >= 23 || h < 5) ? '小满还醒着，灯给你留着' :
+    h < 10 ? '小满刚开门，在擦柜台' :
+    h < 14 ? '小满在理今天的签' :
+    h < 18 ? '小满在店里翻书煮茶' :
+    h < 22 ? '小满在灯下理签' : '小满还醒着，灯给你留着';
+}
+
+/* R184：轻量操作回执常长在按钮下一行；固定底栏会刚好压住它。
+ * 首页心情与解梦感受共用这段短窗补偿：每次现查节点，用户自己
+ * 滚动/触摸/按键后立即停手，不和用户抢页面。 */
+function _ensureNodeAboveNavSoon(id) {
+  try {
+    var _navUserMoved = false;
+    var _navStop = function () { _navUserMoved = true; };
+    window.addEventListener('wheel', _navStop, { passive: true, once: true });
+    window.addEventListener('touchmove', _navStop, { passive: true, once: true });
+    window.addEventListener('keydown', _navStop, { passive: true, once: true });
+    var _ensureNavClear = function () {
+      if (_navUserMoved) return;
+      var _nodeNow = el(id);
+      if (!_nodeNow || _nodeNow.hidden || !document.body.contains(_nodeNow)) return;
+      var _navNow = document.querySelector('.bottom-nav');
+      var _navNowOn = !!(_navNow &&
+        getComputedStyle(_navNow).display !== 'none');
+      var _limitNow = _navNowOn ? _navNow.getBoundingClientRect().top
+                                : window.innerHeight;
+      var _nrNow = _nodeNow.getBoundingClientRect();
+      var _ndNow = (_nrNow.bottom + 14) - _limitNow;
+      if (_ndNow > 1) {
+        window.scrollBy({ top: _ndNow + 8, behavior: 'auto' });
+      }
+    };
+    requestAnimationFrame(_ensureNavClear);
+    setTimeout(_ensureNavClear, 260);
+    setTimeout(_ensureNavClear, 800);
+  } catch (eNC) {}
 }
 
 function _moodShowAnswer(m, lv) {
   var ans = el('moodAns');
   if (!ans) return;
   var band = (lv === 'g') ? 'g' : 'l';
-  ans.textContent = _MOOD_REPLY[String(m) + band] || '';
+  var _reply = _MOOD_REPLY[String(m) + band] || '';
+  if (!_reply) {
+    ans.textContent = '';
+    ans.hidden = true;
+    return;
+  }
+  /* R185：状态消息先说结果，再给回应。只给一句“小太阳式”反馈
+   * 会让人不确定这次点击究竟有没有被系统收下。 */
+  ans.innerHTML = '<span class="mood-ans-ok">记下了。</span>' +
+    '<span class="mood-ans-copy">' + esc(_reply) + '</span>';
   ans.hidden = false;
 }
 
@@ -23137,7 +27993,11 @@ function _renderMoodRow(lv) {
   if (!row) {
     row = document.createElement('div');
     row.id = 'moodRow'; row.className = 'mood-row';
-    anchor.parentNode.insertBefore(row, anchor.nextSibling);
+    /* R21：心情记录属于拆完后的手账层，不再插在抽卡结果和
+     * 功能入口之间把首页继续撑高。 */
+    var _journalBody = el('djTodayBody') || el('dailyJournalBody');
+    if (_journalBody) _journalBody.insertBefore(row, _journalBody.firstChild);
+    else anchor.parentNode.insertBefore(row, anchor.nextSibling);
   }
   var today = todayIso();
   if (lv === 'g' || lv === 'l') {
@@ -23151,6 +28011,24 @@ function _renderMoodRow(lv) {
   }
   var picked = '';
   try { picked = localStorage.getItem('mood:' + today) || ''; } catch (ePK) {}
+  /* R15-L1/R170：周记/补记仍是心情行内链，但整行已迁入「今日线索」。
+   * 桌面端跟在四个心情钮后成工具栏，不再新增一整行；手机端自然换行。 */
+  var _moodLinkHtml = '<span class="mood-week-link-wrap mood-links-lead">' +
+    '<button type="button" class="mood-week-link">' +
+    _uiSvg('i-book') + '<span>打开心情周记</span></button></span>';
+  try {
+    var _yd0 = new Date(); _yd0.setDate(_yd0.getDate() - 1);
+    var _yIso0 = _yd0.getFullYear() + '-' +
+      String(_yd0.getMonth() + 1).padStart(2, '0') + '-' +
+      String(_yd0.getDate()).padStart(2, '0');
+    var _yV0 = null;
+    try { _yV0 = localStorage.getItem('mood:' + _yIso0); } catch (eYV0) {}
+    if (_yV0 === null || _yV0 === '') {
+      _moodLinkHtml += '<span class="mood-week-link-wrap">' +
+        '<button type="button" class="mood-backfill" data-d="' +
+        _yIso0 + '">补记昨天 →</button></span>';
+    }
+  } catch (eBF0) {}
   var html = '<span class="mood-q">今天心里怎么样？</span>';
   _MOOD_META.forEach(function (mm, i) {
     /* R3321-P2：选中态只切 .on 不进无障碍树——补 aria-pressed
@@ -23158,16 +28036,36 @@ function _renderMoodRow(lv) {
     html += '<button type="button" class="mood-b' +
       (picked === String(i) ? ' on' : '') + '" data-m="' + i +
       '" aria-pressed="' + (picked === String(i)) +
-      '" aria-label="' + mm.t + '" title="' + mm.t + '">' + mm.e + '</button>';
+      '" aria-label="' + mm.t + '" title="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
   });
   /* R3321-P2：回执 span 挂 aria-live——「记下了」读得出。 */
-  html += '<span class="mood-ans" id="moodAns" aria-live="polite"' +
+  html += '<span class="mood-ans" id="moodAns" role="status" aria-live="polite"' +
     (picked === '' ? ' hidden' : '') + '></span>';
-  html += '<span class="mood-cal" id="moodCal"></span>';
+  html += '<details class="mood-history" id="moodHistory"><summary>' +
+    _uiSvg('i-feat-mood', 'disclosure-icon') +
+    '<span class="mood-history-copy"><span>心情历与周复盘</span>' +
+    '<span class="mood-history-sub" id="moodHistorySub">先点一个心情，开始攒这周</span></span>' +
+    '</summary><span class="mood-cal" id="moodCal"></span></details>';
+  /* R184：loadDaily 与点选后的重渲都会替换整行。心情钮是用户
+   * 正在操作的控件，按 data-m/data-d 记住等价目标，渲完归还焦点。 */
+  var _moodFocusPlan = null;
+  try {
+    var _aeMood = document.activeElement;
+    if (_aeMood && (row.contains(_aeMood) ||
+        (_aeMood.closest && _aeMood.closest('#moodHistory'))) &&
+        _aeMood.dataset && _aeMood.dataset.m != null) {
+      _moodFocusPlan = {
+        m: String(_aeMood.dataset.m), d: _aeMood.dataset.d || '' };
+    }
+    /* R202：心情历搬进「更多手账」后，旧节点在 row.innerHTML
+     * 替换范围外；先摘掉再重建，避免双 id。 */
+    var _oldMhOut = document.getElementById('moodHistory');
+    if (_oldMhOut && !row.contains(_oldMhOut)) _oldMhOut.remove();
+  } catch (eMF) {}
   row.innerHTML = html;
   /* 心情历：近 14 天由远到近色点 */
   var cal = '', has = false;
-  var _wk = [0, 0, 0, 0], _wkN = 0, _wkTiredLowLv = 0;
+  var _wk = [0, 0, 0, 0], _wkN = 0, _wkTiredLowLv = 0, _hit14 = 0;
   for (var i2 = 13; i2 >= 0; i2--) {
     var dd = new Date(); dd.setDate(dd.getDate() - i2);
     var _dk = dd.getFullYear() + '-' +
@@ -23182,7 +28080,7 @@ function _renderMoodRow(lv) {
      * 渲染出来却永久死掉。词表外值按空点渲染（不写回、不崩）。 */
     var _mv = (v !== null && v !== '') ? _MOOD_META[+v] : null;
     if (_mv) {
-      has = true;
+      has = true; _hit14++;
       if (i2 < 7) {
         _wkN++; _wk[+v]++;
         /* R3260：心情×签面交叉——累的日子签面是不是也偏缓，
@@ -23202,10 +28100,39 @@ function _renderMoodRow(lv) {
       : '<i class="mood-dot mood-dot-empty" title="' +
         (dd.getMonth() + 1) + '/' + dd.getDate() + ' 未打卡"></i>';
   }
+  /* R25/R147：桌面有真实色点时仍展开预览；零记录时展开层只会
+   * 复述摘要行里的教学句，不再白白吃掉手账首层高度。窄屏始终收起。 */
+  var _mh0 = el('moodHistory');
+  if (_mh0 && has && window.matchMedia &&
+      window.matchMedia('(min-width: 900px)').matches) {
+    _mh0.open = true;
+  }
   var mc = el('moodCal');
+  var _mh = el('moodHistory');
+  if (_mh) {
+    /* R202：周记/补记是回看工具，不与“记今天”抢首层。整条
+     * details 迁进「更多手账」开头；id、存储、点阵和周复盘不变。 */
+    var _mhHome202 = el('djMoreBody');
+    if (_mhHome202 && _mh.parentNode !== _mhHome202) {
+      _mhHome202.insertBefore(_mh, el('djTodayMore'));
+    }
+    /* R55：零记录也保入口——用户看不见就学不会这个功能；
+     * 用空态 scent 教学，而不是把入口整行藏掉。 */
+    _mh.hidden = false;
+    _mh.classList.toggle('is-empty', !has);
+    var _mhs = el('moodHistorySub');
+    if (_mhs) {
+      _mhs.textContent = has
+        ? '近 14 天记下 ' + _hit14 + ' 天 · 点开展开预览'
+        : '先点上面一个心情 · 记 2 天后有周复盘';
+    }
+  }
   if (mc) {
     var _calHtml = has
-      ? '<span class="mood-cal-tag">心情历</span>' + cal : '';
+      ? '<span class="mood-cal-tag">心情历</span>' + cal +
+        '<span class="mood-tools">' + _moodLinkHtml + '</span>'
+      : '<span class="mood-empty-note">还没有色点。先点上面一个心情，记 2 天后小满帮你看这周。</span>' +
+        '<span class="mood-tools">' + _moodLinkHtml + '</span>';
     /* R3260（N3 尾巴）：心情历周复盘——近 7 天打卡 ≥2 天就给一句
      * 「小满回头看」：统计心情分布，累日子撞上缓签就点破
      * 「不怪你」。全本地数据，隐私口径不破。 */
@@ -23225,7 +28152,8 @@ function _renderMoodRow(lv) {
         _wtxt = '这周心情有起有落——很正常，' +
           '哪天觉得沉就回来找小满。';
       }
-      _calHtml += '<span class="mood-week">📒 ' + esc(_wtxt) + '</span>';
+      _calHtml += '<span class="mood-week">' + _uiSvg('i-book') +
+        '<span>' + esc(_wtxt) + '</span></span>';
     }
     /* R3260（UX-PLAN-R6 R8）：心情旅程累计——Finch Journeys 口径：
      * 断掉的天数也计入累计，不讲「连续」讲「收下了多少」，
@@ -23243,39 +28171,25 @@ function _renderMoodRow(lv) {
     /* R3262（R17）：统计同步心情罐子——每 7 点解锁场景图。 */
     _moodJarSync(_mt);
     if (_mt >= 5) {
+      if (_mh) _mh.hidden = false;
       var _MILE = { 7: 1, 14: 1, 21: 1, 30: 1, 50: 1, 100: 1 };
       var _mtxt = _MILE[_mt]
         ? '第 ' + _mt + ' 个心情点进罐——你把自己照顾得比想象的好'
         : '心情罐子里攒了 ' + _mt + ' 个色点';
-      _calHtml += '<span class="mood-journey">🏺 ' +
-        esc(_mtxt) + '</span>';
+      _calHtml += '<span class="mood-journey">' + _uiSvg('i-jar') +
+        '<span>' + esc(_mtxt) + '</span></span>';
     }
-    /* 心情周记入口——R15-L1（用户实测「这一块很影响用户体验」）：
-     * 两颗链串出心情历，桌面端与问题/表情钮收成一条工具栏（右侧成组，
-     * 不再被两个 auto 边距撑到整行两端）；手机端 order:1 归位，仍排
-     * 心情历之后，阅读顺序不变。首链挂 mood-links-lead 供 CSS 推右。 */
-    var _linkHtml = '<span class="mood-week-link-wrap mood-links-lead">' +
-      '<button type="button" class="mood-week-link">' +
-      '📒 看看这周的你 →</button></span>';
-    /* R3607：补记昨天（Lunary backfill 同构）——昨天没记过
-     * 心情才出现；点开就地换昨天档小选盘，不制造追记压力。 */
-    try {
-      var _yd = new Date(); _yd.setDate(_yd.getDate() - 1);
-      var _yIso = _yd.getFullYear() + '-' +
-        String(_yd.getMonth() + 1).padStart(2, '0') + '-' +
-        String(_yd.getDate()).padStart(2, '0');
-      var _yV = null;
-      try { _yV = localStorage.getItem('mood:' + _yIso); } catch (eYV) {}
-      if (_yV === null || _yV === '') {
-        _linkHtml += '<span class="mood-week-link-wrap">' +
-          '<button type="button" class="mood-backfill" data-d="' +
-          _yIso + '">补记昨天 →</button></span>';
-      }
-    } catch (eBF) {}
     mc.innerHTML = _calHtml;
-    if (_linkHtml) (el('moodAns') || mc).insertAdjacentHTML('beforebegin', _linkHtml);
   }
   if (picked !== '') _moodShowAnswer(+picked, lv);
+  /* R110：今日心情一旦有效落档，抽签奖励区里的接续钮即时退场；
+   * 首页心情行、心情周记就地记录与跨 tab 同步都走这同一判断。 */
+  try {
+    var _mn110 = el('ckMoodNext');
+    if (_mn110) {
+      _mn110.hidden = ['0', '1', '2', '3'].indexOf(picked) >= 0;
+    }
+  } catch (eMN110) {}
   if (!row.dataset.bound) {
     row.dataset.bound = '1';
     row.addEventListener('click', function (ev) {
@@ -23288,12 +28202,17 @@ function _renderMoodRow(lv) {
       if (_bf) {
         var _bw = _bf.closest('.mood-week-link-wrap');
         if (_bw) {
-          var _bh = '<span class="mood-q">昨天呢？</span>';
+          var _bh = '<span class="mood-backfill-grid">' +
+            '<span class="mood-q">昨天呢？</span>';
           _MOOD_META.forEach(function (mm, i) {
             _bh += '<button type="button" class="mood-b mood-bf-b" ' +
               'data-m="' + i + '" data-d="' + _bf.dataset.d +
-              '" aria-label="' + mm.t + '">' + mm.e + '</button>';
+              '" aria-label="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
           });
+          _bh += '</span>';
+          _bw.classList.add('has-mood-grid');
+          var _btools = _bw.closest('.mood-tools');
+          if (_btools) _btools.classList.add('has-mood-grid');
           _bw.innerHTML = _bh;
         }
         return;
@@ -23324,8 +28243,80 @@ function _renderMoodRow(lv) {
       try { lvNow = localStorage.getItem('mood:lv') || 'l'; } catch (eL) {}
       _moodShowAnswer(+m, lvNow);
       _renderMoodRow(lvNow);   /* 心情历跟着刷 */
+      /* R126：首次打卡的真实顺序多半是“先打卡→再按接续钮记心情”。
+       * 心情刚落下的这一帧就重算奖励区，账号保留提示才不会等到
+       * 下次刷新才出现；renderCheckin 会保留手账抽屉开合态。 */
+      try { renderCheckin(todayIso()); } catch (eRC126) {}
+      /* R184：回执 span 在按钮下一行；320px 底栏会盖住大半段文字。 */
+      _ensureNodeAboveNavSoon('moodAns');
     });
   }
+  /* R202：迁出心情行后，row 的点击委托收不到周记/补记；
+   * 给搬迁后的 details 自己补同一条轻委托。主心情钮仍只走 row。 */
+  if (_mh && !row.contains(_mh) && !_mh.dataset.toolsBound) {
+    _mh.dataset.toolsBound = '1';
+    _mh.addEventListener('click', function (ev) {
+      var _wl2 = ev.target.closest && ev.target.closest('.mood-week-link');
+      if (_wl2) { try { showView('moodweek'); } catch (eWL2) {} return; }
+      var _bf2 = ev.target.closest && ev.target.closest('.mood-backfill');
+      if (_bf2) {
+        var _bw2 = _bf2.closest('.mood-week-link-wrap');
+        if (_bw2) {
+          var _bh2 = '<span class="mood-backfill-grid">' +
+            '<span class="mood-q">昨天呢？</span>';
+          _MOOD_META.forEach(function (mm, i) {
+            _bh2 += '<button type="button" class="mood-b mood-bf-b" ' +
+              'data-m="' + i + '" data-d="' + _bf2.dataset.d +
+              '" aria-label="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
+          });
+          _bh2 += '</span>';
+          _bw2.classList.add('has-mood-grid');
+          var _btools2 = _bw2.closest('.mood-tools');
+          if (_btools2) _btools2.classList.add('has-mood-grid');
+          _bw2.innerHTML = _bh2;
+        }
+        return;
+      }
+      var _bfb2 = ev.target.closest && ev.target.closest('.mood-bf-b');
+      if (_bfb2) {
+        try {
+          localStorage.setItem('mood:' + _bfb2.dataset.d,
+            String(_bfb2.dataset.m));
+          _mdYBump(_bfb2.dataset.d, String(_bfb2.dataset.m));
+        } catch (eB3) {}
+        showToast('昨天的心情也补上啦', 'ok');
+        _renderMoodRow();
+      }
+    });
+  }
+  try {
+    if (_moodFocusPlan) {
+      var _moodBtns = row.querySelectorAll('.mood-b[data-m]');
+      var _moodFocusBack = null;
+      for (var _mfi = 0; _mfi < _moodBtns.length; _mfi++) {
+        if (String(_moodBtns[_mfi].dataset.m) === _moodFocusPlan.m &&
+            (_moodBtns[_mfi].dataset.d || '') === _moodFocusPlan.d) {
+          _moodFocusBack = _moodBtns[_mfi];
+          break;
+        }
+      }
+      /* 补记昨天后，补记钮会因目的达成而消失；把焦点移到同档今日钮，
+       * 比丢回 body 更符合“控件完成后的逻辑下一站”。 */
+      if (!_moodFocusBack && _moodFocusPlan.d) {
+        for (var _mfi2 = 0; _mfi2 < _moodBtns.length; _mfi2++) {
+          if (String(_moodBtns[_mfi2].dataset.m) === _moodFocusPlan.m &&
+              !(_moodBtns[_mfi2].dataset.d || '')) {
+            _moodFocusBack = _moodBtns[_mfi2];
+            break;
+          }
+        }
+      }
+      if (_moodFocusBack && _moodFocusBack.focus) {
+        try { _moodFocusBack.focus({ preventScroll: true }); }
+        catch (eMFO) { _moodFocusBack.focus(); }
+      }
+    }
+  } catch (eMFR) {}
 }
 
 /* R3336（审-P1）：_dailyMetaItem/_dailyMetaCap 提模块级——此前定义
@@ -23343,7 +28334,9 @@ var _META_GROUP_OF = {
   dailyMercury: 'lucky', dailyMercCare: 'lucky', dailyMercKit: 'lucky',
   dailyVenus: 'lucky', dailyMars: 'lucky',
   dailyWeekSky: 'life', dailyDays: 'life', dailyMoodJar: 'life',
-  dailyMoon: 'life', dailyYearEnd: 'life'
+  dailyMantraBook: 'life',
+  dailyMoon: 'life', dailyYearEnd: 'life', dailyWeekHint: 'life',
+  dailyBdayCtd: 'life'
 };
 function _metaGroupOf(n) {
   return (n && (n.dataset.group || _META_GROUP_OF[n.id])) || '';
@@ -23427,20 +28420,39 @@ function _dailyMetaCap() {
 function _dailyMetaItem(id, html) {
   var _metaRow = document.querySelector('#dailyCard .daily-meta');
   var n = el(id);
+  var _grp = _META_GROUP_OF[id] || '';
+  /* R52：三段标题原本名实不符——lucky/life 粒名义分组，实际仍全塞进
+   * 第一段药丸流，靠 +N 收纳，导致首层仍是一堵胶囊墙。这里按信息
+   * 架构真正归位：开运件进「开运小物与分享」，生活/足迹/月相进
+   * 「铺子动态与收集」，专属提醒留在提醒主层；yiji 仍留在今日第一段。
+   * DOM/事件/算法不动。 */
+  var _host = null;
+  var _before = null;
+  if (id === 'dailyPersonal' || id === 'dailyQianWin') {
+    _host = el('djPersonalMain') || el('djPersonalBody');
+  } else if (_grp === 'lucky') {
+    _host = el('djLuckyBody');
+    _before = el('wapBanner');
+  } else if (_grp === 'life') {
+    _host = el('djShopBody') || el('djPersonalBody');
+  }
   if (!n) {
     n = document.createElement('div');
     n.id = id;
     /* R72（抱怨4）：JS 粒也带上分组标记，与 index.html 静态粒一致。 */
-    n.dataset.group = _META_GROUP_OF[id] || '';
+    n.dataset.group = _grp;
     /* R3248b：personal 粒是多行文本块——挪出胶囊行自立一块（不进 +N）。 */
     n.className = (id === 'dailyPersonal' || id === 'dailyQianWin')
                             ? 'daily-mine-block' : 'daily-meta-item';
-    if ((id === 'dailyPersonal' || id === 'dailyQianWin') &&
-        _metaRow && _metaRow.parentNode) {
-      _metaRow.parentNode.insertBefore(n, _metaRow.nextSibling);
-    } else if (_metaRow) {
-      _metaRow.appendChild(n);
+  }
+  if (_host) {
+    if (n.parentNode !== _host || (_before && n.nextSibling !== _before)) {
+      _host.insertBefore(n, _before);
     }
+  } else if (!n.parentNode) {
+    if (_metaRow) _metaRow.appendChild(n);
+  } else if (!_grp && _metaRow && n.parentNode !== _metaRow) {
+    _metaRow.appendChild(n);
   }
   if (html) { n.innerHTML = html; n.hidden = false; }  // esc-reviewed
   else { n.hidden = true; n.innerHTML = ''; }
@@ -23483,14 +28495,15 @@ function _moodJarHtml() {
     }
     if (unlocked <= 0) {
       var _tot = _liveTot;
-      if (_tot <= 0) return '';
-      return '<div class="mood-jar-teaser">🏺 心情罐子：再攒 ' +
-        (7 - _tot % 7) + ' 个色点，换第一张场景图（已有 ' + _tot +
-        '）</div>';
+      return '<div class="mood-jar-teaser">' + _uiSvg('i-jar', 'subfeature-icon') +
+        '<span>心情罐子：' + (_tot <= 0
+          ? '点一个心情开始攒，7 个色点换第一张场景图'
+          : '再攒 ' + (7 - _tot % 7) + ' 个色点，换第一张场景图（已有 ' + _tot + '）') +
+        '</span></div>';
     }
     var html = '<details class="mood-jar-fold"><summary>' +
-      '🏺 心情罐子 · 已解锁 <strong>' + unlocked + '</strong>/' +
-      _MOOD_JAR_SCENES.length + ' 张' +
+      _uiSvg('i-jar', 'subfeature-icon') + '<span>心情罐子 · 已解锁 <strong>' + unlocked + '</strong>/' +
+      _MOOD_JAR_SCENES.length + ' 张</span>' +
       '</summary><div class="mood-jar-grid">';
     for (var i = 0; i < unlocked && i < _MOOD_JAR_SCENES.length; i++) {
       var sc = _MOOD_JAR_SCENES[i];
@@ -23731,7 +28744,7 @@ function _ckPatternFind(todayKey) {
 function _ckPattern(todayKey) {
   var _f = _ckPatternFind(todayKey);
   if (!_f) return '';
-  return '<div class="ck-quest ck-pattern">📊 你的小规律：' +
+  return '<div class="ck-quest ck-pattern">你的小规律：' +
     esc(_f.txt) + '<span class="ck-quest-n">记了 ' +
     _f.n + ' 天心情</span></div>';
 }
@@ -23799,13 +28812,39 @@ function renderCheckin(dateKey) {
   /* R3251（用户实测「四张牌顺序每次打开应该都不一样」）：
    * 未打卡的扣牌态按 Math.random 现场洗牌——签池今日是哪些
    * 仍由 _dayPickN 定死（确定性），但四张扣牌的摆放顺序每次
-   * 开页都不同，「抽」的随机感成立。已打卡亮面态不打乱
-   * （picked 位置漂移会让回访者找不到自己那张）。 */
-  if (!saved) {
+   * 开页都不同，「抽」的随机感成立。
+   * R182：随机感只该发生在“新打开”这一刻；同一页面会话里
+   * 点击翻面、loadDaily 重拉或其他状态重渲都必须沿用同一排列。
+   * 否则用户点左上，牌面却跳到右下，空间记忆被当场打断。
+   * 已打卡冷回访没有会话顺序时仍走原确定性顺序，不新增存储键。 */
+  var _ckPoolKey = String(dateKey || '') + '|' +
+    _todays.slice().sort().join('|');
+  var _ckSessionOrder = null;
+  try {
+    if (window.__ckOrderKey === _ckPoolKey &&
+        Array.isArray(window.__ckOrder) &&
+        window.__ckOrder.length === _todays.length) {
+      var _ckOrderOk = true;
+      for (var _coi = 0; _coi < window.__ckOrder.length; _coi++) {
+        if (_todays.indexOf(window.__ckOrder[_coi]) < 0) {
+          _ckOrderOk = false;
+          break;
+        }
+      }
+      if (_ckOrderOk) _ckSessionOrder = window.__ckOrder.slice();
+    }
+  } catch (eCO) {}
+  if (_ckSessionOrder) {
+    _todays = _ckSessionOrder;
+  } else if (!saved) {
     for (var _sf = _todays.length - 1; _sf > 0; _sf--) {
       var _sj = Math.floor(Math.random() * (_sf + 1));
       var _st = _todays[_sf]; _todays[_sf] = _todays[_sj]; _todays[_sj] = _st;
     }
+    try {
+      window.__ckOrderKey = _ckPoolKey;
+      window.__ckOrder = _todays.slice();
+    } catch (eCW) {}
   }
   /* R2350f（R102-P2-8 消费侧）：开了「明天提醒我」且今天还没打——
    * 每天首渲提醒一次（标记当天已提醒，防同天复读）。 */
@@ -23815,7 +28854,7 @@ function renderCheckin(dateKey) {
           localStorage.getItem('remind:shown') !== dateKey) {
         localStorage.setItem('remind:shown', dateKey);
         setTimeout(function () {
-          showToast('🔔 说好今天喊你的，抽一签吧', 'info');
+          showToast('你开了打开提醒：今天还没抽，抽一签吧', 'info');
         }, 1200);
       }
     } catch (eRM) {}
@@ -23832,12 +28871,21 @@ function renderCheckin(dateKey) {
     var _bfj = JSON.parse(
       localStorage.getItem('checkinBuff:' + (dateKey || '')) || 'null');
     var _bfn2 = parseInt(_bfj && _bfj.n, 10) || 0;
-    if (_bfj && _bfj.d && _bfn2 >= 1 && _bfn2 <= 9) {
+    if (_bfj && ['感情', '做事', '钱袋'].indexOf(_bfj.d) >= 0 &&
+        _bfn2 >= 1 && _bfn2 <= 9) {
       _buffNow = {d: _bfj.d, n: _bfn2};
     }
   } catch (eBf) {}
+  /* R178：签力是状态指示，不能依赖系统 emoji 字体；牌面和即时
+   * 回执都用本地 SVG。 */
   var _buffIc = _buffNow
-    ? (_buffNow.d === '感情' ? '💗' : _buffNow.d === '做事' ? '💼' : '💰')
+    ? (_buffNow.d === '感情' ? 'i-heart' :
+       _buffNow.d === '做事' ? 'i-briefcase' : 'i-money')
+    : '';
+  var _buffFxHtml = _buffNow
+    ? '<span class="ck-buff-fx">' + _uiSvg(_buffIc) +
+      '签力 +' + String(_buffNow.n) + ' 已加到「' +
+      esc(_buffNow.d) + '」</span>'
     : '';
   const opts = _todays.map(function (o) {
     /* R2349t（R87-P1-1）：saved 是 localStorage 原始串——词表外脏值
@@ -23846,7 +28894,7 @@ function renderCheckin(dateKey) {
     var _lb = CHECKIN_LABEL[o];
     var _isP = (saved === o);
     /* R3251（用户实测「翻牌后就不可以再更换了」）：抽中即锁——
-     * 其余签 disabled 不再可点（也不再走 handler 覆写 saved），
+     * 其余签不可再换（R183 起用 aria-disabled 保留可发现性），
      * 视觉上压暗标明「今天的缘分已定格」。 */
     var _lock = (saved && !_isP);
     /* R3252：翻过来的签带小插画——亮面态每张签顶一张签面熊，
@@ -23856,21 +28904,27 @@ function renderCheckin(dateKey) {
         '.jpg" alt="" loading="lazy" decoding="async" ' +
         'onerror="this.remove()">'
       : '';
+    /* R183：锁定不是“消失的可点件”。aria-disabled 让它仍可被键盘
+     * 发现/聚焦，动作在点击委托里手动拦截并解释；原生 disabled
+     * 会让 Tab 直接跳过，手机端点了也毫无回声。 */
+    var _ariaCk = _lb
+      ? ((!saved ? '抽一张签——' : '') + _lb[0] + '，' + _lb[1] +
+        (_lock ? '；今天已锁定，明天再翻' : ''))
+      : '';
     return '<button type="button" class="checkin-opt' +
       (_isP ? ' picked' : '') +
       (!saved ? ' ck-back' : '') +
       (_lock ? ' ck-lock' : '') +
       (_just === o ? ' just-picked' : '') + '" data-opt="' + esc(o) + '" ' +
-      (_lock ? 'disabled ' : '') +
+      (_lock ? 'aria-disabled="true" ' : '') +
       'aria-pressed="' + _isP + '"' +
-      (_lb ? ' aria-label="' + (!saved ? '抽一张签——' : '') +
-        esc(_lb[0]) + '，' + esc(_lb[1]) + '"' : '') +
+      (_lb ? ' aria-label="' + esc(_ariaCk) + '"' : '') +
       '>' + _art + (_lb
         ? '<b>' + esc(_lb[0]) + '</b><i>' + esc(_lb[1]) + '</i>'
         : esc(o)) +
       (_isP && _buffNow
         ? '<i class="ck-buff">签力 +' + String(_buffNow.n) + ' ' +
-          _buffIc + '</i>'
+          _uiSvg(_buffIc) + '</i>'
         : '') + '</button>';
   }).join('');
   /* R229z续23（R10-#17）：选项组补 role=group + 问题文本锚点，
@@ -23928,7 +28982,7 @@ function renderCheckin(dateKey) {
        * 披露口径防「攒了半年怎么显 150」类误读。 */
       (_streak >= 150 ? '（记数按近 150 天）' : '');
     if (_streak === 3) _meta += ' · 小满贯开头啦';
-    else if (_streak === 7) _meta += ' · 整一周，仪式感拿捏';
+    else if (_streak === 7) _meta += ' · 整一周，仪式感稳了';
     else if (_streak >= 100) _meta += ' · 百日传说';
     else if (_streak >= 60) _meta += ' · 双满月';
     else if (_streak >= 30) _meta += ' · 满月级选手';
@@ -23975,8 +29029,9 @@ function renderCheckin(dateKey) {
       : '歇了几天也没关系，今天重新开张就算数 🌱';
   }
   /* R3249j（UX-AUDIT 留存闭环）：打卡攒星——每打一天攒一颗小星星，
-   * 攒满 7 颗解锁一句「小满的话」。签册/点阵/连签此前是互不通气
-   * 的零件，这一行把「攒」显形出来，回访有目标感。 */
+   * 攒满 7 颗解锁一句「小满寄语」。签册/点阵/连签此前是互不通气
+   * 的零件，这一行把「攒」显形出来，回访有目标感。
+   * R157：奖励名只给里程碑用，日常身份反馈不再冒用。 */
   var _stars = 0;
   try {
     Object.keys(_ckAll).forEach(function (k) { if (_ckAll[k]) _stars++; });
@@ -23984,14 +29039,13 @@ function renderCheckin(dateKey) {
   if (_stars > 0) {
     var _cycle = _stars % 7;
     if (_cycle === 0) {
+      /* R159：达成页和寄语册共用同一页文案；不再按日期轮换，
+       * 否则“收到的这句话”第二天就变成另一句。 */
       _meta += ' ⭐ 攒了 ' + _stars + ' 颗小星星｜' +
-        esc(_dayPick(['小满的话：你来这么多天，我都记住啦',
-                      '小满的话：坚持拆开每一天的人，运气不会太差',
-                      '小满的话：你在认真过日子，星星都看得见'],
-                     'xmword'));
+        esc('小满寄语：' + _xmwordText(_stars / 7));
     } else {
       _meta += ' ⭐ 已攒 ' + _stars + ' 颗 · 再攒 ' + (7 - _cycle) +
-               ' 颗有小满的话';
+               ' 颗解锁「小满寄语」';
     }
   }
   /* R3343：和TA合拍——CP 档齐且服务端回过交集时挂一行。
@@ -24008,10 +29062,19 @@ function renderCheckin(dateKey) {
         (_cStreak >= 2 ? ' · 连击 ' + _cStreak : '');
     }
   } catch (eCS) {}
-  /* R3264（R48）：周目标可视化——可选 3/5/7 天，显示还差/已达。 */
-  var _weekGoal = 5;
-  try { _weekGoal = parseInt(localStorage.getItem('checkin:goal') || '5', 10); } catch (eG) {}
-  if (isNaN(_weekGoal) || [3, 5, 7].indexOf(_weekGoal) < 0) _weekGoal = 5;
+  /* R3264（R48）→R124：周目标必须是用户亲口选的小承诺。
+   * 没选过时不再静默默认 5 天；无键/脏值一律视为未选，庆祝也只认
+   * 显式目标。目标只是帮记，不是惩罚机制，随时可退出。 */
+  var _weekGoal = 0, _hasGoal = false, _goalOff = false;
+  try {
+    var _goalV = parseInt(localStorage.getItem('checkin:goal') || '', 10);
+    if (_goalV === 0) {
+      _goalOff = true;
+    } else if (!isNaN(_goalV) && [3, 5, 7].indexOf(_goalV) >= 0) {
+      _weekGoal = _goalV;
+      _hasGoal = true;
+    }
+  } catch (eG) {}
   var _weekHits = 0;
   try {
     for (var _wi = -6; _wi <= 0; _wi++) {
@@ -24019,19 +29082,30 @@ function renderCheckin(dateKey) {
       if (_ckAll[_wk]) _weekHits++;
     }
   } catch (eW) {}
-  var _goalGap = _weekGoal - _weekHits;
-  var _goalTxt = _goalGap <= 0
-    ? '本周目标 ' + _weekGoal + ' 天已达成，给自己放个假 🌱'
-    : '本周目标 ' + _weekGoal + ' 天 · 已完成 ' + _weekHits + ' · 还差 ' + _goalGap;
+  var _goalGap = _hasGoal ? _weekGoal - _weekHits : 0;
+  var _goalTxt = !_hasGoal
+    ? '未定；选一个'
+    : (_goalGap <= 0
+      ? _weekGoal + ' 天 · 已达成'
+      : _weekGoal + ' 天 · 已完成 ' + _weekHits + '/' + _weekGoal);
+  /* R170：目标状态首层一行讲清；3/5/7/先不定只在用户点
+   *「选择/调整」后出现。显式承诺和可逆退出不变，只是不再常驻
+   * 四枚编辑按钮。 */
   var _goalHtml = '<div class="ck-goal" role="group" aria-label="本周打卡目标">' +
-    '<span>目标</span>' +
+    '<span class="ck-goal-state">' + (_hasGoal ? '目标' : '轻目标') + '</span>' +
+    '<span class="ck-goal-txt">' + esc(_goalTxt) + '</span>' +
+    '<button type="button" class="ck-goal-edit" aria-expanded="false">' +
+    (_hasGoal ? '调整' : '选择') + '</button>' +
+    '<span class="ck-goal-opts" hidden>' +
     [3, 5, 7].map(function (g) {
       /* R3321-P2：周目标选中态补 aria-pressed。 */
+      var _on = _hasGoal && g === _weekGoal;
       return '<button type="button" class="ck-goal-opt' +
-        (g === _weekGoal ? ' active' : '') + '" data-g="' + g +
-        '" aria-pressed="' + (g === _weekGoal) + '">' + g + '天</button>';
+        (_on ? ' active' : '') + '" data-g="' + g +
+        '" aria-pressed="' + _on + '">' + g + '天</button>';
     }).join('') +
-    '<span class="ck-goal-txt">' + esc(_goalTxt) + '</span></div>';
+    (_hasGoal ? '<button type="button" class="ck-goal-clear">先不定</button>' : '') +
+    '</span></div>';
   /* R3497 本周小功课（Lunary weekly challenge 同构周更仪式件）：
    * 周更一件够得着的小事——周一换题、凭「做到了」盖戳。
    * wq:<周一ISO>='1' 日期后缀键（周更件不逐日攒，52键/年），
@@ -24061,16 +29135,16 @@ function renderCheckin(dateKey) {
     } catch (eWR) {}
     _wqHtml = '<div class="ck-quest">' +
       (_wqDone
-        ? '✅ 本周小功课已盖戳：' + esc(_wqQ) +
+        ? '本周小功课已盖戳：' + esc(_wqQ) +
           (_wqN > 1 ? '<span class="ck-quest-n">攒了 ' + _wqN +
-                     ' 枚功课章 · 缘力 ' + (_wqN * 10) +
+                     ' 枚功课章' +
                      (_wqRun >= 2 ? ' · 连满 ' + _wqRun + ' 周' : '') +
                      '</span>' : '')
-        : '📜 本周小功课：' + esc(_wqQ) +
+        : '本周小功课：' + esc(_wqQ) +
           '<button type="button" class="ck-quest-btn" id="wqDone" ' +
           'title="做完了点这里盖戳">做到了</button>' +
-          (_wqN > 0 ? '<span class="ck-quest-n">缘力 ' +
-                     (_wqN * 10) + '</span>' : '')) +
+          (_wqN > 0 ? '<span class="ck-quest-n">已攒 ' + _wqN +
+                     ' 枚功课章</span>' : '')) +
       '</div>';
   } catch (eWQ) {}
   /* R3532 本周旺运小物（「玄学+」生活向日更的周更版——小红书
@@ -24107,7 +29181,7 @@ function renderCheckin(dateKey) {
         /* 只记近 20 条签名防无限长。 */
         localStorage.setItem('hugseen', _hSigs.slice(-20).join(','));
       }
-      _hugHtml = '<div class="ck-quest ck-hug">🍀 ' +
+      _hugHtml = '<div class="ck-quest ck-hug">' +
         /* R3599：递好运行同认名（对擂 R3583 同口径，esc 防注入）。 */
         esc((typeof _shareByName === 'function' &&
           _shareByName()) || '有朋友') +
@@ -24117,7 +29191,7 @@ function renderCheckin(dateKey) {
         /* R3569：回递环——受邀者能顺手回递一个好运（跟 duel
          * 的续链同构：回传这一牙让链走成环）。 */
         ' <button type="button" class="ck-hug-back" id="ckHugBack">' +
-        '回递一个 🤗</button></div>';
+        '回递一个</button></div>';
     }
   } catch (eH) {}
   try {
@@ -24138,17 +29212,17 @@ function renderCheckin(dateKey) {
       if (_streak <= 0) {
         /* R3559：断签老用户别当新客——攒过的档点名接住，
          * 「打第一张卡」只留给真零记录的人。 */
-        _dTxt = '⚔️ ' + _duWho + '连签 ' + _duN + ' 天了——' +
+        _dTxt = _duWho + '连签 ' + _duN + ' 天了——' +
           (Object.keys(_ckAll).length
             ? '你的签断了，今天补一张重新开追'
             : '你今天打第一张卡，就开始追她');
       } else if (_streak < _duN) {
-        _dTxt = '⚔️ ' + _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
+        _dTxt = _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
           ' 天——差 ' + (_duN - _streak) + ' 天追上她';
       } else if (_streak === _duN) {
-        _dTxt = '⚔️ 你们都是 ' + _duN + ' 天——打平，明天见分晓';
+        _dTxt = '你们都是 ' + _duN + ' 天——打平，明天见分晓';
       } else {
-        _dTxt = '⚔️ ' + _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
+        _dTxt = _duWho + '连签 ' + _duN + ' 天，你 ' + _streak +
           ' 天——你赢她 ' + (_streak - _duN) + ' 天';
       }
       _duelHtml = '<div class="ck-quest ck-duel">' + _dTxt + '</div>';
@@ -24185,7 +29259,7 @@ function renderCheckin(dateKey) {
       var _rk = _streak > 0
         ? _board.findIndex(function (e) { return e.w === '你'; }) + 1
         : 0;
-      _duelHtml = '<div class="ck-quest ck-duel">⚔️ 群擂榜：' +
+      _duelHtml = '<div class="ck-quest ck-duel">群擂榜：' +
         esc(_rows.join(' · ')) +
         (_streak <= 0 ? (Object.keys(_ckAll).length
             ? '——你的签断了，补一张重新上榜' +
@@ -24258,7 +29332,7 @@ function renderCheckin(dateKey) {
         _ylShown = _ylYear;
         _ylHtml = '<div class="weekly-letter ml-letter" ' +
           'id="yearlyLetter" data-yl="' + _ylYear + '">' +
-          '<div class="wl-head">🏮 ' + _ylYear +
+          '<div class="wl-head">' + _ylYear +
           ' 年的小满信' +
           '<button type="button" class="wl-x" id="ylDismiss" ' +
           'aria-label="收下了，不再显示">×</button></div>' +
@@ -24268,7 +29342,7 @@ function renderCheckin(dateKey) {
           '这一年辛苦啦，明年小满还在这儿等你。' +
           esc(_yql) +
           '<div class="wl-foot"><button type="button" class="wl-share" ' +
-          'id="ylShare">晒这年 🏮</button></div>' +
+          'id="ylShare">晒这年</button></div>' +
           '</div></div>';
         /* R3766：年复盘海报数据——与信内同组数字（monthrec 同构
          * Wrapped-lite 年档）。 */
@@ -24301,10 +29375,10 @@ function renderCheckin(dateKey) {
       var _lwl = _wlTextFor(_isoShift(_mon, -7), 'wl|' + _mon);
       if (_lwl) {
         _wlHtml = '<div class="weekly-letter" id="weeklyLetter">' +
-          '<div class="wl-head">💌 小满的上周小记' +
+          '<div class="wl-head">小满的上周小记' +
           /* R3379：周记信可晒——真实记录拼的小记上分享海报。 */
           '<button type="button" class="wl-share" id="wlShare" ' +
-          'title="把这封小记晒成图">📸</button>' +
+          'aria-label="晒这封小记" title="把这封小记晒成图">' + _uiSvg('i-camera') + '</button>' +
           '<button type="button" class="wl-x" id="wlDismiss" ' +
           'aria-label="收下了，不再显示">×</button></div>' +
           '<div class="wl-body">' +
@@ -24322,7 +29396,7 @@ function renderCheckin(dateKey) {
            * _ylShown 由年信块先算（本块在其后渲染）。 */
           (_ylShown
             ? ' <a class="wl-yl" href="#yearlyLetter">' +
-              '🏮 这一年小满也想对你说几句 →</a>' : '') +
+              '这一年小满也想对你说几句 →</a>' : '') +
           '</div></div>';
       }
     }
@@ -24393,7 +29467,7 @@ function renderCheckin(dateKey) {
           }
         } catch (eMQ) {}
         _mlHtml = '<div class="weekly-letter ml-letter" id="monthlyLetter">' +
-          '<div class="wl-head">📮 ' + (_pm.getMonth() + 1) +
+          '<div class="wl-head">' + (_pm.getMonth() + 1) +
           ' 月的小满信' +
           '<button type="button" class="wl-x" id="mlDismiss" ' +
           'aria-label="收下了，不再显示">×</button></div>' +
@@ -24407,8 +29481,8 @@ function renderCheckin(dateKey) {
           /* R3762：年信窗「这一年」链——与周信同一件内链。 */
           (_ylShown
             ? ' <a class="wl-yl" href="#yearlyLetter">' +
-              '🏮 这一年小满也想对你说几句 →</a>' : '') +
-          '<div class="wl-foot"><button type="button" class="wl-share" id="mlShare">晒这月 📮</button></div>' +
+              '这一年小满也想对你说几句 →</a>' : '') +
+          '<div class="wl-foot"><button type="button" class="wl-share" id="mlShare">晒这月</button></div>' +
           '</div></div>';
         /* R3596：月度复盘海报数据——与信内口径同组数字摆上行
          * （Wrapped-lite 可晒收线）。 */
@@ -24441,7 +29515,8 @@ function renderCheckin(dateKey) {
   } catch (eML) {}
   /* R3325-D：写给未来的信——本地留存（futureLetters JSON 数组，
    * 清盘不丢）；到日信卡浮出，与周/月信同版式。 */
-  var _flHtml = '';
+  var _flDueHtml = '';
+  var _flDoneHtml = '';
   /* R3329（审-P2）：坏 JSON 让整段 catch——写信入口是唯一入口
    * 必须在 try 外保底渲染。 */
   /* R80（用户实测本轮第 6 条「他那个排版感觉还是有问题，你好像压根
@@ -24452,7 +29527,9 @@ function renderCheckin(dateKey) {
    * styles.css .ck-fl）。骨架仍以 </span></div> 收尾，下面两处 replace
    * 往里灌 pend 徽标/救援链的写法不用动。 */
   var _flEntryHtml = '<div class="ck-fl">' +
-    '<button type="button" class="ck-fl-sum" id="flWrite">✉️ 写给未来的自己</button>' +
+    '<button type="button" class="ck-fl-sum" id="flWrite">' +
+    _uiSvg('i-mail', 'subfeature-icon') + '<span class="ck-fl-label">写给未来的自己</span>' +
+    '<span class="ck-fl-cta">写一封</span></button>' +
     '<span class="fl-pend" id="flPend"></span></div>';
   try {
     /* R3431-P1-2（审）：坏 JSON 直接跳外层 catch——链上空无
@@ -24505,8 +29582,9 @@ function renderCheckin(dateKey) {
         : _days >= 30
         ? '写于 ' + Math.floor(_days / 30) + ' 个月前'
         : _days >= 1 ? '写于 ' + _days + ' 天前' : '今天写下';
-      _flHtml += '<div class="weekly-letter fl-letter" data-flid="' +
-        esc(lt.id) + '"><div class="wl-head">✉️ 过去的你写来的信' +
+      _flDueHtml += '<div class="weekly-letter fl-letter" data-flid="' +
+        esc(lt.id) + '"><div class="wl-head">' + _uiSvg('i-mail') +
+        '<span>过去的你写来的信</span>' +
         '<button type="button" class="wl-x fl-open" data-flid="' +
         esc(lt.id) + '" aria-label="收下了">×</button></div>' +
         '<div class="wl-body">' + esc(lt.text) +
@@ -24514,38 +29592,45 @@ function renderCheckin(dateKey) {
         ' · 今天送达</div></div></div>';
     });
     /* R3354（审-低）：futureLetters:corrupt 救援键此前只写不读——
-     * 坏 JSON 就地备份后没有任何取回口。写信入口旁给一条找回链。 */
+     * 坏 JSON 就地备份后没有任何取回口。写信入口旁给一条找回链。
+     * R22：救援链与在途计数分别成节点，不再字符串直拼成
+     * 「点这找回1 封」这种无分隔行。 */
+    var _flPendBits = [];
     try {
       var _flRaw0 = localStorage.getItem('futureLetters:corrupt');
       if (_flRaw0) {
-        _flEntryHtml = _flEntryHtml.replace('</span></div>',
-          '<button type="button" class="fl-recover" id="flRecover">' +
-          '💌 有封没存上的信，点这找回</button></span></div>');
+        _flPendBits.push('<button type="button" class="fl-recover" id="flRecover">' +
+          _uiSvg('i-mail') + '<span>有封没存上的信，点这找回</span></button>');
       }
     } catch (eFR) {}
     /* R3329：pend 徽标填进 try 外的保底入口骨架。 */
     if (_flPend.length) {
+      _flPendBits.push('<span class="fl-pend-count">' +
+        _flPend.length + ' 封在途中 · ' +
+        esc(_flCnDate(_flPend.map(function (l) { return l.deliver; })
+          .sort()[0] || '')) + '到</span>');
+    }
+    if (_flPendBits.length) {
       _flEntryHtml = _flEntryHtml.replace('</span></div>',
-        _flPend.length + ' 封在路上的信 · 最近 ' +
-        esc(_flPend.map(function (l) { return l.deliver; })
-          .sort()[0] || '') + ' 到</span></div>');
+        _flPendBits.join('<span class="fl-pend-sep" aria-hidden="true">·</span>') +
+        '</span></div>');
     }
     /* R3327-P1-7b：已收的信不再即焚——收下后收进「已收的信」折叠，
      * 可重读。 */
     if (_flDone.length) {
-      _flHtml += '<details class="fl-done"><summary>📬 已收的信（' +
-        _flDone.length + '）</summary>';
+      _flDoneHtml += '<details class="fl-done"><summary>' + _uiSvg('i-mail', 'subfeature-icon') +
+        '<span>已收的信（' + _flDone.length + '）</span></summary>';
       _flDone.slice().reverse().forEach(function (lt) {
         /* R3431-P3-5（审）：已收的信给 × 删除——此前收下的信只能
          * 等 50 封顶挤掉，无撤回口。 */
-        _flHtml += '<div class="fl-done-item">' +
+        _flDoneHtml += '<div class="fl-done-item">' +
           '<div class="fl-done-meta">' + esc(lt.created || '') +
           ' 写 · ' + esc(lt.deliver || '') + ' 到' +
           '<button type="button" class="wl-x fl-del" data-flid="' +
           esc(lt.id) + '" aria-label="删掉这封信">×</button></div>' +
           '<div class="fl-done-text">' + esc(lt.text) + '</div></div>';
       });
-      _flHtml += '</details>';
+      _flDoneHtml += '</details>';
     }
   } catch (eFL) {}
   /* R3618 目标日倒数——「离「考研」还有 N 天」（考研/面试/
@@ -24564,10 +29649,10 @@ function renderCheckin(dateKey) {
         (Date.parse(_dd + 'T00:00:00') -
          Date.parse(dateKey + 'T00:00:00')) / 86400000);
       _ddLine = _ddN > 0
-        ? '🎯 离「' + esc(_dn) + '」还有 <strong>' + _ddN + '</strong> 天'
+        ? '离「' + esc(_dn) + '」还有 <strong>' + _ddN + '</strong> 天'
         : _ddN === 0
-        ? '🎉 今天是「' + esc(_dn) + '」的日子——稳稳的，你准备过的'
-        : '🌾 「' + esc(_dn) + '」过去 ' + (-_ddN) +
+        ? '今天是「' + esc(_dn) + '」的日子——稳稳的，你准备过的'
+        : '「' + esc(_dn) + '」过去 ' + (-_ddN) +
           ' 天了——那段路你走过来了';
     }
     var _xmasHtml = '';
@@ -24576,8 +29661,8 @@ function renderCheckin(dateKey) {
       _xmasHtml = (_xm === '12-24' || _xm === '12-25')
         ? '<div class="ck-quest ck-xmas">' +
           (_xm === '12-24'
-            ? '🍎 平安夜——丢个愿望进瓶子，圣诞前夜最灵'
-            : '🎄 圣诞快乐——愿望瓶还开着，再许一个') +
+            ? '平安夜——丢个愿望进瓶子，圣诞前夜最灵'
+            : '圣诞快乐——愿望瓶还开着，再许一个') +
           '<button type="button" class="ck-quest-btn ck-xwish">去许愿 →</button></div>'
         : '';
       /* R3867：跨年封愿窗宣——封口窗 12/25–31：开窗前 1-5 天挂
@@ -24587,7 +29672,7 @@ function renderCheckin(dateKey) {
         new Date(dateKey + 'T00:00:00')) / 86400000);
       if (_nyD >= 1 && _nyD <= 5) {
         _xmasHtml += '<div class="ck-quest ck-nytease">' +
-          '🧨 跨年许愿 ' + _cdWhen(_nyD) + '开——写给明年的话，' +
+          '跨年许愿 ' + _cdWhen(_nyD) + '开——写给明年的话，' +
           '封口存到元旦才启封' +
           '<button type="button" class="ck-quest-btn ck-xwish">' +
           '去许愿 →</button></div>';
@@ -24606,13 +29691,13 @@ function renderCheckin(dateKey) {
           return oNy3.m === 12 && oNy3.d === 30;
         });
         _xmasHtml += '<div class="ck-quest ck-nytease">' +
-          (_nyLast ? '🧨 跨年许愿今晚截止——写给明年的话，' +
+          (_nyLast ? '跨年许愿今晚截止——写给明年的话，' +
            '封口存到元旦才启封' :
-           _nyFirst ? '🧨 跨年许愿今天开——写给明年的话，' +
+           _nyFirst ? '跨年许愿今天开——写给明年的话，' +
            '封口存到元旦才启封' :
-           _nySoon ? '🧨 跨年许愿明天截止——写给明年的话，' +
+           _nySoon ? '跨年许愿明天截止——写给明年的话，' +
            '封口存到元旦才启封' :
-           '🧨 跨年许愿开着呢——写给明年的话，' +
+           '跨年许愿开着呢——写给明年的话，' +
            '封口存到元旦才启封') +
           '<button type="button" class="ck-quest-btn ck-xwish">' +
           '去封一个 →</button></div>';
@@ -24626,14 +29711,14 @@ function renderCheckin(dateKey) {
             _nyN2.getMonth() === 0 &&
             _nyN2.getDate() <= 5) {
           _xmasHtml += '<div class="ck-quest ck-nytease">' +
-            '🧨 你的跨年愿拆封啦——去许愿瓶看看' +
+            '你的跨年愿拆封啦——去许愿瓶看看' +
             '<button type="button" class="ck-quest-btn ck-xwish">' +
             '去看看 →</button></div>';
         }
       }
     } catch (eXM) {}
     _ddayHtml = '<div class="ck-quest ck-dday">' +
-      (_ddLine || '🎯 <span class="dday-hint">' +
+      (_ddLine || '<span class="dday-hint">' +
         '心里有个要紧的日子吗</span>') +
       '<button type="button" class="dday-set">' +
       (_ddLine ? '改' : '定一个 →') + '</button>' +
@@ -24646,54 +29731,180 @@ function renderCheckin(dateKey) {
       (_ddLine ? '<button type="button" class="dday-clear">抹掉</button>'
                : '') + '</span></div>';
   } catch (eDD) {}
-  box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flHtml +
+  /* R110：抽完签后的下一步必须长在用户注意力所在的位置。心情
+   * 记录仍收在手账抽屉里（首屏不重新摊开），但今天已抽卡且还没
+   * 记心情时，奖励区给一颗明确的接续钮；点它再去真实心情行。 */
+  var _moodDoneToday = false;
+  try {
+    var _mdv110 = localStorage.getItem('mood:' + dateKey);
+    _moodDoneToday = ['0', '1', '2', '3'].indexOf(_mdv110) >= 0;
+  } catch (eMD110) {}
+  var _moodNextHtml = (saved && !_moodDoneToday)
+    ? '<button type="button" class="ck-mood-next" id="ckMoodNext" ' +
+      'aria-label="打开手账，顺手记个心情">' +
+      _uiSvg('i-feat-mood') + '<span>顺手记个心情 →</span></button>'
+    : '';
+  /* R124：周目标是 investment，不该和“一记心情”同时抢注意力。
+   * 第 2 次及以后打卡、心情这一步已落下、且尚未亲口选目标时，
+   * 才在奖励上下文里给一颗带路钮；点击只带路，不替用户选。 */
+  var _goalNextHtml = (saved && _moodDoneToday && !_hasGoal && !_goalOff && _stars >= 2)
+    ? '<button type="button" class="ck-goal-next" id="ckGoalNext" ' +
+      'aria-label="打开目标设置，给本周定个轻目标">' +
+      _uiSvg('i-calendar') + '<span>给本周定个轻目标 →</span></button>'
+    : '';
+  /* R126：账号转化放在第一次真实投资之后，而不是首访门槛前。
+   * 只在游客第一次打卡且心情这一步已落下时出现；心情接续/轻目标
+   * 的触发条件都与它互斥，奖励区不同时摆多个 investment CTA。 */
+  var _acctCareHtml = '';
+  try {
+    var _cj126 = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+    var _hasAcct126 = !!(_cj126 && _cj126.n && _cj126.p);
+    var _guest126 = localStorage.getItem('xmguest') === '1';
+    var _careOff126 = localStorage.getItem('acctCareDismissed') === '1';
+    if (saved && _moodDoneToday && _stars === 1 && _guest126 &&
+        !_hasAcct126 && !_careOff126) {
+      _acctCareHtml = '<span class="ck-acct-care" id="ckAcctCare">' +
+        _uiSvg('i-user') +
+        '<span class="ck-acct-care-text">今天的签先留在这台设备；' +
+        '开个账号，换手机也能找回来</span>' +
+        '<span class="ck-acct-care-actions">' +
+        '<button type="button" id="ckAcctCareGo">留住这份手账 →</button>' +
+        '<button type="button" id="ckAcctCareNo">先不了</button>' +
+        '</span></span>';
+    }
+  } catch (eAC126) {}
+  /* R170：未解锁月报/年报不做禁用按钮——死按钮是视觉噪音；
+   * 二级层只留真实差距，解锁后才出现可点海报钮。 */
+  var _ckReportNoteHtml = '';
+  try {
+    var _rnMm = dateKey.slice(0, 7), _rnMonth = 0, _rnYear = 0;
+    Object.keys(_ckAll).forEach(function (k) {
+      if (!_ckAll[k] || k > dateKey) return;
+      if (k.slice(0, 7) === _rnMm) _rnMonth++;
+      if (k.slice(0, 4) === dateKey.slice(0, 4)) _rnYear++;
+    });
+    var _rnMd = +dateKey.slice(5, 7) * 100 + +dateKey.slice(8, 10);
+    var _rnMin = (_rnMd >= 1215 || _rnMd <= 131) ? 3 : 8;
+    var _rnBits = [];
+    if (_rnMonth < 5) _rnBits.push('月报还差 ' + (5 - _rnMonth) + ' 天');
+    if (_rnYear < _rnMin) _rnBits.push('年报还差 ' + (_rnMin - _rnYear) + ' 天');
+    if (_rnBits.length) {
+      _ckReportNoteHtml = '<div class="ck-report-note">' +
+        esc(_rnBits.join(' · ')) + '</div>';
+    }
+  } catch (eRN) {}
+  /* R170：分享首层只放和“此刻这张签/刚达成称号”直接相关的动作；
+   * 其余社交、报告、提醒进明确命名的二级折叠。 */
+  var _ckSharePrimaryHtml =
+    ((_streak >= 3 || saved) ? '<button type="button" class="checkin-share" id="checkinShare" ' +
+      'title="生成分享图">' + (saved ? '晒这张签' : '晒连签') +
+      '</button>' : '') +
+    (_msNew ? '<button type="button" class="checkin-share" id="ckMsShare" ' +
+      'title="生成称号达成海报">晒「' + esc(_msNew[1]) +
+      '」</button>' : '');
+  /* R124：在目标抽屉里点选项会引发整卡重渲；用户已亲手摊开的状态
+   * 必须跟过去，否则刚选完抽屉当场合上，退出钮也被埋回去。 */
+  var _ckJournalOpen = false;
+  var _ckJournalMoreOpen = false;
+  try {
+    var _oldCj = box.querySelector('.ck-journal');
+    _ckJournalOpen = !!(_oldCj && _oldCj.open);
+    var _oldJournalMore = box.querySelector('.ck-journal-more');
+    _ckJournalMoreOpen = !!(_oldJournalMore && _oldJournalMore.open);
+  } catch (eCJ) {}
+  /* R181：loadDaily 等异步刷新会触发本函数重渲；innerHTML 会把
+   * 正被键盘/读屏使用的节点替换掉。重渲前先记住等价目标，渲完
+   * 无滚动归还，不把用户丢回页面顶部。 */
+  var _ckFocusPlan = null;
+  try {
+    var _aeCk = document.activeElement;
+    if (_aeCk && box.contains(_aeCk)) {
+      if (_aeCk.id) {
+        _ckFocusPlan = { id: _aeCk.id };
+      } else {
+        var _aeOpt = _aeCk.closest
+          ? _aeCk.closest('.checkin-opts .checkin-opt') : null;
+        if (_aeOpt) {
+          var _aeOpts = box.querySelectorAll('.checkin-opts .checkin-opt');
+          for (var _aei = 0; _aei < _aeOpts.length; _aei++) {
+            if (_aeOpts[_aei] === _aeOpt) {
+              /* 未打卡牌背新打开时会洗牌；R182 起同页会话翻面/重渲
+               * 沿用同一排列。只记序号仍可能对错牌，data-opt 才是同一签。 */
+              _ckFocusPlan = { optIndex: _aei, opt: _aeOpt.dataset.opt || '' };
+              break;
+            }
+          }
+        }
+      }
+    }
+  } catch (eCF) {}
+  /* R183：问句只在“还能挑”时是问句；抽完后同一位置改说状态，
+   * 不再让界面看起来还等着用户从四张里选。 */
+  var _ckQuestion = saved ? '今天收下的签：' : _dayPick([
+    /* R196：扣牌态的契约是“默念心愿后抽一张”，不是看着
+     * 四张主题卡做选择。问句必须先讲清这个心智模型；否则
+     * 「想求点什么」会误导首访用户去找看不见的选项。 */
+    '心里默念今天想要的事：', '默念一个小愿望：',
+    '许个愿，翻一张签：', '今天的签藏在牌背里：',
+    '闭眼一秒，挑一张：', '今天的幸运签躲在哪张：'], 'ckq');
+  box.innerHTML = _wlHtml + _ylHtml + _mlHtml + _flDueHtml +
     '<div class="checkin-q" id="checkinQ">' +
     /* R2349g（R68-P1-1）：打卡问句 3→6。 */
-    esc(_dayPick(['挑一个今天想要的：', '想求点什么：',
-                  /* R3249c（A3）：问句从「哪张签」改成「想要什么」——
-                   * 选项已是「攒好运/求顺利」心愿语义，问句对齐。 */
-                  '许个愿，挑张签带走：', '今天想求点什么：',
-                  /* R2500（R142-P2-3）：四签全亮是「选」不是「抽」——
-                   * 文案对齐机制，新客不再误以为点了是随机。 */
-                  '挑一个陪你过今天：', '今天的幸运签是哪一个：'], 'ckq')) + ' ' +
+    esc(_ckQuestion) + ' ' +
     '<span class="checkin-dots" aria-hidden="true">' + _dots + '</span>' +
     (_meta ? '<span class="checkin-meta">' + _meta + '</span>' : '') + '</div>' +
     /* R3250c：扣牌态给一句操作提示——「抽一张」是互动钩子，
      * 亮面态（打过卡）不需要。 */
-    (!saved ? '<div class="ck-hint">🎴 牌背都扣着呢——心里想着' +
-              '今天想要的事，抽一张</div>' : '') +
+    (!saved ? (_stars
+      ? '<div class="ck-hint">牌背都扣着呢——心里想着' +
+        '今天想要的事，抽一张</div>'
+      /* R196：首访反而最需要知道牌背机制。第一星目标保留，
+       * 但先说清“牌背扣着/默念心愿/抽一张”，不再只催点击。 */
+      : '<div class="ck-hint">牌背扣着呢——默念心愿，' +
+        '抽一张攒第一颗星</div>') : '') +
     '<div class="checkin-opts" role="group" aria-labelledby="checkinQ">' + opts + '</div>' +
-    _duelHtml + _hugHtml + _goalHtml + _wqHtml + _wluHtml +
-    _ckPattern(dateKey) + _ddayHtml + _xmasHtml +
-    /* R3314（R3309-P1）：判词句原排在 5 枚分享钮之后——390×844 视口
-     * 实测 y=879 在折线下，最暖的一句定制文案打完卡看不到。提到
-     * 分享钮之前。 */
-    /* R3317-E：信卡收下钮——本周不再弹。 */
+    _duelHtml + _hugHtml +
+    /* R21（第二十一轮）：判词句紧贴抽卡结果；其余手账/分享件收口。
+     * 首页不再把目标、功课、倒数、节日、七八枚分享钮和签册一次性
+     * 垂成五千像素的信息瀑布。 */
     '<div class="checkin-fx" id="checkinFx" aria-live="polite">' +
-    (saved ? pickCheckinFeedback(saved, dateKey) : '') + '</div>' +
-    /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
-     * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
-    '<div class="ck-share-row">' +
-    /* R231d（R37-F15）：连签 ≥3 天给「晒连签」出口——里程碑文案不外溢
-     * 就没拉新价值。 */
-    /* R233n（R47-Top5-2）：打卡签首日即可晒——原来要等连签 ≥3 天，
-     * 第 1-2 天（拉新最猛的窗口）没有分享出口。 */
-    ((_streak >= 3 || saved) ? '<button type="button" class="checkin-share" id="checkinShare" ' +
-      'title="生成分享图">' + (saved ? '📸 晒这张签' : '📸 晒连签') +
-      '</button>' : '') +
+    (saved ? checkinFeedbackHtml(saved, dateKey) + _buffFxHtml +
+      /* R108：身份奖励 inline。它是抽签动作的即时反馈，不是系统通知；
+       * 全局 toast 会叠住牌面/反馈，Material 也要求自动消失的通知
+       * 在动作附近有对应表达。 */
+      '<span class="ck-identity">' + esc(_identityPhrase()) + '</span>' +
+      _moodNextHtml + _goalNextHtml + _acctCareHtml
+      : '') + '</div>' +
+    '<details class="ck-journal"' + (_ckJournalOpen ? ' open' : '') + '><summary>' +
+    _uiSvg('i-scroll', 'disclosure-icon') +
+    '<span>目标、签册与分享' +
+    '<span class="ck-journal-sub">' +
+    (_hasGoal ? ('本周 ' + _weekGoal + ' 天 · 已完成 ' + _weekHits + '/' + _weekGoal)
+              : '先定个小目标') +
+    '</span>' +
+    '</span></summary><div class="ck-journal-body">' +
+    /* R202：首层不是功能仓库。本周两件小事和一个主分享动作直接
+     * 露出；报告/提醒/收藏/仪式件统一收进一个明确入口。 */
+    '<div class="ck-simple ck-week-simple">' +
+    '<div class="ck-simple-title">这周</div>' +
+    _goalHtml + _wqHtml +
+    _ckPattern(dateKey) + '</div>' +
+    (_ckSharePrimaryHtml
+      ? '<div class="ck-simple ck-share-simple">' +
+        '<div class="ck-share-row ck-share-primary">' +
+        _ckSharePrimaryHtml + '</div></div>'
+      : '') +
+    '<details class="ck-album ck-journal-more"' +
+    (_ckJournalMoreOpen ? ' open' : '') + '><summary>' +
+    _uiSvg('i-jar', 'subfeature-icon') +
+    '<span>手账件与仪式' +
+    '<span class="ck-journal-more-sub">签册、许愿、报告和提醒</span>' +
+    '</span></summary><div class="ck-album-body">' +
+    '<div class="ck-share-more ck-plain-subsection">' +
+    '<div class="ck-subtle-label">提醒与报告</div>' +
+    '<div class="ck-share-row ck-share-secondary">' +
     /* R3542：连签对擂——链上带自己的天数，喊 TA 来比（群排名
      * 玩法的轻量版：无服务端，受邀方读自己的本机天数对决）。 */
-    (_streak >= 1 ? '<button type="button" class="checkin-share" id="ckDuel" ' +
-      'title="复制链接喊 TA 来比连签">⚔️ 喊 TA 比连签</button>' : '') +
-    /* R3567：递好运链——跟对擂的「比」互补的温柔社交件
-     * （不比赛，纯送一句顺遂；受邀方落地收一句好运）。 */
-    '<button type="button" class="checkin-share" id="ckHug" ' +
-      'title="复制链接给 TA 递个好运">🤗 递个好运给 TA</button>' +
-    /* R3547：新称号达成当天挂庆祝晒图钮——海报题头换「达成」
-     * 口径（j.msTitle 传给 app_poster 的 checkin 分支）。 */
-    (_msNew ? '<button type="button" class="checkin-share" id="ckMsShare" ' +
-      'title="生成称号达成海报">🏆 「' + esc(_msNew[1]) +
-      '」达成，晒一下</button>' : '') +
     /* R233q（R47-P2 续）：周报海报——近 7 天打卡 ≥2 天才显示 */
     (function () {
       var _w = 0;
@@ -24702,7 +29913,7 @@ function renderCheckin(dateKey) {
       }
       return (_w >= 2 ?
         '<button type="button" class="checkin-share" id="checkinWeek" ' +
-        'title="生成本周签运图">📅 本周签运</button>' : '');
+        'title="生成本周签运图">本周签运</button>' : '');
     })() +
     /* R2352（R107-月报）：本月打卡 ≥5 天给「本月签运」海报——
      * 周报的下一档收集钩，月底晒感最强。 */
@@ -24714,14 +29925,9 @@ function renderCheckin(dateKey) {
          * 两侧同按 truthy 值口径。 */
         if (k.slice(0, 7) === _mm && k <= dateKey && _ckAll[k]) _m++;
       });
-      /* R3304（审-P3）：月初 1-4 号按钮整月消失——零反馈死区。
-       * 未满 5 天给「还差 N 天」占位提示（按钮禁用态）。 */
       return (_m >= 5 ?
         '<button type="button" class="checkin-share" id="checkinMonth" ' +
-        'title="生成本月签运图">🗓️ 本月签运</button>' :
-        '<button type="button" class="checkin-share" disabled ' +
-        'title="本月再打卡 ' + (5 - _m) + ' 天就能出月报">' +
-        '🗓️ 月报还差 ' + (5 - _m) + ' 天</button>');
+        'title="生成本月签运图">本月签运</button>' : '');
     })() +
     /* R3342：年度小满报告——Wrapped 式回顾。全年打卡 ≥8 天出报；
      * 12/15–1/31 跨年档降到 ≥3 天（晒感最强窗）。未满给占位提示。 */
@@ -24734,43 +29940,47 @@ function renderCheckin(dateKey) {
       var _min = (_md >= 1215 || _md <= 131) ? 3 : 8;
       return (_yn >= _min ?
         '<button type="button" class="checkin-share" id="checkinYear" ' +
-        'title="生成年度小满报告">📖 小满年报</button>' :
-        '<button type="button" class="checkin-share" disabled ' +
-        'title="今年再打卡 ' + (_min - _yn) + ' 天就能出年报">' +
-        '📖 年报还差 ' + (_min - _yn) + ' 天</button>');
+        'title="生成年度小满报告">小满年报</button>' : '');
     })() +
-    /* R2350f（R102-P2-8/P2-13）→R3420：「每天开张喊我」纯 in-app
-     * toast（零 Notification 依赖，布防不再过权限）；「安利铺子」
-     * 产出 文案+链 一键复制给闺蜜。 */
+    /* R171（用户实测「按钮很多很杂」）：拉新/寒暄式社交钮退出主界面，
+     * 只保留有明确回报的签运图与提醒。提醒仍是纯 in-app toast，不收
+     * Notification 权限；文案直接说明触发时机，不再用「喊我」黑话。 */
     '<button type="button" class="checkin-share" id="checkinRemind" ' +
-      'title="每天你打开铺子时提醒你抽新签">🔔 ' +
+      'title="每天你打开铺子时提醒你抽新签">' +
       ((function () {
         try { return localStorage.getItem('remind:1') === '1'; }
         catch (e) { return false; }
-      })() ? '每天来都喊你' : '每天开张喊我') + '</button>' +
-    '<button type="button" class="checkin-share" id="shopShare" ' +
-      'title="把这铺子发给闺蜜">📮 安利铺子</button></div>' +
+      })() ? '打开提醒已开' : '打开铺子时提醒我') + '</button></div>' +
+    _ckReportNoteHtml + '</div>' +
+    '<div class="ck-subtle-label">手账件</div>' +
     /* R233p（R47-P2）：签册——存量 checkin:* 渲成可回看的迷你签墙
      * （details 懒渲染，点开才算 DOM；集齐感是小红书留存钩子）。
      * R2350f（R102-P2-9）：零打卡用户也渲染——集齐线首日就得亮相，
      * 否则新客不知道有这条收集线在等她。 */
-    '<details class="ck-album"><summary>📒 ' +
+    /* R170：要紧日子是低频个人设置，不是每周打卡动作；放到
+     *「我的手账件」开头，与收藏/回看类内容同组。 */
+    _ddayHtml +
+    '<details class="ck-album"><summary>' + _uiSvg('i-feat-qian', 'subfeature-icon') + '<span>' +
       (Object.keys(_ckAll).length
         ? '小满替你收着的签册（' + Object.keys(_ckAll).length + '）'
         : '小满的签册：打一次卡开第一张') +
-      '</summary>' +
+      '</span></summary>' +
       '<div class="ck-album-body" id="checkinAlbum"></div></details>' +
+      /* R159：寄语册紧跟签册——签册收集“每天挑了什么”，
+       * 寄语册收集“每 7 颗小星星换来的话”。仍放渐进披露层。 */
+      _xmwordBookHtml(_stars) +
       /* R2350j（R107-Top5-4）：许愿瓶 lite——写个愿望丢进去，
        * localStorage 封存，几天后回来认领。和签册同构的 details
        * 懒渲染卡，零后端依赖。 */
-      '<details class="ck-album ck-wish"><summary>🫙 许愿瓶' +
-      _wishSummary() + '</summary>' +
+      '<details class="ck-album ck-wish"><summary>' + _uiSvg('i-jar', 'subfeature-icon') + '<span>许愿瓶' +
+      _wishSummary() + '</span></summary>' +
       '<div class="ck-album-body" id="wishBottleBody"></div></details>' +
       /* R3335：烦恼粉碎机——把压着的烦心事写下来当场碎掉。
        * 仪式意义=不留档：原文永不落盘，只记当天件数。 */
-      '<details class="ck-album ck-shred"><summary>🗑️ 烦恼粉碎机' +
-      '<span id="shredSum"></span></summary>' +
+      '<details class="ck-album ck-shred"><summary>' + _uiSvg('i-shred', 'subfeature-icon') +
+      '<span>烦恼粉碎机<span id="shredSum"></span></span></summary>' +
       '<div class="ck-album-body" id="shredBody"></div></details>' +
+      _xmasHtml +
       /* R78（用户实测首页排序，判断权按调研结论裁）：写给未来的自己
        * 原先排在打卡问句之前——那是 renderCheckin 拼接顺序的产物，
        * 不是 IA 裁决。D-918 只修过它的「空盒」（82px 大空盒收成
@@ -24780,7 +29990,46 @@ function renderCheckin(dateKey) {
        * 性低频入口（写完就走，几天后才回来收信）。低频入口垫在日活
        * 前面，等于拿最短路径放最不常用的件。移到打卡区收尾：日活在
        * 前，入口不消失，且与它真正的「回访时机」（信到日）分开。 */
-      _flEntryHtml;
+      _flEntryHtml + _flDoneHtml +
+      '</div></details></div></details>';
+  try {
+    var _ckFocusBack = null;
+    if (_ckFocusPlan && _ckFocusPlan.id) {
+      var _byIdCk = document.getElementById(_ckFocusPlan.id);
+      if (_byIdCk && box.contains(_byIdCk)) _ckFocusBack = _byIdCk;
+    } else if (_ckFocusPlan && _ckFocusPlan.optIndex != null) {
+      var _newOptsCk = box.querySelectorAll('.checkin-opts .checkin-opt');
+      if (_ckFocusPlan.opt) {
+        for (var _nfo = 0; _nfo < _newOptsCk.length; _nfo++) {
+          if (_newOptsCk[_nfo].dataset.opt === _ckFocusPlan.opt) {
+            _ckFocusBack = _newOptsCk[_nfo];
+            break;
+          }
+        }
+      }
+      if (!_ckFocusBack) _ckFocusBack = _newOptsCk[_ckFocusPlan.optIndex] || null;
+    }
+    if (_ckFocusBack && !_ckFocusBack.disabled && _ckFocusBack.focus) {
+      try { _ckFocusBack.focus({ preventScroll: true }); }
+      catch (eFO) { _ckFocusBack.focus(); }
+    }
+  } catch (eFR) {}
+  /* R170：本周旺运是开运小物，不是打卡节奏。打卡卡仍负责产出
+   * 同一行内容，但视觉归位到「今日手账小卡 > 开运小物与分享」。 */
+  try {
+    var _wlHost170 = el('djLuckyBody');
+    var _wlOld170 = el('weeklyLuckyRow');
+    if (_wlOld170) _wlOld170.remove();
+    if (_wlHost170 && _wluHtml) {
+      var _wlWrap170 = document.createElement('div');
+      _wlWrap170.innerHTML = _wluHtml;   // esc-reviewed
+      var _wlNode170 = _wlWrap170.firstElementChild;
+      if (_wlNode170) {
+        _wlNode170.id = 'weeklyLuckyRow';
+        _wlHost170.insertBefore(_wlNode170, el('wapBanner'));
+      }
+    }
+  } catch (eWL170) {}
   /* R3379：周记信晒图——取卡片里真实渲染的小记文本进海报。 */
   var _wls = box.querySelector('#wlShare');
   if (_wls && !_wls.dataset.bound) {
@@ -24891,6 +30140,7 @@ function renderCheckin(dateKey) {
           if (_w3) {
             _w3.open = true;
             _w3.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            _flashScrollTarget(_w3, '↓ 许愿瓶在这里');
           }
         } catch (eXW) {}
       });
@@ -25006,7 +30256,8 @@ function renderCheckin(dateKey) {
       var _sm = box.querySelector('.fl-done summary');
       if (_sm) {
         var _left = box.querySelectorAll('.fl-done-item').length;
-        _sm.textContent = '📬 已收的信（' + _left + '）';
+        _sm.innerHTML = _uiSvg('i-mail', 'subfeature-icon') + '<span>已收的信（' +
+          _left + '）</span>';
       }
       showToast('这封信请出信箱啦', 'info');
     });
@@ -25036,7 +30287,11 @@ function renderCheckin(dateKey) {
       _flrc.remove();
     });
   }
-  var _alb = box.querySelector('.ck-album');
+  /* R170：分享二级折叠也用 ck-album 视觉壳；签册绑定必须按
+   * #checkinAlbum 反查真宿主，不能误抓到文档序更早的分享折叠。 */
+  var _albBody170 = box.querySelector('#checkinAlbum');
+  var _alb = _albBody170 && _albBody170.closest
+    ? _albBody170.closest('.ck-album') : null;
   if (_alb && !_alb.dataset.bound) {
     _alb.dataset.bound = '1';
     _alb.addEventListener('toggle', function () {
@@ -25069,9 +30324,9 @@ function renderCheckin(dateKey) {
       if (act) _shredAction(act.dataset.shred, dateKey);
     });
   }
-  /* R3264（R49）：周目标达成庆祝——本周目标达成时飘一颗 ✨ 星星
-   * 并 toast，只做一次（按当天 key）。 */
-  if (_goalGap <= 0) {
+  /* R3264（R49）→R124：庆祝只认用户亲口选过的目标；没有
+   * checkin:goal 时绝不能替静默默认的 5 天庆功。 */
+  if (_hasGoal && _goalGap <= 0) {
     var _gck = 'checkin:goal-celebrated:' + dateKey;
     var _gcd = false;
     try { _gcd = window.localStorage.getItem(_gck) === '1'; } catch (eG) {}
@@ -25082,71 +30337,6 @@ function renderCheckin(dateKey) {
       showToast('本周目标达成啦——给自己放个假也是分 🌱', 'ok');
     }
   }
-  /* R3542：喊 TA 比连签——复制钩子文案+对擂链。 */
-  var _ckd = box.querySelector('#ckDuel');
-  if (_ckd) _ckd.addEventListener('click', function () {
-    /* R3549/53：群擂续链——受邀方再晒时把自己的天数续进
-     * duel 列表（去重、封顶 7 人），链随转发长成群榜。 */
-    var _duChain = _duList.concat([_streak]).filter(function (n, i, a) {
-      return a.indexOf(n) === i;
-    }).slice(0, 7);
-    var _du = location.origin + location.pathname +
-      '?view=home&from=share&duel=' + _duChain.join(',');
-    /* R3572：对擂/递好运链补署名 n=——受邀条已认 _shareByName，
-     * 没名时维持「朋友…」兜底。与既有分享链同规（显名不入
-     * 请求体）。R3587：dt= 称号随链，受邀榜首行外显。 */
-    try {
-      var _dnm = (_meGet('me') || {}).n;
-      if (_dnm) _du += '&n=' + encodeURIComponent(
-        String(_dnm).slice(0, 24));
-      if (_msTitle) _du += '&dt=' + encodeURIComponent(_msTitle);
-    } catch (eDN) {}
-    /* R3546：钩子句理不顺（「跟小满陪我比」双谓语打结）——
-     * 小满放裁判位，比拼主语只留你和我。
-     * R3564：有称号时点名（成就外显进钩子句，受邀者先看
-     * 见你「一月知己」的份量再接招）。 */
-    var _dPayload = '我连签 ' + _streak + ' 天了' +
-      (_msTitle ? '（已是「' + _msTitle + '」）' : '') +
-      '——敢跟我比连签吗？小满当裁判 → ' + _du;
-    var _dOk = function () { showToast('对擂链接复制好了，发给 TA 吧', 'ok'); };
-    var _dBad = function () {
-      try { _showTextExportModal('复制链接', _dPayload,
-        '长按下面文本全选复制，发给 TA 吧'); }
-      catch (eM) { showToast('复制没成功，可截图链接发给 TA', 'warn'); }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(_dPayload).then(_dOk, _dBad);
-    } else { _dBad(); }
-  });
-  /* R3567：递好运钮——hug=1 受邀侧收一句好运（同 duel 复制
-   * 管线；hug 参数不进 strip 名单，要留给受邀者）。 */
-  var _ckh = box.querySelector('#ckHug');
-  if (_ckh) _ckh.addEventListener('click', function () {
-    var _hu = location.origin + location.pathname +
-      '?view=home&from=share&hug=1';
-    try {
-      var _hnm = (_meGet('me') || {}).n;
-      if (_hnm) _hu += '&n=' + encodeURIComponent(
-        String(_hnm).slice(0, 24));
-    } catch (eHN) {}
-    var _hPayload = '今天份的好运送你——小满替我递的 🤗 → ' + _hu;
-    var _hOk = function () {
-      /* R3591：递出计数——双向计（收 hugin / 递 hugout），
-       * 名片好运行两端都认。 */
-      try {
-        var _ho = parseInt(localStorage.getItem('hugout') || '0', 10) || 0;
-        localStorage.setItem('hugout', String(_ho + 1));
-      } catch (eHO) {}
-      showToast('好运链接复制好了，发给 TA 吧', 'ok'); };
-    var _hBad = function () {
-      try { _showTextExportModal('复制链接', _hPayload,
-        '长按下面文本全选复制，发给 TA 吧'); }
-      catch (eM) { showToast('复制没成功，可截图链接发给 TA', 'warn'); }
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(_hPayload).then(_hOk, _hBad);
-    } else { _hBad(); }
-  });
   /* R3569：回递钮——受邀侧 hug 行内嵌，点=复制同款 hug 链
    * （回传这一牙闭合递好运环）。 */
   var _ckhb = box.querySelector('#ckHugBack');
@@ -25249,44 +30439,152 @@ function renderCheckin(dateKey) {
     try { _on = localStorage.getItem('remind:1') === '1'; } catch (e) {}
     if (_on) {
       try { localStorage.removeItem('remind:1'); } catch (e2) {}
-      _ckr.innerHTML = '🔔 每天开张喊我';
-      showToast('好，不喊你了', 'info');
+      _remindSyncToggles();
+      showToast('好，打开提醒关掉了', 'info');
       return;
     }
     try { localStorage.setItem('remind:1', '1'); } catch (e3) {}
-    _ckr.innerHTML = '🔔 每天来都喊你';
-    showToast('好嘞，每天你打开铺子小满都喊一声', 'ok');
-  });
-  /* R2350f（R102-P2-13）：「安利铺子」——应用级分享出口，不挂结果件。
-   * 复制 钩子文案+链接；支持系统分享面板的走面板。 */
-  var _shops = box.querySelector('#shopShare');
-  if (_shops) _shops.addEventListener('click', function () {
-    var _url = location.origin + '/?from=share';
-    var _txt = '我在「小满的解忧铺」抽日签/翻黄历/测桃花，来一起玩 ' + _url;
-    var _ok = function () { showToast('安利文案已复制：发给闺蜜吧', 'ok'); };
-    var _bad = function () { showToast('复制没成功，手动复制地址栏链接吧', 'warn'); };
-    if (navigator.share) {
-      navigator.share({ title: '小满的解忧铺', text: _txt, url: _url })
-        .catch(function () {});
-      return;
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(_txt).then(_ok, _bad);
-    } else {
-      try {
-        var _ta2 = document.createElement('textarea');
-        _ta2.value = _txt; _ta2.style.position = 'fixed';
-        _ta2.style.opacity = '0';
-        document.body.appendChild(_ta2); _ta2.select();
-        document.execCommand('copy') ? _ok() : _bad();
-        _ta2.remove();
-      } catch (e4) { _bad(); }
-    }
+    _remindSyncToggles();
+    showToast('好，打开提醒开了；你下次进铺子还没抽时会提醒', 'ok');
   });
   if (!box.dataset.bound) {
     box.dataset.bound = '1';
     box.addEventListener('click', function (e) {
-      /* R3264（R48）：周目标设置——点 3/5/7 直接存 goal 并重渲。 */
+      /* R126：账号保留提示只带路到真实账号控件。点击“留住”不等于
+       * 注册/登录，只把注册分段选好并聚焦；“先不了”与点击正向钮都
+       * 记同一份关闭偏好，避免游客每天被同一句追问。 */
+      var _careNo = e.target.closest && e.target.closest('#ckAcctCareNo');
+      var _careGo = e.target.closest && e.target.closest('#ckAcctCareGo');
+      if (_careNo || _careGo) {
+        try { localStorage.setItem('acctCareDismissed', '1'); } catch (eCD126) {}
+        var _careBox = el('ckAcctCare');
+        if (_careBox) _careBox.remove();
+        if (_careGo) {
+          try {
+            if (typeof showView === 'function') showView('account');
+          } catch (eSV126) {}
+          setTimeout(function () {
+            try {
+              var _rt126 = el('acctTabReg');
+              if (_rt126) {
+                _rt126.click();
+                _rt126.focus({ preventScroll: true });
+              }
+            } catch (eRF126) {}
+          }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
+      /* R124：轻目标接续钮只负责带路。真实选择仍必须是用户亲手点
+       * 3/5/7；这里不写入 checkin:goal。 */
+      var _goalNext = e.target.closest && e.target.closest('#ckGoalNext');
+      if (_goalNext) {
+        var _cj124 = box.querySelector('.ck-journal');
+        if (_cj124) _cj124.open = true;
+        var _gr124 = box.querySelector('.ck-goal');
+        if (_gr124) {
+          var _go124 = _gr124.querySelector('.ck-goal-opts');
+          var _ge124 = _gr124.querySelector('.ck-goal-edit');
+          if (_go124) _go124.hidden = false;
+          if (_ge124) _ge124.setAttribute('aria-expanded', 'true');
+          var _gb124 = _gr124.querySelector('.ck-goal-opt');
+          try {
+            if (_gb124) {
+              var _br124 = _gb124.getBoundingClientRect();
+              var _nav124 = document.querySelector('.bottom-nav');
+              var _limit124 = (_nav124 &&
+                getComputedStyle(_nav124).display !== 'none')
+                ? _nav124.getBoundingClientRect().top - 10
+                : window.innerHeight - 10;
+              var _dy124 = 0;
+              if (_br124.bottom > _limit124) {
+                _dy124 = _br124.bottom - _limit124 + 4;
+              } else if (_br124.top < 8) {
+                _dy124 = _br124.top - 8;
+              }
+              if (Math.abs(_dy124) > 1) {
+                window.scrollBy({
+                  top: _dy124, behavior: _rmBehavior()
+                });
+              }
+            }
+          } catch (eS124) {}
+          setTimeout(function () {
+            try {
+              if (_gb124) _gb124.focus({ preventScroll: true });
+            } catch (eF124) {}
+          }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
+      /* R110：心情记录不复制第二套控件。接续钮只负责把用户带到
+       * 手账里的真实四档心情行；输入、写键、回执、周复盘仍全走
+       * 既有 moodRow 逻辑。 */
+      var _moodNext = e.target.closest && e.target.closest('#ckMoodNext');
+      if (_moodNext) {
+        try { _renderMoodRow(); } catch (eMR110) {}
+        var _dj110 = el('dailyJournal');
+        if (_dj110) _dj110.open = true;
+        var _mr110 = el('moodRow');
+        if (_mr110) {
+          var _mb110 = _mr110.querySelector('.mood-b');
+          try {
+            if (_mb110) {
+              /* R110：用户已明确点“去记心情”，滚动有资格发生；但只补
+               * 到第一枚心情按钮露出为止，不用 center 把反馈上下文整段
+               * 甩出屏。固定底部导航必须计入可见下限。 */
+              var _br110 = _mb110.getBoundingClientRect();
+              var _nav110 = document.querySelector('.bottom-nav');
+              var _limit110 = (_nav110 &&
+                getComputedStyle(_nav110).display !== 'none')
+                ? _nav110.getBoundingClientRect().top - 10
+                : window.innerHeight - 10;
+              var _dy110 = 0;
+              if (_br110.bottom > _limit110) {
+                _dy110 = _br110.bottom - _limit110 + 4;
+              } else if (_br110.top < 8) {
+                _dy110 = _br110.top - 8;
+              }
+              if (Math.abs(_dy110) > 1) {
+                window.scrollBy({
+                  top: _dy110, behavior: _rmBehavior()
+                });
+              }
+              _flashScrollTarget(_mr110, '↓ 心情在这里', null, true);
+            }
+          } catch (eS110) {}
+          setTimeout(function () {
+            try {
+              if (_mb110) _mb110.focus({ preventScroll: true });
+            } catch (eF110) {}
+          }, _rmBehavior() === 'auto' ? 0 : 180);
+        }
+        return;
+      }
+      /* R170：编辑入口只展开/收起选项，不替用户选择；真正承诺仍必须
+       * 亲手点 3/5/7，退出仍必须亲手点「先不定」。 */
+      var _goalEdit = e.target.closest('.ck-goal-edit');
+      if (_goalEdit) {
+        var _goalOpts = box.querySelector('.ck-goal-opts');
+        if (_goalOpts) {
+          _goalOpts.hidden = !_goalOpts.hidden;
+          _goalEdit.setAttribute('aria-expanded',
+            _goalOpts.hidden ? 'false' : 'true');
+        }
+        return;
+      }
+      /* R124：退出目标也是一等控制。只改偏好，绝不动打卡历史。 */
+      var _goalClear = e.target.closest('.ck-goal-clear');
+      if (_goalClear) {
+        /* 退出不是删除事实，而是明确写下“先不定”——否则奖励区会
+         * 在同一屏立刻重新催一次，变成变相纠缠。0 只表示退出偏好，
+         * 打卡历史一星不动；以后亲手点 3/5/7 仍可随时改回来。 */
+        try { localStorage.setItem('checkin:goal', '0'); } catch (eGC) {}
+        renderCheckin(dateKey);
+        showToast('好，先不定；想定了随时来', 'info');
+        return;
+      }
+      /* R3264（R48）→R124：周目标设置——点 3/5/7 才算亲口选定。 */
       var _goalBtn = e.target.closest('.ck-goal-opt');
       if (_goalBtn && _goalBtn.dataset.g) {
         try { localStorage.setItem('checkin:goal', _goalBtn.dataset.g); } catch (eG) {}
@@ -25295,17 +30593,28 @@ function renderCheckin(dateKey) {
           x.setAttribute('aria-pressed', x === _goalBtn ? 'true' : 'false');
         });
         renderCheckin(dateKey);
+        showToast('好，本周就按 ' + _goalBtn.dataset.g + ' 天帮你记着', 'ok');
         return;
       }
       /* R2350j：收编到打卡选项组内——许愿瓶等复用 .checkin-opt
        * 皮相的按钮（无 data-opt）不能被当成打卡签重渲。 */
       const btn = e.target.closest('.checkin-opts .checkin-opt');
       if (!btn || !dateKey || !btn.dataset.opt || btn.disabled) return;
+      /* R183：aria-disabled 保持可聚焦/可询问，但必须手动拦住动作。
+       * 用户点锁定签时给出“为什么/什么时候能再翻”，不是无声死亡。 */
+      if (btn.getAttribute('aria-disabled') === 'true') {
+        showToast('今天这张已经定下了，其余的明天会重新翻开', 'info');
+        return;
+      }
       /* R230n（R25-P2-1）：dateKey 是渲染时刻闭包——挂过零点的陈旧 tab
        * 绑定着昨天，点击会把「昨天」写进去、清理循环再把「今天」误删。
        * 点击时重算今天：变了就先整卡重渲成今天，再接着写今日键。
        * 注意：重渲后原按钮已脱离 DOM，picked 态按 opt 在新按钮上重标。 */
       const opt = btn.dataset.opt;
+      /* R108：抽牌是用户主动作；被动 info/ok 轻提示（峰日提醒、
+       * 上一动作回声）不能再叠住签面和卡内反馈。只清低优先级
+       * toast，warn/error 仍保留。 */
+      _clearPassiveToasts();
       /* R2350g（R106-F6）：点打卡顺手翻日——隔夜 tab 的卡面先换新天
        * 再写今日键。 */
       try { if (window.__onDayFlip) window.__onDayFlip(); } catch (eF) {}
@@ -25452,12 +30761,64 @@ function renderCheckin(dateKey) {
       /* R3343：打完卡立刻同步合拍集合（force 破 6h 节流）——
        * 对方今天若也打了，下一秒就能看见合拍+1。 */
       try { _coupleSync(true); } catch (eCP) {}
-      /* R3264（R46）：签到身份反馈——抽完卡给一句「正在成为」。 */
-      try { showToast(_identityPhrase(), 'ok'); } catch (eI) {}
+      /* R108：签到身份反馈不再走全局 toast——renderCheckin 已把它
+       * 放进 #checkinFx 的 .ck-identity，紧贴抽中的签。 */
       /* R233f（R43-P2-3）：整卡重渲销毁了聚焦钮，焦点丢 BODY 从头爬
        * ——落回新渲出的 picked 钮。 */
       var _pk = box.querySelector('.checkin-opt.picked');
       if (_pk) { try { _pk.focus(); } catch (ef) {} }
+      /* R108：抽中后签面会展开，反馈行可能被挤到底部导航外。
+       * 必须先让 picked 焦点滚动落定再补偿，否则 focus 的自动滚动
+       * 会截断程序滚动，反馈看似已滚其实仍压在导航后。
+       * R180：LXGW swap/牌面异步长高会在点击后数百 ms 把反馈再次
+       * 往下挤；只量点击当下一帧不够。按 revealResult 的口径做短窗
+       * 复校正，并用 ResizeObserver 接住实际重排；用户滚轮/触摸/
+       * 按键后立即停手，不与用户抢滚动。 */
+      try {
+        var _fxNow = box.querySelector('#checkinFx');
+        if (_fxNow) {
+          var _fxUserMoved = false;
+          var _fxStop = function () { _fxUserMoved = true; };
+          window.addEventListener('wheel', _fxStop, { passive: true, once: true });
+          window.addEventListener('touchmove', _fxStop, { passive: true, once: true });
+          window.addEventListener('keydown', _fxStop, { passive: true, once: true });
+          var _fxEnsure = function () {
+            /* loadDaily() 会异步重跑 renderCheckin 并替换 #checkinFx；
+             * 复校正必须每次重查当前节点，不能抱着点击那一刻的旧节点。 */
+            var _fxEl = box.querySelector('#checkinFx');
+            if (_fxUserMoved || !_fxEl || !document.body.contains(_fxEl)) return;
+            var _navCk = document.querySelector('.bottom-nav');
+            var _navCkOn = !!(_navCk && getComputedStyle(_navCk).display !== 'none');
+            var _limitCk = _navCkOn ? _navCk.getBoundingClientRect().top
+                                    : window.innerHeight;
+            var _fxr = _fxEl.getBoundingClientRect();
+            var _fxDelta = (_fxr.bottom + 14) - _limitCk;
+            if (_fxDelta > 1) {
+              /* 只补“露出反馈”所需的最小滚动量；居中会把已翻开的签
+               * 推出视口，慢字体场景下还会在底栏上方留下近百像素空档。 */
+              window.scrollBy({ top: _fxDelta + 10, behavior: 'auto' });
+            }
+          };
+          var _fxRO = null;
+          if (window.ResizeObserver) {
+            try {
+              _fxRO = new ResizeObserver(_fxEnsure);
+              _fxRO.observe(box);
+            } catch (eRO) { _fxRO = null; }
+          }
+          _fxEnsure();
+          requestAnimationFrame(function () { requestAnimationFrame(_fxEnsure); });
+          setTimeout(_fxEnsure, 260);
+          setTimeout(_fxEnsure, 900);
+          setTimeout(_fxEnsure, 1600);
+          setTimeout(function () {
+            if (_fxRO) { try { _fxRO.disconnect(); } catch (eRD) {} }
+            window.removeEventListener('wheel', _fxStop);
+            window.removeEventListener('touchmove', _fxStop);
+            window.removeEventListener('keydown', _fxStop);
+          }, 2400);
+        }
+      } catch (eFX) {}
       /* R231h（R39-P3-2）：已装为 PWA 时把连签数打到 app 角标——
        * 未安装/不支持的浏览器静默跳过。 */
       try {
@@ -25493,13 +30854,13 @@ function _checkinCelebrate(streak, opt) {
    * 只见同一句。 */
   var _MILES = {
     3: ['小满贯开头啦', '三天连成线啦', '三连达成，好兆头'],
-    7: ['整一周，仪式感拿捏', '七连达成，习惯上身', '一周不断，很可以'],
+    7: ['整一周，仪式感稳了', '七连达成，习惯上身', '一周不断，很可以'],
     14: ['半月不断，稳稳的', '十四天连签，坚持发光', '半个月啦，厉害'],
-    30: ['满月级选手，了不起', '三十天连签，传说级别', '满月达成，膜拜'],
+    30: ['满月级选手，了不起', '三十天连签，传说级别', '满月达成，真心佩服'],
     60: ['双满月成就，两轮月圆你都在', '六十天连签，稳定得像月亮',
-         '双满月达成，这毅力离谱了'],
-    100: ['百日传说达成，你是镇铺之宝', '一百天连签，离谱但真实',
-          '百日不间断，小满给你磕一个']
+         '双满月达成，这份坚持很罕见'],
+    100: ['百日传说达成，你是镇铺之宝', '一百天连签，认真得发光',
+          '百日不间断，小满真心佩服你']
   };
   var bd = document.createElement('div');
   bd.className = 'celeb-backdrop';
@@ -25516,11 +30877,11 @@ function _checkinCelebrate(streak, opt) {
       _MILES[streak] || [''], 'mile|' + streak)) +
     '，记得明天也来</div>' +
     '<div class="celeb-row">' +
-    '<button type="button" class="celeb-share">📸 晒一下</button>' +
+    '<button type="button" class="celeb-share">晒一下</button>' +
     /* R3319（规划C）：7 天起送连签限定壁纸——里程碑奖励落实物，
      * 同日出图、纪念标落款，可直接晒。 */
     (streak >= 7
-      ? '<button type="button" class="celeb-wap">🎁 领限定壁纸</button>'
+      ? '<button type="button" class="celeb-wap">领限定壁纸</button>'
       : '') +
     '<button type="button" class="celeb-x">收下好运</button>' +
     '</div></div>';
@@ -25568,7 +30929,7 @@ function _checkinCelebrate(streak, opt) {
       var _dow0 = (new Date(_d0 + 'T00:00:00').getDay() + 6) % 7;
       var _mon0 = _isoShift(_d0, -_dow0);
       var _q0 = _dayPick(_WQ_POOL, 'wq|' + _mon0);
-      /* R3552：海报行带 XP 总数（章×10，与卡内同口径）。 */
+      /* R3552/R157：海报行带功课章总数，与卡内同口径。 */
       var _wqN0 = 0;
       for (var _wi0 = 0; _wi0 < localStorage.length; _wi0++) {
         var _wk0 = localStorage.key(_wi0);
@@ -25576,7 +30937,7 @@ function _checkinCelebrate(streak, opt) {
       }
       _wqJ = { _wqLine: (localStorage.getItem('wq:' + _mon0)
         ? '小功课已盖戳：' : '本周小功课：') + _q0,
-        _wqXp: _wqN0 * 10,
+        _wqStamp: _wqN0,
         /* R3581：攒的好运上晒图——功能广告跟海报走（受邀者
          * 看到 TA 攒的数也想攒自己的）。 */
         _hugN: parseInt(localStorage.getItem('hugin') || '0', 10) || 0 };
@@ -25622,6 +30983,19 @@ function _hlAgoWord(dstr) {
   } catch (e) { dd = 1; }
   return dd <= 1 ? '昨天' : (dd < 8 ? '前几天' : '之前');
 }
+/* R9（第九轮表单）：档案性别有 f/m（注册分段钮）与 女/男（测算
+ * 表单）两套历史写法。内部不强行迁移旧档；读取/展示时统一兼容，
+ * 回填到 <select> 必须映射成中文 option，否则浏览器会把值置空，
+ * 男生提交时被 ||'女' 静默按女盘排。 */
+function _genderCode(v) {
+  if (v === 'm' || v === '男') return 'm';
+  if (v === 'f' || v === '女') return 'f';
+  return '';
+}
+function _genderCn(v) {
+  var c = _genderCode(v);
+  return c === 'm' ? '男' : (c === 'f' ? '女' : '');
+}
 function _meGet(key) {
   try {
     var j = null;
@@ -25648,21 +31022,42 @@ function _meGet(key) {
     return j;
   } catch (e) { return null; }
 }
-/* R2501（R142-P1-3 收尾）：出厂示例生日（1990-5-15 等）原样提交就静默
- * 写进「我的档案」，污染次日判词/生日横幅。输入值仍与 HTML 出厂
- * defaultValue 一致、select 仍停首选项 = 用户没动过，这种提交不写档。 */
+/* R74：表单出厂为空后，本守卫仍判断“用户是否动过”。
+ * 输入值与 HTML defaultValue 一致、select 停首选项且没有 touch/invite/me
+ * 标记 = 没动过；这类提交不写档案，也不把空白当真实生日。 */
 function _fieldsUntouched(ids) {
   for (var i = 0; i < ids.length; i++) {
     var node = document.getElementById(ids[i]);
     if (!node) continue;
     var untouched = (node.dataset.invite !== '1')
       && (node.dataset.touched !== '1')
+      /* R11：data-me 说明这里是已有档案回填进来的值，
+       * 不能因为坐标碰巧与旧默认一致，就把「只改性别」误判成没动过。 */
+      && (node.dataset.me !== '1')
       && ((node.tagName === 'SELECT')
         ? (node.selectedIndex <= 0)
         : (String(node.value) === String(node.defaultValue)));
     if (!untouched) return false;
   }
   return true;
+}
+/* R199：账号模块拆懒 chunk 后，已登录用户若在 chunk 尚未恢复前
+ * 改了档案，不能让这次同步意图静默蒸发。轻量桥只写 pending 并
+ * 按需拉起 chunk；chunk 初始化时本来就会消费 xmaccount:pending，
+ * 随后真正的 _acctDirtyPush 覆盖本桥。游客无凭据不触发下载。 */
+if (!window.__acctDirtyPush) {
+  window.__acctDirtyPush = function () {
+    try {
+      var _cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+      if (!_cj || !_cj.n || !_cj.p) return;
+      localStorage.setItem('xmaccount:pending', '1');
+    } catch (eC0) { return; }
+    try {
+      if (typeof _loadAccountJs === 'function') {
+        _loadAccountJs().catch(function () {});
+      }
+    } catch (eLA) {}
+  };
 }
 function _meSave(key, rec) {
   /* R3306-P2：wipe 墓碑快照——写前比对（见下），入口先取一份
@@ -25711,6 +31106,7 @@ function _meSave(key, rec) {
     /* R2345（R63-P2-4）：checkin 写坏有 toast——me 是同原则更重的
      * 字段（生辰），写失败不能再静默。 */
     try { showToast('档案没存上：再试一次看看', 'warn'); } catch (e3) {}
+    return false;
   }
   try {
     (window.__meSessionMap = window.__meSessionMap || {})[key] = _merged;
@@ -25718,10 +31114,16 @@ function _meSave(key, rec) {
   /* R2343（R59-gap4）：同页写入不触发 storage 事件——昵称存完立刻
    * 刷新空态招呼/档案条，改完不用刷新就看到名字。 */
   try { _chatChipsPersonalize(); _renderMeStrip(); } catch (e2) {}
-  /* R3243：档案写全后独立副卡就地藏（_bindDailyAsk 在主页模块
-   * 闭包里够不着——此处行内 hidden 即可，刷新由 loadDaily 后
-   * 的 _bindDailyAsk 幂等兜底）。 */
-  try { var _dA = el('dailyAsk'); if (_dA) _dA.hidden = true; } catch (eDA) {}
+  /* R3243/R127：档案写全后独立副卡就地藏，封面也要同步退出
+   * “先写生日”的披露状态；主页模块已暴露 __syncDailyAsk。 */
+  try {
+    if (typeof window.__syncDailyAsk === 'function') {
+      window.__syncDailyAsk();
+    } else {
+      var _dA = el('dailyAsk');
+      if (_dA) _dA.hidden = true;
+    }
+  } catch (eDA) {}
   /* R3185：存档即回填——此前只在 init 跑一次 _meFillAll，
    * 同会话里「合婚存了生日→开星座本命盘」仍是出厂 2000/6/15，
    * 得重填一遍（用户眼里就是「你根本没记住我」）。data-touched
@@ -25735,6 +31137,7 @@ function _meSave(key, rec) {
    * __syncMeName 惯例走 window 桥，不引入第二份实现）。 */
   try { if (window.__acctDirtyPush) window.__acctDirtyPush(); }
   catch (eDP) {}
+  return true;
 }
 /* R3239：档案落档统一器——此前各表单「农历不落档」（R3206 防农历数
  * 进公历坐标系）遍地开花；换算端点上线后统一成：农历→换算公历坐标+
@@ -25748,15 +31151,17 @@ async function _meSaveFromBirth(key, opts) {
   var _w0 = null;
   try { _w0 = localStorage.getItem('wipeAt'); } catch (eW) {}
   try {
-    var rec = { h: opts.h, g: opts.g, lunar: null };
+    var rec = { h: opts.h, lunar: null };
+    var _optG = _genderCn(opts.g);
+    if (_optG) rec.g = _optG;
     if ('n' in opts) rec.n = opts.n;
     if (opts.lunar) {
       var cj = await postJSON('/api/lunar/convert',
         { y: opts.y, m: opts.m, d: opts.d,
           leap: (opts.leap ? 1 : 0) });
-      if (!cj || !cj.solar) return;
+      if (!cj || !cj.solar) return false;
       try {
-        if (localStorage.getItem('wipeAt') !== _w0) return;
+        if (localStorage.getItem('wipeAt') !== _w0) return false;
       } catch (eW2) {}
       rec.y = cj.year; rec.m = cj.month; rec.d = cj.day;
       rec.lunar = '农历' + opts.y + '年' + opts.m + '月' + opts.d + '日' +
@@ -25779,8 +31184,8 @@ async function _meSaveFromBirth(key, opts) {
     }
     /* R3320-P1-2：未来年由 _meSave 统一收口（含农历换算后的
      * 公历坐标）——此处不再重复判，直接落。 */
-    _meSave(key, rec);
-  } catch (e) {}
+    return _meSave(key, rec) === true;
+  } catch (e) { return false; }
 }
 /* ids = {y:'th_year', m:'th_month', d:'th_day', h:'th_hour', g:'th_gender'} *
  * 字段表用字面量不用模块级 var——init() 的调用点在本块之前，var 赋值
@@ -25802,6 +31207,14 @@ function _meFill(key, ids) {
      * R3247：data-celeb=明星自动填——档案回填不得盖掉公开生日。 */
     if (e.dataset.invite === '1' || e.dataset.touched === '1' ||
         e.dataset.celeb === '1') return;
+    if (k === 'g') {
+      v = _genderCn(v);
+      if (!v) return;
+      /* select 没有匹配 option 时直接赋值会把 selectedIndex 置 -1；
+       * 那不是“没填”，而是把男生档案静默吞成空。匹配不到就不动表单。 */
+      if (e.tagName === 'SELECT' && !Array.prototype.some.call(
+          e.options, function (o) { return o.value === v; })) return;
+    }
     var _untouched = (e.tagName === 'SELECT') ? (e.selectedIndex <= 0)
       : (e.value === '' || e.value === e.defaultValue);
     if (_untouched || e.dataset.me === '1') {
@@ -25878,6 +31291,9 @@ function _meFillAll() {
   _meFill('me', { y: 'year', m: 'month', d: 'day', h: 'hour', g: 'gender' });
   _meFill('me', { y: 'b_year', m: 'b_month', d: 'b_day', h: 'b_hour', g: 'b_gender', n: 'b_nick' });
   _meFill('me', { y: 'th_year', m: 'th_month', d: 'th_day', h: 'th_hour', g: 'th_gender' });
+  /* R9（第九轮表单）：五行人格是同人生日轻测试——此前只靠进页
+   * _rgEnter 手动补，同 tab 存档后不在本页就不同步。纳入统一回填。 */
+  _meFill('me', { y: 'rg_year', m: 'rg_month', d: 'rg_day', g: 'rg_gender' });
   /* R2348（R66-P2）：邀请链落地时受邀者=B 侧=本人——档案源要翻成 me
    * （原写死 me:partner，受邀者存的伴侣档多半就是发起人自己→两侧同盘）。 */
   if (window.__hhInviteMode) {
@@ -25892,99 +31308,114 @@ function _meFillAll() {
     _meFill('me:partner', { y: 'hh_b_year', m: 'hh_b_month', d: 'hh_b_day', h: 'hh_b_hour', g: 'hh_b_gender', n: 'hh_b_name' });
   }
   try { _renderMeStrip(); } catch (e) {}
+  try { _hhSelfCompactSync(false); } catch (eHC) {}
 }
-/* R231g（R39-P1-5）：「我的小档案」汇总行——存过生日的用户进首页
- * 就看到档案卡（生日自动代入的明示+打卡数+TA档案），点「改」开抽屉。 */
-function _renderMeStrip() {
-  var card = el('dailyCard');
-  /* R72（本轮首页六审·抱怨3）：挂点从「日卡内 .daily-meta 之后」改为
-     「品牌行之后」——NN/g 眼动研究：移动用户 74% 浏览时间花在首页顶
-     部、注意力随滚动明显衰减；「你是谁」是信任建立信息，不该埋在一整
-     屏黄历内容之后。上移后档案行是身份簇（品牌行+账号 pill）的收尾。
-     老会话里已挂在日卡内的节点就地迁走，不必等重建。 */
-  var brand = document.querySelector('.brand');
-  var box = el('dailyMe');
-  if (!box) {
-    box = document.createElement('div');
-    box.id = 'dailyMe'; box.className = 'daily-me';
-  }
-  if (brand) {
-    var _bp = brand.parentNode;
-    if (_bp && (box.parentNode !== _bp ||
-                box.previousElementSibling !== brand)) {
-      _bp.insertBefore(box, brand.nextSibling);
-    }
-  } else if (card) {
-    /* 无品牌行的兜底：保持旧行为（meta 之后）。 */
-    if (box.parentNode !== card) {
-      var meta = card.querySelector('.daily-meta');
-      if (meta && meta.parentNode) {
-        meta.parentNode.insertBefore(box, meta.nextSibling);
-      } else { card.appendChild(box); }
-    }
-  } else { return; }
+/* R212：已建档用户再来合婚，自己那组年月日/性别不应再以完整
+ * 表单占一层。只在“当前值准确等于本地 me 档案”时收成原生
+ * details 摘要；点「改」展开原 fieldset，值仍然可改。首次来访、
+ * 档案不全、农历/手工口径对不上或用户已改动，都保守展开。
+ * 用 details 而不是自造 hidden 按钮：_failField 已会展开祖先
+ * details 并聚焦出错字段，读屏/键盘语义也免费。 */
+function _hhSelfCompactMatches(prefix, me, mg) {
+  return !!(me && mg &&
+    val(prefix + '_cal') !== 'lunar' &&
+    num(prefix + '_year') === +me.y &&
+    num(prefix + '_month') === +me.m &&
+    num(prefix + '_day') === +me.d &&
+    _genderCn(val(prefix + '_gender')) === mg);
+}
+function _hhSelfCompactSync(forceClose) {
+  var view = el('view-hehun');
+  if (!view || !view.querySelector) return;
+  var invite = !!window.__hhInviteMode;
+  var idx = invite ? 1 : 0;
+  var prefix = invite ? 'hh_b' : 'hh_a';
+  var people = view.querySelectorAll('.hh-person');
+  var fs = people && people[idx];
+  if (!fs || !fs.parentNode) return;
   var me = _meGet('me');
-  if (!me || !me.y) { box.hidden = true; return; }
-  var ck = 0;
-  try {
-    for (var i = 0; i < localStorage.length; i++) {
-      var k = localStorage.key(i);
-      if (k && k.indexOf('checkin:') === 0) ck++;
+  var mg = me && _genderCn(me.g);
+  var matches = _hhSelfCompactMatches(prefix, me, mg);
+  var det = el('hhSelfCompact');
+  if (det && det.querySelector('.hh-person') !== fs) {
+    /* 邀请深链会把“自己”的一侧从 A 换成 B。先把早前按常态
+     * 包起来的 fieldset 原位拆回，再按当前身份包正确一侧。 */
+    var oldFs = det.querySelector('.hh-person');
+    var outer = det.parentNode;
+    if (oldFs && outer) {
+      outer.insertBefore(oldFs, det);
+      det.remove();
+      det = null;
     }
-  } catch (e) {}
-  var partner = _meGet('me:partner');
-  /* R233n（R47-Top5-4）：有昵称就喊名字——「小鱼的小档案」比
-   * 「你的小档案」更像为她开的铺。 */
-  /* R25（用户直报）：头像才是身份标识，🧸 emoji 是重复装饰——去掉，
-   * 头像同时放大到 40px（原来 26px 在近千像素宽的档案行里等于没有）。 */
-  /* R74（用户直报「测算时自动代入」）：工程口径不该上屏——档案行只
-   * 说「谁的档案 + 生辰 + 打过几次卡」，「怎么进来的」是内部细节。 */
-  var txt = (me.n ? me.n + ' 的小档案' : '你的小档案') +
-    ' · ' + me.y + '年' + me.m + '月' + me.d + '日' +
-    (me.lunar ? '（' + me.lunar + '）' : '');
-  if (ck) txt += ' · 打过 ' + ck + ' 次卡';
-  if (partner && partner.y) txt += ' · 也存了TA的';
-  /* R22d：档案行带头像——me.av 随备份走，日常视图也看得见 */
-  /* R26：兜底走全局唯一一份（window.__avatarOf 定义在 _dailyAcctText
-   * 之前，早于本渲染函数执行，不存在 R25 那个「全局还没挂上」的时序坑）。 */
-  var _av = '';
-  try { _av = __avatarOf(); } catch (eA) {}
-  if (!_av && me.n) {
-    try { _av = __avatarPick(me.n, me.g === 'm' ? 'm' : 'f'); } catch (eP) {}
   }
-  _av = String(_av).replace(/[^a-z0-9.\-_]/gi, '');
-  /* R73（用户实测 2026-11-18）：档案行整块可点→账号页。此前头像
-   * 看着可点却毫无反应（品牌行 pill 里那枚同款头像一点就进账号
-   * 页）——同元素两种行为=affordance 说谎。统一成「点头像/档案行
-   * 都进账号页」，档案摘要本就是账号页内容的首页预览（progressive
-   * disclosure：首页一句摘要 → 账号页全量+可删）。「改」保留为直达
-   * 编辑的快捷钮。 */
-  box.innerHTML = '<button type="button" class="daily-me-go"' +
-    ' title="看看账号里都存了什么" aria-label="打开账号">' +
-    (_av ? '<img class="daily-me-face" src="/static/avatars/' +
-      _av + '" alt="" onerror="this.style.display=\'none\'">' : '') +
-    '<span class="daily-me-txt">' + esc(txt) + '</span>' +
-    '<span class="daily-me-chev" aria-hidden="true">›</span>' +
-    '</button>' +
-    '<button type="button" class="daily-me-edit">改</button>';
-  /* R73：档案行主体→账号页（见上：头像可点性统一）。 */
-  var _go = box.querySelector('.daily-me-go');
-  if (_go) _go.addEventListener('click', function () {
-    if (typeof showView === 'function') showView('account');
-  });
-  var btn = box.querySelector('.daily-me-edit');
-  if (btn) btn.addEventListener('click', function () {
-    var bd = el('birthDrawer');
-    if (!bd) return;
-    /* R233f（R43-P1-2）：抽屉在 #view-xingzuo 里——此前只给隐藏视图内
-     * 的 details 置 open，用户只见一次莫名滚动（死钮）。先切视图再开。 */
-    if (typeof showView === 'function') showView('xingzuo');
-    bd.open = true;
-    bd.scrollIntoView({behavior: _rmBehavior()});   /* R233k：reduced-motion 漏点 */
-    var _fy = el('b_year');
-    if (_fy) { try { _fy.focus({preventScroll:true}); } catch (e) {} }
-  });
-  box.hidden = false;
+  if (!matches) {
+    /* 收不起来的情况绝不藏：如果此前已包过，直接打开让用户看见
+     * 当前真实值；摘要也跟着手改值走，不继续报旧档案。 */
+    if (det) {
+      var _cy = num(prefix + '_year'), _cm = num(prefix + '_month'),
+        _cd = num(prefix + '_day'), _cg = _genderCn(val(prefix + '_gender'));
+      var _cur = (_cy && _cm && _cd && _cg)
+        ? _cy + '年' + _cm + '月' + _cd + '日 · ' + _cg : '待补齐';
+      var _d0 = det.querySelector('.hh-self-data');
+      var _s0 = det.querySelector('summary');
+      if (_d0) _d0.textContent = _cur;
+      if (_s0) _s0.setAttribute('aria-label', '修改我的生日，当前 ' + _cur);
+      det.open = true;
+    }
+    return;
+  }
+  if (!det) {
+    det = document.createElement('details');
+    det.id = 'hhSelfCompact';
+    det.className = 'hh-self-compact';
+    det.innerHTML = '<summary>' +
+      '<span class="hh-self-who">我</span>' +
+      '<span class="hh-self-data"></span>' +
+      '<span class="hh-self-edit">改</span>' +
+      '</summary>';
+    fs.parentNode.insertBefore(det, fs);
+    det.appendChild(fs);
+    det.open = false;
+    [prefix + '_year', prefix + '_month', prefix + '_day', prefix + '_gender', prefix + '_cal']
+      .forEach(function (fid) {
+        var node = el(fid);
+        if (!node || node.dataset.hhSelfWatch === '1') return;
+        node.dataset.hhSelfWatch = '1';
+        var _sync = function () {
+          try { _hhSelfCompactSync(false); } catch (eHS) {}
+        };
+        node.addEventListener('input', _sync);
+        node.addEventListener('change', _sync);
+      });
+    det.addEventListener('toggle', function () {
+      if (det.open) return;
+      var _meNow = _meGet('me');
+      var _mgNow = _meNow && _genderCn(_meNow.g);
+      if (!_hhSelfCompactMatches(prefix, _meNow, _mgNow)) det.open = true;
+    });
+  }
+  var data = det.querySelector('.hh-self-data');
+  var sum = det.querySelector('summary');
+  var txt = +me.y + '年' + (+me.m) + '月' + (+me.d) + '日 · ' + mg;
+  if (data) data.textContent = txt;
+  if (sum) {
+    sum.setAttribute('aria-label', '修改我的生日，当前 ' + txt);
+    sum.title = '生日已按本地档案填好；点开展开修改';
+  }
+  if (forceClose === true) det.open = false;
+}
+/* R171：独立「我的小档案」摘要行已退役；本函数保留为档案变更后的
+ * 统一刷新钩子（右上角账号 pill + 移除老会话遗留节点）。 */
+function _renderMeStrip() {
+  /* R171（用户实测「顶部右上已有头像，为什么还有一行」）：独立档案
+   * 摘要行退役。右上角账号 pill 现在未登录也能反映本地档案，是唯一
+   * 身份入口；生辰与编辑统一收进账号页/生日抽屉。保留本函数是因为
+   * 多处存档/恢复路径仍以它作刷新钩子。 */
+  try {
+    if (typeof _dailyAcctText === 'function') _dailyAcctText();
+    var old = el('dailyMe');
+    if (old) old.remove();
+  } catch (e) {}
 }
 /* R21（用户直报）：全站登录墙——不登录看不到任何内容。
  * 做法是把 #accountCard 这个既有节点提到 #authWall 里当全屏登录面板，
@@ -26004,13 +31435,52 @@ function _authGate() {
     var _cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
     c = (_cj && _cj.n && _cj.p) ? _cj : null;
   } catch (eC) {}
-  var on = !!c;
+  var guest = false;
+  try {
+    guest = localStorage.getItem('xmguest') === '1';
+    /* R172：游客是默认首访状态。没账号时直接进铺，不再先消耗一次
+     * 「先进铺逛逛」；登录/注册仍从右上角与「我的」可达。 */
+    if (!c && !guest) {
+      localStorage.setItem('xmguest', '1');
+      window.__xmAutoGuest = true;
+      guest = true;
+    }
+  } catch (eG) {
+    /* localStorage 被禁用时账号能力不可用，但不能因此把首访
+     * 反退回账号墙；仍按本会话游客放行。 */
+    guest = true;
+  }
+  var open = !!c || guest;
+  /* R172：自动游客进店没有一次可见点击作反馈；给读屏一条
+   * 不可见短播报，但不弹视觉 toast。只在自动放行的这一页报一次。 */
+  if (open && window.__xmAutoGuest) {
+    try { window.__xmAutoGuest = false; } catch (eAG0) {}
+    try { _srSay('已进到铺子首页'); } catch (eAG) {}
+  }
   var _ae = el('acctEmpty');
-  if (on) {
+  var _gb = el('acctGuest');
+  if (_gb && !_gb.dataset.bound) {
+    _gb.dataset.bound = '1';
+    _gb.addEventListener('click', function () {
+      try { localStorage.setItem('xmguest', '1'); } catch (eSG) {}
+      /* R128：墙收起、首页出现本身就是结果反馈；不再多弹一枚
+       * 「先进铺逛逛吧」遮住用户刚能逛的内容。视觉反馈已足够，
+       * 但读屏用户仍需一条不可见短播报知道墙已经让开。 */
+      _authGate();
+      _srSay('已进到铺子首页');
+    });
+  }
+  if (_gb) _gb.hidden = guest && !c;
+  if (open) {
+    /* 游客模式也把账号卡放回「我的」：墙收了以后，登录表单不能跟着
+     * 隐藏墙一起消失——用户点右上角账号时仍应能登录/注册。 */
     if (slot && card.parentNode !== slot) slot.appendChild(card);
+    /* R142：表单折叠只服务首访墙。账号卡回到「我的」说明用户已经
+     * 越过了首访决策；真正点账号的人不该再撞一层 details。 */
+    var _entry = el('acctEntry');
+    if (_entry) _entry.open = true;
     wall.hidden = true;
     document.body.classList.remove('auth-locked');
-    /* R24：账号卡归位到 #view-account 的 #acctSlot，空态提示同步收起来 */
     if (_ae) _ae.hidden = true;
   } else {
     if (card.parentNode !== wall) wall.appendChild(card);
@@ -26020,7 +31490,7 @@ function _authGate() {
   }
   Array.prototype.forEach.call(document.body.children, function (n) {
     if (n === wall) return;
-    try { n.inert = !on; } catch (eI) {}
+    try { n.inert = !open; } catch (eI) {}
   });
   if (typeof _dailyAcctText === 'function') _dailyAcctText();
 }
@@ -26036,7 +31506,9 @@ function __avatarPick(n, g) {
         'avatar-f4.jpg', 'avatar-f5.jpg', 'avatar-f6.jpg'],
     m: ['avatar-m1.jpg', 'avatar-m2.jpg', 'avatar-m3.jpg']
   };
-  var _pl = _POOL[(g === 'm') ? 'm' : 'f'], _h = 0, _s = String(n || '');
+  var _pl = (g === 'm') ? _POOL.m
+    : (g === 'f' ? _POOL.f : _POOL.f.concat(_POOL.m));
+  var _h = 0, _s = String(n || '');
   for (var i = 0; i < _s.length; i++) {
     _h = (_h * 31 + _s.charCodeAt(i)) & 0x7fffffff;
   }
@@ -26044,13 +31516,13 @@ function __avatarPick(n, g) {
 }
 window.__avatarPick = __avatarPick;
 function __avatarOf() {
-  var _av = '', _n = '', _g = 'f';
+  var _av = '', _n = '', _g = '';
   try {
     var _m = JSON.parse(localStorage.getItem('me') || 'null');
     if (_m) {
       _av = _m.av ? String(_m.av).replace(/[^a-z0-9.\-_]/gi, '') : '';
       _n = _m.n ? String(_m.n) : '';
-      if (_m.g === 'm' || _m.g === 'f') _g = _m.g;
+      _g = _genderCode(_m.g);
     }
   } catch (e) {}
   return _av || __avatarPick(_n, _g);
@@ -26067,21 +31539,26 @@ function _dailyAcctText() {
     c = (_cj && _cj.n && _cj.p) ? _cj : null;
   } catch (e) {}
   var n = (c && c.n) ? String(c.n) : '';
-  /* R26：把开锁表情换成真头像——用户名旁边该是一张脸，不是一把锁 */
+  var meacct = null;
+  try { meacct = _meGet('me'); } catch (eMeA) {}
+  /* R171：右上角是全站唯一的头像位。没登录但已有本地档案时也显示
+   * 档案头像/昵称，首页底部不再重复一排大头像。 */
+  var _label = n || (meacct && meacct.n ? String(meacct.n) : (meacct && meacct.y ? '档案' : ''));
   var _av = '';
   try { _av = __avatarOf(); } catch (eAv) {}
   if (!_av && n) _av = __avatarPick(n, 'f');
   _av = String(_av).replace(/[^a-z0-9.\-_]/gi, '');
-  if (n) {
-    b.innerHTML = '<img class="daily-acct-face" src="/static/avatars/' + _av +
-      '" alt="" onerror="this.style.display=\'none\'">' +
-      '<span class="daily-acct-name">' + esc(n) + '</span>';
+  if (_label) {
+    b.innerHTML = (_av ? '<img class="daily-acct-face" src="/static/avatars/' + _av +
+      '" alt="" onerror="this.style.display=\'none\'">' : '') +
+      '<span class="daily-acct-name">' + esc(_label) + '</span>';
   } else {
-    b.textContent = '🔐 账号';
+    b.innerHTML = '<svg class="ui-icon" aria-hidden="true">' +
+      '<use href="#i-user"></use></svg><span>账号</span>';
   }
-  b.classList.toggle('is-on', !!n);
-  b.title = n ? ('已登 ' + n + ' · 点我管账号/同步') :
-    '登录 / 注册——填好生辰，礼物直接拆';
+  b.classList.toggle('is-on', !!_label);
+  b.title = n ? ('已登 ' + n + ' · 打开账号') :
+    (_label ? '本地档案 · 打开账号' : '登录或注册');
 }
 (function () {
     var _da = el('dailyAcct');
@@ -26096,6 +31573,8 @@ function _dailyAcctText() {
       if (typeof showView === 'function') showView('account');
       var _c = el('accountCard');
       if (!_c) return;
+      var _ae142 = el('acctEntry');
+      if (_ae142) _ae142.open = true;
       try {
         _c.scrollIntoView({ block: 'center', behavior: 'smooth' });
       } catch (eS) {}
@@ -26107,7 +31586,75 @@ function _dailyAcctText() {
       var _n = el('acctNick');
       if (_n && _n.focus) { try { _n.focus({ preventScroll: true }); } catch (eF) {} }
     });
+    /* R138：顶部账号入口真实处理器已挂上；它在 init() 后尾段，
+     * click-ahead 的 setTimeout(0) 到整脚本跑完后才读这个标记。 */
+    window.__dailyAcctReady = true;
   })();
+
+/* R27（第二十七轮）：聊天首开渐进披露。空态不再让记忆/工具/运营
+ * 行与开聊 chips 抢第一层——统一收进一个 details；会话型便签与
+ * 未闭合事件仍留在 chips 前。所有原节点/事件保留，只是换宿主。 */
+function _chatToolsSummary() {
+  var tools = el('chatTools');
+  if (!tools) return;
+  var sum = tools.querySelector('summary');
+  if (!sum) return;
+  var label = '小满的小工具与记事';
+  try {
+    var mems = _chatTopicsArr().slice(-3).reverse();
+    if (mems.length && mems[0] && mems[0].t) {
+      /* R28：摘要不半截截断话题——第一层只报数量，具体事由仍
+       * 留在详情里的记忆胶囊。避免「人生方…」这类半句话视觉噪音。 */
+      label = '小满记得 ' + mems.length + ' 个话题 · 小工具';
+    } else {
+      var me0 = _meGet('me');
+      if (me0 && me0.y) label = '小满记得你的生日 · 小工具';
+    }
+  } catch (e) {}
+  sum.textContent = '';
+  var span = document.createElement('span');
+  span.className = 'chat-tools-label';
+  span.textContent = label;
+  sum.appendChild(span);
+  /* R28：details 原生三角被隐藏后，右侧补一个明确的收纳箭头；
+   * 它不是装饰文本，展开态由 CSS 旋转。 */
+  var chev = document.createElement('span');
+  chev.className = 'chat-tools-chev';
+  chev.setAttribute('aria-hidden', 'true');
+  chev.textContent = '›';
+  sum.appendChild(chev);
+  sum.setAttribute('aria-label', label);
+  sum.title = label;
+}
+function _chatToolsBody(box) {
+  var tools = el('chatTools');
+  if (!tools) {
+    tools = document.createElement('details');
+    tools.className = 'chat-tools';
+    tools.id = 'chatTools';
+    tools.innerHTML = '<summary>小满记得与小工具</summary>' +
+      '<div class="chat-tools-body"></div>';
+  }
+  if (box) {
+    if (!box.contains(tools)) {
+      var chips = box.querySelector('.chat-empty-chips');
+      if (chips && chips.parentNode === box) {
+        box.insertBefore(tools, chips.nextSibling);
+      } else { box.appendChild(tools); }
+    }
+  } else {
+    var sc = document.querySelector('.side-chat');
+    var ir = sc && sc.querySelector('.chat-input-row');
+    if (sc && ir && !sc.contains(tools)) sc.insertBefore(tools, ir);
+  }
+  _chatToolsSummary();
+  return tools.querySelector('.chat-tools-body');
+}
+function _chatToolInsert(box, node) {
+  if (!node) return;
+  var body = _chatToolsBody(box);
+  if (body && node.parentNode !== body) body.appendChild(node);
+}
 
 /* R231g（R39-P2-3）：聊天空态个性化——存过档案的用户，chips 换成
  * 跟自己相关的入口（本命盘/合不合/接着上次问）。 */
@@ -26125,25 +31672,29 @@ function _chatChipsPersonalize() {
   var _hh2 = new Date().getHours();
   var _gap2 = _visitsGap();
   var _nn2 = (me && me.n) || '';
-  var _hiTxt = null;
+  var _hiTxt = null, _hiIco = 'i-sparkle';
   /* R2349z（R96-P2-1）：生日分支补进空态——封面/日签/打卡三处都有
    * 生日态，独漏这里；优先级最高（生日 > 时段 > 久归 > 昵称）。 */
   var _bday = false;
   try { _bday = _isMyBirthday(); } catch (eB) {}
   if (_bday) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '生日快乐 🎂 今天先给你占个彩头';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '生日快乐，今天先讨个好彩头';
+    _hiIco = 'i-gift';
   } else if (_hh2 >= 23 || _hh2 < 5) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '夜深了，睡不着的话我在这儿 🌙';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '夜深了，睡不着的话我在这儿';
+    _hiIco = 'i-moon';
   } else if (_hh2 >= 5 && _hh2 < 10) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '早啊，新的一天先看看运 ☀️';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '早啊，先看看今天的运势';
+    _hiIco = 'i-sun';
   } else if (_gap2 > 3) {
-    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '好久没来了，最近怎么样 ✨';
+    _hiTxt = (_nn2 ? _nn2 + '，' : '') + '好久没来了，最近怎么样';
   } else if (_nn2) {
-    _hiTxt = _nn2 + '，我是小满 ✨';
+    _hiTxt = _nn2 + '，我是小满';
   } else if (_visitCount() > 3) {
-    _hiTxt = '第 ' + _visitCount() + ' 次来坐～今天想看点什么 ✨';
+    _hiTxt = '第 ' + _visitCount() + ' 次来坐～今天想看点什么';
   }
-  if (_hi && _hiTxt) _hi.textContent = _hiTxt;
+  /* R92：问候尾部的系统 emoji 在部分字体栈是破方框；统一本地 SVG。 */
+  if (_hi && _hiTxt) _hi.innerHTML = esc(_hiTxt) + ' ' + _uiSvg(_hiIco, 'chat-empty-sparkle');
   /* R3263（R21）：记忆显化——聊天空态顶部列出最近 3 条事由，
    * 让用户直接感知「小满记得」。只显示有记录时。 */
   /* R3264（R26）：记忆芯片可点击——点击事由预填输入框，
@@ -26156,17 +31707,16 @@ function _chatChipsPersonalize() {
         _memEl = document.createElement('p');
         _memEl.className = 'chat-empty-memory';
         var _cbox4 = box.querySelector('.chat-empty-chips');
-        if (_cbox4 && _cbox4.parentNode) {
-          _cbox4.parentNode.insertBefore(_memEl, _cbox4);
-        } else { box.appendChild(_memEl); }
+        _chatToolInsert(box, _memEl);
       }
-      _memEl.innerHTML = '📌 小满记得你提过：' +
+      _memEl.innerHTML = '<span class="chat-memory-label">小满记得你提过</span>' +
+        '<span class="chat-memory-list">' +
         _mems.map(function (x) {
-          return '<button type="button" class="chat-empty-chip" ' +
-            'data-topic="' + esc(x.t) + '">' + esc(x.t) +
-            '（' + x.d.slice(5).replace('-', '月') +
-            '日）</button>';
-        }).join('、');
+          return '<button type="button" class="chat-empty-chip chat-memory-chip" ' +
+            'data-topic="' + esc(x.t) + '" aria-label="接着聊' + esc(x.t) + '">' +
+            '<b>' + esc(x.t) + '</b><i>' + x.d.slice(5).replace('-', '月') +
+            '日</i></button>';
+        }).join('') + '</span>';
       _memEl.querySelectorAll('.chat-empty-chip').forEach(function (b) {
         b.addEventListener('click', function () {
           var _inp = el('chatInput');
@@ -26186,14 +31736,12 @@ function _chatChipsPersonalize() {
         _wvEl = document.createElement('p');
         _wvEl.className = 'chat-empty-week';
         var _cbox5 = box.querySelector('.chat-empty-chips');
-        if (_cbox5 && _cbox5.parentNode) {
-          _cbox5.parentNode.insertBefore(_wvEl, _cbox5);
-        } else { box.appendChild(_wvEl); }
+        _chatToolInsert(box, _wvEl);
       }
       /* R3314（R3309-P2）：usage:d:* 按天去重计数，「次」虚——
        * 改成与数据口径一致的「天」。 */
-      _wvEl.innerHTML = '🌾 这周小满陪了你 ' + _wv + ' 天 ' +
-        '<button type="button" id="shareWeekly" class="chat-empty-chip">📊 生成本周小报</button>';
+      _wvEl.innerHTML = '这周小满陪了你 ' + _wv + ' 天 ' +
+        '<button type="button" id="shareWeekly" class="chat-empty-chip">生成本周小报</button>';
       var _sw = el('shareWeekly');
       if (_sw) _sw.addEventListener('click', function () {
         _shareWeekly();
@@ -26213,13 +31761,11 @@ function _chatChipsPersonalize() {
           _ckEl = document.createElement('p');
           _ckEl.className = 'chat-empty-checkin';
           var _cbox5 = box.querySelector('.chat-empty-chips');
-          if (_cbox5 && _cbox5.parentNode) {
-            _cbox5.parentNode.insertBefore(_ckEl, _cbox5);
-          } else { box.appendChild(_ckEl); }
+          _chatToolInsert(box, _ckEl);
         }
-        var _ckTxt = _diff === 1 ? '🌾 昨天没见你，小满今天也在'
-                    : _diff === 2 ? '🌾 两天没见你，小满这盏灯还亮着'
-                    : '🌾 你不在的日子小满也在，今天想测什么？';
+        var _ckTxt = _diff === 1 ? '昨天没见你，小满今天也在'
+                    : _diff === 2 ? '两天没见你，小满这盏灯还亮着'
+                    : '你不在的日子小满也在，今天想测什么？';
         _ckEl.textContent = _ckTxt;
       } else if (_ckEl) { _ckEl.remove(); }
     } else if (_ckEl) { _ckEl.remove(); }
@@ -26242,9 +31788,7 @@ function _chatChipsPersonalize() {
         _msEl = document.createElement('p');
         _msEl.className = 'chat-empty-suggest';
         var _cbox6 = box.querySelector('.chat-empty-chips');
-        if (_cbox6 && _cbox6.parentNode) {
-          _cbox6.parentNode.insertBefore(_msEl, _cbox6);
-        } else { box.appendChild(_msEl); }
+        _chatToolInsert(box, _msEl);
       }
       _msEl.textContent = _msTxt;
     } else if (_msEl) { _msEl.remove(); }
@@ -26259,9 +31803,7 @@ function _chatChipsPersonalize() {
       _fb.className = 'chat-facts';
     }
     var _cbox6 = box.querySelector('.chat-empty-chips');
-    if (_cbox6 && _cbox6.parentNode) {
-      _cbox6.parentNode.insertBefore(_fb, _cbox6);
-    } else { box.appendChild(_fb); }
+    _chatToolInsert(box, _fb);
     var _me2 = null;
     try { _me2 = _meGet('me'); } catch (eM) {}
     var _bd = (_me2 && _me2.y)
@@ -26279,7 +31821,7 @@ function _chatChipsPersonalize() {
       { fk: 'topics', label: '最近提过', value: _topicTxt },
       { fk: 'mood', label: '最近心情', value: esc(_moodTxt) },
       { fk: 'usage', label: '你常问', value: esc(_topV) }];
-    var _fbHtml = '<summary>🧸 小满知道这些</summary>' +
+    var _fbHtml = '<summary>小满知道这些</summary>' +
       '<div class="chat-facts-body">';
     _rows.forEach(function (r) {
       _fbHtml += '<div class="chat-fact-row"><span>' + esc(r.label) +
@@ -26325,9 +31867,7 @@ function _chatChipsPersonalize() {
       _jb.className = 'chat-journal';
     }
     var _cbox7 = box.querySelector('.chat-empty-chips');
-    if (_cbox7 && _cbox7.parentNode) {
-      _cbox7.parentNode.insertBefore(_jb, _cbox7);
-    } else { box.appendChild(_jb); }
+    _chatToolInsert(box, _jb);
     var _jval = '';
     try { _jval = localStorage.getItem('journal:' + todayIso()) || ''; } catch (eJ) {}
     /* R3336（审-中）：小确幸只进不出——30 个键零回看。加「收过的小事」
@@ -26352,12 +31892,12 @@ function _chatChipsPersonalize() {
         }).join('') + '</div>'
       : '';
     if (_jval) {
-      _jb.innerHTML = '<summary>📝 今天一件小事</summary>' +
+      _jb.innerHTML = '<summary>今天一件小事</summary>' +
         '<div class="chat-journal-body">' +
         '<p class="chat-journal-done">今天的：' + esc(_jval) + '</p>' +
         _jPastHtml + '</div>';
     } else {
-      _jb.innerHTML = '<summary>📝 今天一件小事</summary>' +
+      _jb.innerHTML = '<summary>今天一件小事</summary>' +
         '<div class="chat-journal-body">' +
         '<input id="journalInput" type="text" maxlength="40" ' +
         /* R3321-P3：仅 placeholder 作名——补 aria-label。 */
@@ -26380,7 +31920,7 @@ function _chatChipsPersonalize() {
             localStorage.setItem(_jy,
               String((+localStorage.getItem(_jy) || 0) + 1));
           } catch (eS) {}
-          _jb.innerHTML = '<summary>📝 今天一件小事</summary>' +
+          _jb.innerHTML = '<summary>今天一件小事</summary>' +
             '<div class="chat-journal-body">' +
             '<p class="chat-journal-done">今天的：' + esc(String(v)) + '</p></div>';
           _microCelebrate(_jsBtn);
@@ -26427,7 +31967,16 @@ function _chatChipsPersonalize() {
   /* R3259（UX-STRATEGY-NEXT N1）：小满在店状态行——她有她自己的日子，
    * 不是等你点开才活的按钮。确定性按时段切文案。 */
   var _shop = box.querySelector('.chat-empty-shop');
-  if (_shop) _shop.textContent = _xmShopLine();
+  if (_shop) {
+    /* R27：店况行随工具详情持久化后，新话题 rebuild 又会带一份静态
+     * #chatShopLine；保留新空态这份，清掉旧宿主里的同 id 残留。 */
+    document.querySelectorAll('.chat-empty-shop').forEach(function (n) {
+      if (n !== _shop) n.remove();
+    });
+    _shop.textContent = _xmShopLine();
+    /* R27：铺子状态是氛围/运营信息，不该与开聊 chips 抢第一层。 */
+    _chatToolInsert(box, _shop);
+  }
   /* R3262（R18）：久归便签——你攒的色点小满替你收着。
    * 只在大于 3 天没来时挂一行，不打扰日常。 */
   try {
@@ -26441,9 +31990,7 @@ function _chatChipsPersonalize() {
         _mjNote = document.createElement('p');
         _mjNote.className = 'chat-empty-moodjar';
         var _cbox3 = box.querySelector('.chat-empty-chips');
-        if (_cbox3 && _cbox3.parentNode) {
-          _cbox3.parentNode.insertBefore(_mjNote, _cbox3);
-        } else { box.appendChild(_mjNote); }
+        _chatToolInsert(box, _mjNote);
       }
       _mjNote.textContent = '你攒的 ' + _mjTotal +
         ' 个色点都在罐子里，小满替你收着';
@@ -26470,8 +32017,8 @@ function _chatChipsPersonalize() {
         var _nh = new Date().getHours();
         var _night = (_nh >= 23 || _nh < 5);
         var _im = new Image();
-        _im.src = _night ? '/static/cream/bear-scene-bad.jpg'
-                         : '/static/cream/bear-scene-mid.jpg';
+        _im.src = _night ? _bearSceneUrl('bad')
+                         : _bearSceneUrl('mid');
         _im.onload = function () {
           downloadPoster({ _art: _im,
             _artCap: _night ? '今夜小夜灯' : '慢慢来的日子' },
@@ -26482,12 +32029,10 @@ function _chatChipsPersonalize() {
     }
     /* R3336：归位——节点可能在工具位也可能在空态，幂等插回 chips 后。 */
     var _cbox3 = box.querySelector('.chat-empty-chips');
-    if (_cbox3 && _cbox3.parentNode) {
-      _cbox3.parentNode.insertBefore(_band, _cbox3.nextSibling);
-    } else { box.appendChild(_band); }
+    _chatToolInsert(box, _band);
     _band.textContent = (_hh2 >= 23 || _hh2 < 5)
       ? '🌙 带张创可贴走' : '🩹 带张创可贴走';
-  } else if (_band && _band.parentNode === box) { _band.remove(); }
+  } else if (_band) { _band.remove(); }
   /* R3260（UX-PLAN-R6）：小满便签——久未归（≥3 天没来）时，
    * 空态最上方多一张她留的字条。AI 陪伴产品的共识：主动关怀
    * 的正确形态是「写进会话的消息」而不是推送——这张便签只在她
@@ -26579,6 +32124,12 @@ function _chatChipsPersonalize() {
       _fk = _kv; _fts = _e2.ts;
     }
   }
+  var _FOLLOWUP_LABEL = {
+    hehun: '追问这段缘分', tarot: '追问这组牌', liuyao: '追问这卦',
+    bazi: '追问我的盘', taohua: '追问桃花', qiming: '追问这些名字',
+    xzm: '追问速配', daily: '追问今天', huangli: '追问今天',
+    dream: '追问这个梦'
+  };
   if (_fk && _FOLLOWUP[_fk] && chips[0]) {
     var _fq = _FOLLOWUP[_fk];
     /* R3214：解梦追问带真实象征名——「这个梦是在提醒我什么」泛，
@@ -26589,15 +32140,17 @@ function _chatChipsPersonalize() {
         _fq = '梦里那个「' + _ds[0].name + '」和我最近的事有关系吗';
       }
     }
-    chips[0].textContent = _fq;
+    /* R4944：完整追问仍进 data-ask，短屏两列 chip 用短标签——
+     * 长句换行会把输入行挤出 iPhone SE 高度。 */
+    chips[0].textContent = _FOLLOWUP_LABEL[_fk] || '追问这张结果';
     chips[0].setAttribute('data-ask', _fq);
   }
   /* R3190：深夜/清晨做（噩）梦醒来的典型时刻——首 chip 还停在
    * 出厂「今天运势怎么样」就太不解风情；没被 hl 续聊/结果追问
    * 占用时换成梦的入口。 */
   if (chips[0] && (_hh2 >= 22 || _hh2 < 9) &&
-      chips[0].textContent === '今天运势怎么样') {
-    chips[0].textContent = '做了个梦，讲给你听 🌙';
+      chips[0].textContent === '今天运势') {
+    chips[0].textContent = '讲讲这个梦';
     chips[0].setAttribute('data-ask', '我刚做了个梦，想讲给你听');
   }
   /* R3259（UX-STRATEGY-NEXT N4）：小满记忆——上次聊过的事由桶
@@ -26627,9 +32180,7 @@ function _chatChipsPersonalize() {
         _memo = document.createElement('p');
         _memo.className = 'chat-empty-memo';
         var _cbox = box.querySelector('.chat-empty-chips');
-        if (_cbox && _cbox.parentNode) {
-          _cbox.parentNode.insertBefore(_memo, _cbox.nextSibling);
-        } else { box.appendChild(_memo); }
+        _chatToolInsert(box, _memo);
       }
       var _mm = _bestD.slice(5).replace('-', '月') + '日';
       /* 事由×今日签面：顺日鼓励再聊，缓日先递杯热的——都实话实说。 */
@@ -26639,7 +32190,7 @@ function _chatChipsPersonalize() {
         : (_dlv === '凶'
            ? '——今天签面偏缓，先喝杯热的再说'
            : '——想再看看就跟我说');
-      _memo.textContent = '📌 上次你聊起' + _best + '的事（' + _mm +
+      _memo.textContent = '上次你聊起' + _best + '的事（' + _mm +
         '）' + _mtail;
     } else if (_memo) { _memo.remove(); }
   } catch (eTP2) {}
@@ -26669,11 +32220,30 @@ function _chatChipsPersonalize() {
         } else { box.appendChild(_fol); }
       }
       var _ek = _evts[_pick].k;
-      _fol.textContent = '🔔 上次你说「' + _ek + '」——后来怎么样了';
+      /* R28：可视层单行省略，完整话题仍在 aria/title 与预填句里。
+       * 不再用 🔔 依赖系统 emoji；小圆点由 CSS 画，旧机也不变豆腐块。 */
+      var _fullFollow = '上次说的「' + _ek + '」后来怎样了';
+      _fol.textContent = '';
+      var _fdot = document.createElement('span');
+      _fdot.className = 'cef-dot';
+      _fdot.setAttribute('aria-hidden', 'true');
+      var _ftxt = document.createElement('span');
+      _ftxt.className = 'cef-text';
+      _ftxt.textContent = _fullFollow;
+      var _fchev = document.createElement('span');
+      _fchev.className = 'cef-chev';
+      _fchev.setAttribute('aria-hidden', 'true');
+      _fchev.textContent = '›';
+      _fol.appendChild(_fdot);
+      _fol.appendChild(_ftxt);
+      _fol.appendChild(_fchev);
+      _fol.setAttribute('aria-label', '接着聊：' + _fullFollow);
+      _fol.title = _fullFollow;
       _fol.onclick = function () {
         var _in = el('chatInput');
         if (_in) {
           _in.value = '上次说「' + _ek + '」这事，';
+          _draftSaveField(_in);
           _in.focus();
         }
       };
@@ -26685,6 +32255,14 @@ function _chatChipsPersonalize() {
       window.__chatPendingEvt = _pick;
     } else if (_fol) { _fol.remove(); window.__chatPendingEvt = null; }
   } catch (eFL) {}
+  /* R27：可点的事后跟进与被动久归便签常常复述同一条话题。
+   * 首开只能有一条会话型抢占位；有跟进时便签让位，chips 不被挤下去。 */
+  try {
+    if (box.querySelector('.chat-empty-follow')) {
+      var _noteDup = box.querySelector('.chat-empty-note');
+      if (_noteDup) _noteDup.remove();
+    }
+  } catch (eND) {}
   /* R3260（UX-PLAN-R6 R10）：档案回访——命盘类结果 ≥14 天没再
    * 看时提醒一句（电子玄学复购调研：报告要「后续连接」，免费版
    * 对应「定期轻更新」的回访理由）。只挑档案感强的品类，
@@ -26706,9 +32284,9 @@ function _chatChipsPersonalize() {
       if (!_arch) {
         _arch = document.createElement('p');
         _arch.className = 'chat-empty-arch';
-        box.appendChild(_arch);
+        _chatToolInsert(box, _arch);
       }
-      _arch.textContent = '📋 你的' + _ARCH[_ak] + '上次看是 ' +
+      _arch.textContent = '你的' + _ARCH[_ak] + '上次看是 ' +
         _ad.slice(5).replace('-', '月') + '日（' + _adays +
         ' 天前）——换季了，想重新看看就点上面的卡';
     } else if (_arch) { _arch.remove(); }
@@ -26729,13 +32307,12 @@ function _chatChipsPersonalize() {
         _mline = document.createElement('p');
         _mline.className = 'chat-empty-memline chat-memline';
         var _cbox9 = box.querySelector('.chat-empty-chips');
-        if (_cbox9 && _cbox9.parentNode) {
-          _cbox9.parentNode.insertBefore(_mline, _cbox9);
-        } else { box.appendChild(_mline); }
+        _chatToolInsert(box, _mline);
       }
-      _mline.textContent = '🧠 ' + _mTxt;
+      _mline.textContent = _mTxt;
     } else if (_mline) { _mline.remove(); }
   } catch (eMLR) {}
+  try { _chatToolsSummary(); } catch (eTS) {}
 }
 /* R231g（R39-P1-4）：装到桌面提示——beforeinstallprompt 只在可装
  * 环境才触发（iOS Safari 不发此事件，天然不出现）。7 天内关过不再烦。 */
@@ -26796,7 +32373,7 @@ function _renderInstallTip() {
       '<button type="button" class="install-tip-go">知道了</button>' +
       '<button type="button" class="install-tip-x" aria-label="先不了">✕</button>';
   } else {
-    bar.innerHTML = '<span>🏠 把小满放进桌面，明天直接来</span>' +
+    bar.innerHTML = '<span>把小满放进桌面，明天直接来</span>' +
       '<button type="button" class="install-tip-go">装好</button>' +
       '<button type="button" class="install-tip-x" aria-label="先不了">✕</button>';
   }
@@ -26827,6 +32404,92 @@ function _renderInstallTip() {
   });
   document.body.appendChild(bar);
 }
+/* R133：memorable-date 三段输入辅助。调研口径（USWDS/NSW/GOV.UK）
+ * 是不自动跳焦——键盘/读屏用户需要自己控制焦点；这里只补「整段日期
+ * 粘贴分发」，粘贴后焦点仍留在原字段。支持 1995-08-17、1995/8/17、
+ * 19950817、1995年8月17日、1995 8 17 与全角数字；合法性继续交给现有中文校验。 */
+var _DATE_TRIPLES = [
+  ['acctY', 'acctM', 'acctD'],
+  ['year', 'month', 'day'],
+  ['ly_year', 'ly_month', 'ly_day'],
+  ['hl_year', 'hl_month', 'hl_day'],
+  ['qm_year', 'qm_month', 'qm_day'],
+  ['th_year', 'th_month', 'th_day'],
+  ['rg_year', 'rg_month', 'rg_day'],
+  ['hh_a_year', 'hh_a_month', 'hh_a_day'],
+  ['hh_b_year', 'hh_b_month', 'hh_b_day'],
+  ['b_year', 'b_month', 'b_day']
+];
+function _datePasteDigits(s) {
+  return String(s || '').replace(/[０-９]/g, function (c) {
+    return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+  }).trim();
+}
+function _parseDatePasteText(text) {
+  var t = _datePasteDigits(text);
+  if (!t) return null;
+  var y, m, d;
+  if (/^\d{8}$/.test(t)) {
+    y = t.slice(0, 4); m = t.slice(4, 6); d = t.slice(6, 8);
+  } else {
+    var hit = t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?!\d)/);
+    if (!hit) return null;
+    y = hit[1]; m = hit[2]; d = hit[3];
+  }
+  return [y, m.padStart(2, '0'), d.padStart(2, '0')];
+}
+function _dateTripleFor(node) {
+  if (!node || node.tagName !== 'INPUT' ||
+      !node.classList.contains('date-part')) return null;
+  if (node.dataset && node.dataset.k) {
+    var row = node.closest('.da-row');
+    if (!row) return null;
+    return ['y', 'm', 'd'].map(function (k) {
+      return row.querySelector('.da-in[data-k="' + k + '"]');
+    });
+  }
+  for (var i = 0; i < _DATE_TRIPLES.length; i++) {
+    if (_DATE_TRIPLES[i].indexOf(node.id) >= 0) {
+      return _DATE_TRIPLES[i].map(function (id) { return el(id); });
+    }
+  }
+  return null;
+}
+/* date-part 顶到 maxlength 是常态（1995/08/17），不能沿用“最多 N 个字”
+ * 的通用提醒；只有浏览器即将截断新输入时才吱一声。 */
+document.addEventListener('beforeinput', function (e) {
+  var f = e.target;
+  if (!f || f.tagName !== 'INPUT' || !f.classList.contains('date-part') ||
+      f.maxLength <= 0 || !e.data) return;
+  if (String(e.inputType || '').indexOf('insert') !== 0) return;
+  var sel = 0;
+  try { sel = Math.max(0, f.selectionEnd - f.selectionStart); } catch (eS) {}
+  if (f.value.length - sel + String(e.data).length <= f.maxLength) {
+    if (f.dataset.datemaxHit) delete f.dataset.datemaxHit;
+    return;
+  }
+  if (!f.dataset.datemaxHit) {
+    f.dataset.datemaxHit = '1';
+    showToast('这一格 ' + f.maxLength + ' 位数字就够，多出来的没进去', 'info');
+  }
+}, true);
+
+document.addEventListener('paste', function (e) {
+  var group = _dateTripleFor(e.target);
+  if (!group || group.some(function (f) { return !f; })) return;
+  var clip = e.clipboardData;
+  var parsed = _parseDatePasteText(clip ? clip.getData('text') : '');
+  if (!parsed) return;
+  e.preventDefault();
+  group.forEach(function (f, i) {
+    f.value = parsed[i];
+    /* 程序化分发也要走真实 input/change：草稿、data-touched、
+     * data-me 解除等既有监听保持同一口径。 */
+    f.dispatchEvent(new Event('input', { bubbles: true }));
+    f.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}, true);
+
 /* 用户手动输入即解除预填标记——下次 _meFill 不再碰这个字段 */
 ['input', 'change'].forEach(function (ev) {
   document.addEventListener(ev, function (e) {
@@ -26896,7 +32559,7 @@ function _renderCheckinAlbum(dateKey) {
     '<div class="ck-album-prog">近 21 天攒了 ' + _hit + '/21' +
     (_hit >= 21 ? '，集满啦 🎉' : '') + '</div>';
 }
-function pickCheckinFeedback(opt, dateKey) {
+function checkinFeedbackParts(opt, dateKey) {
   const pool = CHECKIN_FEEDBACK[opt] || CHECKIN_FEEDBACK._default || [];
   let h = 0; const s = String(dateKey) + opt;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
@@ -26904,10 +32567,12 @@ function pickCheckinFeedback(opt, dateKey) {
    * 一句收口。 */
   /* R2349g（R68-P1-2）：closers 3→7 句、盐位与 body 拆开（原同 hash
    * 同模，body/closer 同步重复）——整句组合数翻约 2.3 倍。 */
-  var closers = ['明天再来挑一个～', '连签路上，明天见 🌱',
-                 '明天也给自己挑个好运搭子吧', '明天的小满也在等你',
-                 '攒着好运，明天继续', '这签先收好，明天再抽',
-                 '明天见，签筒一直在'];
+  /* R167：回访收口也纳入即时回执语气层——邀请而非催促，
+   * 不用 emoji/网梗，也不再把「选」误写成「抽」。 */
+  var closers = ['明天想来时再挑一张', '明天也欢迎来坐坐',
+                 '小满明天也在这儿', '明天想求点什么，再来挑',
+                 '今天先到这里，明天见', '明天有空再来挑一张',
+                 '明天见'];
   var h2 = (h * 2654435761) >>> 0;
   /* R2345（R59-leftover）：存过昵称就喊名字——打卡是最日常的触点，
    * 「小鱼，今天这签挑得妙」比无主语更像陪伴。 */
@@ -26916,9 +32581,28 @@ function pickCheckinFeedback(opt, dateKey) {
     var _me = _meGet('me');
     _nick = (_me && _me.n) ? _meNickClean(_me.n) : '';
   } catch (e) {}
-  return (_nick ? _nick + '，' : '') +
-    (pool[h % Math.max(1, pool.length)] || '') +
-    '　' + closers[h2 % closers.length];
+  return {
+    nick: _nick,
+    body: pool[h % Math.max(1, pool.length)] || '',
+    closer: closers[h2 % closers.length]
+  };
+}
+function checkinFeedbackMain(p) {
+  var main = (p.nick ? p.nick + '，' : '') + p.body;
+  if (main && !/[。！？!?…]$/.test(main)) main += '。';
+  return main;
+}
+function pickCheckinFeedback(opt, dateKey) {
+  var p = checkinFeedbackParts(opt, dateKey);
+  return checkinFeedbackMain(p) + p.closer;
+}
+/* R181：即时回执不是一段无句读长句。主句先补足句号，明天的邀请
+ * 收成不可拆行的小语义块；否则 320px 会把「明天见」按字拆开，
+ * 最后一行只剩一个“见”。签册用同一纯文本句，只是不带 HTML 分层。 */
+function checkinFeedbackHtml(opt, dateKey) {
+  var p = checkinFeedbackParts(opt, dateKey);
+  return '<span class="ck-fb-main">' + esc(checkinFeedbackMain(p)) + '</span>' +
+    '<span class="ck-fb-close">' + esc(p.closer) + '</span>';
 }
 
 /* R2350j（R107-Top5-4）：许愿瓶 lite——localStorage 单愿望封存，
@@ -27000,21 +32684,21 @@ function _wishNySet(ny) {
 }
 function _wishNyBlock() {
   var y = new Date().getFullYear(), ny = _wishNyGet();
-  /* R3431-P3-9（审）：opened=1 的 ny 在键里躺到下年封窗才清——
-   * 「已拆」即已处置（瓶里也已另收或明示放这），渲染路过顺手
-   * 清场，不占下一封封愿位。 */
-  if (ny && ny.opened) { _wishNySet(null); ny = null; }
-  /* 启封态：跨年愿望到了它写的年份还没拆——一直挂着直到用户选去向 */
-  if (ny && +ny.year <= y && !ny.opened) {
+  /* R156：opened 只表示“看过/先放这儿”，不等于用户不要这条愿望。
+   * 跨年愿望是用户亲手写下的内容；没选明确去向前不能静默删除。 */
+  if (ny && +ny.year <= y) {
+    var _opened = !!ny.opened;
     return '<div class="ck-wish-card ck-wish-ny">' +
-      '<div class="ck-wish-meta">🧨 跨年愿望启封 · 写给 ' +
-        esc(String(ny.year)) + ' 年</div>' +
+      '<div class="ck-wish-meta">' + (_opened ? '跨年愿望已启封' : '跨年愿望启封') +
+        ' · 写给 ' + esc(String(ny.year)) + ' 年</div>' +
       '<div class="ck-wish-text">「' + esc(ny.t) + '」</div>' +
-      '<div class="ck-wish-meta">去年最后一天写下的——这一年慢慢让它长</div>' +
+      (_opened ? '' :
+        '<div class="ck-wish-meta">去年最后一天写下的——这一年慢慢让它长</div>') +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-wish="nyBottle">收进许愿瓶 🫙</button>' +
-        '<button type="button" class="checkin-opt" data-wish="nyShare">📸 晒启封</button>' +
-        '<button type="button" class="checkin-opt" data-wish="nyKeep">先放这</button>' +
+        '<button type="button" class="checkin-opt" data-wish="nyBottle">收进许愿瓶</button>' +
+        '<button type="button" class="checkin-opt" data-wish="nyShare">晒启封</button>' +
+        (_opened ? '' :
+          '<button type="button" class="checkin-opt" data-wish="nyKeep">先放这儿</button>') +
       '</div></div>';
   }
   if (_wishNySealWin()) {
@@ -27022,20 +32706,20 @@ function _wishNyBlock() {
     if (ny && +ny.year <= y) _wishNySet(null);
     else if (ny) {
       return '<div class="ck-wish-card ck-wish-ny">' +
-        '<div class="ck-wish-meta">🧨 跨年愿望已封口 · 写给 ' +
+        '<div class="ck-wish-meta">跨年愿望已封口 · 写给 ' +
           esc(String(ny.year)) + ' 年</div>' +
         '<div class="ck-wish-text">「__________」<span class="ck-ny-seal">已封</span></div>' +
         '<div class="ck-wish-meta">封好了——元旦零点之后回来启封</div>' +
       '</div>';
     }
     return '<div class="ck-wish-card ck-wish-ny">' +
-      '<div class="ck-wish-meta">🧨 跨年许愿 · 只在这几天开</div>' +
+      '<div class="ck-wish-meta">跨年许愿 · 只在这几天开</div>' +
       '<div class="ck-wish-text">写一句给明年的话——封口存到元旦，跨完年才启封</div>' +
       '<textarea id="nyWishText" class="ck-wish-input" maxlength="40" rows="2" ' +
         'aria-label="写一个跨年愿望" ' +
         'placeholder="比如：明年想把这本证考下来…"></textarea>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-wish="nySeal">封进明年 🧨</button>' +
+        '<button type="button" class="checkin-opt" data-wish="nySeal">封进明年</button>' +
       '</div></div>';
   }
   return '';
@@ -27078,7 +32762,7 @@ function _wishEchoStrip() {
       '」<b>成了</b>' +
       '<button type="button" class="ck-echo-share" ' +
       'data-wish="echoShareItem" data-arg="' + i + '" ' +
-      'aria-label="晒这条还愿">📸</button></div>';
+      'aria-label="晒这条还愿">' + _uiSvg('i-camera') + '</button></div>';
   }
   return html + '</div>';
 }
@@ -27092,8 +32776,8 @@ function _wishSummary() {
   var _nyB = '';
   try {
     var _ny = _wishNyGet();
-    if (_ny && +_ny.year <= new Date().getFullYear() && !_ny.opened) {
-      _nyB = '🧨 跨年愿望等你启封';
+    if (_ny && +_ny.year <= new Date().getFullYear()) {
+      _nyB = _ny.opened ? '跨年愿望已启封' : '跨年愿望等你启封';
     }
   } catch (eN) {}
   if (!w) {
@@ -27124,7 +32808,7 @@ function _renderWishBottle(edit) {
           '躺着躺着，说不定哪天就成真了', '瓶子帮你记着，你只管往前走'],
           'wish|' + (w.ts || 0))) + '</div>' +
         '<div class="ck-wish-actions">' +
-          '<button type="button" class="checkin-opt" data-wish="done">成真啦 🎉</button>' +
+          '<button type="button" class="checkin-opt" data-wish="done">成真啦</button>' +
           '<button type="button" class="checkin-opt" data-wish="edit">换个愿望</button>' +
           '<button type="button" class="checkin-opt" data-wish="keep">继续躺着</button>' +
         '</div></div>' +
@@ -27151,7 +32835,7 @@ function _renderWishBottle(edit) {
           esc(c) + '">' + esc(c) + '</button>';
       }).join('') + '</div>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-wish="save">丢进瓶子 🫙</button>' +
+        '<button type="button" class="checkin-opt" data-wish="save">丢进瓶子</button>' +
       '</div>' +
       '<div class="ck-wish-meta">只给你一个人看——写给自己看的</div>' +
     '</div>' +
@@ -27171,14 +32855,21 @@ function _renderWishEcho(w) {
       '<div class="ck-wish-actions">' +
         /* R3417：还愿是最该晒的一拍——「成了」卡挂晒图钮，
          * 走 wishecho 海报支（小红书还愿笔记是原生爆款文体）。 */
-        '<button type="button" class="checkin-opt" data-wish="echoShare">📸 晒这份还愿</button>' +
-        '<button type="button" class="checkin-opt" data-wish="new">再许一个 🫙</button>' +
+        '<button type="button" class="checkin-opt" data-wish="echoShare">晒这份还愿</button>' +
+        '<button type="button" class="checkin-opt" data-wish="new">再许一个</button>' +
       '</div></div>' +
+    /* R156：普愿“成真”会为跨年愿腾出瓶子；庆祝卡不能把还没安置的
+     * 启封卡一起盖掉，否则用户不知道下一步可以收它。没有跨年愿时
+     * 不借庆祝页额外推销封口表单。 */
+    (_wishNyGet() ? _wishNyBlock() : '') +
     _wishEchoStrip();
 }
 function _wishRefreshSummary() {
   var s = document.querySelector('#dailyCheckin .ck-wish summary');
-  if (s) s.innerHTML = '🫙 许愿瓶' + _wishSummary();
+  if (s) {
+    s.innerHTML = _uiSvg('i-jar', 'subfeature-icon') +
+      '<span>许愿瓶' + _wishSummary() + '</span>';
+  }
 }
 function _wishAction(act, arg, dateKey) {
   if (act === 'cat') {
@@ -27227,7 +32918,7 @@ function _wishAction(act, arg, dateKey) {
           _wbb.type = 'button';
           _wbb.className = 'checkin-opt';
           _wbb.id = 'ckWishBack';
-          _wbb.textContent = '回递一个愿 🌙';
+          _wbb.textContent = '回递一个愿';
           _wbb.addEventListener('click', function () {
             var _wu = location.origin + location.pathname +
               '?view=home&from=share&wish=r';
@@ -27290,8 +32981,8 @@ function _wishAction(act, arg, dateKey) {
     return;
   }
   if (act === 'nyBottle') {
-    /* 启封后收进许愿瓶：瓶里没愿望才收（不顶掉在躺的）；
-     * 有愿望就只标已拆，让它留在启封卡。 */
+    /* R156：空瓶时迁移是用户明示动作；瓶子已占用时不能假装收下，
+     * 更不能顺手删掉跨年愿望。 */
     var _nb = _wishNyGet();
     if (!_nb) { _renderWishBottle(); return; }
     if (!_wishGet()) {
@@ -27299,17 +32990,21 @@ function _wishAction(act, arg, dateKey) {
       _wishNySet(null);
       showToast('收进瓶子了——让它接着躺 🫙', 'info');
     } else {
+      /* 用户已经看见并处理过这张卡：只记已读，内容必须留下；
+       * 等瓶里愿望有了结局，仍可回来再收。 */
       _nb.opened = 1; _wishNySet(_nb);
-      showToast('记下了——愿望接着躺原瓶', 'info');
+      showToast('瓶子已经躺着一个愿望，这条先留在这里', 'warn');
     }
     _renderWishBottle();
+    _wishRefreshSummary();
     return;
   }
   if (act === 'nyKeep') {
     var _nk = _wishNyGet();
     if (_nk) { _nk.opened = 1; _wishNySet(_nk); }
-    showToast('启封了——愿望今年慢慢长', 'info');
+    showToast('先放在这儿了', 'info');
     _renderWishBottle();
+    _wishRefreshSummary();
     return;
   }
   if (act === 'nyShare') {
@@ -27432,24 +33127,33 @@ function _mantraFavSync(t, d) {
   if (!t) { b.hidden = true; return; }
   var got = _mantraFavHas(t, d);
   b.hidden = false;
-  b.textContent = got ? '❤️ 已收' : '🤍';
+  /* R21：空心/实心不再押系统 emoji 字体（Linux/无彩色字体下只剩
+   * 空白胶囊）；沿用 Round20 内联 SVG 图标层。 */
+  b.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>' +
+    (got ? '<span>已在咒语册</span>' : '<span>收进咒语册</span>');
   b.classList.toggle('got', got);
   b.setAttribute('aria-pressed', got ? 'true' : 'false');
   b.title = got ? '这句已经在咒语册里啦' : '把这句收进咒语册';
   b.setAttribute('aria-label', got ? '今日咒语已收藏' : '收藏今日咒语');
 }
+/* R38：轻仪式页共用本地图标——这些位置在无彩色 emoji 字体的
+ * Linux/安卓环境里会退成方框；结构含义必须不押系统字体。 */
+function _uiSvg(icon, cls) {
+  return '<svg class="ui-icon ' + (cls || '') + '" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
 function _mantraBookMeta() {
-  /* 册入口——日卡 meta 行小链，攒了才现身（空册不占地）。
+  /* R56：册入口零收藏也现身——空册先教学，不再隐身。
    * R3376：连念天数并进小链（念环的每日钩）。 */
   var n = _mantraFavAll().length;
   var _mst0 = n ? _manifestStreak() : 0;
-  _dailyMetaItem('dailyMantraBook', n
-    ? '<button type="button" class="mantra-book-link" id="mantraBookGo">' +
-      '📖 咒语册 · 已攒 ' + n + ' 句' +
-      (_mst0 ? ' · 连念 ' + _mst0 + ' 天' : '') +
-      /* R3420-P2-2：同连签——150 天 GC 顶披露口径。 */
-      (_mst0 >= 150 ? '（按近 150 天）' : '') + '</button>'
-    : '');
+  _dailyMetaItem('dailyMantraBook',
+    '<button type="button" class="mantra-book-link" id="mantraBookGo">' +
+    _uiSvg('i-beads') + '<span>' + (n
+      ? '咒语册 · 已攒 ' + n + ' 句' +
+        (_mst0 ? ' · 连念 ' + _mst0 + ' 天' : '') +
+        /* R3420-P2-2：同连签——150 天 GC 顶披露口径。 */
+        (_mst0 >= 150 ? '（按近 150 天）' : '')
+      : '咒语册 · 收来的好句子放这里') + '</span></button>');
   var g = el('mantraBookGo');
   if (g && !g.dataset.bound) {
     g.dataset.bound = '1';
@@ -27461,15 +33165,23 @@ function _mantraBookMeta() {
 /* R80（用户实测「咒语册没有填满，而且这个咒语册好像和今日咒语的
  * 那颗小心心有关」）：原渲染只吐实句格——攒 1 句时整个册页就一格、
  * 四周全空，既读不出「这是个册子」也不知道拿什么填。改成「实句格 +
- * 待收空格」：空格补到至少 _MB_SLOTS 格，格面直接写明入口是今日咒语
- * 旁那颗 🤍；句数够了空格自动退场，格子往下长。 */
+ * 待收空格」：空格补到至少 _MB_SLOTS 格；R94 后格面只保留装饰
+ * 位置感，入口填法由一句集中提示说明。句数够了空格自动退场，
+ * 格子往下长。 */
 var _MB_SLOTS = 6;
+/* R38：深链落地时 init 可能仍在 defer 脚本求值中途，var 虽提升但值
+ * 尚未赋上；读取必须走带兜底的函数，否则空册直接写 undefined。 */
+function _mbSlots() { return _MB_SLOTS || 6; }
 function _mbBlank(n) {
+  /* R94：空格只保留“册子会填满”的位置感。此前每格重复写
+   * 「待收/今日咒语旁那颗小心心」，6 张不可点卡像 6 遍伪按钮教学；
+   * NN/g 与 Material 空态口径都是一句集中说明+直接主行动。装饰格
+   * 对读屏隐藏，真实填法由 mb-hint 集中说一遍。 */
   var out = '';
   for (var i = 0; i < n; i++) {
-    out += '<div class="mb-cell mb-blank">' +
-      '<div class="mb-t mb-t-blank">待　收</div>' +
-      '<div class="mb-d">今日咒语旁那颗 🤍</div></div>';
+    out += '<div class="mb-cell mb-blank" aria-hidden="true">' +
+      '<span class="mb-blank-mark">' + _uiSvg('i-heart', 'mb-blank-icon') +
+      '</span></div>';
   }
   return out;
 }
@@ -27483,7 +33195,14 @@ function _renderMantraBook() {
   /* R3376 显化打卡环：「今日念一遍」——点过记 manifest:<date>
    * 并把今日咒语顺手进剪贴板；连念天数进册头。 */
   var _mst = _manifestStreak(), _mdone = _manifestDone(todayIso());
-  var _blank = Math.max(0, _MB_SLOTS - a.length);
+  var _blank = Math.max(0, _mbSlots() - a.length);
+  /* R94：填法只集中说一遍，并放在装饰空格前；长句压在格尾时
+   * 320px 首屏会被底部导航切断，空格反而比真正教学更显眼。 */
+  var _hintHtml = (_blank
+      ? '<div class="mb-hint">还有 <strong>' + _blank +
+        '</strong> 个空格——点「今日念一遍」，或在首页那句咒语旁点小心心就能收进来</div>'
+      : '<div class="mb-hint">前 ' + _mbSlots() + ' 格都收满了——' +
+        '再收的句子排在后面，格子自己往下长</div>');
   body.innerHTML = (a.length
       ? '<div class="mb-count">攒了 <strong>' + a.length +
         '</strong> 句 · 满 40 最旧的先出册</div>'
@@ -27491,12 +33210,14 @@ function _renderMantraBook() {
     '<div class="mb-ritual"><button type="button" class="mb-today' +
       (_mdone ? ' got' : '') + '" data-mb="today"' +
       (_mdone ? ' disabled' : '') + '>' +
-      (_mdone ? '✅ 今日已念' : '📿 今日念一遍') +
-      (_mst ? ' · 连念 ' + _mst + ' 天' : '') + '</button>' +
+      (_mdone ? _uiSvg('i-check') + '<span>今日已念</span>'
+               : _uiSvg('i-beads') + '<span>今日念一遍</span>') +
+      (_mst ? '<span class="mb-streak"> · 连念 ' + _mst + ' 天</span>' : '') + '</button>' +
       (_mdone ? ''
              : '<span class="mb-rit-tip">点一下，今天的咒语复制走，' +
                '顺手也收进册子</span>') +
     '</div>' +
+    (_blank ? _hintHtml : '') +
     '<div class="mb-grid">' +
     a.map(function (x) {
       return '<div class="mb-cell">' +
@@ -27516,12 +33237,7 @@ function _renderMantraBook() {
             '" title="从咒语册删掉" aria-label="删除这条咒语">请出册子</button>' +
         '</div></div>';
     }).join('') + _mbBlank(_blank) + '</div>' +
-    (_blank
-      ? '<div class="mb-hint">还有 <strong>' + _blank +
-        '</strong> 个空格等着——在今日咒语旁边点那颗 🤍 就收进来' +
-        '（点上面的「📿 今日念一遍」也会顺手收今天这句）</div>'
-      : '<div class="mb-hint">前 ' + _MB_SLOTS + ' 格都收满了——' +
-        '再收的句子排在后面，格子自己往下长</div>');
+    (_blank ? '' : _hintHtml);
   /* 委托绑在容器上（innerHTML 重渲不掉绑定）——copy/del 同链路。 */
   if (!body.dataset.bound) {
     body.dataset.bound = '1';
@@ -27607,6 +33323,9 @@ function _renderMantraBook() {
  * 题目不出在内置包里，随链接载荷走（v3 格式），受邀方/成绩链
  * 双方看到同一套自写题。custom 参数=题数组，非法时返 null
  * 让上游走「弄丢」卡而不是悄悄换成内置题。 */
+function _mcSvg(icon) {
+  return '<svg class="ui-icon" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+}
 function _mcQS(pack, custom) {
   if (pack === 'custom') {
     var _cq = [];
@@ -27886,17 +33605,42 @@ function _mcBoardRecord(hn, gn, pct, ha, pack) {
 function _mcBoardHtml() {
   var a = _mcBoard();
   if (!a.length) return '';
-  var medals = ['🥇', '🥈', '🥉'];
+  /* R37：名次本身是信息，emoji 奖牌在无字体环境会消失；直接用数字。 */
+  var medals = ['1', '2', '3'];
   var rows = a.slice(0, 8).map(function (e, i) {
     return '<div class="mc-brow"><span class="mc-bmedal">' +
       (medals[i] || String(i + 1)) + '</span><b>' + esc(e.n) +
       '</b><span class="mc-bs">' + Math.round(e.s) + ' 分</span></div>';
   }).join('');
-  return '<div class="mc-board"><div class="mc-btitle">🏆 谁最懂你' +
+  return '<div class="mc-board"><div class="mc-btitle">' + _mcSvg('i-trophy') +
+    '<span>谁最懂你</span>' +
     '<span class="mc-bcount">' + a.length + ' 位应战</span>' +
-    '<button type="button" class="mc-bwipe" data-mc="bshare">📸 晒榜</button>' +
+    '<button type="button" class="mc-bwipe" data-mc="bshare">' + _mcSvg('i-download') + '<span>晒榜</span></button>' +
     '<button type="button" class="mc-bwipe" data-mc="wipe">清空</button>' +
     '</div>' + rows + '</div>';
+}
+/* R37：5 题仍在 DOM（现有 _mcAnsRead/换题逻辑零重写），视觉上一次只开
+ * 当前题；进度、上一/下一题与答案回看是同一套壳。 */
+function _mcStepShell(qs, set) {
+  var rows = (set || []).map(function (q, i) {
+    return '<button type="button" class="mc-review-row" data-mc="jump" data-q="' + i + '">' +
+      '<span class="mc-review-q">' + (i + 1) + '. ' + esc(q.q) + '</span>' +
+      '<span class="mc-review-a" data-review-a="' + i + '">还没答</span></button>';
+  }).join('');
+  return '<div class="mc-step-shell" id="mochiStepShell">' +
+    '<div class="mc-step-top"><span class="mc-step-count" id="mochiStepCount">第 1/5 题</span>' +
+    '<span class="mc-step-track" id="mochiStepTrack" role="progressbar" aria-label="答题进度" ' +
+    'aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><span id="mochiStepFill"></span></span></div>' +
+    '<div class="mc-stage" id="mochiStage">' + qs + '</div>' +
+    '<div class="mc-step-nav">' +
+    '<button type="button" class="mc-nav" id="mochiPrev" data-mc="stepPrev" disabled>上一题</button>' +
+    '<button type="button" class="mc-nav mc-nav-next" id="mochiNext" data-mc="stepNext" disabled>下一题</button>' +
+    '</div>' +
+    '<details class="mc-review" id="mochiReview"><summary>' + _mcSvg('i-scroll') +
+    '<span>回看答案</span><span class="mc-review-count" id="mochiReviewCount">已答 0/5</span>' +
+    '<span class="mc-review-chev" aria-hidden="true">›</span></summary>' +
+    '<div class="mc-review-list">' + rows + '</div></details>' +
+    '</div>';
 }
 function _mcQuizHtml(ctx) {
   var _pk = (ctx && ctx.pack) || 'bestie';
@@ -27906,7 +33650,7 @@ function _mcQuizHtml(ctx) {
   var _rr = (!ctx || !ctx.hostAns) && _pk !== 'custom';
   var qs = _set.map(function (q, i) {
     return '<div class="mc-q" id="mochiQ' + i + '">' +
-      '<div class="mc-q-t">' + (i + 1) + '. ' + esc(q.q) +
+      '<div class="mc-q-t" tabindex="-1">' + (i + 1) + '. ' + esc(q.q) +
       (_rr ? '<button type="button" class="mc-reroll" data-mc="reroll" ' +
         'data-q="' + i + '" title="这题换个新的">换一题</button>' : '') +
       '</div>' +
@@ -27917,11 +33661,11 @@ function _mcQuizHtml(ctx) {
   }).join('');
   var _packBtns = '<div class="mc-packs">' +
     '<button type="button" class="mc-pack' + (_pk === 'bestie' ? ' on' : '') +
-    '" data-mc="pack" data-pack="bestie">🧋 出给闺蜜</button>' +
+    '" data-mc="pack" data-pack="bestie">' + _mcSvg('i-cup') + '<span>出给闺蜜</span></button>' +
     '<button type="button" class="mc-pack' + (_pk === 'love' ? ' on' : '') +
-    '" data-mc="pack" data-pack="love">💗 出给对象</button>' +
+    '" data-mc="pack" data-pack="love">' + _mcSvg('i-heart') + '<span>出给对象</span></button>' +
     '<button type="button" class="mc-pack' + (_pk === 'custom' ? ' on' : '') +
-    '" data-mc="pack" data-pack="custom">✏️ 自己出题</button></div>';
+    '" data-mc="pack" data-pack="custom">' + _mcSvg('i-pencil') + '<span>自己出题</span></button></div>';
   if (!ctx || !ctx.hostAns) {
     var nick = '';
     try { nick = localStorage.getItem('mochi:nick') || ''; } catch (eN) {}
@@ -27938,10 +33682,16 @@ function _mcQuizHtml(ctx) {
             '" maxlength="12" placeholder="选项 ' + (_ej + 1) +
             (_ej < 2 ? '（必填）' : '（不写也行）') + '"></label>';
         }
-        _edit += '<div class="mc-eq" id="mochiE' + _ei + '">' +
+        /* R37：自写题是编辑任务不是答题任务——五张 367px 编辑卡全摊开
+         * 会把首屏推到 2868px；逐题 disclosure 保留全部输入，默认只开第一题。 */
+        _edit += '<details class="mc-eq" id="mochiE' + _ei + '"' +
+          (_ei === 0 ? ' open' : '') + '>' +
+          '<summary><span>第 ' + (_ei + 1) + ' 题</span><small>写问题和选项</small>' +
+          '<span class="mc-edit-chev" aria-hidden="true">›</span></summary>' +
+          '<div class="mc-edit-body">' +
           '<input type="text" class="mc-eq-t" maxlength="20" ' +
           'placeholder="第 ' + (_ei + 1) + ' 题：写个问题">' +
-          '<div class="mc-eopts">' + _eos + '</div></div>';
+          '<div class="mc-eopts">' + _eos + '</div></div></details>';
       }
       /* R3433-P1-2（审）：题干写前零私密引导——题目随链发给 TA
        * 这点此前到链出才说，写时一句不提。 */
@@ -27960,16 +33710,21 @@ function _mcQuizHtml(ctx) {
         'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' +
         _edit +
         '<button type="button" id="mochiMakeC" class="mc-go" data-mc="makec">' +
-        '生成默契挑战书 🥤</button>';
+        _mcSvg('i-cup') + '<span>生成默契挑战书</span></button>';
     }
-    return '<div class="mc-head">挑你会选的答案——答完生成挑战书发给 TA，' +
-      '看 TA 有多懂你</div>' + _packBtns +
+    /* R73：昵称只有生成挑战书时才用，不能压在第一题前；
+     * 先答题，答完/回看后就在生成按钮上方补昵称。ID、回填与 payload 不变。
+     * R207：这层再按完成度渐进披露——5/5 前昵称/生成留在 DOM 但隐藏，
+     * 不让“最后一步”提前抢第一题的注意力。 */
+    return '<div class="mc-head">选你会选的答案，答完生成挑战书</div>' + _packBtns +
+      _mcStepShell(qs, _set) +
+      '<div class="mc-finish" id="mochiFinish" hidden>' +
       '<label class="mc-nick-lab" for="mochiNick">你叫什么（对方会看到）</label>' +
       '<input type="text" id="mochiNick" class="mc-nick" maxlength="12" ' +
-      'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' + qs +
+      'placeholder="比如：小满 / 桃子" value="' + esc(nick) + '">' +
       '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
       '<button type="button" id="mochiMake" class="mc-go" data-mc="make" ' +
-      'disabled>生成默契挑战书 🥤</button>';
+      'disabled>' + _mcSvg('i-cup') + '<span>生成默契挑战书</span></button></div>';
   }
   /* R3453（自审-P2）：custom 已在题名前带「自写」——packtag 再
    * 缀一个「自写题」变「自写默契题自写题」叠词。love 无题面前
@@ -27978,10 +33733,13 @@ function _mcQuizHtml(ctx) {
   return '<div class="mc-head">「<b>' + esc(ctx.who || 'TA') +
     '</b>」给你出了一套' +
     (_pk === 'love' ? '心动' : (_pk === 'custom' ? '自写' : '')) +
-    '默契题' + _tag + '——凭直觉答，别纠结</div>' + qs +
+    '默契题' + _tag + '——凭直觉答，别纠结</div>' +
+    _mcStepShell(qs, _set) +
+    /* R207：受邀侧同样先专心答题；5/5 后再露出看分按钮。 */
+    '<div class="mc-finish" id="mochiFinish" hidden>' +
     '<div id="mochiBar" class="mc-bar">已答 0/5</div>' +
     '<button type="button" id="mochiDone" class="mc-go" data-mc="done" ' +
-    'disabled>看我们的默契分</button>';
+    'disabled>看我们的默契分</button></div>';
 }
 /* R3427：读自写编辑器——5 题各自题干 + 非空选项≥2 + 唯一勾选项，
  * 返 {qs, ans} 或 null（哪个不行 toast 指明题号）。 */
@@ -28075,9 +33833,134 @@ function _mcAnsRead(box) {
   });
   return ans.join('');
 }
+/* R37：隐藏题仍参与答案读取；dataset.hans 是重渲/换题后的恢复源。 */
+function _mcRememberOpt(box, q, o) {
+  var arr = String(box.dataset.hans || '     ').split('');
+  while (arr.length < 5) arr.push(' ');
+  arr[q] = String(o);
+  box.dataset.hans = arr.slice(0, 5).join('');
+}
+function _mcRestoreAns(box) {
+  var ha = String(box.dataset.hans || '');
+  for (var i = 0; i < 5; i++) {
+    var ch = ha[i];
+    if (!ch || ch === ' ') continue;
+    var opt = box.querySelector('#mochiQ' + i + ' .mc-opt[data-o="' + ch + '"]');
+    if (opt) opt.classList.add('on');
+  }
+}
+function _mcStepSync(box, focus) {
+  var qNodes = Array.prototype.slice.call(box.querySelectorAll('.mc-q'));
+  if (!qNodes.length) {
+    _mcHideCompleteDock();
+    return;
+  }
+  var step = parseInt(box.dataset.step || '0', 10);
+  if (isNaN(step) || step < 0) step = 0;
+  if (step >= qNodes.length) step = qNodes.length - 1;
+  box.dataset.step = String(step);
+  qNodes.forEach(function (qn, i) {
+    qn.hidden = (i !== step);
+    qn.classList.toggle('mc-live', i === step);
+  });
+  var cur = qNodes[step];
+  var curHas = !!(cur && cur.querySelector('.mc-opt.on'));
+  var count = el('mochiStepCount');
+  if (count) count.textContent = '第 ' + (step + 1) + '/' + qNodes.length + ' 题';
+  var fill = el('mochiStepFill');
+  if (fill) fill.style.width = Math.round(((step + 1) / qNodes.length) * 100) + '%';
+  var track = el('mochiStepTrack');
+  if (track) track.setAttribute('aria-valuenow', String(step + 1));
+  var prev = el('mochiPrev'), next = el('mochiNext');
+  if (prev) prev.disabled = (step === 0);
+  if (next) {
+    next.disabled = !curHas;
+    next.textContent = step === qNodes.length - 1 ? '回看答案' : '下一题';
+  }
+  var done = _mcAnsRead(box).replace(/ /g, '').length;
+  qNodes.forEach(function (qn, i) {
+    var sel = qn.querySelector('.mc-opt.on');
+    var row = box.querySelector('.mc-review-row[data-q="' + i + '"]');
+    var ansNode = box.querySelector('[data-review-a="' + i + '"]');
+    if (ansNode) ansNode.textContent = sel ? sel.textContent : '还没答';
+    if (row) row.classList.toggle('done', !!sel);
+  });
+  var rc = el('mochiReviewCount');
+  if (rc) rc.textContent = '已答 ' + done + '/' + qNodes.length;
+  var bar = el('mochiBar');
+  if (bar) bar.textContent = '已答 ' + done + '/' + qNodes.length;
+  /* R207：昵称/生成/看分是完成后的下一步，不是答题中的并行任务。
+   * 元素仍在 DOM（回填、读值、事件路径不变），5/5 前不进入视觉和焦点序。 */
+  var finish = el('mochiFinish');
+  if (finish) finish.hidden = (done < qNodes.length);
+  var dock = el('mochiCompleteDock');
+  if (dock) {
+    var go = el('mochiCompleteGo');
+    if (go) go.textContent = el('mochiDone') ? '看默契分' : '去写名字';
+    if (done === qNodes.length) {
+      if (dock.dataset.dismissed !== '1') dock.hidden = false;
+    } else {
+      dock.hidden = true;
+      delete dock.dataset.dismissed;
+    }
+  }
+  ['mochiMake', 'mochiDone'].forEach(function (id) {
+    var g = el(id);
+    if (g) g.disabled = (done < qNodes.length);
+  });
+  if (focus && cur) {
+    var title = cur.querySelector('.mc-q-t');
+    if (title && title.focus) {
+      try { title.focus({ preventScroll: true }); }
+      catch (eF) { title.focus(); }
+    }
+  }
+}
+function _mcResetCompleteDock() {
+  var dock = el('mochiCompleteDock');
+  if (!dock) return;
+  dock.hidden = true;
+  delete dock.dataset.dismissed;
+}
+function _mcHideCompleteDock() {
+  var dock = el('mochiCompleteDock');
+  if (!dock) return;
+  dock.dataset.dismissed = '1';
+  dock.hidden = true;
+}
+function _mcCompleteAct() {
+  _mcHideCompleteDock();
+  var doneBtn = el('mochiDone');
+  if (doneBtn) {
+    doneBtn.click();
+    return;
+  }
+  var make = el('mochiMake'), nick = el('mochiNick');
+  if (!make || !nick) return;
+  var reduced = false;
+  try {
+    reduced = !!(window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch (eRM) {}
+  var nav = document.querySelector('.bottom-nav');
+  var navH = (nav && nav.checkVisibility && nav.checkVisibility())
+    ? nav.getBoundingClientRect().height : 0;
+  var r = make.getBoundingClientRect();
+  var limit = window.innerHeight - navH - 12;
+  if (r.bottom > limit || r.top < 0) {
+    var top = Math.max(0, window.scrollY + r.bottom - limit);
+    try { window.scrollTo({ top: top, behavior: reduced ? 'auto' : 'smooth' }); }
+    catch (eST) { window.scrollTo(0, top); }
+  }
+  setTimeout(function () {
+    try { nick.focus({ preventScroll: true }); }
+    catch (eF) { nick.focus(); }
+  }, reduced ? 0 : 280);
+}
 function _renderMochi() {
   var box = el('mochiBox');
   if (!box) return;
+  _mcResetCompleteDock();
   var st = _mcParse();
   if (st && st.mode === 'bad') {
     /* R3430-P2-4（审）：弄丢卡无视图内回退——坏链只能返出本页。
@@ -28110,7 +33993,7 @@ function _renderMochi() {
       _rkLine +
       '<div class="mc-acts">' +
       '<button type="button" id="mochiShare" class="mc-go" ' +
-      'data-mc="share">📸 领默契证书</button>' +
+      'data-mc="share">' + _mcSvg('i-download') + '<span>领默契证书</span></button>' +
       '<button type="button" id="mochiHost" class="ghost" ' +
       'data-mc="host">我也出一套题</button></div>';
     try {
@@ -28127,6 +34010,25 @@ function _renderMochi() {
   if (_dr) {
     try { window.__mcDraft = _dr; } catch (eD0) {}
   }
+  /* R37：编辑器 disclosure 的开合也随草稿回填；模式或受邀载荷切换时
+   * 旧答案不带过去（同 mode 换另一份挑战书也不能粘连）。 */
+  var _eopen = [];
+  for (var _eoi = 0; _eoi < 5; _eoi++) {
+    var _eoNode = el('mochiE' + _eoi);
+    if (_eoNode) _eopen.push(!!_eoNode.open);
+  }
+  if (_eopen.length === 5) {
+    try { window.__mcEditOpen = _eopen; } catch (eEO) {}
+  }
+  var _mode = (st && st.mode === 'guest') ? 'guest' : 'host';
+  var _hp = (st && st.mode === 'guest') ? String(location.hash || '') : '';
+  if ((box.dataset.mode && box.dataset.mode !== _mode) ||
+      (box.dataset.hp !== undefined && box.dataset.hp !== _hp)) {
+    delete box.dataset.hans;
+    delete box.dataset.step;
+  }
+  box.dataset.mode = _mode;
+  box.dataset.hp = _hp;
   var _hq = null;
   try { _hq = JSON.parse(box.dataset.hqs || 'null'); } catch (eHQ) {}
   box.innerHTML = _mcBoardHtml() +
@@ -28141,7 +34043,17 @@ function _renderMochi() {
   } catch (eQS) {}
   if (el('mochiE0')) {
     try { _mcEditApply(window.__mcDraft); } catch (eD1) {}
+    try {
+      if (Array.isArray(window.__mcEditOpen)) {
+        window.__mcEditOpen.forEach(function (open, i) {
+          var _node = el('mochiE' + i);
+          if (_node) _node.open = !!open;
+        });
+      }
+    } catch (eEA) {}
   }
+  _mcRestoreAns(box);
+  _mcStepSync(box, false);
 }
 /* 委托绑容器——innerHTML 重渲不掉绑定。 */
 (function () {
@@ -28159,6 +34071,8 @@ function _renderMochi() {
         box.dataset.pack = b.dataset.pack || 'bestie';
         /* R3436：切题库=整套重出——hqs 自定义集随之作废。 */
         delete box.dataset.hqs;
+        delete box.dataset.hans;
+        delete box.dataset.step;
       } catch (ePK) {}
       _renderMochi();
       var _nk = el('mochiNick');
@@ -28204,9 +34118,44 @@ function _renderMochi() {
       showToast('照好了——按你的情况改改，记得在你会选的那项前面打勾', 'ok');
       return;
     }
+    if (act === 'stepPrev' || act === 'stepNext' || act === 'jump') {
+      var _st0 = parseInt(box.dataset.step || '0', 10);
+      if (isNaN(_st0) || _st0 < 0) _st0 = 0;
+      if (act === 'stepPrev') {
+        box.dataset.step = String(Math.max(0, _st0 - 1));
+        _mcStepSync(box, true);
+        return;
+      }
+      if (act === 'jump') {
+        box.dataset.step = String(Math.max(0, Math.min(4, +b.dataset.q || 0)));
+        var _rv0 = el('mochiReview');
+        if (_rv0) _rv0.open = false;
+        _mcStepSync(box, true);
+        return;
+      }
+      /* stepNext：未答当前题时按钮本来 disabled；最后一步改成打开回看。 */
+      var _cur0 = box.querySelector('#mochiQ' + _st0 + ' .mc-opt.on');
+      if (!_cur0) return;
+      if (_st0 >= 4) {
+        var _rv1 = el('mochiReview');
+        if (_rv1) {
+          _rv1.open = true;
+          var _rs = _rv1.querySelector('summary');
+          if (_rs && _rs.focus) {
+            try { _rs.focus({ preventScroll: true }); }
+            catch (eRF) { _rs.focus(); }
+          }
+        }
+        return;
+      }
+      box.dataset.step = String(_st0 + 1);
+      _mcStepSync(box, true);
+      return;
+    }
     if (act === 'reroll') {
       /* R3436：单题换一题——从换题池补一道没出过的；该题已选的
        * 答案随换题清掉，昵称与其余题答案原样护住。 */
+      if (box._mcStepTimer) clearTimeout(box._mcStepTimer);
       var _ri = +b.dataset.q;
       try {
         box.dataset.nick = (el('mochiNick') || {}).value || '';
@@ -28247,17 +34196,24 @@ function _renderMochi() {
       return;
     }
     if (act === 'opt') {
-      var q = b.dataset.q;
+      var q = +b.dataset.q;
+      var _had = !!box.querySelector('#mochiQ' + q + ' .mc-opt.on');
       box.querySelectorAll('#mochiQ' + q + ' .mc-opt').forEach(
         function (x) { x.classList.remove('on'); });
       b.classList.add('on');
-      var done = _mcAnsRead(box).replace(/ /g, '').length;
-      var bar = el('mochiBar');
-      if (bar) bar.textContent = '已答 ' + done + '/5';
-      ['mochiMake', 'mochiDone'].forEach(function (id) {
-        var g = el(id);
-        if (g) g.disabled = (done < 5);
-      });
+      _mcRememberOpt(box, q, b.dataset.o);
+      _mcStepSync(box, false);
+      /* R37：首次作答短延迟自动前进；回改答案不自动推走，避免
+       * 自动前进抑制用户重新考虑（Survey Practice 2019 的代价）。 */
+      if (box._mcStepTimer) clearTimeout(box._mcStepTimer);
+      if (!_had && q < 4 && String(box.dataset.step || '0') === String(q)) {
+        box._mcStepTimer = setTimeout(function () {
+          if (String(box.dataset.step || '0') !== String(q)) return;
+          if (!box.querySelector('#mochiQ' + q + ' .mc-opt.on')) return;
+          box.dataset.step = String(q + 1);
+          _mcStepSync(box, true);
+        }, 220);
+      }
       return;
     }
     var st = _mcParse();
@@ -28307,16 +34263,17 @@ function _renderMochi() {
                    (box.dataset.pack || 'bestie'))
           : _mcEnc('v3|' + nick + '|' + ans + '|c|' +
                    _mcEnc(JSON.stringify(_hq2))));
+      _mcHideCompleteDock();
       box.innerHTML = '<div class="mc-head">挑战书包好啦——' +
         '发给 TA，看 TA 有多懂你</div>' +
         '<input type="text" id="mochiLink" class="mc-link" readonly ' +
         'value="' + esc(link) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiCopy" class="mc-go" ' +
-        'data-mc="copy">复制挑战书 🔗</button>' +
+        'data-mc="copy">' + _mcSvg('i-link') + '<span>复制挑战书</span></button>' +
         '<button type="button" id="mochiHost" class="ghost" ' +
         'data-mc="host">重新出一套</button></div>' +
-        '<p class="mc-note">答案跟着链接走，不上服务器；' +
+        '<p class="mc-note">挑战书就在这条链接里，发给 TA 才能看到；' +
         'TA 答完会自动对分</p>';
       return;
     }
@@ -28360,10 +34317,10 @@ function _renderMochi() {
         'value="' + esc(clink) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiCopy" class="mc-go" ' +
-        'data-mc="copy">复制挑战书 🔗</button>' +
+        'data-mc="copy">' + _mcSvg('i-link') + '<span>复制挑战书</span></button>' +
         '<button type="button" id="mochiHost" class="ghost" ' +
         'data-mc="host">重新出一套</button></div>' +
-        '<p class="mc-note">题目和答案都跟着链接走，不上服务器；' +
+        '<p class="mc-note">题目和答案都在这条链接里，发给 TA 才能看到；' +
         'TA 答完会自动对分</p>';
       return;
     }
@@ -28374,6 +34331,7 @@ function _renderMochi() {
        * 消费（_mcCompareHtml 内部自算）——删死读点。 */
       var mn = '';
       try { mn = localStorage.getItem('mochi:nick') || ''; } catch (eM) {}
+      _mcHideCompleteDock();
       box.innerHTML = '<div class="mc-head">你和「<b>' +
         esc(st.nick || 'TA') + '</b>」的默契结果出来啦</div>' +
         _mcCompareHtml(st.nick || 'TA', '你', st.ans, ga, st.pack,
@@ -28384,7 +34342,7 @@ function _renderMochi() {
         'placeholder="比如：桃子" value="' + esc(mn) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiShare" class="mc-go" ' +
-        'data-mc="share">📸 领默契证书</button>' +
+        'data-mc="share">' + _mcSvg('i-download') + '<span>领默契证书</span></button>' +
         '<button type="button" id="mochiFlip" class="mc-go" ' +
         'data-mc="flip">发给 TA 看成绩</button>' +
         '<button type="button" id="mochiHost2" class="ghost" ' +
@@ -28468,7 +34426,7 @@ function _renderMochi() {
         'value="' + esc(rlink) + '">' +
         '<div class="mc-acts">' +
         '<button type="button" id="mochiCopy" class="mc-go" ' +
-        'data-mc="copy">复制成绩条 🔗</button>' +
+        'data-mc="copy">' + _mcSvg('i-link') + '<span>复制成绩条</span></button>' +
         '<button type="button" id="mochiHost2" class="ghost" ' +
         'data-mc="host">我也出一套给 TA</button></div>';
       box.innerHTML = card;
@@ -28525,10 +34483,18 @@ function _renderMochi() {
           delete box.dataset.hn; delete box.dataset.gn;
         } catch (eHH) {}
       }
+      /* R37：重新出题保留题库/换题套卷，但答案与步数重新开始。 */
+      delete box.dataset.hans;
+      delete box.dataset.step;
+      if (box._mcStepTimer) clearTimeout(box._mcStepTimer);
       _renderMochi();
       return;
     }
   });
+  var _mcCompleteGo = document.getElementById('mochiCompleteGo');
+  if (_mcCompleteGo) {
+    _mcCompleteGo.addEventListener('click', _mcCompleteAct);
+  }
   /* 同视图内 hash 变化（贴了新链）即重渲。 */
   window.addEventListener('hashchange', function () {
     var vw = el('view-mochi');
@@ -28544,13 +34510,30 @@ function _renderMochi() {
  * 观音不忍心看你连着低（签小签同款机制，贴安抚基调）。
  * 历史：qian:hist JSON [{d,n}] 倒序 30 条，备份/wipe/GC 走 qian: 前缀。 */
 var _qianJsLoad = null;
+function _qianCorpusReady() {
+  return !!(window.QIAN && Array.isArray(window.QIAN) &&
+            window.QIAN.length === 100);
+}
 function _qianData(cb) {
-  if (window.QIAN) { cb(); return; }
+  if (_qianCorpusReady()) { cb(); return; }
+  if (window.QIAN && !_qianCorpusReady()) {
+    try { window.QIAN = undefined; } catch (eBadQ) {}
+  }
   if (!_qianJsLoad) {
     _qianJsLoad = new Promise(function (res, rej) {
       var s = document.createElement('script');
       s.src = '/static/qian_data.js' + _assetSuffix();
-      s.onload = function () { res(); };
+      s.onload = function () {
+        /* R38：HTTP/缓存层也可能“成功”给出空壳或半截脚本——onload
+         * 不等于语料可用。没拿到百签数组时按失败处理，否则签页会
+         * 永远停在骨架。 */
+        if (_qianCorpusReady()) {
+          res();
+          return;
+        }
+        _qianJsLoad = null;
+        rej(new Error('签文没加载上：网好了再点一次'));
+      };
       s.onerror = function () {
         _qianJsLoad = null;
         rej(new Error('签文没加载上：网好了再点一次'));
@@ -28561,14 +34544,14 @@ function _qianData(cb) {
   _qianJsLoad.then(function () { cb(); }).catch(function (e) {
     /* R3396-P2-10：懒载挂掉时别只剩一闪的 toast——签页写内联
      * 空态（ph-empty 惯例），点「重试」重新进视图即重拉。 */
-    toast(e && e.message ? e.message : '签文没加载上');
+    showToast(e && e.message ? e.message : '签文没加载上', 'warn');
     var _bx = document.getElementById('qianBox');
     if (_bx) _bx.innerHTML =
-      '<div class="ph-empty" style="text-align:center;padding:28px;">' +
-      '<div style="font-size:32px;">🎋</div>' +
+      '<div class="ph-empty qian-load-error">' +
+      '<img class="qian-load-error-img" src="/static/cream/cream-icon-qian.jpg" alt="" width="64" height="64">' +
       '<div>签文没加载上——检查下网再试</div>' +
-      '<button class="mc-go" type="button" onclick="_renderQian()" ' +
-      'style="margin-top:10px;">重试</button></div>';
+      '<button class="mc-go qian-retry" type="button" data-qian="retry">' +
+      _uiSvg('i-refresh') + '<span>重试</span></button></div>';
   });
 }
 function _qianIdxOf(dk) {
@@ -28838,16 +34821,16 @@ function _qianSlipHtml(n, opts) {
     : (o.hw ? '捣蛋' : _qianTopic(o.review ? o.review : todayIso())));
   var h = '<div class="qian-slip' + (o.review ? ' is-review' : '') + '">';
   if (o.review) {
-    h += '<div class="qian-review-tag">📅 ' + esc(o.review) + ' 抽的那支</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-calendar') + '<span>' + esc(o.review) + ' 抽的那支</span></div>';
   }
   if (o.love) {
-    h += '<div class="qian-review-tag">🌸 双十一·桃花签</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-heart') + '<span>双十一·桃花签</span></div>';
   }
   if (o.cny) {
-    h += '<div class="qian-review-tag">🧧 新春福签</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-gift') + '<span>新春福签</span></div>';
   }
   if (o.hw) {
-    h += '<div class="qian-review-tag">🎃 万圣·捣蛋签</div>';
+    h += '<div class="qian-review-tag">' + _uiSvg('i-sparkle') + '<span>万圣·捣蛋签</span></div>';
   }
   h += '<div class="qian-head"><span class="qian-no">第' + n + '签</span>' +
        (_tp ? '<span class="qian-topic-tag">问' + esc(_tp) + '</span>' : '') +
@@ -28859,20 +34842,20 @@ function _qianSlipHtml(n, opts) {
        '<div class="qian-poem">' +
        q.poem.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') +
        '</div>' +
-       '<div class="qian-say">💬 ' + esc(q.say) + '</div>' +
+       '<div class="qian-say">' + _uiSvg('i-chat') + '<span>' + esc(q.say) + '</span></div>' +
        /* R3411-P1-5（终审）：桃花签卖点「婚姻断语为吉」在卡面
         * 拿不出证据——判词本体在 xj。love 时把仙机·婚姻项抽出
         * 上屏，让「管感情」有据可晒。 */
        (o.love && q.xj && /婚姻\s+\S+/.test(q.xj)
-         ? '<div class="qian-say">🌸 仙机·婚姻：' +
-           esc((q.xj.match(/婚姻\s+(\S+)/) || [])[1] || '') + '</div>'
+         ? '<div class="qian-say">' + _uiSvg('i-heart') + '<span>仙机·婚姻：' +
+           esc((q.xj.match(/婚姻\s+(\S+)/) || [])[1] || '') + '</span></div>'
          : '') +
        /* R3622：捣蛋签卖点「宜动」同理把仙机·移徙项抽出上屏，
         * 「换个花样动起来」有据可晒。 */
        (o.hw && q.xj && /移徙\s+\S+/.test(q.xj)
-         ? '<div class="qian-say">🎃 仙机·移徙：' +
+         ? '<div class="qian-say">' + _uiSvg('i-sparkle') + '<span>仙机·移徙：' +
            esc((q.xj.match(/移徙\s+(\S+)/) || [])[1] || '') +
-           '——老话讲，就是宜换个花样动起来</div>'
+           '——老话讲，就是宜换个花样动起来</span></div>'
          : '') +
        /* R3641/R3643：捣蛋签×今日能量交叉——签说宜动，再按
         * 你今天的电量缀一句。仅今天的签挂——回看历史签
@@ -28884,10 +34867,10 @@ function _qianSlipHtml(n, opts) {
                   window.__lastDaily.personal.energy &&
                   window.__lastDaily.personal.energy.score;
          } catch (eE3) {}
-         return _es3 ? '<div class="qian-say">⚡ 你今天能量 ' +
+         return _es3 ? '<div class="qian-say">' + _uiSvg('i-bolt') + '<span>你今天能量 ' +
            esc(_es3) + ' 分——' +
            (_es3 >= 70 ? '签宜动、电也足，真宜动' :
-            '签让动但你电偏低，动一半就好') + '</div>' : '';
+            '签让动但你电偏低，动一半就好') + '</span></div>' : '';
        })() : '') +
        /* R3674：桃花签×TA 能量交叉——管感情的签捎一句
         * 心里那位的电量（已存另一半才挂；回看历史签不挂，
@@ -28899,11 +34882,11 @@ function _qianSlipHtml(n, opts) {
                   window.__lastDaily.personal.partner_energy &&
                   window.__lastDaily.personal.partner_energy.score;
          } catch (eP3) {}
-         return _pe3 ? '<div class="qian-say">💞 TA 今天电量 ' +
+         return _pe3 ? '<div class="qian-say">' + _uiSvg('i-heart') + '<span>TA 今天电量 ' +
            esc(_pe3) + ' 分——' +
            (_pe3 >= 70 ? '签说好，TA 电也足，可以约' :
             _pe3 < 55 ? '签说好但 TA 今天分低，好事改天也不迟' :
-            '签说好，顺顺的一天') + '</div>' : '';
+            '签说好，顺顺的一天') + '</span></div>' : '';
        })() : '') +
        '<details class="qian-det"><summary>解曰与典故</summary>' +
        '<div class="qian-det-body">' +
@@ -28923,7 +34906,7 @@ function _qianSlipHtml(n, opts) {
        (o.love ? ' data-love="1"' : '') +
        (o.cny ? ' data-cny="1"' : '') +
        (o.hw ? ' data-hw="1"' : '') + '>' +
-       '📸 晒这支签</button>' +
+       _uiSvg('i-download') + '<span>晒这支签</span></button>' +
        (o.cny
          ? '<div class="qian-note">' +
            (_qianCnyLastDay()
@@ -28978,12 +34961,16 @@ function _qianHistHtml() {
            (x.lv ? ' data-lv="1"' : '') +
            (x.cn ? ' data-cn="1"' : '') +
            (x.hw ? ' data-hw="1"' : '') + '><span>' + esc(md) + '</span>' +
-           '<span>' + (x.lv ? '🌸 ' : x.cn ? '🧧 ' : (x.hw ? '🎃 ' : '')) + '第' + x.n + '签 · ' +
+           '<span>' + (x.lv ? '<span class="qian-hbadge">桃</span>' : x.cn ? '<span class="qian-hbadge">福</span>' : (x.hw ? '<span class="qian-hbadge">动</span>' : '')) + '第' + x.n + '签 · ' +
            esc(q.luck) + '</span>' +
            '<span class="qian-hname">' + esc(q.name) + '</span></button>';
   }).join('');
-  return '<div class="qian-hist"><div class="qian-htitle">最近抽过的签</div>' +
-         rows + '</div>';
+  /* R38：历史是低频回看，不该把当日签面继续往下顶；details 关闭时
+   * 行仍在 DOM，打开后原回看链一字不改。 */
+  return '<details class="qian-hist"><summary>' + _uiSvg('i-scroll') +
+         '<span>最近抽过的签</span><span class="qian-hcount">' + h.length +
+         ' 条</span><span class="qian-hchev" aria-hidden="true">›</span></summary>' +
+         '<div class="qian-hist-list">' + rows + '</div></details>';
 }
 /* R3403：桃花签区——窗口内才现身，独立于今日签（另一支）。 */
 function _qianLoveHtml() {
@@ -28991,10 +34978,10 @@ function _qianLoveHtml() {
   var lv = _qianLoveIdxOf(todayIso());
   if (lv) return _qianSlipHtml(lv, { love: 1 });
   return '<div class="qian-love" id="qianLove">' +
-    '<div class="qian-love-t">🌸 双十一·桃花签</div>' +
+    '<div class="qian-love-t">' + _uiSvg('i-heart') + '<span>双十一·桃花签</span></div>' +
     '<div class="qian-love-s">只出「婚姻」断语为吉的签——今天这支管感情</div>' +
     '<button class="mc-go" type="button" data-qian="love">' +
-    '抽一支桃花签</button></div>';
+    _uiSvg('i-heart') + '<span>抽一支桃花签</span></button></div>';
 }
 /* R3622：捣蛋签区——万圣窗口内现身，独立于今日签。 */
 function _qianHwHtml() {
@@ -29011,7 +34998,7 @@ function _qianHwHtml() {
     var _lastN = _hhs[0].n;
     var _lastQ = window.QIAN ? QIAN[_lastN - 1] : null;
     return '<div class="qian-love" id="qianHw">' +
-      '<div class="qian-love-t">🎃 捣蛋签收官了</div>' +
+      '<div class="qian-love-t">' + _uiSvg('i-sparkle') + '<span>捣蛋签收官了</span></div>' +
       '<div class="qian-love-s">这几天你抽到 ' + _hhs.length +
       ' 支「宜动」签' +
       (_lastQ ? '——最新是「' + esc(_lastQ.name) + '」' : '') +
@@ -29024,10 +35011,10 @@ function _qianHwHtml() {
   var hw = _qianHwIdxOf(todayIso());
   if (hw) return _qianSlipHtml(hw, { hw: 1 });
   return '<div class="qian-love" id="qianHw">' +
-    '<div class="qian-love-t">🎃 万圣·捣蛋签</div>' +
+    '<div class="qian-love-t">' + _uiSvg('i-sparkle') + '<span>万圣·捣蛋签</span></div>' +
     '<div class="qian-love-s">只出「宜动」的签——给生活放个小疯，动一动运气好</div>' +
     '<button class="mc-go" type="button" data-qian="hw">' +
-    '捣蛋一下抽一支</button></div>';
+    _uiSvg('i-sparkle') + '<span>捣蛋一下抽一支</span></button></div>';
 }
 /* R3417：福签区——除夕到元宵窗口内现身，独立于今日签。 */
 function _qianCnyHtml() {
@@ -29035,13 +35022,13 @@ function _qianCnyHtml() {
   var cn = _qianCnyIdxOf(todayIso());
   if (cn) return _qianSlipHtml(cn, { cny: 1 });
   return '<div class="qian-love" id="qianCny">' +
-    '<div class="qian-love-t">🧧 新春福签</div>' +
+    '<div class="qian-love-t">' + _uiSvg('i-gift') + '<span>新春福签</span></div>' +
     (_qianCaishenDay()
       ? '<div class="qian-love-s">正月初五迎财神——今天这支讨个财彩</div>'
       : '<div class="qian-love-s">只出上签——讨个开年彩头，一支管一年</div>') +
     '<button class="mc-go" type="button" data-qian="cny">' +
-    (_qianCaishenDay() ? '迎财神抽一支' : '抽一支新春福签') +
-    '</button></div>';
+    _uiSvg('i-gift') + '<span>' + (_qianCaishenDay() ? '迎财神抽一支' : '抽一支新春福签') +
+    '</span></button></div>';
 }
 function _qianWinTease() {
   /* R3861：签页窗前预告——三窗各自独立判 1-5 天倒计时（与
@@ -29055,12 +35042,12 @@ function _qianWinTease() {
       / 86400000);
     if (_hd >= 1 && _hd <= 5 &&
         !(typeof _qianHwFest === 'function' && _qianHwFest()))
-      _qt.push('🎃 捣蛋签 ' + _cdWhen(_hd) + '开张——那几天来抽一支宜动签');
+      _qt.push('捣蛋签 ' + _cdWhen(_hd) + '开张——那几天来抽一支宜动签');
     var _td = Math.round((new Date(_n4.getFullYear(), 10, 6) - _d4)
       / 86400000);
     if (_td >= 1 && _td <= 5 &&
         !(typeof _qianLoveFest === 'function' && _qianLoveFest()))
-      _qt.push('🌸 桃花签 ' + _cdWhen(_td) + '开张——想心里那个人就来抽一支');
+      _qt.push('桃花签 ' + _cdWhen(_td) + '开张——想心里那个人就来抽一支');
     if (typeof _QIAN_CNY_WIN !== 'undefined' &&
         !(typeof _qianCnyFest === 'function' && _qianCnyFest())) {
       var _cO = null;
@@ -29073,7 +35060,7 @@ function _qianWinTease() {
       }
       var _cd2 = _cO ? Math.round((_cO - _d4) / 86400000) : 99;
       if (_cd2 >= 1 && _cd2 <= 5)
-        _qt.push('🧧 新春福签 ' + _cdWhen(_cd2) + '开张——过年讨彩头，抽支吉签');
+        _qt.push('新春福签 ' + _cdWhen(_cd2) + '开张——过年讨彩头，抽支吉签');
     }
   } catch (eQT) {}
   return _qt.length
@@ -29082,8 +35069,20 @@ function _qianWinTease() {
       '</span></div>'
     : '';
 }
+/* R38：qian_data.js 是 82KB 懒 chunk；深链/首访在 SW 尚未装完时
+ * 以前只剩标题和一整片空白。骨架不是装饰，是加载状态本身。 */
+function _qianLoadingHtml() {
+  return '<div class="qian-loading" role="status" aria-live="polite">' +
+    '<img class="qian-loading-img" src="/static/cream/cream-icon-qian.jpg" alt="" width="72" height="72">' +
+    '<div class="qian-loading-t">签筒正在理签…</div>' +
+    '<div class="qian-sk qian-sk-wide"></div>' +
+    '<div class="qian-sk"></div>' +
+    '<div class="qian-sk qian-sk-short"></div>' +
+  '</div>';
+}
 function _renderQian(review) {
   var qnBoxEl = document.getElementById('qianBox'); if (!qnBoxEl) return;
+  if (!_qianCorpusReady()) qnBoxEl.innerHTML = _qianLoadingHtml();
   _qianData(function () {
     var dk = todayIso(), idx = _qianIdxOf(dk);
     if (review && review.n) {
@@ -29114,12 +35113,12 @@ function _renderQian(review) {
     }).join('');
     qnBoxEl.innerHTML = _qianWinTease() +
       '<div class="qian-tube" id="qianTube">' +
-        '<div class="qian-tube-img" aria-hidden="true">🎋</div>' +
+        '<img class="qian-tube-img" src="/static/cream/cream-icon-qian.jpg" alt="" width="88" height="88" draggable="false">' +
         '<div class="qian-tube-t">心里默念一件想问的事</div>' +
         '<div class="qian-tube-s">观音灵签一百签 · 真签文真典故</div>' +
         '<div class="qian-topics">' + _chips + '</div>' +
         '<button class="mc-go qian-draw" type="button" data-qian="draw">' +
-        '摇一支今日签</button>' +
+        _uiSvg('i-scroll') + '<span>摇一支今日签</span></button>' +
         '<div class="qian-note">一天一支——今天的签抽了就不会变</div>' +
       '</div>' + _qianLoveHtml() + _qianHwHtml() + _qianCnyHtml() + _qianHistHtml();
   });
@@ -29168,7 +35167,7 @@ function _renderQian(review) {
         lv: b.dataset.lv === '1' ? 1 : 0,
         cn: b.dataset.cn === '1' ? 1 : 0,
         hw: b.dataset.hw === '1' ? 1 : 0 });
-    } else if (act === 'back') {
+    } else if (act === 'back' || act === 'retry') {
       _renderQian();
     } else if (act === 'share') {
       var n3 = parseInt(b.dataset.n || '0', 10);
@@ -29239,7 +35238,7 @@ function _renderShredder(stage) {
                   '原文没存任何地方——碎了就真没了') + '</div>' +
         '<div class="ck-wish-actions">' +
           '<button type="button" class="checkin-opt" data-shred="again">再碎一件</button>' +
-          '<button type="button" class="checkin-opt" data-shred="wish">顺手丢个愿望 🫙</button>' +
+          '<button type="button" class="checkin-opt" data-shred="wish">顺手丢个愿望</button>' +
           /* R3531（自审）：mood 键存 '' 也算没记——空串不该隐身。 */
           ((_mDone === null || _mDone === '') ?
             '<button type="button" class="checkin-opt" data-shred="mood">记一下现在的感觉</button>'
@@ -29253,7 +35252,7 @@ function _renderShredder(stage) {
         'aria-label="写下压着的事" ' +
         'placeholder="压着你的事写下来——写完就碎，小满不留档"></textarea>' +
       '<div class="ck-wish-actions">' +
-        '<button type="button" class="checkin-opt" data-shred="go">碎掉它 🗑️</button>' +
+        '<button type="button" class="checkin-opt" data-shred="go">碎掉它</button>' +
       '</div>' +
       (n ? '<div class="ck-wish-meta">今天已经碎了 ' + n + ' 件</div>' :
            '<div class="ck-wish-meta">写完的内容不会存任何地方</div>') +
@@ -29269,6 +35268,7 @@ function _shredAction(act, dateKey) {
     var _mr = document.getElementById('moodRow');
     if (_mr) {
       _mr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      _flashScrollTarget(_mr, '↓ 心情在这里', null, true);
       /* 第一颗心情钮点亮焦点，她按一下就记上了。 */
       var _mb = _mr.querySelector('.mood-b');
       if (_mb && _mb.focus) { try { _mb.focus(); } catch (eMF) {} }
@@ -29283,6 +35283,7 @@ function _shredAction(act, dateKey) {
       var wt = document.getElementById('wishText');
       if (wt) { wt.focus(); }
       w.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      _flashScrollTarget(w, '↓ 许愿瓶在这里');
     }
     return;
   }
@@ -29296,9 +35297,9 @@ function _shredAction(act, dateKey) {
     host.innerHTML = '<p class="ansb-crisis">' +
       esc(_CRISIS_FE_REPLY) + '</p>'; return;
   }
-  if (feSensitive(t)) {
+  if (feSafetyKind(t)) {
     host.innerHTML = '<p class="ansb-crisis">' +
-      esc(_SENSITIVE_CHAT_REPLY) + '</p>'; return;
+      esc(feSafetyReply(t)) + '</p>'; return;
   }
   /* 粉碎动画：纸条裁成 7 条百叶窗切片，各自错落飘落。
    * 切片渲染完计一次件——动画期间防连点。 */
@@ -29360,25 +35361,35 @@ function baziBirthdayLine(paipan) {
  * 的 X 拿来做字典 key。前端纯展示，零后端依赖。 */
 var _BAZI_PERSONAS = {
   '甲': { nick: '大树型人格', emoji: '🌳', desc: '直球有担当，朋友里的定海神针',
-          kw1: '原则感', kw2: '担当', tone: '#3E8E5A' },
+          hi: '大家拿不定主意时，你一句话就稳住全场',
+          kw1: '原则感', kw2: '担当', tone: '#3E8E5A', art: 'wood' },
   '乙': { nick: '柔韧藤蔓系', emoji: '🌿', desc: '以柔克刚，哪里都能活得很好',
-          kw1: '柔韧', kw2: '共情', tone: '#5BA379' },
+          hi: '气氛僵住时，你一句软话就把场子暖回来',
+          kw1: '柔韧', kw2: '共情', tone: '#5BA379', art: 'wood' },
   '丙': { nick: '小太阳',     emoji: '☀️', desc: '热情外放，自带打光板',
-          kw1: '热烈', kw2: '感染力', tone: '#E89C42' },
+          hi: '全员emo的下午，你一开口全场笑出声',
+          kw1: '热烈', kw2: '感染力', tone: '#E89C42', art: 'fire' },
   '丁': { nick: '氛围感小夜灯', emoji: '🕯️', desc: '细腻温暖，总能看见别人的情绪',
-          kw1: '细腻', kw2: '共情', tone: '#D86A4A' },
+          hi: '朋友低谷时，只有你注意到她没吃饭',
+          kw1: '细腻', kw2: '共情', tone: '#D86A4A', art: 'fire' },
   '戊': { nick: '人间靠山',   emoji: '⛰️', desc: '稳重靠谱，说到做到',
-          kw1: '稳', kw2: '靠谱', tone: '#815934' },
+          hi: '项目要崩时你顶上去，大家心里就有底',
+          kw1: '稳', kw2: '靠谱', tone: '#815934', art: 'earth' },
   '己': { nick: '全能后勤王', emoji: '🌾', desc: '包容能干，默默把一切安排好',
-          kw1: '包容', kw2: '细心', tone: '#A8884A' },
+          hi: '团灭边缘的旅行计划被你悄悄救活',
+          kw1: '包容', kw2: '细心', tone: '#A8884A', art: 'earth' },
   '庚': { nick: '锋利小刀型', emoji: '⚔️', desc: '果敢利落，讨厌拖泥带水',
-          kw1: '决断', kw2: '干脆', tone: '#7A5C2E' },
+          hi: '别人还在纠结，你已经把问题解决了',
+          kw1: '决断', kw2: '干脆', tone: '#7A5C2E', art: 'metal' },
   '辛': { nick: '精致主义家', emoji: '💎', desc: '讲究细节，审美在线',
-          kw1: '精致', kw2: '审美', tone: '#B8A89A' },
+          hi: '你随手搭配的细节，被全群追问链接',
+          kw1: '精致', kw2: '审美', tone: '#B8A89A', art: 'metal' },
   '壬': { nick: '机智水流派', emoji: '💧', desc: '脑子活，办法总比困难多',
-          kw1: '灵活', kw2: '机智', tone: '#5A8AB8' },
+          hi: '死局面前，你换个思路就盘活了',
+          kw1: '灵活', kw2: '机智', tone: '#5A8AB8', art: 'water' },
   '癸': { nick: '温柔治愈师', emoji: '🌸', desc: '心思细软，共情力满格',
-          kw1: '温柔', kw2: '治愈', tone: '#D89AB8' }
+          hi: '一句轻声安慰，比一百句道理都管用',
+          kw1: '温柔', kw2: '治愈', tone: '#D89AB8', art: 'water' }
 };
 function baziPersonaCard(j) {
   try {
@@ -29394,10 +35405,15 @@ function baziPersonaCard(j) {
     }
     return '<div class="bazi-persona" style="border-left:4px solid ' +
       persona.tone + ';">' +
-      '<div class="bazi-persona-emoji">' + persona.emoji + '</div>' +
+      '<div class="bazi-persona-emoji"><span aria-hidden="true">' +
+      _uiSvg(({wood:'i-leaf', fire:'i-flame', earth:'i-mountain',
+               metal:'i-gem', water:'i-drop'})[persona.art] || 'i-gem') + '</span>' +
+      '<img class="bazi-persona-img" src="/static/cream/persona-' + persona.art + '.jpg" ' +
+      'alt="" loading="lazy" decoding="async" onerror="this.remove()"></div>' +
       '<div class="bazi-persona-body">' +
       '<div class="bazi-persona-nick">' + esc(persona.nick) + '</div>' +
       '<div class="bazi-persona-desc">' + esc(persona.desc) + '</div>' +
+      '<div class="bazi-persona-hi">高光时刻：' + esc(persona.hi) + '</div>' +
       '<div class="bazi-persona-kws">' +
       '<span class="bazi-persona-kw">' + esc(persona.kw1) + '</span>' +
       '<span class="bazi-persona-kw">' + esc(persona.kw2) + '</span>' +
@@ -29406,3415 +35422,6 @@ function baziPersonaCard(j) {
   } catch (e) { return ''; }
 }
 
-/* ── 排盘历史（2026-08-28 水墨改版 C2）：列表 / 复看 / 删除 / 导出 ── */
-(function () {
-  'use strict';
-  async function phFetch(url, opts) {
-    opts = opts || {};
-    opts.headers = _ownerHdr(opts.headers);
-    /* R228k：与 api() 同款的 20s 超时——raw fetch 也不能让排盘历史
-     * 的 busy/在途态永远卡住。
-     * R230l（R24-P3-1）：AbortSignal.timeout 需 2022 中后浏览器——
-     * 老 Android WebView/旧 Safari 上此前无任何超时，挂起连接=永卡
-     * busy。补 api() 同款 AbortController+setTimeout 回退。 */
-    opts = opts || {};
-    var _ctl = null, _t = null;
-    if (!opts.signal) {
-      if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
-        opts.signal = AbortSignal.timeout(API_TIMEOUT_MS);
-      } else if (typeof AbortController !== 'undefined') {
-        _ctl = new AbortController();
-        _t = setTimeout(function () { _ctl.abort(); }, API_TIMEOUT_MS);
-        opts.signal = _ctl.signal;
-      }
-    }
-    var r;
-    try {
-      r = await fetch(url, opts);
-    } finally {
-      if (_t) clearTimeout(_t);
-    }
-    if (!r.ok) {
-      let m = '这条记录找不到了，刷新列表看看';
-      /* R230v（R34-#22）：422 的 detail 是 pydantic 数组——取首条 msg，
-       * 不再落进「没查到」的误导文案。
-       * R2349j（R71-P2）：拿到的串先过人话化（405「Method Not Allowed」
-       * 等透传、英文 msg 兜底都被吃掉）。 */
-      try { const j = await r.json();
-        if (j && typeof j.detail === 'string') m = j.detail;
-        else if (j && Array.isArray(j.detail) && j.detail.length &&
-                 j.detail[0] && j.detail[0].msg) m = j.detail[0].msg;
-        m = _humanizeErr(m);
-      } catch (e) {}
-      /* R2400（R139-P1-2）：裸 Error 没有 .status——下游 401/403
-       * 「门匙失效不走镜像」判据从此真的够得着。 */
-      /* R4927（用户直报）：排盘台账不走 api()，401 原只吐裸
-       * 「需要钥匙才能进来哦」——同款门匙浮层补上。 */
-      if (r.status === 401 && typeof _gateOverlay === 'function') {
-        _gateOverlay();
-      }
-      var _err = new Error(m);
-      _err.status = r.status;
-      throw _err;
-    }
-    return r.json();
-  }
-  /* R3441「小满记得」：本地数据面可视化——localStorage 里的个人
-   * 数据按族摆出来，每组可单独「忘掉」。分族口径与 wipe 清单同
-   * 源（下面对齐 22788-22842 段）；账号凭据/小锁哈希/偏好不在这
-   * 张卡管（归各自面板+「忘掉我的数据」）。 */
-  var _MEM_GROUPS = [
-    { id: 'me', icon: '👤', label: '你的档案',
-      re: /^me$/,
-      sum: function () {
-        var m = _meGet('me');
-        if (!m || (!m.y && !m.n)) return '还没填';
-        var b = [];
-        if (m.n) b.push(m.n);
-        if (m.y && m.m && m.d) {
-          b.push(m.y + ' 年 ' + m.m + ' 月 ' + m.d + ' 日' +
-            (m.lunar ? '（农历）' : ''));
-        }
-        /* R28-e：m.g 是内部码（f/m），直接拼进摘要就是「· f ·」——
-           用户在原话里点过这类裸码难看，转成中文再出。 */
-        if (m.g) b.push(m.g === 'm' ? '男生' : '女生');
-        if (m.y && (m.h == null || m.h === '')) b.push('时辰不知道');
-        return b.join(' · ');
-      } },
-    { id: 'rel', icon: '💞', label: '在意的人',
-      re: /^(me:partner|couple:|mochi:)/,
-      sum: function () {
-        var b = [];
-        if (_meGet('me:partner')) b.push('存了 TA 的档案');
-        var _mb = 0;
-        try {
-          var _bj = JSON.parse(localStorage.getItem('mochi:board') || '[]');
-          _mb = Array.isArray(_bj) ? _bj.length : 0;
-        } catch (eMB) {}
-        if (_mb) b.push('默契榜 ' + _mb + ' 条');
-        try {
-          if (localStorage.getItem('mochi:hosts')) b.push('出过默契题');
-        } catch (eMH) {}
-        return b.join(' · ') || '还没有';
-      } },
-    { id: 'mind', icon: '💭', label: '心事',
-      re: /^(mood:|moodlv:|moodjar:|journal:|shred:|wishbottle|wishfulfilled|futureLetters|mantraFav|mood:dream:|pattern:seen)/,
-      sum: function () {
-        var n = 0;
-        _xmKeys().forEach(function (k) {
-          if (/^mood:\d{4}-\d{2}-\d{2}$/.test(k)) n++;
-        });
-        var fl = 0;
-        try {
-          var _fj = JSON.parse(localStorage.getItem('futureLetters') || '[]');
-          fl = Array.isArray(_fj) ? _fj.length : 0;
-        } catch (eFL) {}
-        var wb = 0;
-        try {
-          var _wj = JSON.parse(localStorage.getItem('wishbottle') || 'null');
-          if (_wj && typeof _wj === 'object') {
-            /* R3452（审-P1-3）：wishbottle 单对象 {t,c,ts,ny?}——
-             * Object.keys 把元数据全算成愿望（1 愿显 3）。与满月
-             * 复盘卡同口径：主愿+跨年子愿各一条，数组兑底。 */
-            wb = Array.isArray(_wj) ? _wj.length
-              : ((_wj.t ? 1 : 0) + ((_wj.ny && _wj.ny.t) ? 1 : 0));
-          }
-        } catch (eWB) {}
-        var mf = 0;
-        try {
-          var _mj = JSON.parse(localStorage.getItem('mantraFav') || '[]');
-          mf = Array.isArray(_mj) ? _mj.length : 0;
-        } catch (eMF) {}
-        var b = [];
-        if (n) b.push('心情 ' + n + ' 天');
-        if (fl) b.push('信 ' + fl + ' 封');
-        if (wb) b.push('愿望 ' + wb + ' 个');
-        if (mf) b.push('咒语 ' + mf + ' 句');
-        return b.join(' · ') || '还没有';
-      } },
-    { id: 'rit', icon: '🔮', label: '打卡与仪式',
-      /* R3558（审）：pattern:seen 小规律已读标属仪式族——漏收
-       * 时「忘掉打卡仪式」后规律弹标幸存复弹。 */
-      re: /^(checkin:|checkinBuff:|checkinCeleb:|dailyRevealed:|ritual:|qian:|ansb:|manifest:|muyu:|pilePick:|weeklyLetter:|monthlyLetter:|wq:|ckms:seen|pattern:seen|anniv:seen:|hugin|hugout|hugseen|tr:hist|dday:|es:|esPeakTip|hwCloseTip|tqCloseTip|cyCloseTip|st:cur|st:last|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:)/,
-      sum: function () {
-        var cd = 0, qn = 0, mf = 0, my = 0;
-        _xmKeys().forEach(function (k) {
-          if (/^checkin:\d{4}-\d{2}-\d{2}$/.test(k)) cd++;
-          if (/^manifest:\d{4}-\d{2}-\d{2}$/.test(k)) mf++;
-        });
-        try {
-          var _qh = JSON.parse(localStorage.getItem('qian:hist') || '[]');
-          qn = Array.isArray(_qh) ? _qh.length : 0;
-        } catch (eQH) {}
-        try { my = parseInt(localStorage.getItem('muyu:total') || '0', 10) || 0; }
-        catch (eMY) {}
-        /* R3578：仪式族摘要带攒下的好运数——社交足迹摆出来
-         * 给看给删（同族忘=同族删，hugin/hugseen 已在 re）。 */
-        var hg = 0;
-        try { hg = parseInt(localStorage.getItem('hugin') || '0', 10) || 0; }
-        catch (eHG) {}
-        var b = [];
-        if (cd) b.push('打卡 ' + cd + ' 天');
-        if (qn) b.push('签史 ' + qn + ' 条');
-        if (mf) b.push('念咒 ' + mf + ' 天');
-        if (my) b.push('木鱼 ' + my + ' 下');
-        if (hg) b.push('收到好运 ' + hg + ' 个');
-        /* R3591：递出数同族（忘掉即双删，摘要两端都报）。 */
-        var hgo = 0;
-        try { hgo = parseInt(localStorage.getItem('hugout') || '0', 10) || 0; }
-        catch (eHO3) {}
-        if (hgo) b.push('递出好运 ' + hgo + ' 次');
-        return b.join(' · ') || '还没有';
-      } },
-    { id: 'chat', icon: '💬', label: '聊过的天',
-      re: /^(chat:|chatTranscript)/,
-      sum: function () {
-        var s = 0, t = 0;
-        _xmKeys().forEach(function (k) {
-          if (k.indexOf('chatTranscript') === 0) s++;
-        });
-        try {
-          for (var i = 0; i < sessionStorage.length; i++) {
-            var sk = sessionStorage.key(i);
-            /* R3448（审-P2）：chatTranscript:lastsid 是会话锚指针
-             * 不是一段对话——计数排除。 */
-            if (sk && sk.indexOf('chatTranscript') === 0 &&
-                sk !== 'chatTranscript:lastsid') s++;
-          }
-        } catch (eSS) {}
-        try {
-          var _tj = JSON.parse(localStorage.getItem('chat:topics') || '{}');
-          t = (_tj && typeof _tj === 'object') ? Object.keys(_tj).length : 0;
-        } catch (eTP) {}
-        var b = [];
-        if (s) b.push(s + ' 段对话');
-        if (t) b.push(t + ' 个话题');
-        return b.join(' · ') || '还没有';
-      } },
-    /* R3450（审-P2）：使用足迹族——「来过几次/上次看哪页/提醒
-     * 钟点」这些她用来记你的键，也该摆出来给看给删。账号
-     * 凭据/口令锁/主题/UI 偏好不在此列（非个人足迹，各有
-     * 本家开关）。 */
-    { id: 'trk', icon: '👣', label: '来过的足迹',
-      re: /^(rlast:|usage:|remind:|visits$|visit:first$|udY:|welcomed$|notify:time$|returnBannerDismissed$)/,
-      sum: function () {
-        var b = [];
-        var v = 0;
-        /* R4938（外部评测）：visits 是日期集（"2026-10-07,…"）——
-         * parseInt 只读到年份当次数，「来过 2026 次」；
-         * 数条目才是真实来访天数。 */
-        try {
-          v = String(localStorage.getItem('visits') || '')
-            .split(',').filter(Boolean).length;
-        } catch (eV) {}
-        if (v) b.push('来过 ' + v + ' 次');
-        var _last = '';
-        _xmKeys().forEach(function (k) {
-          if (k.indexOf('rlast:') === 0) {
-            var d = localStorage.getItem(k) || '';
-            if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > _last) _last = d;
-          }
-        });
-        if (_last) {
-          /* R3452（审-P2-2）：日位剥前导零（10月04日→10月4日）。 */
-          var _md2 = _last.slice(5).split('-');
-          b.push('上次来是 ' + (+_md2[0]) + '月' + (+_md2[1]) + ' 日');
-        }
-        return b.join(' · ') || '还没有';
-      } }
-  ];
-  function _xmKeys() {
-    var ks = [];
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (k) ks.push(k);
-      }
-    } catch (e) {}
-    return ks;
-  }
-  /* R73（用户实测 2026-11-18）：「愿望 1 个」「3 段对话」只是计数，
-   * 点开摘要行要看见到底存了什么。各族 detail() 返回纯文本行数组
-   * （渲染时统一 esc）——口径与 sum() 同源，同样 try 兜底。 */
-  var _MEM_DETAIL = {
-    me: function () {
-      var m = _meGet('me') || {};
-      var L = [];
-      if (m.n) L.push('昵称：' + m.n);
-      if (m.y && m.m && m.d) {
-        L.push('生辰：' + m.y + ' 年 ' + m.m + ' 月 ' + m.d + ' 日' +
-          (m.lunar ? '（' + m.lunar + '）' : '（公历）'));
-      }
-      L.push('性别：' + (m.g === 'm' ? '男生' : '女生'));
-      L.push('时辰：' + ((m.h == null || m.h === '') ?
-        '不知道' : m.h + ' 时'));
-      return L;
-    },
-    rel: function () {
-      var L = [];
-      var p = _meGet('me:partner');
-      if (p) {
-        L.push('TA：' + (p.n || '没起名') +
-          (p.y && p.m && p.d ? ' · ' + p.y + '-' + p.m + '-' + p.d : '') +
-          (p.g === 'm' ? ' · 男生' : p.g === 'f' ? ' · 女生' : ''));
-      }
-      try {
-        var b = JSON.parse(localStorage.getItem('mochi:board') || '[]');
-        if (Array.isArray(b)) {
-          b.forEach(function (x) {
-            if (x && typeof x === 'object' && typeof x.n === 'string') {
-              L.push('默契榜：' + x.n + ' 拿了 ' + x.s + ' 分');
-            }
-          });
-        }
-      } catch (eB) {}
-      try { if (localStorage.getItem('mochi:hosts')) L.push('出过默契题'); }
-      catch (eH) {}
-      return L;
-    },
-    mind: function () {
-      var L = [];
-      var days = [];
-      _xmKeys().forEach(function (k) {
-        if (/^mood:\d{4}-\d{2}-\d{2}$/.test(k)) days.push(k.slice(5));
-      });
-      days.sort();
-      if (days.length) L.push('点亮过的心情：' + days.join('、'));
-      try {
-        var fl = JSON.parse(localStorage.getItem('futureLetters') || '[]');
-        if (Array.isArray(fl)) {
-          fl.forEach(function (lt) {
-            if (!lt || typeof lt !== 'object') return;
-            var _s = String(lt.text || '').replace(/\s+/g, ' ')
-              .slice(0, 40);
-            L.push((lt.opened ? '已收的信' : '在途的信') + '：' + _s +
-              (lt.deliver ? '（' + lt.deliver + ' 送达）' : ''));
-          });
-        }
-      } catch (eF) {}
-      try {
-        var w = JSON.parse(localStorage.getItem('wishbottle') || 'null');
-        var ws = [];
-        if (Array.isArray(w)) ws = w;
-        else if (w && typeof w === 'object') {
-          if (w.t) ws.push(w);
-          if (w.ny && w.ny.t) ws.push(w.ny);
-        }
-        ws.forEach(function (x) {
-          if (x && typeof x === 'object' && x.t) {
-            L.push('愿望：' + String(x.t).slice(0, 40));
-          }
-        });
-      } catch (eW) {}
-      try {
-        var mf = JSON.parse(localStorage.getItem('mantraFav') || '[]');
-        if (Array.isArray(mf)) {
-          mf.slice(0, 8).forEach(function (x) {
-            if (x && typeof x === 'object' && x.t) {
-              L.push('咒语：' + String(x.t).slice(0, 30) +
-                (x.d ? '（' + x.d + '）' : ''));
-            }
-          });
-        }
-      } catch (eM) {}
-      return L;
-    },
-    rit: function () {
-      var L = [];
-      var cd = [], mf = [];
-      _xmKeys().forEach(function (k) {
-        if (/^checkin:\d{4}-\d{2}-\d{2}$/.test(k)) cd.push(k.slice(8));
-        if (/^manifest:\d{4}-\d{2}-\d{2}$/.test(k)) mf.push(k.slice(9));
-      });
-      cd.sort(); mf.sort();
-      if (cd.length) L.push('打过卡的日子：' + cd.join('、'));
-      try {
-        var qh = JSON.parse(localStorage.getItem('qian:hist') || '[]');
-        if (Array.isArray(qh)) {
-          qh.forEach(function (x) {
-            if (x && typeof x === 'object' && x.d) {
-              L.push('求签：' + x.d + ' 第 ' + x.n + ' 签');
-            }
-          });
-        }
-      } catch (eQ) {}
-      if (mf.length) L.push('念过咒的日子：' + mf.join('、'));
-      var my = parseInt(localStorage.getItem('muyu:total') || '0', 10) || 0;
-      if (my) L.push('木鱼敲了 ' + my + ' 下');
-      var hg = parseInt(localStorage.getItem('hugin') || '0', 10) || 0;
-      if (hg) L.push('收到好运 ' + hg + ' 个');
-      var hgo = parseInt(localStorage.getItem('hugout') || '0', 10) || 0;
-      if (hgo) L.push('递出好运 ' + hgo + ' 次');
-      return L;
-    },
-    chat: function () {
-      var L = [];
-      var keys = [];
-      _xmKeys().forEach(function (k) {
-        if (k.indexOf('chatTranscript') === 0 &&
-            k !== 'chatTranscript:lastsid') keys.push(k);
-      });
-      try {
-        for (var i = 0; i < sessionStorage.length; i++) {
-          var sk = sessionStorage.key(i);
-          if (sk && sk.indexOf('chatTranscript') === 0 &&
-              sk !== 'chatTranscript:lastsid' && keys.indexOf(sk) < 0) {
-            keys.push(sk);
-          }
-        }
-      } catch (eS) {}
-      keys.sort();
-      keys.forEach(function (k) {
-        var n = 0, first = '';
-        try {
-          var a = JSON.parse(localStorage.getItem(k) || '[]');
-          if (Array.isArray(a)) {
-            n = a.length;
-            for (var j = 0; j < a.length; j++) {
-              if (a[j] && a[j].role === 'user' && a[j].text) {
-                first = String(a[j].text).replace(/\s+/g, ' ')
-                  .slice(0, 24);
-                break;
-              }
-            }
-          }
-        } catch (eT) {}
-        L.push('一段对话 · ' + n + ' 句' + (first ? '：「' + first + '…」' : ''));
-      });
-      try {
-        if (typeof _chatTopicsArr === 'function') {
-          _chatTopicsArr().forEach(function (x) {
-            if (x && x.t) L.push('聊过：' + x.t + (x.d ? '（' + x.d + '）' : ''));
-          });
-        }
-      } catch (eP) {}
-      return L;
-    },
-    trk: function () {
-      var L = [];
-      try {
-        var v = String(localStorage.getItem('visits') || '')
-          .split(',').filter(Boolean);
-        if (v.length) {
-          L.push('来过的日子：' + v.slice(-15).join('、') +
-            (v.length > 15 ? ' 等 ' + v.length + ' 天' : ''));
-        }
-      } catch (eV) {}
-      var _PAGE_LABEL = { home: '首页', daily: '今日', account: '账号' };
-      _xmKeys().forEach(function (k) {
-        if (k.indexOf('rlast:') === 0) {
-          var d = '';
-          try { d = localStorage.getItem(k) || ''; } catch (eR) {}
-          var pg = k.slice(6);
-          L.push('上次看' + (_PAGE_LABEL[pg] || pg) + '：' +
-            (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '刚看过'));
-        }
-      });
-      try {
-        _xmKeys().forEach(function (k) {
-          if (k.indexOf('remind:') === 0) {
-            var rv = '';
-            try { rv = localStorage.getItem(k) || ''; } catch (eR2) {}
-            L.push('提醒钟点：' + (rv || k.slice(7)));
-          }
-        });
-        var nt = localStorage.getItem('notify:time') || '';
-        if (nt) L.push('通知时间：' + nt);
-      } catch (eN) {}
-      return L;
-    }
-  };
-  /* R3446：卡顶一句「她注意到的规律」——近 7 天心情点亮天数 /
-   * 连念天数 / 木鱼总数，取最亮的一条，一句封顶。 */
-  function _memNote() {
-    try {
-      var _iso = function (d) {
-        return d.getFullYear() + '-' +
-          String(d.getMonth() + 1).padStart(2, '0') + '-' +
-          String(d.getDate()).padStart(2, '0');
-      };
-      var lit = 0;
-      for (var i = 0; i < 7; i++) {
-        var d = new Date(); d.setDate(d.getDate() - i);
-        if (_moodDayGet(_iso(d)) !== null) lit++;
-      }
-      if (lit >= 3) {
-        return '这周有 ' + lit + ' 天你点亮了心情小熊。';
-      }
-      /* R3452（审-P2）：连念口径对齐 _manifestStreak()（今天没
-       * 念就从昨天起数）——自写循环在「昨天念过今天没念」时误
-       * 判 0 天，和册头显示的连念天数打架。 */
-      var ms = 0;
-      try { ms = _manifestStreak(); } catch (eMS) {}
-      if (ms >= 3) return '咒语你已经连着念了 ' + ms + ' 天。';
-      var mt = +(localStorage.getItem('muyu:total') || 0);
-      /* R3448（审-P2）：「心越来越静」是替用户下内在判断——改回
-       * 只摆事实不评判口径。 */
-      if (mt >= 20) return '木鱼敲了 ' + mt + ' 下啦，静静心的事你一直在做。';
-    } catch (eN) {}
-    return '';
-  }
-  /* R28-d：记忆卡挪进「我的」视图后，showView 需要从外部触发它——
-     函数在 IIFE 里不全局，先挂一个包装（包装只在被调用时才解引用，
-     函数声明的提升保证那时 _xmMemRender 已存在）。 */
-  window.__xmMemRender = function () { return _xmMemRender(); };
-  function _xmMemRender() {
-    var _memBx = document.getElementById('memBody');
-    if (!_memBx) return;
-    /* R74（用户直报「自动忘记/云端备份那些解释不需要」）：记忆卡头部
-     * 原本按登录态刷一句存储口径（「本机这份随时能让她忘掉；云端那份
-     * 下次同步会跟着覆盖」/「都存在这台设备上…」）——内部实现细节，
-     * 对用户零信息量。整段撤掉，头部只留「🧠 小满记得的」。 */
-    var html = '', any = false;
-    _MEM_GROUPS.forEach(function (g) {
-      var s = '';
-      try { s = g.sum(); } catch (eGS) { s = '还没有'; }
-      var has = !(s === '还没有' || s === '还没填');
-      if (has) any = true;
-      html += '<div class="mem-row' + (has ? ' has' : '') + '"' +
-        ' data-memgroup="' + g.id + '"' +
-        (has ? ' role="button" tabindex="0"' +
-              ' aria-expanded="false"' +
-              ' title="点开看看具体记了什么"' : '') + '>' +
-        '<span class="mem-ico" aria-hidden="true">' + g.icon + '</span>' +
-        '<span class="mem-label">' + g.label + '</span>' +
-        '<span class="mem-sum">' + esc(s) + '</span>' +
-        (has ? '<span class="mem-chev" aria-hidden="true">›</span>' : '') +
-        (has ? '<button type="button" class="mem-del" data-g="' + g.id +
-               '">忘掉</button>' : '') +
-        '</div>';
-      /* R73（用户实测 2026-11-18）：摘要只是计数——「愿望 1 个」
-       * 「3 段对话」到底装了什么，点开才看得见。明细块跟在行后，
-       * 首开时按需渲染（各族 detail() 自己读 localStorage）。 */
-      if (has) {
-        html += '<div class="mem-detail" hidden data-memd="' + g.id +
-          '"></div>';
-      }
-    });
-    if (!any) {
-      /* R3448（审-P2）：「用两天」歧读——本意是用（app）两天。 */
-      html = '<div class="mem-empty">她还没攒下关于你的事——' +
-        '去逛逛，攒两天心事再来看看。</div>';
-    } else {
-      /* R3446 记忆二层：清单之上给一句「她注意到的规律」——
-       * 不是数据陈列，是陪伴感的来源（调研：astrological memory
-       * 的差异化=模式识别而非历史罗列）。 */
-      var _note = '';
-      try { _note = _memNote(); } catch (eNT) {}
-      if (_note) {
-        html = '<div class="mem-note">🧠 她注意到：' + esc(_note) +
-          '</div>' + html;
-      }
-    }
-    _memBx.innerHTML = html;
-    _memBx.querySelectorAll('.mem-del').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (btn.dataset.armed !== '1') {
-          btn.dataset.armed = '1';
-          /* R3448（审-P2）：两段式不点明忘掉范围——与全局 wipe
-           * 「再点一次：生辰/昵称/记录全清」口径对齐。 */
-          btn.textContent = '再点，真忘掉';
-          setTimeout(function () {
-            if (btn.isConnected) {
-              btn.dataset.armed = ''; btn.textContent = '忘掉';
-            }
-          }, 3000);
-          return;
-        }
-        var gid = btn.dataset.g;
-        var g = null;
-        _MEM_GROUPS.forEach(function (gg) { if (gg.id === gid) g = gg; });
-        if (!g) return;
-        /* R3448（审-P1）：分组忘掉与全局 wipe 同口径——世代戳+墓碑
-         * 要先落下：不然在途拉回/导入落地把刚忘掉的一族整包复活；
-         * memwipe:<gid> 族墓碑给后续导入做「早于忘掉的备份该族不收」。 */
-        try { window.__wipeEpoch = (window.__wipeEpoch || 0) + 1; }
-        catch (eWE2) {}
-        try { localStorage.setItem('wipeAt', String(Date.now())); }
-        catch (eWA) {}
-        try {
-          localStorage.setItem('memwipe:' + gid, String(Date.now()));
-        } catch (eMW) {}
-        _xmKeys().forEach(function (k) {
-          if (g.re.test(k)) {
-            try { localStorage.removeItem(k); } catch (eRM) {}
-          }
-        });
-        /* R3448（审-P0）：档案族忘掉只删盘不清 __meSessionMap
-         * 内存档——_meGet 回落复活，卡片重渲又把生辰摆回来。
-         * 与 ×忘生日（19498）/全局 wipe（23281）同口径收。 */
-        if (gid === 'me' || gid === 'rel') {
-          try {
-            if (window.__meSessionMap) {
-              delete window.__meSessionMap.me;
-              delete window.__meSessionMap['me:partner'];
-            }
-          } catch (eMSM2) {}
-          /* 表单里已回填的生辰也要清——任一点击提交即复活落盘
-           * （与 23294-23310 全局 wipe 同清单）。 */
-          try {
-            ['year', 'month', 'day', 'hour', 'gender',
-             'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
-             'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
-             'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
-             'hh_a_gender', 'hh_a_name',
-             'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
-             'hh_b_gender', 'hh_b_name'].forEach(function (_fid) {
-              var _f = document.getElementById(_fid);
-              if (_f) { try { _f.value = ''; } catch (eFV2) {} }
-            });
-          } catch (eFF) {}
-        }
-        /* 聊天组的副本在 sessionStorage——同口径清掉（wipe 清单里
-         * chat 族本来就双库收）。 */
-        if (gid === 'chat') {
-          try {
-            var _sr = [];
-            for (var i = 0; i < sessionStorage.length; i++) {
-              var sk = sessionStorage.key(i);
-              /* R3450（审-P1）：「忘掉聊过的天」原先只收记录/sid——
-               * 问句原文（塔罗/六爻问过什么）、发起者昵称、去重旗
-               * 都是聊天足迹，留着=半忘。与忘掉一切同口径收。 */
-              if (sk && (sk.indexOf('chatTranscript') === 0 ||
-                  /^(chatSessionId|chatClosed|chatBootId|trAskedToday|hhInvite|chatTopicFactDone|chatCardsFactDone|ly:lastq|ly:lastcast|histUnlocked)$/.test(sk) ||
-                  sk.indexOf('lastResult:') === 0 ||
-                  sk.indexOf('shareBy') === 0)) _sr.push(sk);
-            }
-            _sr.forEach(function (sk) {
-              try { sessionStorage.removeItem(sk); } catch (eSR) {}
-            });
-            /* _MEM_STORE 兜底面：sessionStorage 被禁时 sid 落内存——
-             * 同 tab 内不请掉就还能接回旧会话。 */
-            try {
-              if (window._MEM_STORE && _MEM_STORE.removeItem) {
-                ['chatSessionId', 'chatClosed'].forEach(function (mk) {
-                  try { _MEM_STORE.removeItem(mk); } catch (eMK) {}
-                });
-                /* R3448（审-P1）：隐私模式 transcript 落在 _m 里，
-                 * 扫描碰不到——整面清空。 */
-                try { _MEM_STORE._m = {}; } catch (eMM) {}
-              }
-            } catch (eMS) {}
-            /* R3448（审-P1）：CHAT_RESUME_FACT 存 transcript 末条
-             * 原话——不清，下一条聊天把「已忘掉」的话注进上行。 */
-            try { CHAT_RESUME_FACT = ''; } catch (eRF2) {}
-          } catch (eSS2) {}
-        }
-        showToast(g.label + '忘掉啦', 'info');
-        _xmMemRender();
-      });
-    });
-    /* R73（用户实测 2026-11-18）：点摘要行（除「忘掉」外整行）→
-     * 展开明细。每行渲染时新建绑定（行节点随重渲染换代，不会叠
-     * 监听）；键盘 Enter/Space 同效，aria-expanded 同步。 */
-    _memBx.querySelectorAll('.mem-row.has').forEach(function (row) {
-      var _toggle = function () {
-        var gid = row.dataset.memgroup;
-        var bx = null;
-        try {
-          bx = _memBx.querySelector('.mem-detail[data-memd="' + gid + '"]');
-        } catch (eQ2) {}
-        if (!bx) return;
-        var open = !!bx.hidden;
-        if (open && bx.dataset.filled !== '1') {
-          var lines = [];
-          try {
-            var fn = _MEM_DETAIL[gid];
-            if (fn) lines = fn() || [];
-          } catch (eD) { lines = []; }
-          bx.innerHTML = lines.length
-            ? lines.map(function (l) {
-                return '<div class="mem-dline">· ' + esc(l) + '</div>';
-              }).join('')
-            : '<div class="mem-dline">空的——还没有可看的。</div>';
-          bx.dataset.filled = '1';
-        }
-        bx.hidden = !open;
-        row.dataset.open = open ? '1' : '';
-        try { row.setAttribute('aria-expanded', open ? 'true' : 'false'); }
-        catch (eA2) {}
-      };
-      row.addEventListener('click', function (ev) {
-        if (ev.target && ev.target.closest &&
-            ev.target.closest('.mem-del')) return;
-        _toggle();
-      });
-      row.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          _toggle();
-        }
-      });
-    });
-  }
-  /* S6：历史台账分页 + 日期分组。首屏 _PH_PAGE 条按「今天/昨天/
-   * 日期」分组插标签；云端按 offset 续拉（list_records 原生支持），
-   * 本机镜像行每屏合并重排。状态挂在模块级，供「加载更多」续用。 */
-  var _PH_PAGE = 20;
-  var _phPgCloud = [];   /* 已拉到的云端条目 */
-  var _phPgLocal = [];   /* 镜像里云端没有的行 */
-  var _phPgTotal = 0;    /* 云端总条数（API total） */
-  /* S6：ts → 分组标签（今天/昨天/M月D日/YYYY年M月D日） */
-  function _phDateLabel(ts) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ts || ''));
-    if (!m) return '';
-    var now = new Date();
-    var _pad = function (n) { return String(n).padStart(2, '0'); };
-    var _dstr = m[1] + '-' + m[2] + '-' + m[3];
-    var _today = now.getFullYear() + '-' + _pad(now.getMonth() + 1) + '-' + _pad(now.getDate());
-    var _y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    var _ystd = _y.getFullYear() + '-' + _pad(_y.getMonth() + 1) + '-' + _pad(_y.getDate());
-    if (_dstr === _today) return '今天';
-    if (_dstr === _ystd) return '昨天';
-    if (m[1] === String(now.getFullYear())) return parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日';
-    return m[1] + '年' + parseInt(m[2], 10) + '月' + parseInt(m[3], 10) + '日';
-  }
-  /* S6：单行模板——从原 _rows.map 里原样搬出，分组/分页复用 */
-  function _phRowHtml(it, localIds) {
-    const ts = _fmtWhen(it.ts);
-    const q = it.question ? '<span class="ph-q">问：' + esc(it.question) + '</span>' : '';
-    /* R230z（R36-P1-1）：品类徽标——历史不再只收命盘
-     * R2349j（R71-P2）：未知 type 不原值上屏（技术字段名出戏）。 */
-    const tLabel = _PH_TYPE_LABEL[it.type] || '记录';
-    const render = (it.result_summary && it.result_summary.paipan_render) || '';
-    var _mir = localIds[String(it.id) + '|' + String(it.ts || '')] ? ' data-mirror="1"' : '';
-    return '<div class="ph-item" data-id="' + esc(String(it.id)) + '"' + _mir +
-      /* R3200：类型筛选——行元素带 type 供 chip 隐藏过滤 */
-      ' data-type="' + esc(it.type || 'bazi') + '">' +
-      '<div class="ph-head"><span class="ph-type ph-t-' + esc(it.type || 'bazi') + '">' +
-      esc(tLabel) + '</span>' +
-      '<span class="ph-name">' + esc(it.name || ('记录 #' + it.id)) + '</span>' +
-      '<span class="ph-ts">' + esc(ts) + '</span>' +
-      (localIds[String(it.id) + '|' + String(it.ts || '')]
-        ? '<span class="ph-type" style="opacity:.7;">本机留档</span>' : '') +
-      '</div>' + q +
-      '<div class="ph-render">' + esc(render) + '</div>' +
-      '<div class="ph-actions"><button type="button" class="ghost ph-open">查看</button>' +
-      '<button type="button" class="ghost ph-del">删除</button></div></div>';
-  }
-  /* S6：分组重绘——标签插在行间（不套容器，类型筛选显隐逻辑不变）。
-   * 云端没拉完时尾部挂「加载更多」。 */
-  function _phPaintList(listEl, preserveDetail) {
-    var _localIds = {};
-    _phPgLocal.forEach(function (r) {
-      _localIds[String(r.id) + '|' + String(r.ts || '')] = 1;
-    });
-    var _rows = _phPgCloud.concat(_phPgLocal);
-    if (_rows.length !== _phPgCloud.length) {
-      _rows.sort(function (a, b) {
-        return String(b.ts || '').localeCompare(String(a.ts || ''));
-      });
-    }
-    var _html = '', _last = null;
-    _rows.forEach(function (it) {
-      var _lb = _phDateLabel(it.ts) || '更早';
-      if (_lb !== _last) {
-        _html += '<div class="ph-group-label">' + esc(_lb) + '</div>';
-        _last = _lb;
-      }
-      _html += _phRowHtml(it, _localIds);
-    });
-    if (_phPgCloud.length < _phPgTotal) {
-      var _left = _phPgTotal - _phPgCloud.length;
-      _html += '<div class="ph-more"><button type="button" class="ghost"' +
-        ' id="phMoreBtn">加载更多（还有 ' + _left + ' 条）</button></div>';
-    }
-    listEl.innerHTML = _html;
-    /* R2502：被动刷新保留详情——但若正在读的那条已被别 tab 删掉，
-     * 行没了就收详情（留死详情比清屏更糟）。 */
-    var detailEl = document.getElementById('historyDetail');
-    if (preserveDetail && detailEl && !detailEl.hidden &&
-        detailEl.dataset.rid &&
-        !listEl.querySelector('.ph-item[data-id="' +
-            String(detailEl.dataset.rid).replace(/"/g, '') + '"]')) {
-      detailEl.hidden = true; detailEl.innerHTML = '';
-      delete detailEl.dataset.rid;
-    }
-    _phRenderFilter(_rows);   /* R3200：类型筛选 chip 行 */
-  }
-  /* S6：加载更多——按 offset 续拉一屏云端，合并重排重绘。 */
-  document.addEventListener('click', async function (ev) {
-    var tg = ev.target;
-    if (!tg || tg.id !== 'phMoreBtn') return;
-    if (tg.dataset.busy === '1') return;
-    tg.dataset.busy = '1';
-    var _orig = tg.textContent;
-    tg.textContent = '加载中…';
-    try {
-      var j = await phFetch('/api/paipan/history?limit=' + _PH_PAGE +
-        '&offset=' + _phPgCloud.length);
-      (j.items || []).forEach(function (it) { _phPgCloud.push(it); });
-      if (typeof j.total === 'number') _phPgTotal = j.total;
-      _phPaintList(document.getElementById('historyList'), false);
-    } catch (e) {
-      showToast('下一页没拉到：' + _humanizeErr(e.message), 'warn');
-      tg.textContent = _orig;
-      tg.dataset.busy = '';
-    }
-  });
-  /* R2502：在途合并 + 详情保留。被动刷新（跨 tab storage 事件、
-   * BroadcastChannel 脏标）此前无条件清掉正在读的详情卡；并发调用
-   * 也无去重（后到写覆盖先到写）。preserve=true 的路径不动详情，
-   * 只在其对应行已消失时才收。 */
-  var _PH_LIST_BUSY = false;
-  var _PH_LIST_PEND;   /* 待跑的 preserve 意图（undefined=无） */
-  async function loadPaipanHistory(preserveDetail) {
-    const listEl = document.getElementById('historyList');
-    if (!listEl) return;
-    if (_PH_LIST_BUSY) {          /* R2502：并发去重——记最新意图补跑 */
-      _PH_LIST_PEND = preserveDetail;
-      return;
-    }
-    _PH_LIST_BUSY = true;
-    try {
-      await _loadPaipanHistoryInner(listEl, preserveDetail);
-    } finally {
-      _PH_LIST_BUSY = false;
-      if (_PH_LIST_PEND !== undefined) {
-        var _p = _PH_LIST_PEND;
-        _PH_LIST_PEND = undefined;
-        loadPaipanHistory(_p);
-      }
-    }
-  }
-  async function _loadPaipanHistoryInner(listEl, preserveDetail) {
-    const detailEl = document.getElementById('historyDetail');
-    if (detailEl && !preserveDetail) {
-      detailEl.hidden = true; detailEl.innerHTML = '';
-      delete detailEl.dataset.rid;
-    }
-    /* R3414：小锁闸——histLock 有哈希且本标签没解锁时，列表/
-     * 筛选/导出全藏，只露口令面板（防同设备他人借用翻历史）。
-     * R3441：记忆卡也是个人数据——锁态连卡一起藏。 */
-    var _memC = document.getElementById('memoryCard');
-    if (_phLocked() && !_phUnlocked()) {
-      if (_memC) _memC.hidden = true;
-      _phLockShow('unlock');
-      listEl.innerHTML = '';
-      var _hfL = document.getElementById('historyFilter');
-      if (_hfL) _hfL.hidden = true;
-      if (detailEl) detailEl.hidden = true;
-      /* 导出/导入/刷新会绕开锁拿到数据——锁着时连工具栏一起藏
-       * （留个「加个锁」钮本体所在的工具栏改 CSS 单点隐藏太脆，
-       * 直接藏整条 toolbar，锁钮搬进锁面板行内）。 */
-      var _tb = document.querySelector('#view-history .ph-toolbar');
-      if (_tb) _tb.hidden = true;
-      return;
-    }
-    if (_memC) {
-      _memC.hidden = false;
-      try { _xmMemRender(); } catch (eMM) {}
-    }
-    var _tb2 = document.querySelector('#view-history .ph-toolbar');
-    if (_tb2) _tb2.hidden = false;
-    var _lp = document.getElementById('historyLockPanel');
-    if (_lp && _lp.dataset.mode !== 'set' && _lp.dataset.mode !== 'unset') {
-      _lp.hidden = true;
-    }
-    listEl.innerHTML = '<div class="ph-empty">加载中…</div>';
-    try {
-      const j = await phFetch('/api/paipan/history?limit=' + _PH_PAGE + '&offset=0');
-      /* R2349t（R87-P2-1）：禁用态此前被读成「还没用过」——
-       * 「都会收在这里」与永不写的事实矛盾；台账关闭时说真话。 */
-      if (j.disabled) {
-        listEl.innerHTML = '<div class="ph-empty">记录功能没开，命盘照算，只是不留档 ✨</div>';
-        return;
-      }
-      /* R2363：云端照常时顺手推镜像（只进不出，老记录自然滚动淘汰）。 */
-      var _mm = _phMirrorLoad();
-      _phMirrorList(_mm, j.items);
-      _phMirrorSave(_mm);
-      if (!j.items || !j.items.length) {
-        /* R2363（R116-P0-1）：云端空但本机有镜像——这是睡醒清盘后
-         * 的「本机留档」态，照旧列出记录并标明出处（不是「还没用过」）。 */
-        if (_phRenderMirrorList(listEl, _mm)) return;
-        /* R2350f（R102-P2-11）：空态加行动出口——罗列品类但没一个能点，
-         * 新客读完只能自己回首页找。 */
-        listEl.innerHTML = '<div class="ph-empty">还没有占卜记录，命盘、桃花、合婚、塔罗、六爻、起名都会收在这里 ✨' +
-          '<div style="margin-top:10px;display:flex;gap:8px;justify-content:center;">' +
-          /* R2502：view-daily 不存在——showView('daily') 落回首页却把
-           * __inView 置真、标题拼成「daily · …」半吊子态。直接链 home。 */
-          '<button type="button" class="ghost" data-view="home">✨ 去抽今日一签</button>' +
-          '<button type="button" class="ghost" data-view="taohua">🌺 测测桃花</button></div></div>';
-        listEl.querySelectorAll('[data-view]').forEach(function (_b) {
-          _b.addEventListener('click', function () {
-            if (typeof showView === 'function') showView(_b.dataset.view);
-          });
-        });
-        return;
-      }
-      /* R2400（R127-P2-7）：云端/本机合渲——镜像里有而本页没有的行
-       * （清盘前旧档、翻页窗外旧档）按 ts 归位标「本机留档」；id 撞号
-       * 云端为准（同号是否同条在 _phMirrorList 里已裁决）。 */
-      var _cloudIds = {};
-      /* R2400（R138-P1-2）：复合键去重——同 id 不同 ts 不再互顶。 */
-      j.items.forEach(function (it) {
-        _cloudIds[String(it.id) + '|' + String(it.ts || '')] = 1;
-      });
-      /* S6：分页态入模块级——首屏一页，镜像行每屏合并重排。 */
-      _phPgCloud = j.items.slice();
-      _phPgTotal = (typeof j.total === 'number') ? j.total : _phPgCloud.length;
-      _phPgLocal = [];
-      Object.keys(_mm.items || {}).forEach(function (k) {
-        if (!_cloudIds[k]) {
-          var _o = _mm.items[k];
-          _phPgLocal.push({ id: _o.id, ts: _o.ts, name: _o.name, type: _o.type,
-                            question: _o.question,
-                            result_summary: _o.result_summary });
-        }
-      });
-      _phPaintList(listEl, preserveDetail);
-    } catch (e) {
-      /* R2400（R127-P1-3）：镜像只补「够不到」不补「不让看」——
-       * 断网/5xx 时回退本机留档（与详情、收藏同口径）；401/403
-       * 门匙问题走错误态，留档不出。 */
-      if (!(e && (e.status === 401 || e.status === 403)) &&
-          _phRenderMirrorList(listEl, _phMirrorLoad())) return;
-      listEl.innerHTML = '<div class="ph-empty">加载失败：' + esc(_humanizeErr(e.message)) + '（可点上方『刷新』重试）</div>';
-      /* R2343（R58-P2-3）：与全站「错误必 toast」口径一致——被动加载
-       * 失败也即时可感。 */
-      try { showToast('历史台账没拉成功：' + _humanizeErr(e.message), 'warn'); } catch (e0) {}
-    }
-  }
-  document.addEventListener('click', async function (ev) {
-    const tg = ev.target;
-    if (!tg || !tg.classList) return;
-    const item = tg.closest('.ph-item');
-    if (item && tg.classList.contains('ph-del')) {
-      const id = item.getAttribute('data-id');
-      /* R228f：原生 confirm() 与全局 toast 体系不一致——改两段式 inline
-       * 确认：首点把按钮武装成「再点一次确认」，3 秒内再点才真删。 */
-      if (tg.dataset.armed !== '1') {
-        tg.dataset.armed = '1';
-        var _origTxt = tg.textContent;
-        tg.textContent = '再点一次确认删除';
-        /* R233f（R43-P3-19）：聚焦中按钮 textContent 变化读屏多半不重播
-         * ——同步 aria-label，武装态可被朗读。 */
-        tg.setAttribute('aria-label', '再点一次确认删除');
-        tg.classList.add('ph-del-armed');
-        setTimeout(function () {
-          tg.dataset.armed = '';
-          tg.textContent = _origTxt;
-          tg.removeAttribute('aria-label');
-          tg.classList.remove('ph-del-armed');
-        }, 3000);
-        return;
-      }
-      /* R230t（R33-P2-3）：确认后立刻收 armed+在途锁——原先 3s 窗口内
-       * 第三点会再发一个 DELETE 撞 404，误报「删除失败」。 */
-      tg.dataset.armed = '';
-      if (tg.dataset.inflight === '1') return;
-      tg.dataset.inflight = '1';
-      /* R3362（R3360 审-P1）：镜像行的 id 来自清盘前的旧库——服务端
-       * id 重排后该号可能已派给无关新记录，发 DELETE 即误删云端一条。
-       * 镜像行只本地摘除，不碰云端。 */
-      if (item.dataset.mirror === '1') {
-        var _ml = _phMirrorLoad(); _phMirrorDrop(_ml, id); _phMirrorSave(_ml);
-        if (item.isConnected) item.remove();
-        showToast('本机留档已摘掉', 'info');
-        tg.dataset.inflight = '';
-        return;
-      }
-      try {
-        await phFetch('/api/paipan/history/' + id, { method: 'DELETE' });
-        /* R2363：删成功了顺手把镜像里的也摘掉（两边口径一致）。 */
-        var _md = _phMirrorLoad(); _phMirrorDrop(_md, id); _phMirrorSave(_md);
-        /* R233f（R43-P2-4）：列表重建销毁聚焦钮 → 落回列表容器 */
-        loadPaipanHistory().then(function () {
-          var _hl = el('historyList');
-          if (_hl) { try { _hl.focus(); } catch (ef) {} }
-        }, function () {});
-        /* R230n续（R23-P3-6）：删除成功广播脏标，其他 tab 同步刷新。 */
-        try {
-          if (window.BroadcastChannel) {
-            var _bc2 = new BroadcastChannel('paipan_history');
-            _bc2.postMessage('dirty'); _bc2.close();
-          }
-        } catch (e2) {}
-      }
-      /* R228c：错误反馈统一走 toast 体系，不用原生 alert */
-      catch (e) {
-        /* R2363：404 = 云端已清——视同删成功，把镜像也摘掉、行摘走。 */
-        if (/(404|没查到|不存在)/.test(e && e.message || '')) {
-          var _md2 = _phMirrorLoad(); _phMirrorDrop(_md2, id); _phMirrorSave(_md2);
-          if (item.isConnected) item.remove();
-        } else {
-          /* R3319-P2：裸 e.message 出屏（「删除失败：Failed to fetch」）
-           * ——先过人话化闸。 */
-          showToast('删除失败：' + _humanizeErr(e.message), 'error');
-        }
-      }
-      finally { tg.dataset.inflight = '0'; }
-      return;
-    }
-    if (item && tg.classList.contains('ph-open')) {
-      const id = item.getAttribute('data-id');
-      /* R233k（R45-P2）：连点两条历史并发取详情，后到覆盖先到——
-       * 代际号丢弃过期响应（_XZ_GEN 先例）。 */
-      var _g = ++_PH_OPEN_GEN;
-      var rec;
-      /* R2400（R124-P2-2）：点「查看」到详情上屏期间零反馈——
-       * 钮忙时态，慢网下不再像没点上。 */
-      var _origLabel = tg.textContent;
-      tg.textContent = '翻开中…';
-      tg.disabled = true;
-      try {
-        rec = await phFetch('/api/paipan/history/' + id);
-        /* R2363：能拿到就推进镜像——打开过的记录清盘后仍可复看。 */
-        var _mo = _phMirrorLoad(); _phMirrorDetail(_mo, rec); _phMirrorSave(_mo);
-      } catch (e0) {
-        /* R2363：云端取不到（404/清盘）→ 读本机镜像详情
-         * R2400（R127-P1-2）：同号详情先对 ts——清盘重排后 id 撞号，
-         * ts 不符的是串档旧尸，不上屏（_phMirrorDetailFor 顺手摘尸）。 */
-        /* R2400（R139-P1-2）：门匙失效 401/403 不走镜像详情——
-         * 「过期设备不该再看数据」与列表面同一口径。 */
-        if (e0 && (e0.status === 401 || e0.status === 403)) {
-          if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
-          showToast('门匙失效了，重新输口令进门再翻记录', 'warn');
-          return;
-        }
-        var _mmx = _phMirrorLoad();
-        rec = _phMirrorDetailFor(_mmx, id);
-        if (rec) { _phMirrorDetail(_mmx, rec); }   /* 刷新最近打开序 */
-        _phMirrorSave(_mmx);   /* 摘尸/序位变更落盘（同值不写） */
-        if (!rec) {
-          if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
-          showToast('这条云端已清、本机只留了摘要行，以后点过的记录会整条留在你设备上', 'warn');
-          if (/(404|没查到)/.test(e0 && e0.message || '') && item.isConnected) {
-            item.remove();
-          }
-          return;
-        }
-      }
-      if (tg.isConnected) { tg.textContent = _origLabel; tg.disabled = false; }
-      try {
-        if (_g !== _PH_OPEN_GEN) return;
-        const detailEl = document.getElementById('historyDetail');
-        /* R230z（R36-P1-1）：按品类回放对应渲染器 */
-        var _builder = _PH_BUILDERS[rec.type || 'bazi'] || _PH_BUILDERS.bazi;
-        if (detailEl && _builder) {
-          /* 六个 build*Result 渲染器内部全量 esc()，与闸白名单里的
-           * buildBaziResult( 同等信任级——间接调用只为按 type 分发 */
-          detailEl.innerHTML = _builder(rec.result || {});   // esc-reviewed
-          /* R231d（R37-F16）：复看里的分享钮此前是死钮/缺位——原视图
-           * 的 on() 绑定按 id 命中首个元素，复看副本永远点不动；
-           * tarot/liuyao 则根本没钮。统一在复看卡顶部补一个真钮，
-           * 走存档的 rec.result 直接出海报（内嵌死钮由 CSS 隐藏）。 */
-          var _type = rec.type || 'bazi';
-          /* R232a（R40-A6）：复看回显「当时问的是什么/给谁算的」——
-           * name/question/ts 一直存着但从前不回显，复看卡光秃秃。 */
-          var _meta = [];
-          if (rec.name) _meta.push(esc(rec.name));
-          if (rec.ts) _meta.push(esc(String(rec.ts).slice(0, 16)));
-          if (rec.question) _meta.push('问「' + esc(rec.question) + '」');
-          /* R3316（审-P2）：降级留档不上分享钮——只剩摘要行的
-           * 记录 rec.result={}，点下去出半空白海报。 */
-          var _hasRes = !!(rec.result &&
-                           Object.keys(rec.result).length);
-          detailEl.insertAdjacentHTML('afterbegin',
-            (_meta.length
-              ? '<div class="ph-meta">' + _meta.join(' · ') + '</div>' : '') +
-            (_hasRes
-              ? '<button class="ghost fav-btn ph-share" type="button" ' +
-                'id="phShareBtn" title="生成分享图">📸 分享这张图</button>'
-              : ''));
-          var _psb = detailEl.querySelector('#phShareBtn');
-          if (_psb) _psb.addEventListener('click', function () {
-            try {
-              /* R3353（审-P3）：台账分享海报副标用记录日——出图
-               * 日期可追溯到这张记录，不是点开生成那天。 */
-              var _rj = Object.assign({}, rec.result || {},
-                { _posterDate: String(rec.ts || '').slice(0, 10) });
-              var _p = downloadPoster(_rj, _type);
-              if (_p && _p.catch) _p.catch(function (e) {
-                showToast('分享图生成失败：' +
-                  (e && _humanizeErr(e.message) || '稍后再试'), 'warn');
-              });
-            } catch (e) {
-              showToast('分享图生成失败：' +
-                (e && _humanizeErr(e.message) || '稍后再试'), 'warn');
-            }
-          });
-          /* R2502：记下详情归属行——被动刷新时按它判定行还在不在。 */
-          detailEl.dataset.rid = String(id);
-          detailEl.hidden = false;
-          detailEl.scrollIntoView({ behavior: _rmBehavior() });
-          /* R2506（审-U2）：焦点跟到详情面板——与删除路径结束后
-           * historyList.focus() 同纪律（此前焦点停在已滚离的行钮上）。 */
-          try { detailEl.focus({ preventScroll: true }); } catch (eF) {}
-        }
-      } catch (e) {
-        showToast('读取失败：' + _humanizeErr(e.message), 'error');
-        /* R230k（R23-P3-6）：多标签页里 B 删过的行在 A 仍是陈旧行——
-         * 复看撞 404 时顺手把该行摘出列表，不留死入口。 */
-        if (/(404|没查到)/.test(e && e.message || '') && item.isConnected) {
-          item.remove();
-        }
-      }
-    }
-  });
-  /* R230n续（R23-P3-6）：跨 tab 脏标监听——别页新建/删除排盘后，
-   * 本页历史视图若在展示中就地重载（陈旧行不再留死入口）。 */
-  try {
-    if (window.BroadcastChannel) {
-      var _phBC = new BroadcastChannel('paipan_history');
-      _phBC.onmessage = function (e) {
-        if (!e || e.data !== 'dirty') return;
-        /* R2400（R139-P2-5）：dirty 先于台账落库 ~60ms 广播——
-         * 立即重拉读到不含新行的列表。缓 400ms 再拉。 */
-        var hv = document.getElementById('view-history');
-        if (hv && hv.classList.contains('active')) {
-          /* R2502：同 storage 口径——被动刷新保留在读详情。 */
-          setTimeout(function () { loadPaipanHistory(true); }, 400);
-        }
-      };
-    }
-  } catch (e) {}
-  /* R3414：排盘历史小锁——口令哈希存 localStorage('histLock'，
-   * 'v1:'+sha256('books-histlock:'+pin))；解锁态存 sessionStorage
-   * 仅限本标签。不设锁一切照旧。 */
-  /* R26（用户裁决撤锁）：锁钮与锁面板已从 DOM 撤掉，但老用户本机
-   * 可能还留着 histLock——不清理的话他们会卡在锁面板且再也找不到入口。
-   * 这里做一次性清理，清完 _phLocked() 恒 false，后面整套锁逻辑自然空转。 */
-  try { localStorage.removeItem('histLock'); } catch (eL) {}
-  try { sessionStorage.removeItem('histUnlocked'); } catch (eU) {}
-  function _phLocked() {
-    try { return !!localStorage.getItem('histLock'); } catch (e) { return false; }
-  }
-  function _phUnlocked() {
-    try { return sessionStorage.getItem('histUnlocked') === '1'; }
-    catch (e) { return false; }
-  }
-  /* R24（用户实测：「点了加锁→输密码→点锁定，它说要 HTTPS」）：
-   * crypto.subtle 只在安全上下文（https 或 localhost）里存在，纯 http 下
-   * 是 undefined，旧实现一进函数就 throw，锁整个瘫掉。改用同口径纯 JS
-   * SHA-256——输出与 crypto.subtle 逐位一致，设过锁的老用户哈希照样
-   * 对得上，不用「忘掉我的数据」重设。 */
-  function _sha256hex(ascii) {
-    var _K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,
-      0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,
-      0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,
-      0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,
-      0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,
-      0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,
-      0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,
-      0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,
-      0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,
-      0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,
-      0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-    var _H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,
-      0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    function _rr(x, n) { return (x >>> n) | (x << (32 - n)); }
-    var _b = [], i, j;
-    for (i = 0; i < ascii.length; i++) _b.push(ascii.charCodeAt(i) & 0xff);
-    var _len = _b.length;
-    _b.push(0x80);
-    while (_b.length % 64 !== 56) _b.push(0);
-    var _bits = _len * 8;
-    for (j = 7; j >= 0; j--) _b.push(Math.floor(_bits / Math.pow(256, j)) % 256);
-    var _w = new Array(64), _a, _bb, _c, _d, _e, _f, _g, _h, _t1, _t2;
-    for (i = 0; i < _b.length; i += 64) {
-      for (j = 0; j < 16; j++) {
-        _w[j] = (_b[i + j * 4] << 24) | (_b[i + j * 4 + 1] << 16) |
-                (_b[i + j * 4 + 2] << 8) | (_b[i + j * 4 + 3]);
-      }
-      for (j = 16; j < 64; j++) {
-        var _s0 = _rr(_w[j - 15], 7) ^ _rr(_w[j - 15], 18) ^ (_w[j - 15] >>> 3);
-        var _s1 = _rr(_w[j - 2], 17) ^ _rr(_w[j - 2], 19) ^ (_w[j - 2] >>> 10);
-        _w[j] = (_w[j - 16] + _s0 + _w[j - 7] + _s1) | 0;
-      }
-      _a = _H[0]; _bb = _H[1]; _c = _H[2]; _d = _H[3];
-      _e = _H[4]; _f = _H[5]; _g = _H[6]; _h = _H[7];
-      for (j = 0; j < 64; j++) {
-        var _S1 = _rr(_e, 6) ^ _rr(_e, 11) ^ _rr(_e, 25);
-        var _ch = (_e & _f) ^ (~_e & _g);
-        _t1 = (_h + _S1 + _ch + _K[j] + _w[j]) | 0;
-        var _S0 = _rr(_a, 2) ^ _rr(_a, 13) ^ _rr(_a, 22);
-        var _mj = (_a & _bb) ^ (_a & _c) ^ (_bb & _c);
-        _t2 = (_S0 + _mj) | 0;
-        _h = _g; _g = _f; _f = _e; _e = (_d + _t1) | 0;
-        _d = _c; _c = _bb; _bb = _a; _a = (_t1 + _t2) | 0;
-      }
-      _H[0] = (_H[0] + _a) | 0; _H[1] = (_H[1] + _bb) | 0;
-      _H[2] = (_H[2] + _c) | 0; _H[3] = (_H[3] + _d) | 0;
-      _H[4] = (_H[4] + _e) | 0; _H[5] = (_H[5] + _f) | 0;
-      _H[6] = (_H[6] + _g) | 0; _H[7] = (_H[7] + _h) | 0;
-    }
-    var _out = '';
-    for (i = 0; i < 8; i++) {
-      var _x = _H[i] >>> 0;
-      for (j = 3; j >= 0; j--) {
-        _out += ('0' + ((_x >>> (j * 8)) & 0xff).toString(16)).slice(-2);
-      }
-    }
-    return _out;
-  }
-  function _phPinHash(pin) {
-    /* 保留 Promise 外形——调用方是 .then() 链，不改调用点 */
-    try {
-      return Promise.resolve('v1:' + _sha256hex('books-histlock:' + pin));
-    } catch (e) { return Promise.reject(e); }
-  }
-  function _phLockShow(mode) {
-    var p = document.getElementById('historyLockPanel');
-    if (!p) return;
-    p.dataset.mode = mode;
-    p.hidden = false;
-    var t = document.getElementById('historyLockTitle');
-    var g = document.getElementById('historyLockGo');
-    var tip = document.getElementById('historyLockTip');
-    var inp = document.getElementById('historyLockInput');
-    if (inp) { inp.value = ''; if (mode === 'set') inp.placeholder = '设个 6 位口令码'; }
-    if (mode === 'unlock') {
-      if (t) t.textContent = '🔒 排盘历史上了锁';
-      if (g) g.textContent = '开锁';
-      if (tip) tip.textContent = '口令码只存在这台设备上，忘了可以「忘掉我的数据」重设。';
-    } else if (mode === 'set') {
-      if (t) t.textContent = '🔒 给排盘历史加个锁';
-      if (g) g.textContent = '定好，上锁';
-      if (tip) tip.textContent = '6 位数字，只挡同一台设备上借手机的人——数据本身不会丢。';
-    } else {
-      if (t) t.textContent = '🔓 撤掉小锁';
-      if (g) g.textContent = '撤锁';
-      if (tip) tip.textContent = '输入原口令码就撤掉，历史照常可看。';
-    }
-    setTimeout(function () { if (inp) inp.focus(); }, 60);
-  }
-  function _phLockHide() {
-    var p = document.getElementById('historyLockPanel');
-    if (p) { p.hidden = true; delete p.dataset.mode; }
-  }
-  async function _phLockGo() {
-    var p = document.getElementById('historyLockPanel');
-    var inp = document.getElementById('historyLockInput');
-    if (!p || !inp) return;
-    var pin = (inp.value || '').trim();
-    if (!/^\d{6}$/.test(pin)) { showToast('口令码是 6 位数字', 'warn'); return; }
-    try {
-      var h = await _phPinHash(pin);
-      var mode = p.dataset.mode || 'unlock';
-      if (mode === 'set') {
-        try { localStorage.setItem('histLock', h); } catch (e) {}
-        try { sessionStorage.setItem('histUnlocked', '1'); } catch (e) {}
-        showToast('小锁挂上了，下次进历史页要口令', 'ok');
-        _phLockHide(); _phLockBtnText();
-        loadPaipanHistory(true);
-      } else if (mode === 'unset') {
-        if (h !== localStorage.getItem('histLock')) {
-          showToast('口令不对', 'error'); return;
-        }
-        try { localStorage.removeItem('histLock'); } catch (e) {}
-        try { sessionStorage.removeItem('histUnlocked'); } catch (e) {}
-        showToast('小锁撤了，历史照常看', 'ok');
-        _phLockHide(); _phLockBtnText();
-        loadPaipanHistory(true);
-      } else {
-        if (h !== localStorage.getItem('histLock')) {
-          showToast('口令不对', 'error'); return;
-        }
-        try { sessionStorage.setItem('histUnlocked', '1'); } catch (e) {}
-        _phLockHide();
-        loadPaipanHistory(true);
-      }
-    } catch (e) { showToast('这台浏览器不支持口令锁（要 https）', 'warn'); }
-  }
-  function _phLockBtnText() {
-    var b = document.getElementById('historyLockBtn');
-    if (b) b.textContent = _phLocked() ? '🔒 锁已挂' : '🔒 加个锁';
-  }
-  /* R3372-P2-2：本机「个人数据」键白名单收敛成唯一定义——备份
-   * 导出/云备份包/跨账号清扫/拉回 diff/备份导入共用一张表。
-   * uiTheme 本就在备份里（THEME_KEY 同键，随账号走），换主
-   * 清扫收它是对的——B 拉回自己的主题；wipe 留它是刻意的
-   * 「忘掉不翻主题」。voiceMode/chatSessionId 是死键/会话锚，
-   * 清扫要收但备份与导入不收。
-   * R3420-P0-4：提层到 IIFE——原在 phBind 内 var，同层函数
-   * _importBackupText 引用即 ReferenceError，备份文件导入与
-   * 云端拉回整链静默全断（catch 出「导到一半」假错）。 */
-  var _DATA_RE = /^(checkin:|dailyRevealed:|checkinCeleb:|checkinBuff:|mood:|moodlv:|moodjar:|ritual:|journal:|usage:|rlast:|read:scroll:|me$|me:partner$|hlask$|visits$|visit:first$|udY:|welcomed$|wishbottle$|wishfulfilled$|mantraFav$|installTipDismissed$|ret_tip$|uiTheme$|voiceMode$|chatSessionId$|chat:topics$|chat:cards$|chat:events$|chatTranscript(:|$)|remind:|notify:time$|returnBannerDismissed$|futureLetters(:|$)|pilePick:|weeklyLetter:|monthlyLetter:|couple:|shred:|manifest:|mochi:|qian:|ansb:|muyu:|wq:|pattern:seen$|ckms:seen$|anniv:seen:|hugin$|hugout$|hugseen$|tr:hist$|dday:|es:|esPeakTip$|hwCloseTip$|tqCloseTip$|cyCloseTip$|st:cur$|st:last$|ckY:|ckBest:|mdY:|jrY:|yearlyLetter:|rtY:)/;
-  var _NO_BACKUP_RE = /^(voiceMode|chatSessionId)$/;
-  /* sessionStorage 侧同口径（wipe 与换主清扫共用）——邀请态/
-   * 分享归因/聊天会话锚/结果缓存都是跟「这个人」绑的。 */
-  var _SDATA_RE = /^(chatSessionId|chatTranscript|trAskedToday|hhInvite|shareBy|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$|^wishReplyFrom$|^shareBy:|^lastResult:/;
-  function phBind() {
-    const card = document.querySelector('.func-card[data-view="history"]');
-    if (card) card.addEventListener('click', function () { setTimeout(loadPaipanHistory, 0); });
-    /* R3414：小锁钮+口令面板绑定 */
-    var _lb = document.getElementById('historyLockBtn');
-    _phLockBtnText();
-    if (_lb) _lb.addEventListener('click', function () {
-      _phLockShow(_phLocked() ? 'unset' : 'set');
-    });
-    var _lg = document.getElementById('historyLockGo');
-    if (_lg) _lg.addEventListener('click', _phLockGo);
-    var _li = document.getElementById('historyLockInput');
-    if (_li) _li.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); _phLockGo(); }
-    });
-    /* R230t（R33-P3-5/6）：刷新/导出无锁——双击各弹一遍。 */
-    var _phLast = { rf: 0, ex: 0 };
-    /* R3200：类型筛选 chip——委托在容器上（渲染会重建内部）。 */
-    var _hf = document.getElementById('historyFilter');
-    if (_hf) _hf.addEventListener('click', function (ev) {
-      var c = ev.target.closest && ev.target.closest('.ph-fchip');
-      if (!c) return;
-      _phTypeFilter = c.getAttribute('data-t') || '';
-      _hf.querySelectorAll('.ph-fchip').forEach(function (x) {
-        var _on = (x.getAttribute('data-t') || '') === _phTypeFilter;
-        x.classList.toggle('on', _on);
-        x.setAttribute('aria-pressed', _on ? 'true' : 'false');
-      });
-      _phApplyFilter();
-    });
-    const rf = document.getElementById('historyRefresh');
-    if (rf) rf.addEventListener('click', function () {
-      if (performance.now() - _phLast.rf < 800) return;
-      _phLast.rf = performance.now();
-      loadPaipanHistory();
-    });
-    const ex = document.getElementById('historyExport');
-    if (ex) ex.addEventListener('click', function () {
-      if (performance.now() - _phLast.ex < 1500) return;
-      _phLast.ex = performance.now();
-      /* R2353（R110-P1-1）：微信/触屏端 window.open(attachment) 静默
-       * 丢弃——取回 CSV 文本改走展示式弹层。 */
-      if (_exportShowOnly()) {
-        fetch('/api/paipan/history/export', { credentials: 'same-origin' })
-          .then(function (r) {
-            return r.ok ? r.text() : Promise.reject(new Error('csv ' + r.status));
-          })
-          .then(function (csv) {
-            _showTextExportModal('排盘台账备份',
-              csv, '点「复制全部」，存到备忘录或发给文件传输助手');
-          })
-          .catch(function () {
-            showToast('台账暂时取不来，稍后再试试', 'warn');
-          });
-      } else {
-        window.open('/api/paipan/history/export', '_blank');
-      }
-    });
-    /* R231a（R36-P3-3）：备份我的数据 = 台账全量 JSON + 浏览器侧键
-     * （打卡/me 双档/问一嘴足迹/主题/口吻）。换设备一键带走。 */
-    /* R3358：bundle 构建抽成共享函数——导出按钮与账号云同步
-     * 共用同一份「我的数据」口径。
-     * R3420-P0-4：_DATA_RE/_NO_BACKUP_RE/_SDATA_RE 已提层到 IIFE
-     * 顶部（phBind 之上）——此域只留引用说明。 */
-    async function _buildBackupBundle() {
-        /* R2349y（R95-P2-5）：台账禁用态下 export_json 404——此前整个
-         * 备份中止，连本机偏好都带不走。降级 records:[] 并明说。 */
-        var j;
-        var _noLedger = false;
-        try {
-          j = await phFetch('/api/paipan/history/export_json');
-        } catch (eEx) { j = { records: [] }; _noLedger = true; }
-        var local = {};
-        /* R39-P3-1：dailyRevealed/visits 收进备份白名单——换机不丢
-         * 连拆记录与「第 N 次开铺」计数。 */
-        /* R232a（R40-R3）：welcomed/installTipDismissed 补进白名单——
-         * 换机后不再重见新手引导与安装提示。 */
-        /* R2349t（R87-P1-3）：checkinCeleb 里程碑标记/ret_tip 也
-         * 进备份——换机后庆典不重弹、提示不重见。 */
-        /* R2349y（R95-P3-4）：'me' 前缀过宽会把未来任何 me* 键
-         * 扫进备份——精确键与前缀键分开：前缀只留给日期后缀键。 */
-        /* R3421-P3-1（审）：旧 _PREF/_EXACT 白名单死代码删——
-         * 导出口径已由共享 _DATA_RE/_NO_BACKUP_RE 统一担纲，
-         * 两份表留着只会骗后来者修错地方。 */
-        for (var i = 0; i < window.localStorage.length; i++) {
-          var k = window.localStorage.key(i);
-          if (!k) continue;
-          /* R3372-P2-2：收敛到共享 _DATA_RE——修一处全链生效；
-           * _NO_BACKUP_RE 拦死键/会话锚不进备份。顺带补回
-           * chatTranscript 裸键与 remind: 前缀（此前口径漏收）。 */
-          var _hit = _DATA_RE.test(k) && !_NO_BACKUP_RE.test(k);
-          if (_hit) {
-            try { local[k] = window.localStorage.getItem(k); } catch (e) {}
-          }
-        }
-        /* R3265：voiceMode 键下线——只剩 THEME_KEY 需要进备份。 */
-        [THEME_KEY].forEach(function (k) {
-          try {
-            var v = window.localStorage.getItem(k);
-            if (v != null) local[k] = v;
-          } catch (e) {}
-        });
-        /* R2349t（R87-P1-3）：favorites（合婚 CP 双方生辰+心水名单）
-         * 在服务端表——备份不带它就是「全量带走」名不副实。 */
-        var _favs = [];
-        try {
-          var _pf = await phFetch('/api/user/prefs');
-          _favs = (_pf && _pf.favorites) || [];
-        } catch (eFv) {}
-        /* R2400（R127-P1-4）：云端空/拉不到时拿本机留档兜底——清盘态
-         * 点「备份」不该导出一本空账（设备上唯一的副本要带走）。 */
-        if (!_favs.length) _favs = _favMirrorLoad();
-        /* R2400（R138-P0-2/P1-3）：研究线程/手记此前无出口——清盘
-         * 永丢且「忘掉」也不清。备份带线程摘要+每线程轮次。 */
-        var _threads = [];
-        try {
-          /* R2500（R143-P1-3）：limit=500 够到全部线程——此前默认前 50
-           * 条，第 51+ 条备份不到。truncated 仍有 200 帽外残余但已限窄。 */
-          var _tl = await api('/api/threads?status=all&limit=500',
-                              { silent: true });
-          var _tlArr = (_tl && _tl.threads) || [];
-          for (var _ti = 0; _ti < _tlArr.length; _ti++) {
-            try {
-              var _td = await api('/api/threads/' +
-                                  encodeURIComponent(_tlArr[_ti].id),
-                                  { silent: true });
-              /* R2500（R143-P1-2/D2）：claims/手记入包——此前只带 turns
-               * 清盘恢复后手记原文永丢。 */
-              _threads.push({ id: _tlArr[_ti].id, topic: _tlArr[_ti].topic,
-                              status: _tlArr[_ti].status,
-                              opened_at: _tlArr[_ti].opened_at,
-                              updated_at: _tlArr[_ti].updated_at,
-                              turns: (_td && _td.turns) || [],
-                              claims: (_td && _td.claims) || [] });
-            } catch (eTd) {}
-          }
-        } catch (eTl) {}
-        /* R3339（审-中）：云端空/拉不到时线程也拿本机留档顶——
-         * 题头能带走（turns/claims 云端已清带不走）。 */
-        if (!_threads.length) {
-          try {
-            /* R3369（审-P2-3）：镜像壳题头进包会占 (topic, opened_at)
-             * 去重键把后来带真内容的备份顶掉——服务端虽已做补内容
-             * 合并，壳行仍标 shell:true 明示「没料」。 */
-            _threads = (_thrMirrorLoad().items || []).map(function (x) {
-              return { id: x.id, topic: x.topic, status: x.status,
-                       opened_at: x.opened_at, updated_at: x.updated_at,
-                       turns: [], claims: [], shell: true };
-            });
-          } catch (eTM) {}
-        }
-        /* R3369（审-P1-3）：孤儿手记（删过线程留下的研究笔记）
-         * 此前备份根本不带——清盘永丢。打包带走。 */
-        var _orphans = [];
-        try {
-          var _ocl = await api('/api/claims?orphaned=true&limit=200',
-                               { silent: true });
-          _orphans = (_ocl && _ocl.claims) || [];
-        } catch (eOc) {}
-        var _recsOut = j.records || [];
-        if (!_recsOut.length) {
-          var _mmB = _phMirrorLoad();
-          var _seen = {};
-          _recsOut = Object.keys(_mmB.details).map(function (k) {
-            _seen[k] = 1; return _mmB.details[k];
-          });
-          /* R2500（R143-P1-1）：镜像 items 只有摘要行（无 req/result）
-           * ——空壳进包落库后 (ts,name,type) 去重键被占，之后带真内容
-           * 的备份对该条永远 skip。只收有内容的行。 */
-          Object.keys(_mmB.items).forEach(function (k) {
-            var _it = _mmB.items[k];
-            var _hasBody = _it && (_it.req || _it.result) &&
-              (Object.keys(_it.req || {}).length ||
-               Object.keys(_it.result || {}).length);
-            if (!_seen[k] && _hasBody) _recsOut.push(_it);
-          });
-          _recsOut.sort(function (a, b) {
-            return String(b.ts || '').localeCompare(String(a.ts || ''));
-          });
-        }
-        var bundle = { app: '小满的解忧铺', kind: 'backup', version: 1,
-                       exported_at: j.exported_at || new Date().toISOString(),
-                       browser: local, records: _recsOut,
-                       favorites: _favs, threads: _threads,
-                       orphan_claims: _orphans,
-                       _noLedger: _noLedger };
-        return bundle;
-    }
-    var _exj = document.getElementById('historyExportJson');
-    if (_exj) _exj.addEventListener('click', async function () {
-      try {
-        var bundle = await _buildBackupBundle();
-        var _noLedger = !!bundle._noLedger;
-        delete bundle._noLedger;
-        var _recsOut = bundle.records || [];
-        var _favs = bundle.favorites || [];
-        var _threads = bundle.threads || [];
-        /* R2353（R110-P1-1）：触屏/微信里 blob a[download] 静默丢弃
-         * 还误报「已下载」——改展示式弹层+复制。 */
-        if (_exportShowOnly()) {
-          _showTextExportModal('我的数据备份',
-            JSON.stringify(bundle, null, 2),
-            '点「复制全部」，存到备忘录或发给文件传输助手，换新设备时贴回导入' +
-            /* R3329（审-P3）：点名未来信——信在备份里，不点名用户
-             * 可能不知道带到了。 */
-            '（含生辰昵称、心情愿望与未来信，存哪儿自己留心）');
-          return;
-        }
-        var blob = new Blob([JSON.stringify(bundle, null, 2)],
-                            { type: 'application/json' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        /* R2349k（R72-B6）：toISOString 是 UTC 日——东八区 0-8 点导出的
-         * 文件名会写昨天。本地日用 sv 语法的 toLocaleDateString。 */
-        a.download = '小满-我的数据-' +
-          new Date().toLocaleDateString('sv') + '.json';
-        a.click();
-        setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
-        /* R2349y（R95-P2-4）：备份含明文生辰/昵称/提问——
-         * toast 明说让用户存的时候留心。 */
-        /* R3345（审-低）：favorites/threads 实际入包却不点名——
-         * 用户不知道带走了什么。各段计数明示。 */
-        showToast((_noLedger && !_recsOut.length
-          ? '台账没开，只备份了本机偏好'
-          : '备份已下载：' + _recsOut.length + ' 条记录' +
-            (_favs.length ? ' + ' + _favs.length + ' 对合婚' : '') +
-            (_threads.length ? ' + ' + _threads.length + ' 条线程' : '') +
-            ' + 本机偏好') +
-          '（含生辰昵称、心情愿望与未来信，存哪儿自己留心）', 'info');
-      } catch (e) {
-        showToast('备份失败：' + _humanizeErr(e.message), 'error');
-      }
-    });
-    /* R2345（R63-P1-3）：「忘掉我的数据」——两段式确认后清：
-     * ① localStorage 个人键（me/me:partner/hlask/checkin:前缀/
-     *   dailyRevealed:前缀/visits/welcomed + 孤儿 chatSessionId 等）；
-     * ② 服务端 paipan_history 台账整表。主题/口吻偏好保留。 */
-    var _hw = document.getElementById('historyWipe');
-    if (_hw) _hw.addEventListener('click', function () {
-      if (_hw.dataset.armed !== '1') {
-        _hw.dataset.armed = '1';
-        var _ot = _hw.textContent;
-        _hw.textContent = '再点一次：档案/记录/云端备份和账号全删';
-        _hw.setAttribute('aria-label', '再点一次确认清空我的数据');
-        _hw.classList.add('ph-del-armed');
-        setTimeout(function () {
-          _hw.dataset.armed = '';
-          _hw.textContent = _ot;
-          _hw.removeAttribute('aria-label');
-          _hw.classList.remove('ph-del-armed');
-        }, 4000);
-        return;
-      }
-      _hw.dataset.armed = '';
-      if (_hw.dataset.inflight === '1') return;
-      _hw.dataset.inflight = '1';
-      /* R31-A：抓凭据——下面本地清扫会连 xmaccount 一并删，而云端
-         备份也必须删：不清它，重新登录时 _pull() 会把整份 139KB
-         原样拖回来，档案/心事/打卡全部复活，「忘掉我的数据」成了
-         假承诺（用户实测复现：wipe 后重登，me 键复活）。 */
-      /* R31-A2：不调 _creds()——它在账号 IIFE 里，本处理器在 phBind
-         IIFE，跨 IIFE 调用抛 ReferenceError 被 try 吞掉，_cW 恒为
-         null，云端备份根本没删（实测复活仍在）。直接读 localStorage：
-              凭据结构就是 {n,p}，没有别的封装。 */
-      var _cW = null;
-      try {
-        var _cj = JSON.parse(localStorage.getItem("xmaccount") || "null");
-        if (_cj && _cj.n && _cj.p) _cW = _cj;
-      } catch (eCW) {}
-      var _done = function (serverOk) {
-        _hw.dataset.inflight = '';
-        /* R3421-P1-2（审）：在途 pull 撞上 wipe——拉回包落地会
-         * 把刚清掉的键整批复活（快照比对拦不住「wipe 完成才到」）。
-         * 世代戳 +1，在途导入/拉回落地前比对即弃包。 */
-        try { window.__wipeEpoch = (window.__wipeEpoch || 0) + 1; }
-        catch (eWE) {}
-        try {
-          var _rm = [];
-          for (var i = 0; i < localStorage.length; i++) {
-            var k = localStorage.key(i);
-            /* R2349（R65-P2-4）：checkinCeleb:*（里程碑已弹标记）此前
-           * 游离在清除清单外——一起收。 */
-          /* R2508（审-P2-1）：wishbottle（许愿瓶自由文本）此前游离在
-           * 清除清单外——「忘掉我的数据」后愿望仍幸存重渲，隐私破洞。 */
-          /* R3339（审-低）：installTipDismissed/ret_tip/voiceMode（死键
-           * 可被旧备份导回）此前游离在清除清单外——实测 wipe 后残留。 */
-          /* R3350：mantraFav（咒语册句子）也是个人化数据，「忘掉我的
-           * 数据」一起收——与 wishfulfilled 同族口径。 */
-          if (k && (/^(me(:partner)?|hlask|visits|visit:first|welcomed|wishbottle|wishfulfilled|mantraFav|chatSessionId|chat:topics|chat:cards|chat:events|mood:lv|notify:time|returnBannerDismissed|paipan_mirror_v1|paipan_mirror_del_v1|favorites_mirror_v1|threads_seen_v1|threads_mirror_v1|installTipDismissed|ret_tip|voiceMode)$/
-                .test(k) || k.indexOf('remind:') === 0 ||
-                /* R3339（审-中）：transcript 改 sid 命名空间后裸名匹配
-                 * 漏收 chatTranscript:<sid>/:lastsid——前缀全覆盖。 */
-                k.indexOf('chatTranscript') === 0 ||
-                k.indexOf('checkin:') === 0 ||
-                k.indexOf('checkinBuff:') === 0 ||
-                k.indexOf('dailyRevealed:') === 0 ||
-                k.indexOf('checkinCeleb:') === 0 ||
-                /* R3260：R1-R7 新增键——心情历（mood:<date>/moodlv:<date>）
-                 * 与使用足迹（usage:*）此前游离在清除清单外，
-                 * 「忘掉我的数据」后幸存=隐私破洞。 */
-                k.indexOf('mood:') === 0 ||
-                k.indexOf('moodlv:') === 0 ||
-                /* R3262（R17）：心情罐子解锁表也是个人化数据，一起清。 */
-                k.indexOf('moodjar:') === 0 ||
-                /* R3264（R32）：今日仪式记录也是个人足迹，一起清。 */
-                k.indexOf('ritual:') === 0 ||
-                /* R3264（R33）：今日小确幸也是个人足迹，一起清。 */
-                k.indexOf('journal:') === 0 ||
-                /* R3264（R52）：古籍阅读进度记忆 */
-                k.indexOf('read:scroll:') === 0 ||
-                k.indexOf('usage:') === 0 ||
-                k.indexOf('rlast:') === 0 ||
-                /* R3325：未来信+每日选堆也是个人足迹 */
-                /* R3336（审-中）：futureLetters:corrupt 救援备份键
-                 * 同族收掉——「忘掉」后信件原文不得残留。 */
-                k.indexOf('futureLetters') === 0 ||
-                k.indexOf('pilePick:') === 0 ||
-                /* R3329（审-P3）：周/月信已弹标不收 wipe——「忘掉」
-                 * 后信卡复弹。 */
-                k.indexOf('weeklyLetter:') === 0 ||
-                k.indexOf('monthlyLetter:') === 0 ||
-                /* R3335：碎念件数也是足迹 */
-                k.indexOf('shred:') === 0 ||
-                /* R3343：couple:shared 内嵌规范生日串（PII）+ 同步
-                 * 时间戳——「忘掉我的数据」必须收。 */
-                k.indexOf('couple:') === 0 ||
-                /* R3358：轻账号凭据也是个人数据——「忘掉」要登出。 */
-                k.indexOf('xmaccount') === 0 ||
-                /* R3389（审-高）：默契挑战（昵称+答题记录+默契榜）、
-                 * 每日一签、显化打卡三族个人足迹此前漏出 wipe 清单
-                 * ——「忘掉我的数据」后幸存=隐私破洞，收。 */
-                k.indexOf('mochi:') === 0 ||
-                k.indexOf('qian:') === 0 ||
-                k.indexOf('manifest:') === 0 ||
-                /* R3394：答案之书问句/翻页足迹属个人数据——wipe 收。 */
-                k.indexOf('ansb:') === 0 ||
-                /* R3424：敲敲木鱼计数/天数足迹属个人数据——wipe 收。 */
-                k.indexOf('muyu:') === 0 ||
-                /* R3448（审-P1）：memwipe:<gid> 族墓碑——全清时一并
-                 * 收走，不然全 wipe 后拉回仍被墓碑拦（墓碑本机键不进
-                 * 备份白名单，天然不跟机走）。 */
-                k.indexOf('memwipe:') === 0 ||
-                /* R3557（审-P1）：wq: 功课章/ckms:seen 称号档/
-                 * pattern:seen 小规律标记——三族都已进备份白名单
-                 * 却漏出 wipe 清单，「忘掉我的数据」后成就足迹
-                 * 幸存=同款隐私破洞。 */
-                k.indexOf('wq:') === 0 ||
-                k === 'ckms:seen' ||
-                k === 'pattern:seen' ||
-                /* R3576：攒下的好运计数/链签名同收（足迹件）。 */
-                k === 'hugin' || k === 'hugout' ||
-                k === 'hugseen' ||
-                /* R3606：牌的记性日志同收（足迹件）。 */
-                k === 'tr:hist' ||
-                /* R3612：相识纪念已贺标同收（足迹件）。 */
-                k.indexOf('anniv:seen:') === 0 ||
-                /* R3618：目标日名/日两键同收（足迹件）。 */
-                k.indexOf('dday:') === 0 ||
-                /* R3634/R3635：es: 能量分落键+峰值提醒旗同收（足迹件）。 */
-                k.indexOf('es:') === 0 || k === 'esPeakTip' ||
-                /* R3836：桃花/福签收官旗同收。 */
-                k === 'hwCloseTip' || k === 'tqCloseTip' ||
-                k === 'cyCloseTip' ||
-                /* R3756：连签/年汇总/年信旗同收（足迹件）。 */
-                k === 'st:cur' || k === 'st:last' ||
-                k.indexOf('udY:') === 0 ||
-                k.indexOf('rtY:') === 0 ||
-                k.indexOf('ckY:') === 0 || k.indexOf('ckBest:') === 0 ||
-                k.indexOf('mdY:') === 0 || k.indexOf('jrY:') === 0 ||
-                k.indexOf('yearlyLetter:') === 0 ||
-                /* R3421-P1-1（审）：历史小锁 PIN 哈希是安全件——「忘掉
-                 * 我的数据」承诺「忘了可以重设」，不收=假承诺；同时
-                 * 从备份白名单除名（PIN 明文哈希不落盘/不被伪造备份
-                 * 种植）。 */
-                k === 'histLock')) _rm.push(k);
-          }
-          _rm.forEach(function (k) { localStorage.removeItem(k); });
-          /* R2349q（R82-P1-3）：chatSessionId/chatTranscript/lastResult:*
-           * 在 sessionStorage——wipe 只扫 localStorage 时聊天数据全幸存。
-           * 连同活跃会话快照一起清。 */
-          /* R2349y（R95-P2-2）：shareBy/shareBy:done 留着的是「发起人
-           * 昵称」——他人昵称属个人信息，一起清。 */
-          var _sr = [];
-          for (var j2 = 0; j2 < sessionStorage.length; j2++) {
-            var sk = sessionStorage.key(j2);
-            /* R3261（R15）：ly:lastq/ly:lastcast 存的是六爻问句原文
-             * ——「忘掉我的数据」后问题幸存=隐私破洞，收进清单；
-             * chatBootId 一并清（重启失忆一致性）。 */
-            /* R3339（审-低）：chatClosed 独漏——同类键全收了它不收，
-             * 「开新话题」残留跨「忘掉」幸存。 */
-            if (sk && (/^(chatSessionId|chatTranscript|trAskedToday|hhInvite|shareBy|shareBy:done|chatTopicFactDone|chatCardsFactDone|chatBootId|ly:lastq|ly:lastcast|chatClosed|histUnlocked)$/
-                .test(sk) || sk.indexOf('shareBy:') === 0 ||
-                sk.indexOf('lastResult:') === 0)) _sr.push(sk);
-          }
-          _sr.forEach(function (k) { sessionStorage.removeItem(k); });
-        } catch (e) {}
-        /* R2349y（R95-P1-2）：sessionStorage 被禁时聊天 sid/记录落
-         * 页内存 _MEM_STORE——上面那轮遍历碰不到它，wipe 后同 tab
-         * 继续聊会接回服务端旧 sid（含昵称/生辰 facts）——「忘掉」
-         * 破洞。内存面一并清。 */
-        try { _MEM_STORE._m = {}; } catch (eM) {}
-        /* R2349y（R95-P2-2）：分享者昵称/邀请发起人/上次日签的
-         * 内存态同样要清。 */
-        try { window.__shareBy = ''; } catch (eSB) {}
-        try { window.__hhInviteBy = ''; } catch (eHI) {}
-        try { window.__lastDaily = null; } catch (eLD) {}
-        /* R3339（审-高）：__meSessionMap 是会话内存档（隐私模式回落面）
-         * ——wipe 不清它，_meGet 立刻把已删生辰返给档案条/_chatFacts，
-         * 「忘掉一切」同会话内形同虚设（实测 hidden=false 复活）。 */
-        try { window.__meSessionMap = {}; } catch (eMSM) {}
-        /* R3339（审-中）：已擦问句会在下一条聊天以「她上次来聊过」
-         * 注入——wipe 不落这股内存态，旧问句跨「忘掉」进 LLM 请求。 */
-        try { CHAT_RESUME_FACT = ''; } catch (eRF) {}
-        /* R3339（审-中）：邀请/话题内存态越「忘掉」仍生效——
-         * hehun 受邀位判定与待办话题一并置空。 */
-        try { window.__shareFromView = null; } catch (eFV) {}
-        try { window.__hhInviteMode = null; } catch (eIM) {}
-        try { window.__chatPendingEvt = null; } catch (ePE) {}
-        /* R2349t（R87-P1-2）：wipe 复活封堵——只清存储键不够：
-         * ① 各表单里已回填的生辰还在，任一点击就把档案写回；
-         * ② LAST_RESULT/CHAT_LAST_FACTS 内存态还带已删上下文；
-         * ③ _trAsked 内存集不清。一并收口。 */
-        try {
-          ['year', 'month', 'day', 'hour', 'gender',
-           'b_year', 'b_month', 'b_day', 'b_hour', 'b_gender', 'b_nick',
-           'th_year', 'th_month', 'th_day', 'th_hour', 'th_gender',
-           'hh_a_year', 'hh_a_month', 'hh_a_day', 'hh_a_hour',
-           'hh_a_gender', 'hh_a_name',
-           'hh_b_year', 'hh_b_month', 'hh_b_day', 'hh_b_hour',
-           'hh_b_gender', 'hh_b_name'].forEach(function (_fid) {
-            var _f = document.getElementById(_fid);
-            /* R2349y（R95-P2-3）：手输的生日（input 事件即删
-             * data-me 标记）、邀请链字段（data-invite）此前漏清——
-             * wipe 语义是「忘掉」全部个人字段，不是只清回填的。 */
-            if (_f) {
-              _f.value = '';
-              delete _f.dataset.me;
-              delete _f.dataset.invite;
-              delete _f.dataset.touched;
-            }
-          });
-        } catch (e2a) {}
-        /* R2349y（R95-P3-6）：聊天侧栏气泡同 tab 还挂着旧对话——
-         * 顺手清 DOM（存储已清，纯观感一致）。 */
-        try {
-          var _cf = document.getElementById('chatFlow');
-          if (_cf) _cf.innerHTML = '';
-        } catch (eCF) {}
-        try { LAST_RESULT = {}; } catch (e2b) {}
-        try { if (typeof CHAT_LAST_FACTS !== 'undefined') CHAT_LAST_FACTS = []; } catch (e2c) {}
-        try { _trAsked = null; } catch (e2d) {}
-        try { sessionStorage.removeItem('chatBootId'); } catch (e2e) {}
-        try { renderCheckin(todayIso()); } catch (e2f) {}
-        try { _renderMeStrip(); } catch (e2) {}
-        /* R3358：wipe 已收 xmaccount 凭据——账号卡回到未登录态。 */
-        try { if (window.__acctRender) window.__acctRender(); } catch (eAR) {}
-        /* R3328（审-低）：loadPaipanHistory 重渲会顺手重建
-         * paipan_mirror_v1 空镜像——「忘掉」后连镜像壳也不留，
-         * 重渲落定后再擦一遍镜像键。 */
-        try {
-          var _pr = loadPaipanHistory();
-          if (_pr && _pr.then) _pr.then(function () {
-            ['paipan_mirror_v1', 'paipan_mirror_del_v1']
-              .forEach(function (mk) {
-                try { localStorage.removeItem(mk); } catch (e) {}
-              });
-          }, function () {});
-        } catch (e3) {}
-        /* R2349y（R95-P1-3/P3-9）：写完才落 wipeAt 墓碑（先写会被
-         * 上面的清扫误删）——其他 tab 收到事件自清表单/会话态；
-         * 台账 dirty 广播让其他 tab 的历史列表就地刷新。 */
-        try { localStorage.setItem('wipeAt', String(Date.now())); } catch (eWA) {}
-        try {
-          if (window.BroadcastChannel) {
-            new BroadcastChannel('paipan_history').postMessage('dirty');
-          }
-        } catch (eBC) {}
-        showToast(serverOk
-          ? '都忘掉啦，本机档案和台账都空了'
-          : '本机档案清了，台账没连上：联网后再点一次', serverOk ? 'info' : 'warn');
-      };
-      /* R2349（R65-P1-2）：收藏表（合婚CP/心水名单）含双方生辰+昵称，
-       * 「忘掉我的数据」承诺必须覆盖——与台账一起清。
-       * R2400（R138-P1-3）：研究线程/手记（knowledge.db）此前无删除
-       * 路径——点「忘掉」后还残留在服务端。逐条 DELETE 一并清。 */
-      /* R2500（R143-P1-3/P2-4）：改调全清端点——逐条 DELETE 只够到前
-       * 50 条（51+ 连全部 turn 留库）且 derived claims 原文不清；
-       * 「忘掉」语义必须覆盖整表。 */
-      var _threadsDel = api('/api/threads', { method: 'DELETE', silent: true })
-        .catch(function () {});
-      /* R3339（审-低）：user_prefs 表（recent/死写端点攒的键）也在
-       * 「忘掉」面里——theme 后端刻意保留。 */
-      var _prefsDel = api('/api/user/prefs', { method: 'DELETE', silent: true })
-        .catch(function () {});
-      Promise.all([
-        phFetch('/api/paipan/history', { method: 'DELETE' }),
-        phFetch('/api/favorites', { method: 'DELETE' }),
-        _threadsDel,
-        _prefsDel,
-        /* R31-A：账号注销（连云端备份）放最后——四表清完再销，
-           中途失败也至少本机和服务端台账已经干净了。 */
-        (_cW ? postJSON('/api/account/delete', {
-          nickname: _cW.n, passcode: _cW.p }, { silent: true })
-         : Promise.resolve(null))
-      ]).then(function () { _phMirrorClear(); _favMirrorClear(); _favListInvalidate(); _done(true); })
-        /* R2400（R127-P2-1）：云端没连上时本机镜像也一并清（_done
-         * 里的键扫描已收镜像键）——不然「本机档案清了」是假的。 */
-        .catch(function () { _phMirrorClear(); _favMirrorClear(); _done(false); });
-    });
-    /* R3358：轻账号（昵称+口令码）。凭据存 xmaccount={n,p}——口令码
-     * 即登录钥匙，6 位码明文存本机是轻账号的通行口径（不是银行密
-     * 码）；「忘掉我的数据」连它一起清（wipe 正则已收）。 */
-    var _acctCard = document.getElementById('accountCard');
-    if (_acctCard) (function () {
-      var _KEY = 'xmaccount';
-      var _SYNC_KEY = 'xmaccount:lastsync';
-      /* R3363-P2-10：拉回也留个戳——「上次同步」只记上传会让
-       * 刚拉回的用户以为自己没拉上。 */
-      var _PULL_KEY = 'xmaccount:lastpull';
-      /* R3363-P1-7：本机数据的「上一任主人」——登 A 号登 B 号时
-       * 残留私密键会混进 B 的备份推上云，靠它判要不要先清扫。 */
-      var _OWNER_KEY = 'xmaccount:owner';
-      /* R3363-P1-8：设备戳打进备份包——拉回时发现包是别的设备
-       * 最近传的，能提醒「另一台设备有更新」。 */
-      var _DEV_KEY = 'xmaccount:dev';
-      var _PEND_KEY = 'xmaccount:pending';
-      /* R3372-P2-1：云端备份的 updated_at 戳——push 带上做乐观
-       * 并发前置，另一台设备先推过就拒写回来提示先拉回。 */
-      var _CLOUDTS_KEY = 'xmaccount:cloudts';
-      /* R3363-P1-2/P1-7：备份白名单键族——拉回快照 diff 与
-       * 跨账号清扫共用同一张口径表（与导入白名单同族）。 */
-      /* R3372-P2-2：_DATA_RE 已上移到 phBind 顶（共享唯一定义）——
-       * 本 IIFE 直接引用外层变量，不再另存一份。 */
-      function _dataKeys() {
-        var _ks = [];
-        try {
-          for (var _i = 0; _i < localStorage.length; _i++) {
-            var _k = localStorage.key(_i);
-            if (_k && _DATA_RE.test(_k)) _ks.push(_k);
-          }
-        } catch (e) {}
-        return _ks;
-      }
-      function _devId() {
-        var _dv = '';
-        try {
-          _dv = localStorage.getItem(_DEV_KEY) || '';
-          if (!_dv) {
-            _dv = Math.random().toString(36).slice(2, 10);
-            localStorage.setItem(_DEV_KEY, _dv);
-          }
-        } catch (e) {}
-        return _dv;
-      }
-      function _clearAccountKeys() {
-        /* R3363-P2-13：threads_seen_v1 已读标记也是跟账号走的——
-         * 切号后沿用上任的已读=串味，收进清除面。 */
-        [_SYNC_KEY, _PULL_KEY, _PEND_KEY, _CLOUDTS_KEY,
-         'paipan_mirror_v1', 'paipan_mirror_del_v1',
-         'favorites_mirror_v1', 'threads_mirror_v1',
-         'threads_seen_v1'].forEach(function (mk) {
-          try { localStorage.removeItem(mk); } catch (e) {}
-        });
-      }
-      function _sweepForNewOwner() {
-        /* R3363-P1-7：换号前的本机清扫——把上一任留下的白名单
-         * 私密键与视图键全收，再拉回，不碰新凭据/设备戳/owner。 */
-        /* R3372-P2-2a：sessionStorage 也进清扫面——hhInvite/shareBy*/
-        /* shareBy:* /chatSessionId 等跟「这个人」绑的键此前换主
-         * 后残留（wipe 收、这里漏），B 会看到 A 的邀请态与会话锚。 */
-        _dataKeys().forEach(function (k) {
-          try { localStorage.removeItem(k); } catch (e) {}
-        });
-        try {
-          var _ss = [];
-          for (var _si = 0; _si < sessionStorage.length; _si++) {
-            var _sk = sessionStorage.key(_si);
-            if (_sk && _SDATA_RE.test(_sk)) _ss.push(_sk);
-          }
-          _ss.forEach(function (k) {
-            try { sessionStorage.removeItem(k); } catch (e) {}
-          });
-        } catch (eSS) {}
-        _clearAccountKeys();
-      }
-      var _nick = document.getElementById('acctNick');
-      var _pass = document.getElementById('acctPass');
-      var _form = document.getElementById('acctForm');
-      var _logged = document.getElementById('acctLogged');
-      var _status = document.getElementById('acctStatus');
-      var _who = document.getElementById('acctWho');
-      var _lastSync = document.getElementById('acctLastSync');
-      var _backend = '', _issue = '';
-      function _creds() {
-        try {
-          var cj = JSON.parse(localStorage.getItem(_KEY) || 'null');
-          return (cj && cj.n && cj.p) ? cj : null;
-        } catch (e) { return null; }
-      }
-      function _saveCreds(n, p) {
-        try {
-          localStorage.setItem(_KEY, JSON.stringify({ n: n, p: p }));
-        } catch (e) {}
-        /* R21（用户直报）：登录闸挂在唯一的凭据写入口上——注册/登录/退出
-         * 三条路全都经 _saveCreds，在这里过闸不会漏（实测 __acctCredsChanged
-         * 只被跨 tab 的 storage 事件触发，同 tab 注册根本不走它）。 */
-        if (typeof _authGate === 'function') _authGate();
-      }
-      /* R29-b：页面加载即恢复登录态——老包云端里可能留着改名前的
-         档案名，进页面就校正，不必等用户再点一次登录。 */
-      try {
-        var _c0 = _creds();
-        if (_c0 && _c0.n) _syncMeName(_c0.n);
-      } catch (eSN0) {}
-      function _acctRender() {
-        /* R22c：性别钮无条件绑——此前只挂在「已登录」分支里，注册时
-         * （未登录）点「男生」没有监听器，_acctGender() 恒回 'f'，
-         * 男生也被分到女生头像池。 */
-        _bindGender();
-        var c = _creds();
-        if (c) {
-          _form.hidden = true;
-          _logged.hidden = false;
-          _who.textContent = c.n;
-          _acctFace();
-          setTimeout(_revealIfReady, 400);
-          var _ls = '', _lp = '';
-          try { _ls = localStorage.getItem(_SYNC_KEY) || ''; } catch (e) {}
-          try { _lp = localStorage.getItem(_PULL_KEY) || ''; } catch (e) {}
-          /* R77：云端有备份而本机没传过时明说——此前的「没传过」
-           * 让人以为云端是空的（用户实测在 Chrome 上看成「没传过」，
-           * 其实那份档案是从另一台设备推上去的）。 */
-          _lastSync.textContent = _ls
-            ? ('上次上传 ' + _ls + (_lp ? ' · 上次拉回 ' + _lp : ''))
-            : (_lp ? ('没传过 · 上次拉回 ' + _lp)
-                   : (_cloudTs() ? '云端已有备份 · 本机还没传过'
-                                 : '还没同步过'));
-        } else {
-          _form.hidden = false;
-          _logged.hidden = true;
-        }
-        /* R3362（R3361 审-P1）：「存本机库」是工程黑话——明说能力
-         * 边界：本地后端上注册登录能用，但服务端一清盘什么都没了。 */
-        /* R21（用户直报）：原文案「云端没接通——备份留不住，换设备拉不回」
-         * 对本机库是错的——本机库就在服务器上，实测换一台全新浏览器登录
-         * 能把生辰原样拉回（records 带 me$）。改成说实话，并点明唯一的
-         * 真实风险（服务器清盘），不夸大也不隐瞒。 */
-        _status.textContent = _issue ? _issue
-          : (_backend === 'libsql'
-            ? '云端已接' : (_backend === 'local'
-              /* R74（用户直报「服务器本机库/清盘」这类解释不需要）：
-               * 只留用户真正关心的——换设备登录，数据跟着回来。 */
-              ? '账号在服务器上，换设备登录能拉回生辰和数据'
-              : '查一下云端…'));
-        /* R20（用户直报）：日卡顶行账号钮跟着登录态刷——已登录显昵称，
-         * 退出回「🔐 账号」。 */
-        if (typeof _dailyAcctText === 'function') _dailyAcctText();
-        if (typeof _authGate === 'function') _authGate();
-      }
-      window.__acctRender = _acctRender;
-      /* R3363-P1-5：B tab 的 storage 事件报「凭据换了昵称」——
-       * 免登出切号也要走登出同款的镜像/戳清除，不然新账号看到
-       * 旧账号的视图、还把数据推串号。 */
-      window.__acctCredsChanged = function (oldRaw) {
-        /* R21（用户直报）：凭据一有变动就过登录闸——注册成功/登录成功/
-         * 退出登录/跨 tab 换主，四条路全经这里，比在各 handler 里补调用
-         * 更不容易漏（实测注册成功后 _acctRender 不走，闸就不收）。 */
-        if (typeof _authGate === 'function') _authGate();
-        try {
-          var _oc = JSON.parse(oldRaw || 'null');
-          var _nc = _creds();
-          if (_oc && _oc.n && _nc && _nc.n !== _oc.n) {
-            /* R3372-P0-2b：多 Tab 换主同口径——只清镜像不够，共享
-             * localStorage 里 A 的私密键会混进 B 的自动推；与
-             * 单 Tab 换主同款，整份清扫（幂等，与发起 tab 互补）。 */
-            _sweepForNewOwner();
-          }
-        } catch (e) {}
-      };
-      var _syncBusy = false, _pullBusy = false;
-      /* R77：opt.reportFail——自动/后台推失败仍要说一句。注册首推
-       * 走的是静默 keepalive（showOk=false），推失败时用户屏幕上
-       * 什么都没有，转头就忘——账号卡显示「没传过」，换设备登录
-       * 才发现云端是空的（用户实测踩过）。手动点、登录补推这些
-       * 有人等着的路径照旧由 showOk 说话。 */
-      async function _push(showOk, keepAlive, opt) {
-        opt = opt || {};
-        var _sayFail = function (m) {
-          /* R77：推失败就留 pending——开页补推一条全量，不让云端
-           * 停在旧包（此前只有「包太大」才留痕，网络失败的推
-           * 静默蒸发，用户以为同步好了）。 */
-          try { localStorage.setItem(_PEND_KEY, '1'); } catch (eP) {}
-          if (showOk || opt.reportFail) showToast(m, 'warn');
-        };
-        var c = _creds();
-        if (!c) return;
-        /* R3363-P2-11：拉回在途时 push 会和导入交错产出撕裂
-         * bundle（LS 段与服务端段取自不同时刻）——等拉回落地。 */
-        if (_pullBusy) {
-          var _wP = Date.now();
-          while (_pullBusy && Date.now() - _wP < 15000) {
-            await new Promise(function (r) { setTimeout(r, 200); });
-          }
-          if (_pullBusy) return;
-        }
-        /* R3362（冒烟实锤）：手动点「立刻同步」撞上自动推在途——
-         * 旧版静默 return，用户点了没反应。手动点等在途落完再推。 */
-        if (_syncBusy) {
-          if (!showOk) return;
-          var _w0 = Date.now();
-          while (_syncBusy && Date.now() - _w0 < 15000) {
-            await new Promise(function (r) { setTimeout(r, 200); });
-          }
-          if (_syncBusy) {
-            showToast('同步还在路上，稍等下再点', 'warn');
-            return;
-          }
-        }
-        _syncBusy = true;
-        try {
-          var bundle = await _buildBackupBundle();
-          delete bundle._noLedger;
-          /* R3362（R3359 审-P2）：payload 服务端帽 1.2MB——台账/线程
-           * 养肥后超限恒 422，自动推静默失败用户以为在同步。超限先
-           * 裁尾部台账与线程，保住偏好与近期记录。 */
-          /* R3363-P1-8：备份包带设备戳——拉回时发现「这包不是我
-           * 这台最近传的」能点出多设备在同时写。 */
-          bundle.dev = _devId();
-          bundle.ver2 = 1;
-          var _pl = JSON.stringify(bundle);
-          /* R3363-P1-3：keepalive 体上限 64KiB——养肥的备份必
-           * 超限，hide 保命推静默 TypeError。 */
-          /* R3372-P0-1：缩水包绝不上云——此前超限只推偏好段，
-           * 服务端无条件覆盖会把云端全量降成 ~370B 空壳，台账
-           * /收藏/线程静默蒸发。超限就放弃本次推（数据在本机
-           * 完好），置 pending 由开页/下次前台推补回全量。 */
-          if (keepAlive && _pl.length > 60000) {
-            try { localStorage.setItem(_PEND_KEY, '1'); } catch (e) {}
-            return;
-          }
-          var _trimmed = false;
-          /* R3514（探针 413 实测）：旧阈值只卡字符 1.1M——
-           * CJK 三字节下 1.1M 字符 ≈ 3.3MB 超 body 1.5MB 帽，
-           * 恒被 413 拒。双边界：payload 字段帽 1.2M 字符留头
-           * → 1.15M；body 帽 1.5MB 减信封开销 → 1.4MB 字节。 */
-          var _bkBytes = function () {
-            try { return new Blob([_pl]).size; }
-            catch (eBB) { return _pl.length * 3; }
-          };
-          while (_pl.length > 1150000 || _bkBytes() > 1400000) {
-            var _cut = false;
-            if (Array.isArray(bundle.records) && bundle.records.length) {
-              bundle.records.pop(); _cut = true;
-            }
-            if (Array.isArray(bundle.threads) && bundle.threads.length) {
-              bundle.threads.pop(); _cut = true;
-            }
-            if (!_cut && bundle.browser) {
-              /* R3457-P1（探针实测 413）：records/threads 裁光仍
-               * 超限——重量在 browser 段大键（paipan_mirror 明细
-               * ~50KB/条、聊天稿）。逐轮裁最重的键：mirror 先
-               * 剥 details 旧明细（壳留下），其余大键整条丢
-               * （本机完好，云只带近期——与裁台账同口径）。
-               * R3462s-2：字段名修正——键表挂在 bundle.browser
-               * （不是 .local），上版落空直接 break 仍有 413。 */
-              var _bigK = '', _bigN = 0;
-              for (var _lk in bundle.browser) {
-                var _lv = bundle.browser[_lk];
-                if (typeof _lv === 'string' && _lv.length > _bigN) {
-                  _bigN = _lv.length; _bigK = _lk;
-                }
-              }
-              if (_bigK) {
-                if (_bigK === 'paipan_mirror_v1') {
-                  try {
-                    var _mrm = JSON.parse(bundle.browser[_bigK]);
-                    var _dk = _mrm && _mrm.details &&
-                      Object.keys(_mrm.details);
-                    if (_dk && _dk.length) {
-                      delete _mrm.details[_dk[0]];
-                      bundle.browser[_bigK] = JSON.stringify(_mrm);
-                    } else {
-                      delete bundle.browser[_bigK];
-                    }
-                  } catch (eMr) { delete bundle.browser[_bigK]; }
-                } else {
-                  delete bundle.browser[_bigK];
-                }
-                _cut = true;
-              }
-            }
-            if (!_cut) break;
-            _trimmed = true;
-            _pl = JSON.stringify(bundle);
-          }
-          /* R3362（R3359 审-P0）：必须走 postJSON——裸 api() POST 不
-           * 带 Content-Type，浏览器发 text/plain 恒 422。 */
-          /* R3372-P2-1：带上本机记的云端戳——另一台设备先推过
-           * 服务端拒写回 conflict，不再静默 LWW 互踩。 */
-          var _cts = null;
-          try { _cts = localStorage.getItem(_CLOUDTS_KEY) || null; }
-          catch (eC) {}
-          var r = await postJSON('/api/account/backup/push', {
-            nickname: c.n, passcode: c.p, payload: _pl,
-            base_updated_at: _cts },
-            { silent: !showOk, keepalive: !!keepAlive });
-          if (r && r.ok && _trimmed && showOk) {
-            showToast('数据攒多了——云里只带了近期部分', 'warn');
-          }
-          if (r && r.ok) {
-            try {
-              localStorage.setItem(_SYNC_KEY,
-                new Date().toLocaleString('sv').slice(0, 16));
-              if (r.updated_at) {
-                localStorage.setItem(_CLOUDTS_KEY, r.updated_at);
-              }
-              if (_pl.length <= 60000 || !keepAlive) {
-                localStorage.removeItem(_PEND_KEY);
-              }
-            } catch (e) {}
-            _acctRender();
-            if (showOk) {
-              showToast('同步好啦，换台设备登这个名字就能拉回', 'info');
-            }
-          } else if (r && r.conflict) {
-            /* R3372-P2-1：并发冲突——提示先拉回。
-             * R3421-P0-1（审）：冲突时不能把云端 updated_at 记进
-             * 本机基线——记了下一次推校验必过，双设备 visibilitychange
-             * 自动推会永久静默互踩（A 冲突→记 B 戳→A 再推盖掉 B）。
-             * 基线只在 push 成功或 pull 落地后前移。 */
-            showToast(r.msg ||
-              '另一台设备刚推了新备份——先点「从云端拉回」再同步',
-              'warn');
-          } else {
-            _sayFail((r && r.msg) || '没同步上，过会儿再试');
-          }
-        } catch (e) {
-          _sayFail('没同步上：' + _humanizeErr(e.message || e));
-        } finally { _syncBusy = false; }
-      }
-      window.__acctPush = _push;
-      var _pullArm = false, _pullArmT = null;
-      /* R77（用户实测双设备不同步）：编辑即推——此前改完档案只靠
-       * 「切走标签页才推」，移动端关页/杀进程那一下 keepalive 也
-       * 未必活下来，云端就停在旧档。_meSave 末尾挂这个钩子，2.5s
-       * 防抖合掉连续写（打卡/心情/档案连改只推一份）。
-       * 拉回在途不推——否则刚拉下来的包又被原样推回去，白涨一次
-       * 云端 updated_at，别的设备跟着做一次无用的自动拉回。 */
-      var _dirtyT = null;
-      function _acctDirtyPush() {
-        if (_pullBusy || !_creds()) return;
-        if (_dirtyT) clearTimeout(_dirtyT);
-        _dirtyT = setTimeout(function () {
-          _dirtyT = null;
-          _push(false, false);
-        }, 2500);
-      }
-      window.__acctDirtyPush = _acctDirtyPush;
-      /* R77：开页/回前台探一次云端版本。联网调研结论：多设备同步
-       * 的行业口径是「前台即同步」——已登录的设备不能只在登录那一刻
-       * 问云端，否则另一台改了档案，这台刷新多少次都看不见（用户
-       * 实测：Chrome 注册、DuckDuckGo 改生日，Chrome 反复刷新不更新）。
-       * 轻量 meta 只比 updated_at（UTC ISO 串，字典序=时间序），
-       * 严格新于本机基线才拉整包；云端更旧只对齐基线不动本机数据。 */
-      var _META_TTL_MS = 45000, _metaLastAt = 0, _autoPulling = false;
-      function _cloudTs() {
-        try { return localStorage.getItem(_CLOUDTS_KEY) || ''; }
-        catch (e) { return ''; }
-      }
-      async function _autoSyncCheck(why) {
-        var c = _creds();
-        if (!c) return;
-        if (_syncBusy || _pullBusy || _autoPulling) return;
-        var _t = Date.now();
-        if (_t - _metaLastAt < _META_TTL_MS) return;
-        _metaLastAt = _t;
-        var _base = _cloudTs();
-        var r = null;
-        try {
-          r = await postJSON('/api/account/backup/meta',
-            { nickname: c.n, passcode: c.p }, { silent: true });
-        } catch (eM) { return; }
-        if (!r || !r.ok || !r.updated_at) return;
-        if (r.updated_at === _base) return;
-        if (r.updated_at < _base) {
-          /* 云端比本机已知的旧（刚在别处推过/刚拉过）——只把基线
-           * 对齐，不拿旧包盖本机。 */
-          try { localStorage.setItem(_CLOUDTS_KEY, r.updated_at); }
-          catch (eB) {}
-          return;
-        }
-        _autoPulling = true;
-        try { await _pull({ quiet: true, why: why }); }
-        finally { _autoPulling = false; }
-      }
-      window.__acctAutoSync = _autoSyncCheck;
-      async function _pull(opt) {
-        opt = opt || {};
-        var c = _creds();
-        if (!c) return;
-        /* R3363-P2-11：零在途锁时双点=双份导入（双倍请求+双 toast）；
-         * 与 push 互不感知还会产出撕裂 bundle。 */
-        if (_pullBusy) {
-          showToast('拉回还在路上，稍等下', 'warn');
-          return;
-        }
-        /* R3421-P2-5（审）：pull 撞上在途 push 会把云端旧版再写
-         * 一遍——与 push 侧双向等待同口径，等在途推落完再拉。 */
-        if (_syncBusy) {
-          var _wS = Date.now();
-          while (_syncBusy && Date.now() - _wS < 15000) {
-            await new Promise(function (r) { setTimeout(r, 200); });
-          }
-          if (_syncBusy) {
-            showToast('同步还在路上，落完再拉回', 'warn');
-            return;
-          }
-        }
-        _pullBusy = true;
-        /* R3363-P1-2：拉回发起时给白名单键拍快照——在途窗口里
-         * 本机被改的键（刚写的心情/刚打的卡）不该被云端旧值盖掉，
-         * 落地时 diff 保住本机新值并点名。 */
-        var _snap = {};
-        _dataKeys().forEach(function (k) {
-          try { _snap[k] = localStorage.getItem(k); } catch (e) {}
-        });
-        /* R3421-P1-2：wipe 世代戳随快照一起留——落地比对用。 */
-        var _we = window.__wipeEpoch || 0;
-        try {
-          var r = await postJSON('/api/account/backup/pull', {
-            nickname: c.n, passcode: c.p }, { silent: true });
-          if (r && r.ok && r.payload) {
-            try {
-              var _b0 = JSON.parse(r.payload);
-              var _ex = Date.parse((_b0 && _b0.exported_at) || '');
-              var _ls0 = Date.parse(
-                (localStorage.getItem(_SYNC_KEY) || '')
-                .replace(' ', 'T'));
-              /* R3363-P2-9：原生 confirm 换两段式按钮（全站口径）——
-               * 云端比本机上次同步旧 60s+，再点一次才拉回。 */
-              /* R77：quiet=自动拉回。「云端比本机旧」那条二次确认闸
-               * 只给手动拉——人点了就得防它盖掉较新的本机数据；自动拉
-               * 只在云端严格新于本机已知基线时触发，语义上已经保证不会
-               * 拿旧包盖新数据，再过一次闸只会让它永远拉不回来。 */
-              if (_ex && _ls0 && _ex < _ls0 - 60000 && !_pullArm &&
-                  !opt.quiet) {
-                _pullArm = true;
-                if (_pullArmT) clearTimeout(_pullArmT);
-                _pullArmT = setTimeout(function () {
-                  _pullArm = false;
-                }, 8000);
-                showToast('云端这份比本机上次传的旧，会盖掉较新的' +
-                          '东西——8 秒内再点一次「从云端拉回」确认',
-                          'warn');
-                return;
-              }
-              _pullArm = false;
-              /* R3363-P1-8：包上设备戳与本机不同且比上次上传
-               * 新——另一台设备刚写过，点一句不拦路。 */
-              if (_b0 && _b0.dev && _b0.dev !== _devId() &&
-                  _ex && _ls0 && _ex > _ls0 + 60000 && !opt.quiet) {
-                showToast('另一台设备最近也同步过——已拉回最新这份',
-                          'info');
-              }
-              /* R3363-P2-14：旧版页面打的包没有 ver2——新功能的
-               * 键可能没带，明说不静默。 */
-              if (_b0 && !_b0.ver2 && !opt.quiet) {
-                showToast('这份备份是旧版本打的，新功能的数据可能' +
-                          '没带齐', 'warn');
-              }
-            } catch (eCmp) {}
-            /* R3421-P1-2：拉回在途窗口里用户点了「忘掉我的
-             * 数据」——世代戳变了整包不落盘（否则清掉的键立刻
-             * 复活，wipe 形同虚设）。 */
-            if ((window.__wipeEpoch || 0) !== _we) {
-              showToast('你刚清空了数据——这次拉回就不落盘了', 'warn');
-              return;
-            }
-            await _importBackupText(r.payload,
-              { changed: _snap });
-            /* R29-a：拉回会把云端那份 me 原样写回本机——云端里的
-               档案名若是改名之前打的包，旧名字就跟着复活（用户直报
-               「没有改那个小霖和小静」的根因：TA 点的是「从云端拉回」，
-               而 _syncMeName 原先只挂在登录/注册上）。账号昵称是登录
-               身份，拉回后以它为准再盖一次。 */
-            try { _syncMeName(c.n); } catch (eSNP) {}
-            try {
-              localStorage.setItem(_PULL_KEY,
-                new Date().toLocaleString('sv').slice(0, 16));
-              /* R3372-P2-1：拉回后记云端戳——下次 push 以这份为
-               * 基线，刚拉过的版本再推回不会误报冲突。 */
-              if (r.updated_at) {
-                localStorage.setItem(_CLOUDTS_KEY, r.updated_at);
-              }
-            } catch (e) {}
-            /* R3363-P1-6：拉回后本 tab 各视图（档案条/打卡/心情/
-             * 主题/账号卡）全是旧渲染，反而是别的 tab 靠 storage
-             * 事件更新了——低频大动作直接重载最一致。 */
-            /* R3370-低-11：1.2s 重载把「导入好了」toast 几乎瞬杀
-             * ——拉到 3.5s 让确认读得完。 */
-            if (opt.quiet) {
-              /* R77：自动拉回也说一句——不然用户以为页面自己跳了。 */
-              showToast('另一台设备刚更新了档案——已拉回最新这份', 'info');
-            }
-            setTimeout(function () {
-              try { location.reload(); } catch (eRL) {}
-            }, 3500);
-          } else {
-            if (!opt.quiet) {
-              showToast((r && r.msg) || '云端还没有备份', 'warn');
-            }
-          }
-        } catch (e) {
-          if (!opt.quiet) {
-            showToast('拉不回来：' + _humanizeErr(e.message || e), 'error');
-          }
-        } finally { _pullBusy = false; }
-      }
-      /* R20（用户直报）：生辰一并读走——注册要，登录也读（老账号云端
-       * 没档时按填的补）。校验只做「注册必须填全」：年月日为数字且在
-       * 合法区间；时辰选填但填了就得是 0–23。更硬的边界（未来年、农历
-       * 换算失败、时辰归一）全部交给 _meSaveFromBirth/_meSave，不重复造。 */
-      /* R22（用户要「男生头像/女生头像，女生多一点，随机分一张」）：
-       * 注册时按性别从池里随机取一张存进 me.av——me$ 在 _DATA_RE 备份
-       * 白名单里，换设备登录原样带回，不用用户选。 */
-      var _AVATAR_POOL = {
-        f: ['avatar-f1.jpg', 'avatar-f2.jpg', 'avatar-f3.jpg',
-            'avatar-f4.jpg', 'avatar-f5.jpg', 'avatar-f6.jpg'],
-        m: ['avatar-m1.jpg', 'avatar-m2.jpg', 'avatar-m3.jpg']
-      };
-      function _pickAvatar(g) {
-        var _p = _AVATAR_POOL[g] || _AVATAR_POOL.f;
-        return _p[Math.floor(Math.random() * _p.length)];
-      }
-      /* R25（用户直报「首页用户名旁边没有头像」）：me.av 会缺——老账号
-       * 注册时还没有这功能、云端拉回缺字段、或用户手清过。缺了就按
-       * 「昵称+性别」确定性兜底一张：同一个人永远同一张，不会每次刷新
-       * 换脸；也别让头像位空着假装有头像。 */
-      /* R75d（用户实测「新注册了一个账号，头像还是之前那个号的，
-       * 没有及时更新过来」）：这里原本还有一层 _avatarOf 委托，紧接着
-       * window.__avatarOf = _avatarOf；而 _avatarOf 内部调的
-       * __avatarOf() 解析到的正是刚挂上去的全局属性——就是它自己。
-       * 无限递归被 try/catch 吞掉，最后永远 return 池里第一张 =
-       * avatar-f1.jpg。于是全站共用同一张默认脸，me.av 写了也显示不
-       * 出来（用户以为「还是上一个号的头像」，其实是所有人的默认脸）。
-       * 删掉这层有害委托：真实现早就由 _dailyAcctText 旁边那份
-       * window.__avatarOf = __avatarOf 挂全局了，一份就够，不维护
-       * 第二套算法。 */
-      function _acctGender() {
-        var _on = document.querySelector('.acct-gender-btn.is-on');
-        return (_on && _on.getAttribute('data-g')) || 'f';
-      }
-      /* R22：性别软分段钮（幂等） */
-      function _bindGender() {
-        var _btns = document.querySelectorAll('.acct-gender-btn');
-        for (var i = 0; i < _btns.length; i++) {
-          if (_btns[i].dataset.gbound) continue;
-          _btns[i].dataset.gbound = '1';
-          _btns[i].addEventListener('click', function () {
-            var _all = document.querySelectorAll('.acct-gender-btn');
-            for (var j = 0; j < _all.length; j++) {
-              _all[j].classList.remove('is-on');
-              _all[j].setAttribute('aria-pressed', 'false');
-            }
-            this.classList.add('is-on');
-            this.setAttribute('aria-pressed', 'true');
-          });
-        }
-      }
-      /* R22：账号头像行——me.av 有就显示，随备份走 */
-      function _acctFace() {
-        var _who = document.getElementById('acctWho');
-        if (!_who) return;
-        var _row = document.getElementById('acctWhoRow');
-        if (!_row) {
-          _row = document.createElement('div');
-          _row.id = 'acctWhoRow'; _row.className = 'acct-who-row';
-          var _im = document.createElement('img');
-          _im.id = 'acctFace'; _im.className = 'acct-face';
-          _im.alt = ''; _im.hidden = true;
-          _row.appendChild(_im);
-          if (!_who.parentNode) return;
-          _who.parentNode.insertBefore(_row, _who);
-          _row.appendChild(_who);
-        }
-        var _im = document.getElementById('acctFace');
-        /* R25：老账号没有 me.av 也要有脸——走全局唯一那份确定性兜底。
-         * R75d：原来调的是本 IIFE 的 _avatarOf，那层有害委托已删（自指
-         * 递归把所有人锁成 avatar-f1），改调 window.__avatarOf。 */
-        var _av = '';
-        try { _av = window.__avatarOf(); } catch (eA5) {}
-        if (!_im) return;
-        if (_av) { _im.src = '/static/avatars/' + _av; _im.hidden = false; }
-        else { _im.hidden = true; }
-      }
-      /* R22b：档案齐了就拆封面——注册/登录/刷新都经 _acctRender，
-       * 但封面 click 由日卡 IIFE 绑，_init 时可能还没绑上，故延迟一拍。 */
-      function _revealIfReady() {
-        try {
-          var _m = _meGet('me');
-          if (!(_m && _m.y && _m.m && _m.d)) return;
-          var _c = document.getElementById('dailyCover');
-          if (_c && !_c.classList.contains('open')) _c.click();
-        } catch (eRr) {}
-      }
-      function _readFields() {
-        var n = (_nick.value || '').trim();
-        var p = (_pass.value || '').trim();
-        if (!n) { showToast('先给自己起个名', 'warn'); return null; }
-        if (p.length < 6) {
-          showToast('口令码至少 6 位', 'warn');
-          return null;
-        }
-        var _b = {};
-        [['y', 'acctY'], ['m', 'acctM'], ['d', 'acctD'], ['h', 'acctH']]
-          .forEach(function (pair) {
-            var elx = document.getElementById(pair[1]);
-            var v = elx ? String(elx.value || '').trim() : '';
-            _b[pair[0]] = v === '' ? null : v;
-          });
-        return { n: n, p: p, b: _b, g: _acctGender() };
-      }
-      /* 返回 null 表示放行（登录态下生辰可空）；否则返回提示语。 */
-      function _birthErr(b) {
-        if (!b) return null;
-        var _y = +b.y, _m = +b.m, _d = +b.d;
-        if (b.y == null || b.m == null || b.d == null) {
-          return '生辰填上年月日——礼物照着这个包，填错也能改';
-        }
-        if (!(+b.y >= 1900 && +b.y <= 2100)) return '年份看着不太对哦';
-        if (!(_m >= 1 && _m <= 12)) return '月份得在 1 到 12 之间';
-        if (!(_d >= 1 && _d <= 31)) return '日子得在 1 到 31 之间';
-        if (b.h != null && !(+b.h >= 0 && +b.h <= 23)) {
-          return '时辰填 0 到 23 之间的数（不知道就留空）';
-        }
-        return null;
-      }
-      /* 落档并刷新日卡——await 后再 _push，首份云备份才带得上生日。 */
-      async function _saveBirthThen(okMsg) {
-        var f = _readFields();
-        if (!f) return false;
-        var _err = _birthErr(f.b);
-        if (_err) { showToast(_err, 'warn'); return false; }
-        if (f.b.y == null) {
-          /* R22：没填生辰也要分头像——头像跟性别走，不跟生辰走 */
-          try { _meSave('me', { av: _pickAvatar(f.g), g: f.g || 'f' }); }
-          catch (eA0) {}
-          showToast(okMsg, 'info'); return true;
-        }
-        try {
-          await _meSaveFromBirth('me', {
-            y: +f.b.y, m: +f.b.m, d: +f.b.d,
-            h: f.b.h == null ? null : +f.b.h, n: f.n,
-            g: f.g || 'f', av: _pickAvatar(f.g) });
-        } catch (eB) {
-          showToast('生辰没存上，礼物先按通版开', 'warn');
-        }
-        showToast(okMsg, 'info');
-        return true;
-      }
-      /* R28-b：登录/注册分模式。_acctMode 'login' | 'reg'。 */
-      var _acctMode = 'login';
-      function _acctSetMode(m) {
-        _acctMode = m;
-        var _L = document.getElementById('acctTabLogin');
-        var _R = document.getElementById('acctTabReg');
-        var _B = document.getElementById('acctBirthBox');
-        var _G = document.getElementById('acctGenderBox');
-        var _GO = document.getElementById('acctGo');
-        var _T = document.getElementById('acctTip');
-        if (_L) { _L.classList.toggle('is-on', m === 'login'); _L.setAttribute('aria-selected', m === 'login' ? 'true' : 'false'); }
-        if (_R) { _R.classList.toggle('is-on', m === 'reg'); _R.setAttribute('aria-selected', m === 'reg' ? 'true' : 'false'); }
-        if (_B) _B.hidden = (m !== 'reg');
-        if (_G) _G.hidden = (m !== 'reg');
-        if (_GO) _GO.textContent = (m === 'reg' ? '注册' : '登录');
-        if (_T) _T.textContent = (m === 'reg'
-          ? '口令码记个牢的就好。注册即同步一份备份到云端——换设备登录同名账号，生辰和数据都给你拉回来。'
-          : '口令码记个牢的就好。同名账号换设备登录，生辰和数据都给你拉回来。');
-        try { localStorage.setItem('xm_acct_mode', m); } catch (eM) {}
-      }
-      try {
-        var _m0 = localStorage.getItem('xm_acct_mode');
-        if (_m0 === 'reg' || _m0 === 'login') _acctSetMode(_m0);
-      } catch (eM0) {}
-      var _tL = document.getElementById('acctTabLogin');
-      var _tR = document.getElementById('acctTabReg');
-      if (_tL) _tL.addEventListener('click', function () { _acctSetMode('login'); });
-      if (_tR) _tR.addEventListener('click', function () { _acctSetMode('reg'); });
-      var _go = document.getElementById('acctGo');
-      if (_go) _go.addEventListener('click', function () {
-        var _b = document.getElementById(_acctMode === 'reg' ? 'acctRegister' : 'acctLogin');
-        if (_b) _b.click();
-      });
-      /* R28-b：账号昵称是登录身份，作为唯一真源；档案名 me.n 跟随它。
-       * 用户直报「排盘历史是小静，个人账号是小霖（我以小静身份注册登录，
-       * 但是我后面又改了名字，可能没有一起同步）」——两个名字各存一份、
-       * 谁也不通知谁，就是这个困惑的根。 */
-      function _syncMeName(nick) {
-        try {
-          var _m = _meGet('me') || {};
-          if (nick && _m.n !== nick) _meSave('me', { n: nick });
-        } catch (eSN) {}
-      }
-      window.__syncMeName = _syncMeName;
-      document.getElementById('acctRegister')
-        .addEventListener('click', async function () {
-          var f = _readFields();
-          if (!f) return;
-          try {
-            var r = await postJSON('/api/account/register', {
-              nickname: f.n, passcode: f.p }, { silent: true });
-            if (r && r.ok) {
-              /* R3363-P1-7b：注册同样要查前任——共用设备上上一任
-               * 没登出，新号注册首推会把 TA 的私密键一起送进
-               * 新账号的云备份，先清扫再推。 */
-              var _prevReg = '';
-              try { _prevReg = localStorage.getItem(_OWNER_KEY) || ''; } catch (e) {}
-              if (_prevReg && _prevReg !== f.n) {
-                _sweepForNewOwner();
-                showToast('本机留着「' + _prevReg +
-                  '」的数据，已替你清干净', 'info');
-              }
-              _saveCreds(f.n, f.p);
-              try { localStorage.setItem(_OWNER_KEY, f.n); } catch (e) {}
-              /* R3372-低-5：localStorage 硬禁（极端隐私模式）时凭据
-               * 落不了盘——注册在服务端建成了但登录态留不住，明说
-               * 不然刷新就变陌生人用户还以为是 bug。 */
-              if (!_creds()) {
-                showToast('这个浏览器存不了登录态（可能是极致隐私模式）' +
-                          '——刷新后要重新登录', 'warn');
-              }
-              _acctRender();
-              /* R20（用户直报）：生辰在注册时落档——必须在首推之前，
-               * 云备份才带得上生日（_DATA_RE 含 me$）；换设备登录拉回
-               * 即完整档案，_tryReveal 见 me 有 y/m/d 直接拆礼物，不必
-               * 再回首页填那张年月日表单。生辰填不全只提示，不阻断注册
-               * 与首推（账号已建成，生日随时能从「你的小档案 · 改」补）。 */
-              await _saveBirthThen('注册好啦，正在给你同步第一份备份');
-              /* R22b：头像必须单独合并写补一笔——_meSaveFromBirth 的 rec
-               * 只挑 h/g/lunar/n/y/m/d，av 会被它整丢掉；这里补上，
-               * 首份云备份才带得了头像。 */
-              try {
-                _meSave('me', { av: _pickAvatar(_acctGender()),
-                                g: _acctGender() });
-              } catch (eAvR) {}
-              /* R75d（用户实测「新注册了一个账号，头像还是之前那个号的，
-                 没有及时更新过来」）：头像在 _meSave 里才落地，而
-                 _acctRender()/右上角那张脸在这之前就已经画完——共用设备
-                 上（上一任没登出）那张脸停在旧档头像，刷新才变。补一次
-                 重渲：右上角头像 + 档案行都按新档刷新。 */
-              try { _dailyAcctText(); } catch (eAF1) {}
-              try { _renderMeStrip(); } catch (eRS1) {}
-              /* R3363-P1-4：注册首推用 keepalive——注册即关页时
-               * 普通 fetch 会被掐，首份备份静默丢（此时包小，不
-               * 会撞 64KiB 上限）。
-               * R77：首推失败要留痕——reportFail 让「注册好了但云
-               * 端没收到」这句话真的能出现在屏幕上，不再静默；pending
-               * 标记照旧由超限/失败路径留下，开页补推。 */
-              _push(false, true, { reportFail: true });
-            } else {
-              showToast((r && r.msg) || '没注册上，过会儿再试', 'warn');
-            }
-          } catch (e) {
-            showToast('没注册上：' + _humanizeErr(e.message || e), 'error');
-          }
-        });
-      document.getElementById('acctLogin')
-        .addEventListener('click', async function () {
-          var f = _readFields();
-          if (!f) return;
-          try {
-            var r = await postJSON('/api/account/login', {
-              nickname: f.n, passcode: f.p }, { silent: true });
-            if (r && r.ok) {
-              /* R3363-P1-7：登 A 号再登 B 号——本机残留的 A 私密
-               * 键（心情/日记/聊天）会先清扫再拉回，不然下回自动推
-               * 把 A 的东西打进 B 的云备份。 */
-              var _prevOwner = '';
-              try {
-                _prevOwner = localStorage.getItem(_OWNER_KEY) || '';
-              } catch (e0) {}
-              if (_prevOwner && _prevOwner !== f.n) {
-                _sweepForNewOwner();
-                showToast('这台设备上还有上一个账号的数据，' +
-                          '已经帮你清开', 'info');
-              }
-              _saveCreds(f.n, f.p);
-              try { localStorage.setItem(_OWNER_KEY, f.n); } catch (e) {}
-              /* R3372-低-5：localStorage 硬禁时登录态留不住，明说。 */
-              if (!_creds()) {
-                showToast('这个浏览器存不了登录态（可能是极致隐私模式）' +
-                          '——刷新后要重新登录', 'warn');
-              }
-              _acctRender();
-              /* 登录即拉回——这是换设备的主场景；云端没备份时
-               * _pull 会明说「先在原设备同步一次」。 */
-              await _pull();
-              _syncMeName(f.n);
-              /* R75d：登录拉回的云端档里可能带着另一个头像（换设备主
-                 场景）——拉完就重渲，别让右上角那张脸停在本地旧档上。 */
-              try { _dailyAcctText(); } catch (eAF2) {}
-              try { _renderMeStrip(); } catch (eRS2) {}
-              /* R20（用户直报）：老账号（本功能上线前注册）云端备份里
-               * 没有 me 生辰档——登录时按表单填的补一份并推回云端，
-               * 下次换设备登录就是完整档案、礼物直接拆。云端已有档的
-               * 不动（以云端为准，本地表单填什么都不覆盖）。 */
-              var _meL = null;
-              try { _meL = _meGet('me'); } catch (eML) {}
-              if (!(_meL && _meL.y && _meL.m && _meL.d) && f.b && f.b.y) {
-                var _errL = _birthErr(f.b);
-                if (!_errL) {
-                  try {
-                    await _meSaveFromBirth('me', {
-                      y: +f.b.y, m: +f.b.m, d: +f.b.d,
-                      h: f.b.h == null ? null : +f.b.h, n: f.n,
-                      g: f.g || 'f', av: _pickAvatar(f.g) });
-                    _push(false, true);
-                    showToast('生辰补上啦，已同步到云端', 'info');
-                  } catch (eBL) {}
-                }
-              }
-            } else {
-              showToast((r && r.msg) || '名字或口令码不对', 'warn');
-            }
-            /* R22（用户直报「登录进去礼物没有自动打开，还要我点」）：
-             * 生辰拉齐了就把封套拆掉——此前只有点封面才走 _tryReveal，
-             * 登录后档案虽已就位，封面仍盖着。 */
-            _revealIfReady();
-          } catch (e) {
-            showToast('登不上：' + _humanizeErr(e.message || e), 'error');
-          }
-        });
-      /* R32：按钮已从 DOM 撤掉，补空值保护——不然这里直接抛错，
-         把后面 acctPull/acctLogout 的绑定一起带走。 */
-      var _sn = document.getElementById('acctSyncNow');
-      if (_sn) _sn.addEventListener('click', function () { _push(true); });
-      var _pl = document.getElementById('acctPull');
-      if (_pl) _pl.addEventListener('click', function () { _pull(); });
-      document.getElementById('acctLogout')
-        .addEventListener('click', function () {
-          try {
-            localStorage.removeItem(_KEY);
-            /* R3362（R3359/60 审-P2/P1）：lastsync 与四组镜像键是
-             * 跟「这个账号」绑的视图——登出不收，下个账号先看到别人
-             * 的同步时间与旧镜像行（跨账号串味）。 */
-            /* R3372-P0-2：owner 要留到下一任落地——登出删它会让
-             * 换主清扫永不可达（登录侧 _prevOwner 恒空），A 的私密
-             * 键原样混进 B 的云备份。同号再登不触发清扫，数据留住。 */
-            _clearAccountKeys();
-          } catch (e) {}
-          _acctRender();
-          showToast('已退出——云端备份还在，哪天登回来就能拉回', 'info');
-        });
-      /* 后台/关页时自动推一份——visibilitychange 比 beforeunload
-       * 在移动端靠谱（iOS 不一定给 unload 机会）。
-       * R3362（R3359 审-P2）：普通 fetch 在 hidden/关页时可能被
-       * 浏览器直接掐断——keepalive:true 让请求熬过页面隐藏。
-       * R77：回前台（visible）改成探云端版本——多设备同步的行业
-       * 口径是「前台即同步」，只推不问等于另一台改了档案这台永远
-       * 不知道（用户实测：Chrome 刷新多次不更新）。pageshow 补
-       * iOS Safari 的 back-forward 缓存回场。 */
-      document.addEventListener('visibilitychange', function () {
-        if (!_creds()) return;
-        if (document.visibilityState === 'hidden') _push(false, true);
-        else _autoSyncCheck('focus');
-      });
-      window.addEventListener('pageshow', function () {
-        _autoSyncCheck('back');
-      });
-      /* 云端形态探测：libsql=生产态；local=本机兜底（明说）。 */
-      api('/api/account/status', { silent: true }).then(function (r) {
-        _backend = (r && r.backend) || '';
-        /* R3362（R3360 审-P2）：半配状态（只配 URL 或 token 之一）
-         * 此前显示「云端已接」而全请求 401——issue 原样上屏点名。 */
-        _issue = (r && r.issue) || '';
-        _acctRender();
-      }).catch(function () { _acctRender(); });
-      _acctRender();
-      /* R3372-P0-1b：pending 真消费——上次后台 keepalive 推被
-       * 跳过时留下标记；开页有凭据就补推一份全量，不让云端
-       * 停在旧包（此前 pending 只写不读=死代码，云端永远补不回）。 */
-      try {
-        if (localStorage.getItem(_PEND_KEY) === '1' && _creds()) {
-          _push(false, false);
-        }
-      } catch (eP2) {}
-      /* R77：开页探一次云端——登录/注册那一次 _pull 之后，别处
-       * 又改过档案的话，这一次开页比对就能发现并拉回（用户实测
-       * 「Chrome 刷新好多次都不更新」的根因：拉回只挂在登录上，
-       * 已登录的设备开页从不问云端）。延迟一拍，让首屏与状态探测
-       * 先画完，不跟首屏抢连接。 */
-      setTimeout(function () { _autoSyncCheck('load'); }, 1500);
-    })();
-    var _imb = document.getElementById('historyImportBtn');
-    var _imf = document.getElementById('historyImportFile');
-    if (_imb && _imf) {
-      _imb.addEventListener('click', function () {
-        /* R2500（R143-P2-8）：触屏/微信里导出是文本弹层「贴回导入」——
-         * 导入侧同样给文本弹层，闭环对称；桌面端照旧文件选择器。 */
-        if (_exportShowOnly()) { _showTextImportModal(_importBackupText); }
-        else { _imf.click(); }
-      });
-      _imf.addEventListener('change', async function () {
-        var f = _imf.files && _imf.files[0];
-        _imf.value = '';
-        if (!f) return;
-        /* R2349y（R95-P2-6）：超大文件全量读入会冻结 tab——20MB 上限；
-         * version 不校验则未来结构变更会按 v1 静默半导入。 */
-        if (f.size > 20 * 1024 * 1024) {
-          showToast('备份太大啦，换个小点的试试', 'warn');
-          return;
-        }
-        await _importBackupText(await f.text());
-      });
-    }
-  }
-  /* R2500（R143-P2-8）：备份导入主路径抽成文本入口——文件读入与
-   * 粘贴弹层共用。 */
-  async function _importBackupText(_txt, _opt) {
-        /* R3363-P1-1：wipe 墓碑——拉回/导入在途时用户点「忘掉
-         * 我的数据」，落地写键前必须重看墓碑，不然已擦键复活。 */
-        var _wipe0 = null;
-        try { _wipe0 = localStorage.getItem('wipeAt'); } catch (eW0) {}
-        /* R3363-P1-2：_opt.changed={键:快照值}——拉回发起时拍的
-         * 本机值；落地发现键在途被改过，保住本机新值不盖。 */
-        var _changed = (_opt && _opt.changed) || null;
-        var _kept = [];
-        var bundle = null;
-        try { bundle = JSON.parse(_txt); } catch (ePJ) {}
-        if (bundle && bundle.kind === 'backup' && bundle.version === 1) {
-          /* ok */ } else if (bundle && bundle.kind === 'backup') {
-          showToast('这版备份格式不认识：用小满最新版导出的再试', 'warn');
-          return;
-        } else if (bundle) {
-          showToast('这不是小满的备份文件', 'error');
-          return;
-        } else {
-          /* R3320-P1-1②：解析失败与传输失败分说——JSON 都读不出来
-           * 才说「读不懂」，网络断不能背这个锅。 */
-          showToast('备份文本没贴全——从开头到结尾原样整段贴进来',
-            'error');
-          return;
-        }
-        try {
-          /* R3363-P1-1：写键前重看墓碑——在途期间本机刚 wipe
-           * 过就不能落，已擦键复活=「忘掉」承诺破洞。 */
-          try {
-            if (localStorage.getItem('wipeAt') !== _wipe0) {
-              showToast('刚「忘掉一切」过，这份导入没落进去', 'warn');
-              return;
-            }
-          } catch (eW1) {}
-          var local = bundle.browser || {};
-          /* R3448（审-P1）：族墓碑——某族在 exported_at 之后被忘掉
-           * 过，这份旧备份里该族的键不落盘（静默复活=忘掉假承诺）。
-           * 墓比包新才拦，包比墓新照旧进（用户后来又攒了新数据）。 */
-          var _mwts = {};
-          try {
-            var _mwe = Date.parse(bundle.exported_at || '') || 0;
-            _MEM_GROUPS.forEach(function (gg) {
-              var _mt = 0;
-              try {
-                _mt = +(localStorage.getItem('memwipe:' + gg.id) || 0);
-              } catch (eMT) {}
-              if (_mt && _mwe && _mt > _mwe) _mwts[gg.id] = gg;
-            });
-          } catch (eMWL) {}
-          var _mwSkipped = 0;
-          Object.keys(local).forEach(function (k) {
-            /* 只收认识的键——备份文件是用户可控输入，不写任意键 */
-            /* R2349t（R87-P1-1）：checkin: 值直拼 innerHTML——值域
-             * 收进词表白名单（词表外的签名存进来也是炸渲染的脏值）；
-             * 键名限长——「checkin:」+8000 字符键此前照存。 */
-            /* R2349y（R95-P2-1）：checkinCeleb:/ret_tip 导得出导不回
-             * ——收进白名单。 */
-            /* R3314（R3310-P1）：备份导出含心情/仪式/足迹全家桶，导入
-             * 侧白名单此前只有老键族——mood/moodlv/moodjar/journal/
-             * ritual/usage/read:scroll/rlast/chat:events/notify:time/
-             * returnBannerDismissed 全被静默丢弃=换机丢档。补齐并逐族
-             * 做形状校验（备份文件是用户可控输入，校验口径与导出对齐）。 */
-            /* R3329（审-P1）：futureLetters/pilePick:/weeklyLetter:/
-             * monthlyLetter: 导得出导不回——换机丢信丢选堆。补齐
-             * 白名单并逐族做形状校验（用户可控输入）。 */
-            /* R3336（审-中）：checkinBuff: 导得出导不回（静默丢 buff）
-             * + wishfulfilled（成真集）+ futureLetters:corrupt 收编，
-             * 逐族形状校验。 */
-            /* R3339（审-低）：voiceMode 是下线死键——白名单收它等于
-             * 旧备份往本机种死数据，剔除。 */
-            /* R3350：mantraFav（咒语册）同族收编——导得出也要导得回。 */
-            /* R3351（审-P1）：couple:/shred: 同族收编——合拍交集与
-             * 碎纸计数换机不再静默丢。 */
-            /* R3354（审-P1）：chatTranscript 族同收编——导得出
-             * 导不回，换机聊天记录静默丢。(:|$) 同时覆盖裸键。 */
-            /* R3372-P2-2：导入白名单同样收敛到共享 _DATA_RE——
-             * remind: 前缀、uiTheme 等口径与导出/清扫一致；
-             * _NO_BACKUP_RE 拦死键/会话锚不被旧备份复活。 */
-            /* R3421-P1-3（审）：8192B 一刀闸把写侧合法的聊天记录
-             * （50 条×2000 字 ≈ 100KB）整键静默丢——chatTranscript
-             * 族走 120KB 独立上限，其它键仍 8KB 防种大值。 */
-            var _cap = (k.indexOf('chatTranscript') === 0)
-              ? 120000 : 8192;
-            if (!_DATA_RE.test(k) || _NO_BACKUP_RE.test(k) ||
-                k.length > 64 ||
-                typeof local[k] !== 'string' || local[k].length >= _cap) {
-              return;
-            }
-            /* R3448（审-P1）：族墓碑过滤——这份旧备份落在某族被
-             * 忘掉之前打的包，该族键一律不落。 */
-            var _mwHit = false;
-            for (var _wg in _mwts) {
-              if (_mwts[_wg].re.test(k)) { _mwHit = true; break; }
-            }
-            if (_mwHit) { _mwSkipped++; return; }
-            /* 值域校验（脏值不落库）：
-             * mood:<date>=0-3；moodlv:<date> 与 mood:lv=g/l；
-             * moodjar:total/unlocked=非负整数；ritual:<date>=1；
-             * usage:v/d:=非负整数/1；rlast/usage:first/returnBannerDismissed
-             * =日期；read:scroll:*=非负整数；notify:time=HH:MM；
-             * chat:events=JSON 数组。 */
-            var _v = local[k];
-            /* R3328（审-低）：mood:dream:* 是自由文本梦境随记——
-             * 被 mood: 值校验 ^[0-3]$ 误杀，排除本检查。 */
-            if (k.indexOf('mood:') === 0 && k !== 'mood:lv' &&
-                k.indexOf('mood:dream:') !== 0 &&
-                !/^[0-3]$/.test(_v)) return;
-            /* R3328（审-低）：mood:dream 值只限长——形状已由
-             * 键尾日期校验担。 */
-            if (k.indexOf('mood:dream:') === 0 && _v.length > 500) return;
-            /* R3328（审-中）：checkin:goal（周目标数）与
-             * checkin:goal-celebrated:<date>（里程碑已弹标）在导出
-             * 白名单里却被日期尾段+词表校验误杀——单独形态放行。 */
-            if (k === 'checkin:goal' &&
-                !(/^\d{1,2}$/.test(_v) && +_v >= 1 && +_v <= 30)) return;
-            if (k.indexOf('checkin:goal-celebrated:') === 0 &&
-                (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(24)) ||
-                 _v !== '1')) return;
-            if ((k === 'mood:lv' || k.indexOf('moodlv:') === 0) &&
-                !/^[gl]$/.test(_v)) return;
-            if (k.indexOf('moodjar:') === 0 && !/^\d+$/.test(_v)) return;
-            if (k.indexOf('ritual:') === 0 &&
-                (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(7)) || _v !== '1'))
-              return;
-            if (k.indexOf('usage:v:') === 0 && !/^\d+$/.test(_v)) return;
-            if (k.indexOf('usage:d:') === 0 &&
-                (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(8)) || _v !== '1'))
-              return;
-            if (k === 'usage:first' &&
-                !/^\d{4}-\d{2}-\d{2}$/.test(_v)) return;
-            if (k.indexOf('rlast:') === 0 &&
-                !/^\d{4}-\d{2}-\d{2}$/.test(_v)) return;
-            if (k.indexOf('read:scroll:') === 0 && !/^\d+$/.test(_v)) return;
-            /* R3329（审-P3）：HH:MM 形状过了 99:99 也过——补范围闸
-             *（写处同闸）。 */
-            if (k === 'notify:time' &&
-                (!/^\d{2}:\d{2}$/.test(_v) || +_v.slice(0, 2) > 23 ||
-                 +_v.slice(3) > 59)) return;
-            /* R3329：新族形状校验——信：数组+id≤32/text≤1024/双日期
-             * ISO/opened bool；堆：键尾日期+{i∈0-2,d.name≤64,r≤500}；
-             * 周/月信已弹标：键尾 YYYY-MM 或 YYYY-MM(-DD)+值 '1'。 */
-            if (k === 'futureLetters') {
-              try {
-                var _fa = JSON.parse(_v);
-                if (!Array.isArray(_fa) || _fa.length > 50) return;
-                var _fok = _fa.every(function (lt) {
-                  if (!lt || typeof lt !== 'object' ||
-                      typeof lt.id !== 'string' || lt.id.length > 32 ||
-                      typeof lt.text !== 'string' ||
-                      lt.text.length > 1024 ||
-                      !/^\d{4}-\d{2}-\d{2}$/.test(lt.deliver || '') ||
-                      !/^\d{4}-\d{2}-\d{2}$/.test(lt.created || '')) {
-                    return false;
-                  }
-                  /* R3431-残余（审）：opened 缺省/0-1 容忍——
-                   * 严格 bool 一条不符整键拒收=静默丢全量信；
-                   * 就地归一化为 true/false。 */
-                  if (lt.opened !== true && lt.opened !== false) {
-                    lt.opened = !!lt.opened;
-                  }
-                  return true;
-                });
-                if (!_fok) return;
-              } catch (eFA) { return; }
-            }
-            if (k.indexOf('pilePick:') === 0) {
-              if (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(9))) return;
-              try {
-                var _po = JSON.parse(_v);
-                if (!_po || typeof _po !== 'object') return;
-                var _pok = Object.keys(_po).every(function (tpc) {
-                  var e2 = _po[tpc];
-                  return e2 && typeof e2 === 'object' &&
-                    (e2.i === 0 || e2.i === 1 || e2.i === 2) &&
-                    e2.d && typeof e2.d.name === 'string' &&
-                    e2.d.name.length <= 64 &&
-                    (!e2.r || (typeof e2.r === 'string' &&
-                     e2.r.length <= 500));
-                });
-                if (!_pok) return;
-              } catch (ePA) { return; }
-            }
-            /* R3336（审-中）：checkinBuff:<date>={d,n}、wishfulfilled=
-             * 成真集数组、futureLetters:corrupt=裸串只限长。 */
-            if (k.indexOf('checkinBuff:') === 0) {
-              if (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(12))) return;
-              try {
-                var _bo = JSON.parse(_v);
-                if (!_bo || typeof _bo !== 'object' ||
-                    typeof _bo.d !== 'string' || _bo.d.length > 8 ||
-                    !(parseInt(_bo.n, 10) >= 1 && parseInt(_bo.n, 10) <= 9))
-                  return;
-              } catch (eBO) { return; }
-            }
-            if (k === 'wishfulfilled') {
-              try {
-                var _wa = JSON.parse(_v);
-                if (!Array.isArray(_wa) || _wa.length > 30) return;
-                var _wok = _wa.every(function (_we) {
-                  return _we && typeof _we === 'object' &&
-                    typeof _we.t === 'string' && _we.t.length <= 60 &&
-                    (!_we.c || (typeof _we.c === 'string' && _we.c.length <= 8));
-                });
-                if (!_wok) return;
-              } catch (eWA) { return; }
-            }
-            /* R3350：mantraFav=咒语册数组——[{t≤40, d:YYYY-MM-DD,
-             * ts:number}]，同 wishfulfilled 族逐字段校验。 */
-            if (k === 'mantraFav') {
-              try {
-                var _ma = JSON.parse(_v);
-                if (!Array.isArray(_ma) || _ma.length > 40) return;
-                var _mok = _ma.every(function (_me) {
-                  return _me && typeof _me === 'object' &&
-                    typeof _me.t === 'string' && _me.t.length <= 40 &&
-                    /^\d{4}-\d{2}-\d{2}$/.test(_me.d || '') &&
-                    typeof _me.ts === 'number';
-                });
-                if (!_mok) return;
-              } catch (eMA) { return; }
-            }
-            if ((k.indexOf('weeklyLetter:') === 0 ||
-                 k.indexOf('monthlyLetter:') === 0) && _v !== '1') return;
-            if (k.indexOf('weeklyLetter:') === 0 &&
-                !/^\d{4}-\d{2}-\d{2}$/.test(k.slice(13))) return;
-            if (k.indexOf('monthlyLetter:') === 0 &&
-                !/^\d{4}-\d{2}$/.test(k.slice(14))) return;
-            /* R3351（审-P1）：couple:shared={ck≤128,shared日期数组
-             * ≤400,total非负整数}；couple:syncts=数字戳；
-             * shred:<date>=非负整数计数。 */
-            if (k === 'couple:shared') {
-              try {
-                var _co = JSON.parse(_v);
-                if (!_co || typeof _co !== 'object' ||
-                    typeof _co.ck !== 'string' || _co.ck.length > 128 ||
-                    !Array.isArray(_co.shared) || _co.shared.length > 400 ||
-                    !_co.shared.every(function (d) {
-                      return /^\d{4}-\d{2}-\d{2}$/.test(d); }) ||
-                    !(Number.isInteger(_co.total) && _co.total >= 0))
-                  return;
-              } catch (eCO) { return; }
-            }
-            if (k === 'couple:syncts' && !/^\d+$/.test(_v)) return;
-            if (k.indexOf('shred:') === 0 &&
-                (!/^\d{4}-\d{2}-\d{2}$/.test(k.slice(6)) ||
-                 !/^\d{1,4}$/.test(_v))) return;
-            /* R3354（审-P1）：chatTranscript:<sid>/裸键=消息数组
-             * [{r:'me'|'ai',t≤2000,a?{view≤24,label≤40,anchor≤16}}]
-             * ≤50 条（与 _chatTsSave 写出口径）；:lastsid=≤64 串。 */
-            if (k === 'chatTranscript:lastsid' && _v.length > 64) return;
-            if (k === 'chatTranscript' ||
-                (k.indexOf('chatTranscript:') === 0 &&
-                 k !== 'chatTranscript:lastsid')) {
-              try {
-                var _ta = JSON.parse(_v);
-                if (!Array.isArray(_ta) || _ta.length > 50) return;
-                var _tok = _ta.every(function (_tm) {
-                  return _tm && typeof _tm === 'object' &&
-                    (_tm.r === 'me' || _tm.r === 'ai') &&
-                    typeof _tm.t === 'string' && _tm.t.length <= 2000 &&
-                    (!_tm.a || (typeof _tm.a === 'object' &&
-                      typeof _tm.a.view === 'string' &&
-                      _tm.a.view.length <= 24 &&
-                      typeof _tm.a.label === 'string' &&
-                      _tm.a.label.length <= 40 &&
-                      (!_tm.a.anchor ||
-                        (typeof _tm.a.anchor === 'string' &&
-                         _tm.a.anchor.length <= 16))));
-                });
-                if (!_tok) return;
-              } catch (eTS) { return; }
-            }
-            if (k === 'returnBannerDismissed' &&
-                !/^\d{4}-\d{2}-\d{2}$/.test(_v)) return;
-            if (k === 'chat:events') {
-              try { if (!Array.isArray(JSON.parse(_v))) return; }
-              catch (eCE) { return; }
-            }
-            /* R3339（审-中）：chat:topics/chat:cards 同族裸数组键零
-             * 校验——'garbage-not-json' 实测原样落库还随导出再打包。
-             * 照 chat:events 同款 JSON+Array 门禁。 */
-            if (k === 'chat:topics' || k === 'chat:cards') {
-              try { if (!Array.isArray(JSON.parse(_v))) return; }
-              catch (eTC) { return; }
-            }
-            /* R2349y（R95-P3-1）：日期后缀键不做形状校验会收进
-             * 「checkin:hello-world」这种脏格（伪造未来日永不进 GC）。
-             * 三类日期键的尾段必须是合法 YYYY-MM-DD。 */
-            var _dsfx = (k.indexOf('checkin:') === 0 &&
-                         k !== 'checkin:goal' &&
-                         k.indexOf('checkin:goal-celebrated:') !== 0)
-              ? k.slice(8)
-              : k.indexOf('dailyRevealed:') === 0 ? k.slice(14)
-              : k.indexOf('checkinCeleb:') === 0
-                ? k.slice(k.lastIndexOf(':') + 1)
-              : k.indexOf('mood:dream:') === 0 ? k.slice(11)
-              : k.indexOf('mood:') === 0 && k !== 'mood:lv' ? k.slice(5)
-              : k.indexOf('moodlv:') === 0 ? k.slice(7)
-              : k.indexOf('journal:') === 0 ? k.slice(8)
-              /* R3404-P3：qian 族日期键此前不在形状闸——
-               * 「qian:垃圾」导入即永久留底（非日期尾永不进 GC），
-               * 「qian:9999-99-99」伪未来日照样入库。qian:<date>/
-               * qian:t:<date>/qian:love:<date> 都是尾段日期，
-               * 同 checkinCeleb 口径取末段比。 */
-              : k.indexOf('qian:') === 0 &&
-                k !== 'qian:hist' && k !== 'qian:fact'
-                ? k.slice(k.lastIndexOf(':') + 1)
-              : k.indexOf('shred:') === 0 ? k.slice(6)
-              : null;
-            /* R3421-P2-2（审）：格式过了 9999-99-99/02-30 类伪日期
-             * 仍入库且永不进 GC——格式闸后加回环校验，伪日期拒。 */
-            if (_dsfx !== null) {
-              if (!/^\d{4}-\d{2}-\d{2}$/.test(_dsfx)) return;
-              var _dd = new Date(_dsfx + 'T00:00:00Z');
-              var _rt = isFinite(_dd.getTime())
-                ? _dd.toISOString().slice(0, 10) : '';
-              if (_rt !== _dsfx) return;
-            }
-            /* R3404-P3：qian 非日期键值形状——hist 必须是数组、
-             * fact 必须是 {d,t} 形，防任意串入库再回放。 */
-            if (k === 'qian:hist') {
-              try { if (!Array.isArray(JSON.parse(_v))) return; }
-              catch (eQH) { return; }
-            }
-            if (k === 'qian:fact') {
-              try {
-                var _qf = JSON.parse(_v);
-                if (!_qf || typeof _qf.d !== 'string' ||
-                    typeof _qf.t !== 'string') return;
-              } catch (eQF) { return; }
-            }
-            if (k.indexOf('checkin:') === 0 &&
-                k !== 'checkin:goal' &&
-                k.indexOf('checkin:goal-celebrated:') !== 0 &&
-                CHECKIN_OPT_POOL.indexOf(local[k]) < 0 &&
-                !CHECKIN_FEEDBACK[local[k]]) {
-              return;
-            }
-            /* R2349y（R95-P3-7）：visits/hlask 值形状校验——
-             * 任意字符串入库会让计数虚高。 */
-            if (k === 'visits' &&
-                !/^\d{4}-\d{2}-\d{2}(,\d{4}-\d{2}-\d{2})*$/
-                  .test(local[k])) return;
-            if (k === 'hlask') {
-              try { if (!Array.isArray(JSON.parse(local[k]))) return; }
-              catch (eH) { return; }
-            }
-            if (k.indexOf('checkinCeleb:') === 0 && local[k] !== '1') return;
-            /* R2349y（R95-P3-3）：me*.n 导入绕过 _meNickClean——
-             * 脏昵称入库。解析+净化后再落。 */
-            if (k === 'me' || k === 'me:partner') {
-              try {
-                var _mo = JSON.parse(local[k]);
-                if (!_mo || typeof _mo !== 'object') return;
-                _mo.n = _meNickClean(_mo.n);
-                local[k] = JSON.stringify(_mo);
-              } catch (eMe) { return; }
-            }
-            /* R2508（审-P2-1）：wishbottle 还原也要过形状校验——
-             * 归一化 {t,c,ts}，脏 JSON/脏字段不直接落库（渲染层
-             * 虽有 esc()，形状闸与 me 同款收口更稳）。 */
-            if (k === 'wishbottle') {
-              try {
-                var _wo = JSON.parse(local[k]);
-                if (!_wo || typeof _wo !== 'object') return;
-                /* R3420-P0-3：ny 封愿透传——原重建 {t,c,ts} 把跨年
-                 * 愿望剥掉；ny-only 瓶（只封愿没普愿，R3417 合法
-                 * 形态）被 !t 整条拒收。 */
-                /* R3431-P3-8（审）：year=0/负/远年透传 → 「0年」恒
-                 * ≤今年被判成立即启封。年份须在[今年,明年]区间，
-                 * 界外的愿整个丢（包括只剩 ny 没正文的瓶）。 */
-                var _nyY = +(_wo.ny && _wo.ny.year) || 0;
-                var _ty = new Date().getFullYear();
-                var _ony = (_wo.ny && typeof _wo.ny === 'object' &&
-                  typeof _wo.ny.t === 'string' && _wo.ny.t &&
-                  _nyY >= _ty && _nyY <= _ty + 1)
-                  ? { t: String(_wo.ny.t).slice(0, 40),
-                      c: String(_wo.ny.c || '跨年').slice(0, 16),
-                      ts: +_wo.ny.ts || Date.now(),
-                      year: _nyY,
-                      opened: _wo.ny.opened ? 1 : 0 }
-                  : null;
-                _wo = { t: String(_wo.t || '').slice(0, 200),
-                        c: String(_wo.c || '小秘密').slice(0, 16),
-                        ts: +_wo.ts || Date.now() };
-                if (_ony) _wo.ny = _ony;
-                if (!_wo.t) {
-                  if (!_ony) return;
-                  delete _wo.t;
-                }
-                local[k] = JSON.stringify(_wo);
-              } catch (eW) { return; }
-            }
-            /* R3363-P1-2：拉回在途窗口里本机改过的键保住——
-             * 快照值 ≠ 现值（或快照里没有这条=在途新建的），
-             * 且现值与云端值不同时，留本机不盖。 */
-            if (_changed) {
-              try {
-                var _cur = window.localStorage.getItem(k);
-                var _had = Object.prototype.hasOwnProperty
-                  .call(_changed, k);
-                if ((_had ? _cur !== _changed[k] : _cur !== null) &&
-                    _cur !== local[k]) {
-                  _kept.push(k);
-                  return;
-                }
-              } catch (eD) {}
-            }
-            /* R3363-P2-15：visits 导入做集合并集——整表覆盖会丢
-             * 本机独有的来访日、「第 N 次开铺」计数可倒退。 */
-            if (k === 'visits') {
-              try {
-                var _vs = {};
-                String(window.localStorage.getItem('visits') || '')
-                  .split(',').forEach(function (d) {
-                    if (d) _vs[d] = 1;
-                  });
-                String(local[k]).split(',').forEach(function (d) {
-                  if (d) _vs[d] = 1;
-                });
-                local[k] = Object.keys(_vs).sort().join(',');
-              } catch (eV) {}
-            }
-            try { window.localStorage.setItem(k, local[k]); } catch (e) {}
-          });
-          /* R34（用户实测「刷新时功能区出现小空隙、多刷几次又没了」）：
-           * 拉回把 me 写进本机后立刻重判生辰副卡显隐。此前要等日卡
-           * 下一次重渲（实测约 1.5s 后才发生），这期间 195px 的表单
-           * 一直挂着、把功能区顶在错位位置，等它消失时整页回跳。
-           * 数据到了就同步显隐，不等下一帧。 */
-          try { if (typeof window.__syncDailyAsk === 'function') window.__syncDailyAsk(); } catch (eDA) {}
-          /* R3372-低-3：白名单过了但形状校验没过的键此前静默丢
-           * ——合法数据被误杀用户零感知。回读比对数出真实丢弃数
-           * 进完成提示（visits 是并集合并不算丢，_kept 保键不算丢）。 */
-          var _dropN = 0;
-          Object.keys(local).forEach(function (k) {
-            /* R3421-P1-3：dropN 复核走同款上限——不再把合法
-             * transcript 算进「没认出来跳过」。 */
-            var _cap2 = (k.indexOf('chatTranscript') === 0)
-              ? 120000 : 8192;
-            if (!_DATA_RE.test(k) || _NO_BACKUP_RE.test(k) ||
-                k.length > 64 || typeof local[k] !== 'string' ||
-                local[k].length >= _cap2) return;
-            if (k === 'visits' || _kept.indexOf(k) >= 0) return;
-            try {
-              if (window.localStorage.getItem(k) !== local[k]) _dropN++;
-            } catch (eDK) {}
-          });
-          var n = 0, _nThr = 0;
-          /* R2349y（R95-P3-5）：records 含非 dict 元素时后端
-           * list[dict] 整体 422——本地键已写入才报失败，口径误导。
-           * 先过滤掉。 */
-          var _recs = (bundle.records || []).filter(function (r) {
-            return r && typeof r === 'object' && !Array.isArray(r);
-          });
-          var _impBody = { records: _recs.slice(0, 500) };
-          /* R2400（R138-P1-3 跟进）：备份包带的研究线程/手记同样
-           * 回灌——此前只认 records 被静默丢掉。形状收敛与 records 同款。 */
-          var _thr = (bundle.threads || []).filter(function (t) {
-            return t && typeof t === 'object' && !Array.isArray(t);
-          });
-          /* R3363-P1-1：服务端台账段同受墓碑约束——拉回在途时
-           * wipe 过的，records/favorites 也不再回灌进库。 */
-          try {
-            if (localStorage.getItem('wipeAt') !== _wipe0) {
-              showToast('刚「忘掉一切」过，这份导入没落进去', 'warn');
-              return;
-            }
-          } catch (eW2) {}
-          if (_recs.length || _thr.length) {
-            /* R3320-P1-1①：单次 POST 撞服务端 512KB 体界——
-             * ~11 条排盘记录即 413「读不懂」。按 ~280KB 分批顺发，
-             * 端点幂等去重可安全分片；threads 随首批走。 */
-            var _CHUNK = 280 * 1024;
-            var _batches = [], _cur = [], _curSize = 0;
-            _recs.slice(0, 500).forEach(function (r) {
-              var _rs = JSON.stringify(r).length + 1;
-              if (_cur.length && _curSize + _rs > _CHUNK) {
-                _batches.push(_cur); _cur = []; _curSize = 0;
-              }
-              _cur.push(r); _curSize += _rs;
-            });
-            if (_cur.length) _batches.push(_cur);
-            var _newRecs = [];
-            for (var _bi = 0; _bi < _batches.length; _bi++) {
-              var _impBody = { records: _batches[_bi] };
-              const rj = await postJSON('/api/paipan/history/import', _impBody);
-              n += (rj.imported || 0);
-              if (Array.isArray(rj.new_records)) {
-                _newRecs = _newRecs.concat(rj.new_records);
-              }
-            }
-            /* R3339（审-中）：threads 独立分批——此前挂首个 records
-             * 批裸发，肥线程包破 512KB → 首个 POST 413 连坐全丢
-             * （实测台账恒 0）；且 .slice(0,50) 让 51+ 线程静默丢尾。
-             * 同 _CHUNK 字节预算 + schema 50 条/批双闸，批失败计数
-             * 不连坐 records。单线程超预算计 skipped 不硬发。 */
-            var _thrSkipped = 0;
-            if (_thr.length) {
-              var _tb = [], _tCur = [], _tSize = 0;
-              _thr.forEach(function (t) {
-                var _ts = JSON.stringify(t).length + 1;
-                if (_ts > _CHUNK) { _thrSkipped++; return; }
-                if (_tCur.length &&
-                    (_tCur.length >= 50 || _tSize + _ts > _CHUNK)) {
-                  _tb.push(_tCur); _tCur = []; _tSize = 0;
-                }
-                _tCur.push(t); _tSize += _ts;
-              });
-              if (_tCur.length) _tb.push(_tCur);
-              for (var _ti2 = 0; _ti2 < _tb.length; _ti2++) {
-                try {
-                  const rtj = await postJSON('/api/paipan/history/import',
-                    { records: [], threads: _tb[_ti2] });
-                  _nThr += (rtj.threads_imported || 0);
-                  _thrSkipped += (rtj.threads_truncated || 0);
-                } catch (eTI) { _thrSkipped += _tb[_ti2].length; }
-              }
-            }
-            /* R2400（R127-P2-5）：导入回灌详情——后端返回新行
-             * {id,ts,name,type}，按去重键（与后端同口径截断）匹配
-             * 本地 bundle 行，把完整 req/result 写进镜像详情——
-             * Render 清盘后点开留档依旧有完整排盘。 */
-            if (n && _newRecs.length) {
-              var _mmI = _phMirrorLoad();
-              var _byKey = {};
-              _recs.forEach(function (r) {
-                /* R2500（R143-P2-7/B1）：同 (ts,name,type) 两条不同内容
-                 * 后端留第一条——本地 _byKey 也要先胜者后跳过，不然被
-                 * 跳行的内容会错装到保留行的 id 上。 */
-                var _bk = String(r.ts || '').slice(0, 32) + '|' +
-                          String(r.name || '').slice(0, 200) + '|' +
-                          String(r.type || '');
-                if (!_byKey[_bk]) _byKey[_bk] = r;
-              });
-              _newRecs.forEach(function (nr) {
-                var _row = _byKey[String(nr.ts || '') + '|' +
-                                  String(nr.name || '') + '|' +
-                                  String(nr.type || '')];
-                if (_row) {
-                  _phMirrorDetail(_mmI, {
-                    id: nr.id, ts: String(nr.ts || ''),
-                    name: String(nr.name || ''),
-                    question: String(_row.question || '').slice(0, 200) || null,
-                    type: String(nr.type || ''),
-                    req: _row.req || {}, result: _row.result || {} });
-                }
-              });
-              _phMirrorSave(_mmI);
-            }
-          }
-          /* R2349t（R87-P1-3）：favorites 回灌——POST 端幂等去重
-           * 已具备（INSERT OR IGNORE + 同键查重）。 */
-          if (Array.isArray(bundle.favorites) && bundle.favorites.length) {
-            var _fvN = 0, _fvBad = 0;
-            for (var _fi = 0; _fi < bundle.favorites.length && _fi < 500; _fi++) {
-              var _fv = bundle.favorites[_fi];
-              if (!_fv || typeof _fv !== 'object') { _fvBad++; continue; }
-              try {
-                await postJSON('/api/favorites', {
-                  type: String(_fv.type || 'misc').slice(0, 32),
-                  ref_id: String(_fv.ref_id || '').slice(0, 64),
-                  title: String(_fv.title || '').slice(0, 200) });
-                _fvN++;
-              } catch (eFI) { _fvBad++; }
-            }
-          }
-          /* R3369（审-P1-3）：孤儿手记回灌——逐条 POST orphan:true，
-           * 服务端按 claim+method 幂等去重，重灌不翻倍。 */
-          /* R3369（审-P1-3）：孤儿手记回灌——逐条 POST orphan:true，
-           * 服务端按 claim+method 幂等去重，重灌不翻倍。
-           * R31-B：全部静默 + 撞写入闸即停 + 失败聚合成一句。
-           * 演示站写入关闭时逐条重试，会把同一句「只能看不能改」
-           * 弹成 172 个 toast（用户实测）。 */
-          var _nOrph = 0, _orphBad = 0, _orphGate = false;
-          if (Array.isArray(bundle.orphan_claims) &&
-              bundle.orphan_claims.length) {
-            for (var _oi = 0;
-                 _oi < bundle.orphan_claims.length && _oi < 200; _oi++) {
-              var _oc = bundle.orphan_claims[_oi];
-              if (!_oc || typeof _oc !== 'object' || !_oc.claim) {
-                _orphBad++; continue;
-              }
-              try {
-                await postJSON('/api/threads', {
-                  kind: String(_oc.kind || 'note').slice(0, 32),
-                  claim: String(_oc.claim || '').slice(0, 2000),
-                  method: String(_oc.method || 'backup-import')
-                    .slice(0, 200),
-                  confidence: _oc.confidence || null,
-                  orphan: true }, { silent: true });
-                _nOrph++;
-              } catch (eOC) {
-                _orphBad++;
-                var _em = String((eOC && eOC.message) || eOC || '');
-                if (_em.indexOf('只能看') >= 0 ||
-                    _em.indexOf('演示') >= 0) { _orphGate = true; break; }
-              }
-            }
-          }
-          if (_orphGate) {
-            showToast('这是公开演示站，手记回灌被关掉了——' +
-              '换到能写入的环境再拉一次', 'warn');
-          } else if (_orphBad > 0) {
-            showToast('有 ' + _orphBad + ' 条手记没回灌上，' +
-              '联网后再拉一次', 'warn');
-          }
-          /* R2349y（R95-P2-8/P3-8）：收藏失败条数点名，不再并进
-           * 「记录」计数混口径。 */
-          /* R2500（R143-P3-11）：线程不并进「记录」计数——口径分说。 */
-          _favListInvalidate();
-          /* R3363-P2-12：同设备登出→重登同号——记录全被去重
-           * （_newRecs 空）时详情面一条不重建，清盘后留档点「查看」
-           * 是空的。拉回后按去重键把 bundle 的完整 req/result 补回
-           * 镜像详情（_phMirrorDetail 自带 25 条 LRU 帽）。 */
-          if (_recs.length) {
-            try {
-              var _hl = await api('/api/paipan/history?limit=100',
-                { silent: true });
-              var _idByKey = {};
-              ((_hl && _hl.items) || []).forEach(function (it) {
-                var _hk = String(it.ts || '') + '|' +
-                          String(it.name || '') + '|' +
-                          String(it.type || '');
-                if (!_idByKey[_hk]) _idByKey[_hk] = it.id;
-              });
-              if (Object.keys(_idByKey).length) {
-                var _mm2 = _phMirrorLoad();
-                var _seen2 = {};
-                _recs.slice(0, 500).forEach(function (r) {
-                  var _bk2 = String(r.ts || '').slice(0, 32) + '|' +
-                            String(r.name || '').slice(0, 200) + '|' +
-                            String(r.type || '');
-                  /* 同去重键先胜者后跳过（与后端同口径），别让被
-                   * 跳行的内容错装到保留行的 id 上。 */
-                  if (_seen2[_bk2]) return;
-                  _seen2[_bk2] = 1;
-                  var _sid = _idByKey[String(r.ts || '') + '|' +
-                                      String(r.name || '') + '|' +
-                                      String(r.type || '')];
-                  if (_sid != null) {
-                    var _rk = String(_sid) + '|' + String(r.ts || '');
-                    if (!(_mm2.details && _mm2.details[_rk])) {
-                      _phMirrorDetail(_mm2, {
-                        id: _sid, ts: String(r.ts || ''),
-                        name: String(r.name || ''),
-                        question: String(r.question || '')
-                          .slice(0, 200) || null,
-                        type: String(r.type || ''),
-                        req: r.req || {}, result: r.result || {} });
-                    }
-                  }
-                });
-                _phMirrorSave(_mm2);
-              }
-            } catch (eMR) {}
-          }
-          var _msg = '导入好了：多了 ' + n + ' 条记录' +
-            (_nThr ? ' + ' + _nThr + ' 个研究线程' : '') +
-            (_fvN ? ' + ' + _fvN + ' 条收藏' : '') +
-            /* R3320-P1-1③：视图其实已就地刷新——「刷新后生效」
-             * 是虚惊文案，去掉括号。 */
-            '，偏好也回来了' +
-            /* R3363-P1-2：在途被改键保住本机的条数点名——
-             * 静默留本地值用户不知道哪些没跟云端走。 */
-            (_kept.length
-              ? '；' + _kept.length + ' 条本机较新的没盖' : '') +
-            /* R3339（审-中）：线程批丢/超重如实报——「导到一半断了」
-             * 不点名的静默丢尾违背披露纪律。 */
-            (_thrSkipped ? '；' + _thrSkipped + ' 个研究线程太大没导进去' : '') +
-            (_nOrph ? ' + ' + _nOrph + ' 条散落笔记' : '') +
-            (_fvBad ? '；' + _fvBad + ' 条收藏类型不认识没导进去' : '') +
-            /* R3372-低-3：校验丢弃也点名——合法数据被规则误杀
-             * 不该静默。 */
-            (_dropN ? '；' + _dropN + ' 条没认出来跳过了' : '') +
-            /* R3448（审-P1）：族墓碑拦下的也点名——「忘掉」过的
-             * 族从旧备份回来却不吱声=假复活。 */
-            (_mwSkipped
-              ? '；' + _mwSkipped + ' 条是你之前忘掉过的没拉回来' : '') +
-            /* R3372-低-6：聊天会话锚不跟机走——小满记得文字
-             * 不记得语境，明说免误解。 */
-            '；聊天上下文不跟机走，接着聊就行';
-          showToast(_msg, 'info');
-          /* R2349y（R95-P3-9）：批量导入后广播 dirty——其他 tab 的
-           * 历史视图就地刷新（原只有单删时发）。
-           * R3363-低-17：channel 用完即关，反复拉回不再漏建。 */
-          try {
-            if (window.BroadcastChannel) {
-              var _bc2 = new BroadcastChannel('paipan_history');
-              _bc2.postMessage('dirty');
-              _bc2.close();
-            }
-          } catch (eBC2) {}
-          /* R3421-P2-4（审）：导入后渲染错误落进外层 catch 会误报
-           * 「导到一半断了」（其实导完了）——渲染独立 try 隔离。 */
-          try { loadPaipanHistory(); } catch (eLH) {}
-        } catch (e) {
-          /* R3320-P1-1②：能走到这只剩传输失败——本地偏好与已传
-           * 分批都落了，文案说真话不甩「读不懂」。 */
-          showToast('偏好已恢复，记录导到一半断了：联网后再点一次导入',
-            'error');
-        }
-  }
-  /* R2500（R143-P2-8）：粘贴导入弹层——与导出文本弹层对称
-   * （textarea 可编辑 + 导入按钮）。 */
-  function _showTextImportModal(onImport) {
-    var _ex2 = document.getElementById('posterModal');
-    if (_ex2) { closePosterModal(); if (_ex2.isConnected) _ex2.remove(); }
-    var bd = document.createElement('div');
-    bd.id = 'posterModal';
-    bd.className = 'poster-modal-backdrop';
-    _posterTrigger = document.activeElement;
-    bd.innerHTML =
-      '<div class="poster-modal" role="dialog" aria-modal="true" aria-label="导入备份">' +
-        '<div class="poster-modal-head">' +
-          '<span class="poster-modal-title">📦 导入备份</span>' +
-          '<button type="button" class="poster-modal-close" aria-label="关闭">×</button>' +
-        '</div>' +
-        '<div class="poster-modal-body">' +
-          '<textarea class="export-modal-ta" aria-label="粘贴备份内容" ' +
-            'placeholder="把之前在备忘录/文件传输助手里存的备份文本整段贴进来"></textarea>' +
-        '</div>' +
-        '<div class="poster-modal-tip">💡 贴的是「我的数据备份」那段备份文本：含生辰昵称，别贴进公开群</div>' +
-        '<div class="poster-modal-actions">' +
-          '<button type="button" class="poster-act" id="importPasteGo">✨ 导入这份备份</button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(bd);
-    try {
-      history.pushState({
-        view: (history.state && history.state.view) || 'home',
-        modal: 'poster' }, '');
-      window.__modalPushed = true;
-    } catch (ePS) {}
-    requestAnimationFrame(function () { bd.classList.add('open'); });
-    _mainInert(true, bd);
-    var _pcc = bd.querySelector('.poster-modal-close');
-    _pcc.addEventListener('click', closePosterModal);
-    bd.addEventListener('click', function (e) {
-      if (e.target === bd) closePosterModal();
-    });
-    _posterOnKey = function (e) {
-      if (e.key === 'Escape' || e.keyCode === 27) closePosterModal();
-    };
-    document.addEventListener('keydown', _posterOnKey);
-    bd.querySelector('#importPasteGo').addEventListener('click', async function () {
-      var _v = (bd.querySelector('textarea').value || '').trim();
-      if (!_v) { showToast('先把备份文本贴进来再点', 'warn'); return; }
-      try { JSON.parse(_v); }
-      catch (eJ) { showToast('这段不是完整的备份文本，从头「{」到尾「}」整段贴', 'warn'); return; }
-      closePosterModal();
-      await onImport(_v);
-    });
-    _pcc.focus();
-  }
-  /* R231d（R37-F3）：?view=history 深链/F5 补加载——IIFE 内函数经
-   * window 暴露给 showView 的视图钩子。 */
-  window.__loadPaipanHistory = loadPaipanHistory;
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', phBind);
-  else phBind();
-})();
 
 /* ── v2：星座页「我的本命盘」——生日→太阳星座+四柱+五行+日主解读（因人而异）── */
 (function () {
@@ -32851,26 +35458,20 @@ function baziPersonaCard(j) {
   async function doBirthReading() {
     var out = document.getElementById('birthResult');
     if (!out) return;
-    var y = Number((document.getElementById('b_year') || {}).value);
-    var m = Number((document.getElementById('b_month') || {}).value);
-    var d = Number((document.getElementById('b_day') || {}).value);
+    if (_ymdFailCheck('b_year', 'b_month', 'b_day', 'birthResult', { calId: 'b_cal' })) return;
+    var y = num('b_year'), m = num('b_month'), d = num('b_day');
     var hv = (document.getElementById('b_hour') || {}).value;
-    var g = (document.getElementById('b_gender') || {}).value || '女';
-    if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) {
-      _failField(!y || y < 1900 || y > 2100 ? 'b_year'
-        : (m < 1 || m > 12 ? 'b_month' : 'b_day'),
-        'birthResult', '日期看起来不太对，检查一下年月日再试～');
+    var g = _genderCn((document.getElementById('b_gender') || {}).value);
+    if (!g) {
+      _failField('b_gender', 'birthResult', '排盘性别会决定大运顺逆，先选一个');
       return;
     }
     var _bLunar = val('b_cal') === 'lunar';
-    var _brb = _bLunar ? null : _badYmdField('b_year', 'b_month', 'b_day');
-    if (_brb) {
-      _failField(_brb, 'birthResult',
-        '这一天不存在。' + m + ' 月没有 ' + d + ' 号');
+    /* R9/R190：时辰格写着 0–23，本地先拦，脏整数也不白跑后端。 */
+    var _bhst = _numInputState('b_hour');
+    if (!_bhst.blank && (!_bhst.integer || _bhst.n < 0 || _bhst.n > 23)) {
+      _failField('b_hour', 'birthResult', '时辰填 0–23，不知道就留空');
       return;
-    }
-    if (_bLunar && (d < 1 || d > 30)) {
-      _failField('b_day', 'birthResult', '农历的日填 1–30'); return;
     }
     busy('birthResult', '正在排你的本命盘…');
     try {
@@ -32891,7 +35492,7 @@ function baziPersonaCard(j) {
        * 此前判词锚旧档案，档案条说「测算时自动代入」但眼前的卡没换
        * （次日才生效）。 */
       var _meDirty = !_fieldsUntouched(
-        ['b_year','b_month','b_day','b_hour','b_gender']);
+        ['b_year','b_month','b_day','b_hour']);
       if (_meDirty) {
         await _meSaveFromBirth('me', {
           lunar: _bLunar, y: y, m: m, d: d,
@@ -32951,12 +35552,15 @@ function baziPersonaCard(j) {
        * 此前没挂 render/poll，受众高频钩子卡少了口语段。 */
       html += renderAiPolish(j);
       html += '<button class="ghost fav-btn" type="button" id="shareBirth" ' +
-        'title="生成分享图">📸 分享图</button>';
-      html += '<div class="birth-note">以上由排盘引擎按你输入的生日实时计算，同生日同时辰的人解读也会不同。仅供娱乐，不构成决策依据 ✨</div></div>';
+        'title="生成分享图">分享图</button>';
+      html += '<div class="birth-note">按你输入的生日排盘；图个参考，大事仍由你自己决定。</div></div>';
       /* R2350d（R100-P0-1）：busy() 挂的 is-working 此前永不摘除
        * （唯一绕过 paint() 的 busy 流）——整卡恒半透且子元素
        * pointer-events:none，分享钮/聊聊都是假的。 */
       out.classList.remove('is-working');
+      /* R172（用户实测）：本命盘直写 innerHTML 绕过 paint()，
+       * 参数改动留下的 is-stale 角标在成功重算后仍挂着。 */
+      out.classList.remove('is-stale');
       out.innerHTML = html;
       attachChatEntry(out);   /* R230k（R23-P2-1）：本命盘卡挂聊天入口 */
       pollAiPolish('birthResult', j.ai_task_id);   /* R3164 */
@@ -32969,9 +35573,15 @@ function baziPersonaCard(j) {
         if (_p && _p.catch) _p.catch(function () {});
       });
       try { rememberResult('bazi', j, '我的本命盘', body); } catch (e) {}
+      /* R217：在星座页刚补完生日，上方日运主卡应立即切到「我的太阳星座」；
+       * force=false 只刷新内容，不把用户从本命盘抽屉拽走。 */
+      if (_meDirty) {
+        try { _xzLastDate = null; doXingzuo(false); } catch (eXZ) {}
+      }
     } catch (err) {
       /* R2349j（R71-P1-18）：非 API 异常（TypeError 等）裸英文先过人话化。 */
       out.classList.remove('is-working');   /* R2350d：同 P0-1，失败路径也摘 */
+      out.classList.remove('is-stale');     /* 旧结果已被错误态替换，过期角标不再适用 */
       out.innerHTML = '<div class="ph-empty">网络开小差了：' + esc(_humanizeErr(err.message)) + '，稍后再试～</div>';
     }
   }
@@ -33105,17 +35715,26 @@ function humanCite(citation) {
       /* 回访者的封面句已被「小满第 N 次」接管——只在首访日轮换。 */
       var _v = String(localStorage.getItem('visits') || '')
         .split(',').filter(Boolean).length;
-      var cv = document.querySelector('.daily-cover-txt');
-      /* R2349g（R68-P1-1）：拆礼封面句 4→8。 */
-      if (cv && _v <= 1) cv.textContent = _dayPick([
-        '🎀 点开看看，今天你的玄学搭子运',
-        '🎀 今天的小包裹，拆开看看',
-        '🎀 今日运势已打包，等你来拆',
-        '🎀 敲一敲，今天给你留了惊喜',
-        '🎀 今天的运气，拆开了才算数',
-        '🎀 给你留了个小惊喜，点开看',
-        '🎀 今天的礼物藏在里面',
-        '🎀 拆一个不试试手气？'], 'cover');
+      var cv = document.querySelector('.daily-cover-label');
+      /* R2349g（R68-P1-1）：拆礼封面句 4→8。R127：未建档游客的
+       * 封面已由按需生辰披露接管，不再被日轮换句覆盖；已建档首访
+       * 仍保留这份小变化。 */
+      var _hasBirth127 = false;
+      try {
+        var _mb127 = _meGet('me');
+        _hasBirth127 = !!(_mb127 && _mb127.y && _mb127.m && _mb127.d);
+      } catch (eHB127) {}
+      /* R172：未建档游客的封面固定承诺“通用小签”，生日不再被包装成
+       * 必答题；只有已建档首访仍保留每日轮换的小惊喜句。 */
+      if (cv && _v <= 1 && _hasBirth127) cv.textContent = _dayPick([
+        '点开看看，今天你的玄学搭子运',
+        '今天的小包裹，拆开看看',
+        '今日运势已打包，等你来拆',
+        '敲一敲，今天给你留了惊喜',
+        '今天的运气，拆开了才算数',
+        '给你留了个小惊喜，点开看',
+        '今天的礼物藏在里面',
+        '拆一个不试试手气？'], 'cover');
     } catch (e) {}
   }
   if (document.readyState === 'loading') {
@@ -33136,7 +35755,7 @@ var _ANSB = [
   ['这条路灯是亮的','你的担心比路本身大','约那个能帮你的人'],
   ['这次可以赌一把小的','输得起的局都值得试','先投一点点试试水'],
   ['就它了，别再货比三家','选择太多才是陷阱','删掉备选清单'],
-  ['答案是「可以」','你其实早就知道了','直接答应下来'],
+  ['答案是「可以」','也许你已经有一点倾向','想清楚边界，再给答复'],
   ['大胆点，运气在线','今天的气势够用','做那件你一直想做的小事'],
   ['往前走，别回头','回头只会让你重想一遍','把退路先放一放'],
   ['值得，去见一面吧','缘分要当面才算数','发出那句约见的话'],
@@ -33152,8 +35771,8 @@ var _ANSB = [
   ['先把手头的收个尾','旧账不清新账难开','今天清一件拖着的事'],
   ['等一个信号再动','这事急不得也慢不得','定一个「再等等」的期限'],
   ['一半一半，看你添哪边','结果取决于你下注的力气','写下支持/反对各三条'],
-  ['先照顾好自己再说','状态不对答案就不准','今晚早点睡'],
-  ['问反了，先问想要什么','方向比速度重要','写下你最想要的一个字'],
+  ['先照顾好自己再说','状态稳一点，答案会更清楚','今晚早点睡'],
+  ['先回到想要什么','方向比速度重要','写下你最想要的一个字'],
   ['条件还差一块拼图','缺的不是运气是信息','去把缺的那个数补上'],
   ['可以，但别全押','留一手不是不信任','把鸡蛋分两个篮子放'],
   ['现在开口，话会变味','情绪没过就别谈事','先散个步回来再决定'],
@@ -33164,14 +35783,14 @@ var _ANSB = [
   ['有人比你更在意这事','听听对方的版本','约出来聊十五分钟'],
   ['方向对，步子急了','慢就是快的另一种写法','把计划砍一半再执行'],
   ['这次算了，有更好的在排队','错过这班还有下一班','把它从清单划掉'],
-  ['缓缓，心里没点头的别去','勉强的事做不出好结果','今天先不答应'],
+  ['缓缓，心里没点头的别去','勉强开始的代价往往更高','今天先不答应'],
   ['先别动，风还没转向','现在出手事倍功半','下周再问一遍'],
   ['这个坑你看见了就别跳','直觉的劝退要认真听','礼貌地说一次不'],
   ['不值得为它熬夜','消耗大于收获的事早放手','今晚不带这事上床'],
   ['这段先放下，手会轻一点','攥太紧的东西留不住','删一条执念'],
   ['回头路还开着，别硬撑','退出不等于失败','给自己留一个台阶'],
-  ['等等，对方还没准备好','节奏不对再真也难受','这周不主动联系'],
-  ['这个「要不要」本身就是答案','真正想要的不会纠结','放进三个月后的清单'],
+  ['等等，对方还没准备好','节奏不合时再真诚也容易被误读','这周不主动联系'],
+  ['这个「要不要」本身就是提醒','纠结也说明这件事值得慎重','放进三个月后的清单'],
   ['先存钱，这事花钱不值','冲动消费缓三天','加进购物车别结算'],
   ['别急，水还没烧开','提前揭盖汤会泄气','设个提醒再看'],
   ['今天不适合硬碰硬','赢了的争吵也是输','换个日子再谈'],
@@ -33200,7 +35819,7 @@ function _ansbHist() {
 }
 function _ansbBookHtml() {
   return '<div class="ansb-book">' +
-    '<div class="ansb-book-emoji" aria-hidden="true">📖</div>' +
+    '<img class="ansb-book-img ansb-book-emoji" src="/static/cream/cream-icon-ansb.jpg" alt="" width="88" height="88" draggable="false">' +
     '<div class="ansb-book-t">心里默念一个问题——</div>' +
     '<div class="ansb-book-s">工作/感情/那件拿不定的事，都行</div>' +
     '<input class="ansb-q" id="ansbQ" type="text" maxlength="40" ' +
@@ -33212,13 +35831,17 @@ function _ansbBookHtml() {
       'placeholder="也可以写下来，翻完来跟我聊书上那句" ' +
       'aria-label="你心里默念的问题">' +
     '<button class="mc-go ansb-flip" type="button" data-ansb="flip">' +
-      '🙏 默念三秒，翻一页</button>' +
+      _uiSvg('i-book') + '<span>默念三秒，翻一页</span></button>' +
     '<div class="ansb-note">答案不负责对错，只负责帮你听见自己</div>' +
   '</div>' + _ansbHistHtml();
 }
 function _ansbHistHtml() {
   var h = _ansbHist(); if (!h.length) return '';
-  return '<div class="ansb-hist"><div class="ansb-htitle">最近翻过的页</div>' +
+  /* R38：翻过的页是低频回顾，默认收成带数目的折叠；行仍在 DOM，
+   * 展示/备份/清空链路不变。 */
+  return '<details class="ansb-hist"><summary>' + _uiSvg('i-book') +
+    '<span>最近翻过的页</span><span class="ansb-hcount">' + h.length +
+    ' 条</span><span class="ansb-hchev" aria-hidden="true">›</span></summary><div class="ansb-hist-list">' +
     h.map(function (x) {
       return '<div class="ansb-hrow">' +
         /* R3411-P2-9（终审）：翻书历史日期 10-04 裸格式——
@@ -33227,7 +35850,7 @@ function _ansbHistHtml() {
         esc(String(x.d || '').replace('-', '月') + '日') + '</span>' +
         (x.q ? '<span class="ansb-hq">「' + esc(x.q) + '」</span>' : '') +
         '<span class="ansb-ha">' + esc(x.a || '') + '</span></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></details>';
 }
 function _ansbCardHtml(i, q) {
   var r = _ANSB[i]; if (!r) return '';
@@ -33242,9 +35865,9 @@ function _ansbCardHtml(i, q) {
         '<span>' + esc(r[2]) + '</span></div>' +
     '</div>' +
     '<div class="ansb-acts">' +
-      '<button class="ghost" type="button" data-ansb="again">📖 换个问法再翻</button>' +
+      '<button class="ghost" type="button" data-ansb="again">' + _uiSvg('i-book') + '<span>换个问法再翻</span></button>' +
       '<button class="ghost" type="button" data-ansb="share" data-i="' + i + '">' +
-        '📸 晒这一页</button>' +
+        _uiSvg('i-download') + '<span>晒这一页</span></button>' +
     '</div></div>' + _ansbHistHtml();
 }
 /* R3400-P1：高成本决定不给「去吧」——离婚/辞职/借钱/手术这类
@@ -33273,7 +35896,7 @@ function _ansbFlip(q) {
    * 没闸的自由文本入口。返回 <0 由调用方给转介卡：
    * -2 危机、-1 敏感。 */
   if (q && feCrisis(q)) return -2;
-  if (q && feSensitive(q)) return -1;
+  if (q && feSafetyKind(q)) return -1;
   var _qn = _normFEFlat(q || '');
   var i = (_qn && _ANSB_BIGQ.test(_qn))
     ? _ANSB_HEAVY0 + Math.floor(
@@ -33322,10 +35945,10 @@ function _renderAnsb() {
         if (bx) {
           bx.innerHTML = (i < 0)
             ? '<div class="ansb-card"><p class="ansb-crisis">' +
-              esc(i === -2 ? _CRISIS_FE_REPLY : _SENSITIVE_CHAT_REPLY) +
+              esc(feSafetyReply(q)) +
               '</p>' +
               '<button class="ghost" type="button" data-ansb="again">' +
-              '📖 换个问法再翻</button></div>'
+              _uiSvg('i-book') + '<span>换个问法再翻</span></button></div>'
             : _ansbCardHtml(i, q);
         }
         _ansbPending = 0;
@@ -33360,6 +35983,7 @@ var _MUYU_MILE_LINE = {
   1000: '攒 1000 下了——够镇住一整个月的烦' };
 var _muyuPend = 0;      /* 待上报共敲计数（防抖攒批/离线回攒） */
 var _muyuFlushT = null;
+var _muyuShared = null; /* null 未探测；false=公开写闸，共享共敲降级 */
 var _muyuAC = null;     /* AudioContext 惰性建——首次敲击本身就是手势 */
 function _muyuNum(k) {
   try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; }
@@ -33399,10 +36023,21 @@ function _muyuKnockSnd() {
     o.start(t); o.stop(t + 0.1);
   } catch (e) {}
 }
-function _muyuGlobal(n) {
+function _muyuGlobal(n, writable) {
   var _mg = document.getElementById('muyuGlobal');
-  if (_mg && n > 0) {
-    _mg.textContent = '今天全铺子的姐妹一起敲了 ' + n + ' 下';
+  if (!_mg) return;
+  /* R99：公开写闸下共享计数永远不会因用户敲击增长。继续展示
+   * 「全铺子」是把静止数字伪装成现场数；降级成诚实的一句，
+   * 本地今天/总计仍由 muyuStats 正常累计。 */
+  if (writable === false) {
+    _muyuShared = false;
+    _mg.textContent = '共敲数今天歇着，你敲的小满照样记着';
+    _mg.hidden = false;
+    return;
+  }
+  _muyuShared = true;
+  if (n > 0) {
+    _mg.textContent = '今天全铺子的人一起敲了 ' + n + ' 下';
     _mg.hidden = false;
   }
 }
@@ -33410,7 +36045,9 @@ function _muyuGlobalFetch() {
   try {
     api('/api/muyu', { silent: true })
       .then(function (j) {
-        if (j && typeof j.today === 'number') _muyuGlobal(j.today);
+        if (j && typeof j.today === 'number') {
+          _muyuGlobal(j.today, j.writable !== false);
+        }
       })
       .catch(function () {});
   } catch (e) {}
@@ -33418,14 +36055,23 @@ function _muyuGlobalFetch() {
 function _muyuFlush() {
   _muyuFlushT = null;
   if (!_muyuPend) return;
+  if (_muyuShared === false) { _muyuPend = 0; return; }
   var n = Math.min(_muyuPend, 500);
   _muyuPend -= n;
   try {
     postJSON('/api/muyu', { n: n }, { silent: true })
       .then(function (j) {
-        if (j && typeof j.today === 'number') _muyuGlobal(j.today);
+        if (j && typeof j.today === 'number') _muyuGlobal(j.today, true);
       })
-      .catch(function () { _muyuPend += n; });   /* 失败回攒下批 */
+      .catch(function (ePost) {
+        /* 网络失败回攒下批；确定写闸是永久态，不能无限重试。 */
+        if (_favDemoWriteBlocked(ePost)) {
+          _muyuPend = 0;
+          _muyuGlobal(0, false);
+          return;
+        }
+        _muyuPend += n;
+      });
   } catch (e) { _muyuPend += n; }
 }
 function _muyuStats(box) {
@@ -33494,13 +36140,13 @@ function _renderMuyu() {
         '<img src="/static/cream/cream-icon-muyu.jpg" alt="" ' +
           'width="200" height="200" draggable="false">' +
       '</button>' +
-      '<div class="muyu-hint">点木鱼敲一下 · 烦心事轻一点</div>' +
+      '<div class="muyu-hint">连续点也可以，小满替你数着</div>' +
     '</div>' +
     '<div class="muyu-stats" id="muyuStats"></div>' +
     '<div class="muyu-global" id="muyuGlobal" hidden></div>' +
     '<div class="muyu-acts">' +
       '<button class="ghost" type="button" data-muyu="share">' +
-        '📸 晒一下攒的心安</button>' +
+        _uiSvg('i-download') + '<span>晒一下攒的心安</span></button>' +
     '</div>';
   _muyuStats(bx);
   _muyuGlobalFetch();
@@ -33522,7 +36168,8 @@ function _renderMuyu() {
   /* 离页/切后台把攒着的共敲批先补投——sendBeacon 免被页面
    * 生命周期掐掉。 */
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden' && _muyuPend) {
+    if (document.visibilityState === 'hidden' && _muyuPend &&
+        _muyuShared !== false) {
       var n = Math.min(_muyuPend, 500);
       try {
         if (navigator.sendBeacon &&

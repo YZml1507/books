@@ -8,10 +8,7 @@
 输出：子集 → 字符来源归因，回答「把哪些文字换成系统字体能砍掉哪些子集」。
 """
 import asyncio
-import json
-import os
 import re
-import sys
 
 from playwright.async_api import async_playwright
 

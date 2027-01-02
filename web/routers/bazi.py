@@ -110,7 +110,10 @@ def chat(req: ChatRequest) -> dict:
         # R3197：危机消息禁挂跳转——「不想活了给我抽张牌」走罐头
         # 转介时，气泡尾巴不能还跟一个「去抽牌」按钮。
         _act = services.chat_action_view(req.message)
-        if _act and not llm_polish._is_crisis(req.message):
+        from guji import safety as _safety_mod
+        _sd = _safety_mod.classify_question(req.message)
+        if _act and not llm_polish._is_crisis(req.message) and not (
+                _sd and _sd.get("block")):
             out["action"] = _act
     except Exception:
         pass
@@ -163,9 +166,10 @@ def qiming_review(req: NameReviewRequest) -> dict:
 
 
 @router.get("/api/xingzuo")
-def xingzuo(date: str | None = Query(None, max_length=10)) -> dict:
+def xingzuo(date: str | None = Query(None, max_length=10),
+            focus_sign: str = Query("", max_length=4)) -> dict:
     """十二宫日运（004 M2）：当日日支查宫 + 12 宫一句话 + 语料锚点。"""
-    return services.xingzuo(date)
+    return services.xingzuo(date, focus_sign=focus_sign)
 
 
 @router.get("/api/xzmatch")
@@ -199,14 +203,19 @@ def paipan_history_list(
 def paipan_tarot_collection() -> dict:
     """R2349l（R73-P1-12）：塔罗图鉴——台账里抽过的牌 + 全 78 牌名。"""
     from guji.tarot import DECK
+    # R119：牌册点开已收集牌要能回看牌意。meta 是静态牌表，不含用户数据；
+    # 即使历史禁用也可返回，collected 仍严格遵守“不写不查”。
+    meta = {d[0]: {"up": d[1], "rev": d[2], "meaning": d[3]}
+            for d in DECK}
     # R2349t（R87-P2-1）：「不写不查」口径破洞——禁用下仍聚合存量
     # 库出牌，与历史列表的禁用语义不一致。
     if paipan_history.disabled():
         return {"collected": [], "deck": [d[0] for d in DECK],
-                "total": len(DECK)}
+                "total": len(DECK), "meta": meta}
     got = paipan_history.tarot_collection()
     return {"collected": got.get("collected", []),
-            "deck": [d[0] for d in DECK], "total": len(DECK)}
+            "deck": [d[0] for d in DECK], "total": len(DECK),
+            "meta": meta}
 
 
 @router.get("/api/paipan/history/export")

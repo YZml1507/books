@@ -32,6 +32,8 @@ EXTRA_GLOBS = (
     # R3317：开运壁纸底图（二线资产）内容变更同样要换 CACHE 名。
     "wallpapers/*.jpg",
     "fonts/lxgw/lxgwwenkai-regular-subset-*.woff2",
+    # R169：curated home 字体补字形也属于运行时资产内容变更。
+    "fonts/lxgw/lxgwwenkai-home*.woff2",
     # R2349u（R91-P2-5）：og 分享卡此前漏出哈希——换图不 bump，
     # 已装用户/分享爬虫无限期看旧卡。
     "shared/og-card.jpg",
@@ -44,7 +46,7 @@ EXTRA_GLOBS = (
     "cream/scene-*.jpg",
     "cream/bear-scene-*.jpg",
     "cream/persona-*.jpg",
-    "cream/hehun-bear.jpg",
+    "cream/hehun-bear*.jpg",
     # R3247：明星合盘名单（运行时 fetch /static/celeb.json）同口径。
     "celeb.json",
     # R3396（记账）：soulmate 六张氛围图同病——换图必须换 CACHE 名。

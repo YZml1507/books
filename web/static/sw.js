@@ -8,7 +8,7 @@
 /* R229z续14++：CACHE 名直接派生自 app.js 内容哈希（scripts/bump_sw.py
  * 重写下一行）。selftest 闸「sw.shell_hash」比对标记与文件现状——
  * 改了 app.js 忘跑 bump_sw.py 会直接红，杜绝老客粘旧壳。 */
-var CACHE = 'books-shell-a36c9f438c13';   // shell-hash: a36c9f438c13
+var CACHE = 'books-shell-4f25d06574cc';   // shell-hash: 4f25d06574cc
 /* R2348（R67-P1）：运行时缓存独立桶（随版本号自动换名，activate 阶段
  * 连旧 RT 一起清），上限 60 条在 fetch 回写处维护。 */
 var RT = CACHE + '-rt';
@@ -19,22 +19,16 @@ var RT = CACHE + '-rt';
  * 两张此前离线断图）。lxgw 的 ~15 个 woff2 分片走运行时缓存（P0-1 修复后
  * put 真正落地）。 */
 var SHELL = ['/', '/static/index.html', '/static/app.js', '/static/app_poster.js',
+             '/static/app_account.js',
              '/static/app_research.js', '/static/app_wallpaper.js',
              '/static/qian_data.js',
+             '/static/china_places.json',
              '/static/styles.css',
              '/static/manifest.json', '/static/cream/icon-192.png',
              '/static/cream/icon-512.png',
              '/static/animotion/web-lite.css', '/static/fonts/lxgw.css',
-             '/static/fonts/zcool-kuaile-subset.woff2',
+             '/static/fonts/zcool-kuaile-display-r130.woff2',
              '/static/cream/favicon-cream-64.png',
-             '/static/cream/cream-icon-bazi.jpg',
-             '/static/cream/cream-icon-liuyao.jpg',
-             '/static/cream/cream-icon-huangli.jpg',
-             '/static/cream/cream-icon-tarot.jpg',
-             '/static/cream/cream-icon-qiming.jpg',
-             '/static/cream/cream-icon-hehun.jpg',
-             '/static/cream/cream-icon-taohua.jpg',
-             '/static/cream/cream-icon-xingzuo.jpg',
              '/static/cream/cream-icon-history.jpg',
              /* R3341（审-中）：renge/oracle/moon-cat 三张功能卡图在首屏
               * 宫格上屏，此前漏收——RT 60 条桶被热图挤占后离线破图。
@@ -44,11 +38,16 @@ var SHELL = ['/', '/static/index.html', '/static/app.js', '/static/app_poster.js
              '/static/cream/cream-icon-oracle.jpg',
              /* R3396-P1-1：mochi/qian/ansb 三张新功能卡图同口径收
               * SHELL——装完即断网不破图，重烘自动换 CACHE 号。 */
-             '/static/cream/cream-icon-mochi.jpg',
              '/static/cream/cream-icon-qian.jpg',
              '/static/cream/cream-icon-ansb.jpg',
              /* R3424：敲敲木鱼卡图+敲击面主图同一张——收 SHELL。 */
              '/static/cream/cream-icon-muyu.jpg',
+             /* R24：结果页日主人设五图——核心结果视觉不依赖 emoji/RT 桶。 */
+             '/static/cream/persona-wood.jpg',
+             '/static/cream/persona-fire.jpg',
+             '/static/cream/persona-earth.jpg',
+             '/static/cream/persona-metal.jpg',
+             '/static/cream/persona-water.jpg',
              '/static/shared/icon-set-moon-cat.jpg',
              /* R233d（R42-#5）：首屏图 + 礼盒 + 吉凶字字体补进 SHELL——
               * 装完即断网不再破图/回落字体（gift 另有 onerror 双保险）。 */
@@ -57,6 +56,8 @@ var SHELL = ['/', '/static/index.html', '/static/app.js', '/static/app_poster.js
                 断网时墙也不能破回裸色。 */
              '/static/cream/auth-wall-bg.jpg',
              '/static/cream/avatar-xiaoman-cream.jpg',
+             /* R113：桌面聊天入口的全身小满 mascot 9.8KB——装壳后离线不返回空入口。 */
+             '/static/cream/xiaoman-mascot-wave.webp',
              '/static/cream/icon-180.png',
              /* R2510（审-SW-P2）：manifest maskable 图标此前不在 SHELL——
               * 装完即离线时启动图标破图。 */
@@ -97,6 +98,7 @@ self.addEventListener('install', function (e) {
       '/static/app.js': '/static/app.js?v=' + _vh,
       '/static/styles.css': '/static/styles.css?v=' + _vh,
       '/static/app_poster.js': '/static/app_poster.js?v=' + _vh,
+      '/static/app_account.js': '/static/app_account.js?v=' + _vh,
       '/static/app_research.js': '/static/app_research.js?v=' + _vh,
       '/static/app_wallpaper.js': '/static/app_wallpaper.js?v=' + _vh,
       '/static/qian_data.js': '/static/qian_data.js?v=' + _vh };

@@ -23,7 +23,9 @@
 """
 from __future__ import annotations
 
+import gzip as _gzip_stdlib
 import html as _html
+import mimetypes as _mimetypes
 import os
 import re
 import time
@@ -34,6 +36,10 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                PlainTextResponse, Response)
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
+
+# R113：部分 Linux 发行版的 /etc/mime.types 不带 .webp，StaticFiles 会把
+# mascot 发成 application/octet-stream；显式登记，图片语义/缓存治理不变。
+_mimetypes.add_type("image/webp", ".webp")
 
 # 双导入形态支持（R179b，D-233b）：本模块必须在两种导入方式下都能工作。
 #   * `web.app:app`   —— 包导入（web/selftest.py、web_launcher.py 用）
@@ -128,13 +134,70 @@ def create_app() -> FastAPI:
     # 按 (mtime,size) 缓存 jsmin 产物（实测 464KB），源文件保持可读；
     # minify 异常回落原文（降级为旧行为）。路由注册在 mount 前遮蔽生效，
     # URL 不变 → index.html/SW/探针（读盘文件）全部无感。
+    # R131：gzip 之上再加 Brotli 内容协商，同时用 zopfli 预压缩
+    # gzip 主路径。压缩产物仍按同一 (mtime,size) 缓存；缺依赖/压缩
+    # 异常只回落普通 gzip/identity 路径。
+    try:
+        import brotli as _brotli_mod  # noqa: F401
+    except Exception:
+        _brotli_mod = None
+    try:
+        from zopfli.gzip import compress as _zopfli_compress  # noqa: F401
+    except Exception:
+        _zopfli_compress = None
+
+    def _encoding_qvalue(header: str, token: str) -> float:
+        # RFC 9110 q 值最小解析：显式 token 优先于 *；token;q=0 必须硬
+        # 回退，不能只看 substring，否则客户端会收到不可解码的字节。
+        token = token.lower()
+        explicit = None
+        wildcard = None
+        for item in (header or "").split(","):
+            parts = [x.strip() for x in item.split(";")]
+            name = parts[0].lower()
+            if name not in (token, "*"):
+                continue
+            q = 1.0
+            for param in parts[1:]:
+                k, sep, v = param.partition("=")
+                if sep and k.strip().lower() == "q":
+                    try:
+                        q = float(v.strip())
+                    except Exception:
+                        q = 0.0
+            if name == token:
+                explicit = q
+            else:
+                wildcard = q
+        qv = explicit if explicit is not None else wildcard
+        return qv if qv is not None else 0.0
+
+    def _brotli_compress(body: bytes) -> bytes | None:
+        if _brotli_mod is None:
+            return None
+        try:
+            return _brotli_mod.compress(body, quality=9)
+        except Exception:
+            return None
+
+    def _gzip_compress(body: bytes) -> bytes | None:
+        # zopfli 是为“压缩一次、长期下发”的静态文本场景设计；2 轮已拿到
+        # 几乎全部收益且首轮 CPU 成本可控。缺库时用同等级 zlib gzip 兜底，
+        # 语义不变、只是少省约 21KB。
+        try:
+            if _zopfli_compress is not None:
+                return _zopfli_compress(body, numiterations=2)
+            return _gzip_stdlib.compress(body, compresslevel=9)
+        except Exception:
+            return None
+
     try:
         import jsmin as _jsmin_mod  # noqa: F401
     except Exception:
         _jsmin_mod = None
-    _appjs_min_cache: dict = {"key": None, "body": None}
+    _appjs_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}
 
-    def _appjs_minified() -> tuple[bytes, str] | None:
+    def _appjs_minified() -> tuple[bytes, str, bytes | None, bytes | None] | None:
         # R3341（审-低）：try 缩窄——读盘/stat 错才返 404；jsmin 炸
         # 只回落原文（此前整段兜底把 minify 故障和文件缺失混为一谈，
         # minify 悄悄不生效）。返回 (body, etag)。
@@ -143,7 +206,8 @@ def create_app() -> FastAPI:
             st = os.stat(p)
             key = (st.st_mtime_ns, st.st_size)
             if _appjs_min_cache["key"] == key:
-                return _appjs_min_cache["body"], _appjs_min_cache["etag"]
+                return (_appjs_min_cache["body"], _appjs_min_cache["etag"],
+                        _appjs_min_cache["br"], _appjs_min_cache["gz"])
             src = open(p, "r", encoding="utf-8").read()
         except Exception:
             return None
@@ -156,24 +220,178 @@ def create_app() -> FastAPI:
             out = src
         body = out.encode("utf-8")
         etag = f'"{key[0]:x}-{len(body):x}"'
+        br_body = _brotli_compress(body)
+        gz_body = _gzip_compress(body)
         _appjs_min_cache["key"] = key
         _appjs_min_cache["body"] = body
+        _appjs_min_cache["br"] = br_body
+        _appjs_min_cache["gz"] = gz_body
         _appjs_min_cache["etag"] = etag
-        return body, etag
+        return body, etag, br_body, gz_body
 
-    @application.get("/static/app.js", include_in_schema=False)
+    @application.api_route("/static/app.js", methods=["GET", "HEAD"],
+                           include_in_schema=False)
     async def _appjs_served(request: Request):
         got = _appjs_minified()
         if got is None:
             return PlainTextResponse("app.js missing", status_code=404)
-        b, etag = got
-        # R3341（审-低）：ETag 协商缓存——页面每刷新重拉 464KB 靠
-        # max-age 盲信，SW 之外的老客粘旧版；内容变了 etag 才变。
+        b, etag, br_body, gz_body = got
+        # R3341（审-低）：ETag 协商缓存——裸 URL 每次 revalidate；
+        # 内容变了 etag 才变。R105 起带 shell-hash 的 URL 走 immutable。
         if request.headers.get("if-none-match") == etag:
-            return Response(status_code=304, headers={"ETag": etag})
+            return Response(status_code=304, headers={
+                "ETag": etag, "Vary": "Accept-Encoding"})
+        # R105：HTML 注入的 ?v=<shell-hash> 已是内容版本——同一 URL
+        # 字节不应变化，可长缓存免刷新回源；裸 URL 仍 no-cache+ETag。
+        _cc = ("public, max-age=31536000, immutable"
+               if "v=" in request.url.query else "no-cache")
+        _h = {"ETag": etag, "Cache-Control": _cc}
+        _ae = request.headers.get("accept-encoding", "")
+        _br_q = _encoding_qvalue(_ae, "br")
+        _gz_q = _encoding_qvalue(_ae, "gzip")
+        if br_body is not None and _br_q > 0 and _br_q >= _gz_q:
+            # br/gzip 手动压缩路径因已带 Content-Encoding 会被 middleware
+            # 原样放行，必须在这里补 Vary；identity 仍由 middleware 补。
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "br"
+            return Response(br_body, media_type="application/javascript",
+                            headers=_h)
+        if gz_body is not None and _gz_q > 0:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "gzip"
+            return Response(gz_body, media_type="application/javascript",
+                            headers=_h)
         return Response(b, media_type="application/javascript",
-                        headers={"ETag": etag,
-                                 "Cache-Control": "no-cache"})
+                        headers=_h)
+
+    # R199：app_account.js 是按需 chunk，但源文件仍保留完整注释/台账。
+    # 与 app.js 同口径按 (mtime,size) 服务时 jsmin + zopfli/Brotli；
+    # 首访不请求它，真正进账号/历史时也不应把注释字节发给手机。
+    _accountjs_min_cache: dict = {"key": None, "body": None,
+                                  "br": None, "gz": None}
+
+    def _accountjs_minified() -> tuple[bytes, str, bytes | None, bytes | None] | None:
+        try:
+            p = os.path.join(deps.STATIC_DIR, "app_account.js")
+            st = os.stat(p)
+            key = (st.st_mtime_ns, st.st_size)
+            if _accountjs_min_cache["key"] == key:
+                return (_accountjs_min_cache["body"],
+                        _accountjs_min_cache["etag"],
+                        _accountjs_min_cache["br"],
+                        _accountjs_min_cache["gz"])
+            src = open(p, "r", encoding="utf-8").read()
+        except Exception:
+            return None
+        try:
+            out = _jsmin_mod.jsmin(src) if _jsmin_mod else src
+        except Exception:
+            out = src
+        if not out.strip() or len(out) < len(src) * 0.4:
+            out = src
+        body = out.encode("utf-8")
+        etag = f'"{key[0]:x}-{len(body):x}"'
+        br_body = _brotli_compress(body)
+        gz_body = _gzip_compress(body)
+        _accountjs_min_cache["key"] = key
+        _accountjs_min_cache["body"] = body
+        _accountjs_min_cache["br"] = br_body
+        _accountjs_min_cache["gz"] = gz_body
+        _accountjs_min_cache["etag"] = etag
+        return body, etag, br_body, gz_body
+
+    @application.api_route("/static/app_account.js", methods=["GET", "HEAD"],
+                           include_in_schema=False)
+    async def _accountjs_served(request: Request):
+        got = _accountjs_minified()
+        if got is None:
+            return PlainTextResponse("app_account.js missing", status_code=404)
+        b, etag, br_body, gz_body = got
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers={
+                "ETag": etag, "Vary": "Accept-Encoding"})
+        _cc = ("public, max-age=31536000, immutable"
+               if "v=" in request.url.query else "no-cache")
+        _h = {"ETag": etag, "Cache-Control": _cc}
+        _ae = request.headers.get("accept-encoding", "")
+        _br_q = _encoding_qvalue(_ae, "br")
+        _gz_q = _encoding_qvalue(_ae, "gzip")
+        if br_body is not None and _br_q > 0 and _br_q >= _gz_q:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "br"
+            return Response(br_body, media_type="application/javascript",
+                            headers=_h)
+        if gz_body is not None and _gz_q > 0:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "gzip"
+            return Response(gz_body, media_type="application/javascript",
+                            headers=_h)
+        return Response(b, media_type="application/javascript",
+                        headers=_h)
+
+    # R104：styles.css 是 render-blocking 主资源，却仍按 496KB 源文件
+    # 直发。与 app.js 同口径做服务时保守压缩；rcssmin 只去注释/空白/
+    # 安全简写，不跨规则合并。源文件保持可读，异常/缺库回落原文。
+    try:
+        import rcssmin as _rcssmin_mod  # noqa: F401
+    except Exception:
+        _rcssmin_mod = None
+    _styles_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}
+
+    def _styles_minified() -> tuple[bytes, str, bytes | None, bytes | None] | None:
+        try:
+            p = os.path.join(deps.STATIC_DIR, "styles.css")
+            st = os.stat(p)
+            key = (st.st_mtime_ns, st.st_size)
+            if _styles_min_cache["key"] == key:
+                return (_styles_min_cache["body"], _styles_min_cache["etag"],
+                        _styles_min_cache["br"], _styles_min_cache["gz"])
+            src = open(p, "r", encoding="utf-8").read()
+        except Exception:
+            return None
+        try:
+            out = _rcssmin_mod.cssmin(src) if _rcssmin_mod else src
+        except Exception:
+            out = src
+        if not out.strip() or len(out) < len(src) * 0.4:
+            out = src
+        body = out.encode("utf-8")
+        etag = f'"{key[0]:x}-{len(body):x}"'
+        br_body = _brotli_compress(body)
+        gz_body = _gzip_compress(body)
+        _styles_min_cache["key"] = key
+        _styles_min_cache["body"] = body
+        _styles_min_cache["br"] = br_body
+        _styles_min_cache["gz"] = gz_body
+        _styles_min_cache["etag"] = etag
+        return body, etag, br_body, gz_body
+
+    @application.api_route("/static/styles.css", methods=["GET", "HEAD"],
+                           include_in_schema=False)
+    async def _styles_served(request: Request):
+        got = _styles_minified()
+        if got is None:
+            return PlainTextResponse("styles.css missing", status_code=404)
+        b, etag, br_body, gz_body = got
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers={
+                "ETag": etag, "Vary": "Accept-Encoding"})
+        # R105：与 app.js 同口径——版本化 URL 长缓存，裸 URL 校验。
+        _cc = ("public, max-age=31536000, immutable"
+               if "v=" in request.url.query else "no-cache")
+        _h = {"ETag": etag, "Cache-Control": _cc}
+        _ae = request.headers.get("accept-encoding", "")
+        _br_q = _encoding_qvalue(_ae, "br")
+        _gz_q = _encoding_qvalue(_ae, "gzip")
+        if br_body is not None and _br_q > 0 and _br_q >= _gz_q:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "br"
+            return Response(br_body, media_type="text/css", headers=_h)
+        if gz_body is not None and _gz_q > 0:
+            _h["Vary"] = "Accept-Encoding"
+            _h["Content-Encoding"] = "gzip"
+            return Response(gz_body, media_type="text/css", headers=_h)
+        return Response(b, media_type="text/css", headers=_h)
 
     # 静态资源：/static 指向 index.html 所在目录（开发期 ROOT/web/static，
     # frozen 期 _MEIPASS/web/static，与 INDEX 同源）。

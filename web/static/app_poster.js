@@ -1497,17 +1497,30 @@ function buildShareData(view, j) {
       /* R233t（R51-P1-6）：大字只印俩字星座名太孤——判词当大字，
        * 星座名挪副标。 */
       var _xzTd0 = _pArr(j && j.signs).filter(function (s) { return s && s.is_today; })[0];
+      /* R217：页面主卡若已切到「我的太阳星座」，分享图必须讲同一座；
+       * 轮转当班宫降级为次级对照，不抢标题。 */
+      var _xzMine = _pStr(j && j._xz_focus && j._xz_focus.mine);
+      var _xzTdMine = _xzMine ? _pArr(j && j.signs).filter(function (s) {
+        return s && s.sign === _xzMine;
+      })[0] : null;
       /* R2349s（R86-P1-6）：缺星座数据时「今日座」是病句——兜底
        * 换「今日星运」。 */
-      var _xzSign = _pStr(j && j.today_sign);
+      var _xzSign = _xzMine || _pStr(j && j.today_sign);
       var sxz = base('星座日运',
-        (_xzSign ? _xzSign + '座' : '今日星运') + ' · ' + _cnDateSub(j && j.date));
-      var _xzTd = _xzTd0;
-      sxz.big = _clauseCut(_pStr((j && j.today_note) || (_xzTd0 && _xzTd0.note) || l0) || '星星今天值班', 22);
+        (_xzSign ? _xzSign + '座' : '今日星运') + ' · ' + _cnDateSub(j && j.date) +
+        (_xzMine ? ' · 按生日' : ''));
+      var _xzTd = _xzTdMine || _xzTd0;
+      sxz.big = _clauseCut(_pStr((_xzTd && _xzTd.note) || (j && j.today_note) || l0) || '星星今天值班', 22);
       var _xzl = [];
       if (_xzTd && _xzTd.love) _xzl.push({ k: '爱情', v: _gSlice(_xzTd.love, 24) });
       if (_xzTd && _xzTd.career) _xzl.push({ k: '事业', v: _gSlice(_xzTd.career, 24) });
       if (_xzTd && _xzTd.wealth) _xzl.push({ k: '财运', v: _gSlice(_xzTd.wealth, 24) });
+      if (_xzMine && _xzTd0 && _xzTd0.sign !== _xzMine && j && j.today_note) {
+        /* 次级对照只保留短行动头，整句塞进键值行会被通用清单截断
+         * 成「处女座 …等1项」这种坏读法；完整当班建议仍在页内。 */
+        var _xzDutyBeat = _pStr(j.today_note).split('：')[0];
+        _xzl.push({ k: '今日当班', v: _gSlice(_pStr(j.today_sign) + '座 · ' + _xzDutyBeat, 24) });
+      }
       /* R3304（审-P3）：白卡稀疏补丁——星座日运补一条「今日方向」
        * 次级行（sign_direction 确定性派生，非凑数字段）。 */
       var _xzDir = (_xzTd && _xzTd.direction) || '';
@@ -1686,11 +1699,11 @@ function buildShareData(view, j) {
       if (_pStr(j && j._wqLine)) {
         _ck.lines.push({ k: '小功课', v: _clauseCut(_pStr(j._wqLine), 20) });
       }
-      /* R3552/62：缘力独立行（混在小功课行会被 20 字帽切没；
-       * XP 是游戏黑话改「缘力」，与卡内/名片同口径）。 */
-      if (Number(j && j._wqXp) > 0) {
-        _ck.lines.push({ k: '功课缘力', v: '累计 ' +
-          Number(j._wqXp) + ' 点' });
+      /* R3552/62→R157：功课章独立行；章数本身就是进度，
+       * 不再折算成无用途的第二套积分。 */
+      if (Number(j && j._wqStamp) > 0) {
+        _ck.lines.push({ k: '功课章', v: '累计 ' +
+          Number(j._wqStamp) + ' 枚' });
       }
       /* R3581：攒的好运行（与名片/记忆卡同口径）。 */
       if (Number(j && j._hugN) > 0) {
@@ -1724,7 +1737,7 @@ function buildShareData(view, j) {
           _dayPick(_WL_I, 'wli|' + _wlMon) + '·' +
           _dayPick(_WL_F, 'wlf|' + _wlMon), 20) });
       } catch (eWLP) {}
-      /* R3581：行多先摘口号——数据行（功课/缘力/好运/称号/旺运）
+      /* R3581：行多先摘口号——数据行（功课/好运/称号/旺运）
        * 比「小满碎碎念」值钱，超帽时口号让位而不是切尾行。 */
       if (_ck.lines.length > 7) {
         _ck.lines = _ck.lines.filter(function (r) {

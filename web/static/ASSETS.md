@@ -11,6 +11,12 @@
 - 生成脚本：`scripts/image_gen.py`（AGNES_API_KEY/AGNES_KEY_FILE 驱动）
 - 生成时间：2026-08 前后（见 .hermes 台账记录）
 - 口径：AI 生成图无第三方版权负担；页内展示均带「仅供娱乐」语境。
+- R111 派生资产：`avatar-xiaoman-cream-closeup.jpg` 是
+  `avatar-xiaoman-cream.jpg` 的本地裁剪/缩放派生（非新增模型生成），
+  只裁掉外圈留白；原头像仍供侧栏使用。
+- R113 派生资产：`xiaoman-mascot-wave.webp` 是 `gate-bear.jpg` 的
+  本地抠图/裁门景/缩放派生（非新增模型生成），保留奶油头巾、
+  绿围裙、挥手爪势，供桌面聊天入口的全身小满 mascot 使用。
 - R3251 批次（scripts/gen_r3250_assets.py，agnes-image-2.1-flash）：
   - `persona-{wood,fire,earth,metal,water}.jpg` 五行人格拟人熊——
     木=抱树苗/火=举星火/土=坐山丘/金=托星钻/水=乘水滴；
@@ -53,10 +59,12 @@
 | 目录 | 内容 | 来源/许可 |
 |---|---|---|
 | `fonts/` | 得意黑/霞鹜文楷/站酷快乐体子集 | SIL OFL 1.1，见 `fonts/licenses/` |
-| `tarot/` | 塔罗韦特牌面扫描 | 公版（1909 Rider-Waite，版权已过期） |
+| `tarot/` | 塔罗牌面奶油系重绘（非韦特扫描；R115 起语义按韦特/现代通用牌义校准） | AI 生图派生，同 AI 生图口径 |
 | `animotion/` | 动画库 vendored | 见 `data/catalog/external_manifest.json` |
 | `assets_src/candidates/` | 出图候选/原稿（不随静态分发） | 同 AI 生图口径 |
 | `assets_src/ink/` | 旧水墨主题资产（退役，存档） | 同 AI 生图口径 |
 | `assets_src/cream-full/` | cream 系列全尺寸原稿 | 同 AI 生图口径 |
 S4.2 批次（StepFun Studio 自主优化·周期一 R3，agnes-image-2.5-flash）：`bear-scene-{good,sml,mid,bad}.jpg` 日签场景主视觉提质——沿 R3257 同 prompt 同裁剪逻辑 drop-in 替换（cozy/lantern 两张无脚本溯源未动），480×360 q84 → **960×720 q85**（3x 视网膜覆盖 ×2 冗余），57–135KB。批次脚本 `scripts/gen_opt_r3_scenes.py`。
 S4.3 批次（StepFun Studio 自主优化·周期一 R4，agnes-image-2.5-flash）：`gate-curious.jpg` 门页错误态好奇熊——与 gate-bear 同角色（头巾/围裙/腮红），歪头+执 brass 钥匙+问号，288×288 12KB。挂两处：服务端门页错匙提示上方（app.py _GATE_HINT）、壳内 401 浮层错误态（app.js #gateCurious）。
+R116 批次（2026-12-30，`scripts/gen_round116_tarot.py`，agnes-image-2.5-flash，中文站 `1K`+`9:16`）：15 张数字小牌高置信语义错配重绘——`minor-wand-{04,05,06,09,10}.jpg`、`minor-cup-{03,05}.jpg`、`minor-sword-{03,05,06,08,10}.jpg`、`minor-coin-{03,04,08}.jpg`。画面保留奶油小动物重绘口径，但补齐花色核心物件/动作/关系；统一缩压为 380×677 JPEG，27–56KB。杯5/币8/剑8 经图生图二次修正物件数量；临时密钥不入库、不入档。
+R123 批次（2026-12-30，`scripts/gen_round123_visual_unify.py`，agnes-image-2.5-flash，中文站 `1K`）：首页陪伴/开运插画风格统一——`wallpapers/wap-{30..36,38,39}.jpg` 九张补位壁纸重绘为多数派柔软奶油绘本小熊（720×1280）；`cream/bear-scene-{good,sml,mid,bad,cozy,lantern}.jpg` 六张陪伴场景同风格重绘并保持 S4.2 的 960×720 视网膜规格。参考 `wap-00/01/22` 的角色比例/色光，不复制构图；临时密钥不入库、不入档，运行时无生成 API。

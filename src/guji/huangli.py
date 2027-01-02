@@ -15,12 +15,13 @@
   - 建除十二值各对应宜忌事项（通行规则，写死）
   - 输入事项（婚嫁/开业/出行/动土/搬家/安葬）→ 给出某日宜/忌
 
-节气时刻复用 bazi.term_time（Meeus 太阳黄经二分求解，±15min 精度）。
+节气时刻复用 bazi.term_time_cst；1900–2100 为 DE440s 秒级压缩表
+（1972 年前 UT1+8、之后 UTC+8）。
 """
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from .bazi import term_time, jdn, ZHI
+from .bazi import term_time_cst, jdn, ZHI
 
 # --------------------------------------------------------------------------------------
 # 建除十二值（十二值星）
@@ -68,7 +69,7 @@ def _month_zhi_index(dt: datetime) -> int:
     cands = []
     for y in (year - 1, year, year + 1):
         for name, zhi in jies:
-            cands.append((term_time(y, name) + timedelta(hours=8), zhi))
+            cands.append((term_time_cst(y, name), zhi))
     cands.sort()
     prev_zhi = 2  # 默认寅
     for t, zhi in cands:
@@ -662,29 +663,35 @@ def day_query(dt: datetime) -> dict:
     if _zhi_idx == (_month_zhi_index(dt) + 6) % 12:
         _flags.append("月破")
     try:
-        from .bazi import term_time as _tt
+        from .bazi import term_time_cst as _tt
         _tom = dt + timedelta(days=1)
         for _y in (dt.year - 1, dt.year, dt.year + 1):
             for _tn in ("春分", "夏至", "秋分", "冬至"):
-                if (_tt(_y, _tn) + timedelta(hours=8)).date() == _tom.date() \
+                if _tt(_y, _tn).date() == _tom.date() \
                         and "四离" not in _flags:
                     _flags.append("四离")
             for _tn in ("立春", "立夏", "立秋", "立冬"):
-                if (_tt(_y, _tn) + timedelta(hours=8)).date() == _tom.date() \
+                if _tt(_y, _tn).date() == _tom.date() \
                         and "四绝" not in _flags:
                     _flags.append("四绝")
     except Exception:
         pass
     if _lunar and (_lunar.get("month"), _lunar.get("day")) in _YANGGONG:
-        _flags.append("杨公忌")
+        # 闰月是否另算杨公忌各通书不一：有的历表照排，有的说一年十三忌
+        # 不闰月另设。它不像月破/四离四绝有统一坐标规则，因此闰月只作
+        # 异说软提示，不进 _HARD_FLAGS 硬裁大事或禁入吉日榜。
+        if _lunar.get("is_leap"):
+            _flags.append("杨公忌（闰月异说）")
+        else:
+            _flags.append("杨公忌")
     # R2365（R3301-P1-3）：岁破（日支冲太岁）与受死（节气月支×日支
     # 查表）——外部黄历标「岁破/受死 大事勿用」的日子此前无标。
     # R3308（审-低3）：太岁按节气年（立春换年）不是农历正月初一换年——
     # 春节~立春窗口此前按下一干支年冲岁破，错标十来天。与 bazi.compute
     # 的立春界同口径重算。
     try:
-        _lichun = term_time(dt.year, "立春") + timedelta(hours=8)
-        _ty = dt.year - 1 if dt < _lichun else dt.year
+        _lichun = term_time_cst(dt.year, "立春")
+        _ty = dt.year - 1 if dt.date() < _lichun.date() else dt.year
         _yz = ZHI[(_ty - 4) % 12]
         if ZHI[(_zhi_idx + 6) % 12] == _yz:
             _flags.append("岁破")
@@ -700,16 +707,17 @@ def day_query(dt: datetime) -> dict:
         if _mv:
             yi = [w for w in yi if w not in _mv]
             ji = sorted(set(ji) | _mv)
-    # R233w（R52-P3-9）：交节时刻 ±15min 精度对日粒度的残余风险——
-    # 与其藏着，把「今日交节 + CST 时刻」透明化回吐；用户看到
-    # 「交在 23:5X」自然明白日粒度边界，这也是黄历卡本该有的信息。
+    # R233w（R52-P3-9）：交节日粒度边界透明化——把「今日交节 +
+    # 东八区时刻」回吐；用户看到「交在 23:5X」自然明白日粒度边界，
+    # 这也是黄历卡本该有的信息。
     _term_today = None
     try:
         from .bazi import TERM_LONGITUDE
         for _tn in TERM_LONGITUDE:
-            _t = term_time(dt.year, _tn) + timedelta(hours=8)
+            _t = term_time_cst(dt.year, _tn)
             if _t.date() == dt.date():
-                _term_today = {"name": _tn, "time": _t.strftime("%H:%M")}
+                _term_today = {"name": _tn, "time": _t.strftime("%H:%M"),
+                               "tz": "北京时间"}
                 break
     except Exception:
         pass
@@ -752,6 +760,7 @@ def day_query(dt: datetime) -> dict:
         # R2350a（R94-P1-4）：日值神 + 时辰吉凶——「黄道/黑道日」与
         # 十二时辰宜忌是传统黄历卡标配字段。
         "zhishen": zhishen_day(dt),
+        # 历史键名易误读：这里 True 表示黑道/忌，不是“吉=True”。
         "zhishen_ji": zhishen_day(dt) in ZHISHEN_JI,
         "hours": hour_zhishen(dt),
         # R2350a（R94-P2-10）：日干支此前算而不透出（shensha 里
@@ -762,8 +771,8 @@ def day_query(dt: datetime) -> dict:
 
 
 # R2350a（R94-P1-4）：十二值神（大黄道）+ 时辰吉凶——传统黄历标配，
-# 此前整体缺席。日值神按日支轮值（子日青龙、丑日明堂……）；
-# 时辰值神按日支起青龙法：
+# 此前整体缺席。日值神按「月支」起青龙、落到日支定神（大黄道）；
+# 时辰值神另按「日支」起青龙（小黄道），共用口诀但锚不同：
 #   子午青龙起在申，卯酉之日寅上行，寅申须从子上起，
 #   巳亥在午不须论，辰戌之位定在辰，丑未戌时亲。
 # 黄道六神（青龙/明堂/金匮/天德/玉堂/司命）临为吉时，黑道六神
@@ -791,14 +800,19 @@ def zhishen_day(dt: datetime) -> str:
 
 
 def hour_zhishen(dt: datetime) -> list[dict]:
-    """十二时辰值神+吉凶：[{branch, shen, ji}]，按日支起青龙法轮转。"""
+    """十二时辰值神+吉凶：[{branch, shen, ji, clock}]，按日支起青龙法轮转。"""
     _, day_zhi = day_ganzhi(dt)
     start = ZHI.index(_ZHISHEN_START.get(day_zhi, "申"))
     out = []
     for i, br in enumerate(ZHI):
         shen = ZHISHEN[(i - start) % 12]
+        start_hour = (23 + i * 2) % 24
+        end_hour = (start_hour + 1) % 24
+        clock = f"{start_hour:02d}:00–{end_hour:02d}:59"
         out.append({"branch": br, "shen": shen,
-                    "ji": shen not in ZHISHEN_JI})
+                    "ji": shen not in ZHISHEN_JI,
+                    "clock": clock,
+                    **({"boundary": "跨日"} if br == "子" else {})})
     return out
 
 

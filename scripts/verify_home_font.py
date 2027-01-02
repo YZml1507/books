@@ -10,7 +10,6 @@
 """
 import asyncio
 import io
-import sys
 
 from playwright.async_api import async_playwright
 

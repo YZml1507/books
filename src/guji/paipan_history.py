@@ -23,6 +23,15 @@ import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
 
+def _honest_hour_render(render: str, hour_known) -> str:
+    """时辰未知的快照摘要不外露占位午时；保留原排版的其余部分。"""
+    # SQLite json_extract 把 JSON false 读成 0，不能只用 `is not False`。
+    if hour_known not in (False, 0):
+        return render or ""
+    m = re.match(r"^(\S+\s+\S+\s+\S+\s+)\S+时(.*)$", render or "")
+    return (m.group(1) + "时辰未知" + m.group(2)) if m else (render or "")
+
+
 # PyInstaller frozen 兼容：与 web/deps.py 同口径——先查 exe 父目录有无
 # data/index（data/ 在项目根的标准摆放），找不到才退 exe 同目录。
 # R230n（R26-P3）：此前本模块只认 exe 同目录，和 deps 的父目录探测
@@ -255,7 +264,8 @@ def _name_summary(req: dict) -> str:
     shichen = f"{_SC[(hour + 1) // 2 % 12]}时" if hour is not None else "时辰未知"
     cal = f"（农历{'闰' if req.get('lunar_leap') else ''}）" \
         if req.get("calendar_type") == "lunar" else ""
-    gender = "男" if req.get("gender") == "男" else "女"
+    _g = req.get("gender")
+    gender = "男" if _g == "男" else ("女" if _g == "女" else "性别未填")
     return f"{req.get('year')}-{req.get('month'):02d}-{req.get('day'):02d} {shichen} {gender}{cal}"
 
 
@@ -420,12 +430,14 @@ def list_records(limit: int = 20, offset: int = 0) -> dict:
             " CASE WHEN json_valid(result_json) THEN"
             "   json_extract(result_json,'$.calc.five_elements.counts') END,"
             " CASE WHEN json_valid(result_json) THEN"
-            "   json_extract(result_json,'$.render') END"
+            "   json_extract(result_json,'$.render') END,"
+            " CASE WHEN json_valid(result_json) THEN"
+            "   json_extract(result_json,'$.hour_known') END"
             " FROM records WHERE owner=?"
             " ORDER BY id DESC LIMIT ? OFFSET ?",
             (current_owner(), limit, offset)).fetchall()
     items = []
-    for rid, ts, name, question, rtype, render, counts, flat_render in rows:
+    for rid, ts, name, question, rtype, render, counts, flat_render, hour_known in rows:
         try:
             counts = json.loads(counts) if counts else None
         except ValueError:
@@ -435,7 +447,8 @@ def list_records(limit: int = 20, offset: int = 0) -> dict:
             "question": question,
             "type": rtype or "bazi",
             "result_summary": {
-                "paipan_render": render or flat_render,
+                "paipan_render": _honest_hour_render(
+                    render or flat_render, hour_known),
                 "five_elements": counts,
             },
         })
@@ -523,6 +536,7 @@ def export_rows() -> list[tuple]:
             _robj = json.loads(res_json) or {}
             render = (_robj.get("paipan") or {}).get("render") or \
                 _robj.get("render") or ""
+            render = _honest_hour_render(render, _robj.get("hour_known"))
         except ValueError:
             render = ""
         out.append((rid, ts, _csv_safe(name or ""),

@@ -286,20 +286,60 @@ def _run_inner() -> list[str]:
                      and j.get("evidence")
                      and any(e.get("work_id") in ZI_PING_WORKS
                              for e in j.get("evidence", []))))
-    # R230a-18（R13-P1-3 钉扎）：hour_known=False → 响应带该键且 warm
-    # reply 首部有时柱默认午时声明；缺省（True）时不该出现该键（additive
-    # 键序约定——_expect_keys 精确比对依赖这一点）。
+    # R230a-18/R12：hour_known=False → 响应带该键且 warm 首部明示三柱
+    # 诚实口径；缺省（True）时不该出现该键（additive 键序约定——
+    # _expect_keys 精确比对依赖这一点）。
     _hk = client.post("/api/bazi", json={"year": 1990, "month": 1, "day": 1,
                                          "hour": 12, "gender": "男",
                                          "hour_known": False}).json()
     assert _hk.get("hour_known") is False, "hour_known=False 须回显"
     _wr = (_hk.get("warm") or {}).get("reply") or []
-    assert _wr and "时辰" in _wr[0] and "中午" in _wr[0], \
+    assert _wr and "时辰" in _wr[0] and "三柱" in _wr[0], \
         ("bazi.hour_unknown.prepend", _wr[:1])
     _hk2 = client.post("/api/bazi", json={"year": 1990, "month": 1, "day": 1,
                                           "hour": 12, "gender": "男"}).json()
     assert "hour_known" not in _hk2, "hour_known 缺省不得出现"
     ok.append("bazi.hour_unknown")
+    # R12 钉扎：未知时辰五行/十神/地支只按三柱；交节日必须提示边界；
+    # 晚子时保持六十甲子时序连续。
+    _r12u = client.post("/api/bazi", json={"year": 1992, "month": 11,
+                                           "day": 8, "hour": 12,
+                                           "hour_known": False,
+                                           "gender": "女"}).json()
+    _r12fe = (_r12u.get("calc") or {}).get("five_elements") or {}
+    _r12rel = (_r12u.get("calc") or {}).get("relations") or []
+    assert "火" in (_r12fe.get("missing") or []) and \
+        not any("时支" in str(r) for r in _r12rel) and \
+        len((_r12u.get("paipan") or {}).get("nayin") or []) == 3, \
+        ("bazi.r12.three_pillars", _r12fe, _r12rel,
+         (_r12u.get("paipan") or {}).get("nayin"))
+    _r12b = client.post("/api/bazi", json={"year": 1990, "month": 2,
+                                           "day": 4, "hour": 12,
+                                           "hour_known": False,
+                                           "gender": "男"}).json()
+    assert any("交节日" in w for w in
+               (_r12b.get("paipan") or {}).get("warn", [])), \
+        ("bazi.r12.unknown_boundary", (_r12b.get("paipan") or {}).get("warn"))
+    from guji.bazi import compute as _bc12
+    assert (_bc12(2024, 5, 1, 22, "男").hour,
+            _bc12(2024, 5, 1, 23, "男").hour,
+            _bc12(2024, 5, 2, 0, "男").hour) == ("丁亥", "戊子", "戊子"), \
+        "bazi.r12.late_zi_sequence"
+    _r12life = client.post("/api/bazi", json={"year": 1990, "month": 1,
+                                              "day": 7, "hour": 12,
+                                              "gender": "男",
+                                              "scope": "life"}).json()
+    assert (((_r12life.get("calc") or {}).get("dayun") or [{}])[0]
+            .get("year_start") == 1990
+            and (_r12life.get("calc") or {}).get("qi_yun_date")
+            == "1990-07-14"), \
+        ("bazi.r12.qiyun_year", (_r12life.get("calc") or {}).get("dayun"),
+         (_r12life.get("calc") or {}).get("qi_yun_date"))
+    from guji.paipan_history import _honest_hour_render as _hh12
+    assert "时辰未知" in _hh12(
+        "壬申年 辛亥月 戊子日 戊午时　日主：戊", 0), \
+        "bazi.r12.history_honest_render"
+    ok.append("bazi.r12_boundaries")
     # R4671f：称骨钉扎——1990-01-01 午时 = 己巳5+腊月5+初五16+午10
     # = 36钱=三两六钱；hour_known=False 时给 unavailable 不默认午时。
     _cg = client.post("/api/bazi", json={"year": 1990, "month": 1, "day": 1,
@@ -341,7 +381,11 @@ def _run_inner() -> list[str]:
     assert len(_kcs) == 90, ("bazi.kline.len", len(_kcs))
     assert _kk.get("birth_year") == 1990, ("bazi.kline.by", _kk)
     import datetime as _kdt
-    assert _kk.get("this_age") == _kdt.date.today().year - 1990, \
+    # R153：K线后端锚 UTC+8；selftest 不能随宿主机本地时区在
+    # 跨午夜的 8 小时窗口里误判（UTC 部署机尤甚）。
+    _k_cn_today = _kdt.datetime.now(
+        _kdt.timezone(_kdt.timedelta(hours=8))).date()
+    assert _kk.get("this_age") == _k_cn_today.year - 1990, \
         ("bazi.kline.this_age", _kk.get("this_age"))
     _FLAG_OK = {"本命年", "冲太岁", "犯太岁", "换运"}
     for _c in _kcs:
@@ -498,8 +542,10 @@ def _run_inner() -> list[str]:
               and all("月（" in s and "）" in s for s in
                       _y["easy"] + _y["hard"])
               and not set(_y["easy"]) & set(_y["hard"])
-              and any(f"今年{_y['year']}是" in _ln for _ln in _r)
-              and any("偏顺气的月份" in _ln for _ln in _r))
+              and any((f"今年（{_y['year']}）是" in _ln or
+                       f"今年（{_y['year']}）立春前仍属" in _ln)
+                      for _ln in _r)
+              and any("今年相对顺一些的月份" in _ln for _ln in _r))
           )(j.get("calc", {}).get("yearly") or {},
             (j.get("warm") or {}).get("reply") or []))
     # R69b（D-115b）：retrieve_semantic（bge 语义路径）standing 覆盖——该路径
@@ -532,7 +578,7 @@ def _run_inner() -> list[str]:
     # 可复验坐标；seed 固定 → 卦面固定 → 该带用神支的应期行必在产。
     check("liuyao.yingqi", client.post("/api/liuyao", json={"method": "coins",
           "seed": 42, "question": "我和他要不要分手"}),
-          lambda j: any("应期参考" in l and "逢值" in l and "逢冲" in l
+          lambda j: any("什么时候容易有动静" in l and "逢值" in l and "逢冲" in l
                         for l in (j.get("warm", {}).get("reply") or [])))
     # R3168：月建/日辰旺衰锚——paipan 带坐标、warm 出底气行
     # （「月令」「压着/生着/同气/泄着/耗着」之一）。
@@ -634,11 +680,11 @@ def _run_inner() -> list[str]:
     # R229z续21b（R9-P1-1）：交节日同日两答钉扎——?date=D（hour=0）与
     # 同日 now()（交节后）必须同建除/同月支（黄历=日历日粒度产品）。
     from guji.huangli import day_query as _dq6
-    from guji.bazi import term_time as _tt6
+    from guji.bazi import term_time_cst as _ttc6
     # 抽 4 个节气日：交节时刻前后两读必须一致
     for _tn, _ty in (("立春", 2026), ("立夏", 2025), ("立秋", 2024),
                      ("立冬", 2027)):
-        _term_dt = _tt6(_ty, _tn)
+        _term_dt = _ttc6(_ty, _tn)
         _a = _dq6(_dt6(_term_dt.year, _term_dt.month, _term_dt.day, 0))
         _b = _dq6(_dt6(_term_dt.year, _term_dt.month, _term_dt.day, 23))
         assert _a["jianchu"] == _b["jianchu"], \
@@ -658,19 +704,33 @@ def _run_inner() -> list[str]:
                 ("huangli.yiji.conflict_keys", _qq["date"],
                  _qq["conflict"], _qq["conflict_family"])
     ok.append("huangli.yiji.resolved")
-    # R2351（R108-§3.2 钉扎）：±13min 近似把 12 个跨午夜交节推错
-    # 日期——修正表落地后，逐条钉 CST 日期（参照：sxtwl/lunar_python）。
-    for _tn, _ty, _md in (("寒露", 1912, (10, 9)), ("大雪", 1917, (12, 8)),
-                          ("雨水", 1923, (2, 19)), ("谷雨", 1950, (4, 20)),
-                          ("冬至", 1951, (12, 23)), ("惊蛰", 2014, (3, 6)),
-                          ("小暑", 2016, (7, 7)), ("小暑", 2045, (7, 7)),
-                          ("惊蛰", 2047, (3, 6)), ("春分", 2051, (3, 20)),
-                          ("大寒", 2082, (1, 20)), ("立夏", 2097, (5, 5))):
-        _t8 = _tt6(_ty, _tn) + _td0(hours=8)
+    # R2351/R13：跨午夜交节逐条钉东八区民用日期。1972 年前按
+    # GB/T 33661-2017 现代编算口径用 UT1+8，不把今天的原子时 UTC
+    # 向前投影；故 1911 立夏在 5-7、1951 冬至在 12-23，均与 HKO
+    # 历年公农历对照表一致。分钟级公开历表把 23:59:xx 四舍五入到
+    # 次日 00:00 时，节气日期仍以未舍入的真实交节瞬间为准。
+    for _tn, _ty, _md in (("立夏", 1911, (5, 7)), ("寒露", 1912, (10, 9)),
+                          ("大雪", 1917, (12, 8)), ("雨水", 1923, (2, 19)),
+                          ("谷雨", 1950, (4, 20)), ("冬至", 1951, (12, 23)),
+                          ("惊蛰", 2014, (3, 6)), ("小暑", 2016, (7, 7)),
+                          ("小暑", 2045, (7, 7)), ("惊蛰", 2047, (3, 6)),
+                          ("春分", 2051, (3, 20)), ("大寒", 2082, (1, 20)),
+                          ("春分", 2084, (3, 20)), ("立夏", 2097, (5, 5))):
+        _t8 = _ttc6(_ty, _tn)
         assert (_t8.month, _t8.day) == _md, \
             ("huangli.term.flipday", _tn, _ty,
              f"{_t8.month}-{_t8.day}", _md)
     ok.append("huangli.term.flipday")
+    # R13：DE440s 秒级锚点——2024 立春与紫金山/HKO 公开分钟吻合；
+    # 1981 大暑是现网旧低精度式全区间最大误差点。
+    for _ty, _tn, _expect in (
+            (2024, "立春", _dt6(2024, 2, 4, 16, 27, 8)),
+            (1981, "大暑", _dt6(1981, 7, 23, 6, 39, 42)),
+            (2026, "立春", _dt6(2026, 2, 4, 4, 2, 8))):
+        _delta13 = abs((_ttc6(_ty, _tn) - _expect).total_seconds())
+        assert _delta13 <= 2, ("solar_terms.de440_anchor",
+                               _ty, _tn, _ttc6(_ty, _tn), _expect)
+    ok.append("solar_terms.de440_anchor")
     # R2351（R108-§四.3 钉扎）：find_good_days 不再越 2100 域推日；
     # 1900-01-31 前 lunar 三键空时带「表外」说明（不再是静默空串）。
     from guji.huangli import find_good_days as _fgd9, day_query as _dq9
@@ -817,8 +877,10 @@ def _run_inner() -> list[str]:
     # R3261：「下下个月31号」的预期按月历动态判——该月有 31 号时
     # 必须真解（如 10 月跑此测→下下个月=12 月有 31 号）。
     import calendar as _cal
-    from datetime import date as _dt0
-    _t0 = _dt0.today()
+    from datetime import datetime as _dt0, timezone as _tz0, timedelta as _td0
+    # R153：resolve_date 服务端锚 UTC+8；宿主机 UTC 跨午夜时
+    # 「下下个月」不能按本地昨日/旧年算。
+    _t0 = _dt0.now(_tz0(_td0(hours=8))).date()
     _nnm = ((_t0.month + 1) % 12) + 1   # 下下个月（1-12）
     _nny = _t0.year + ((_t0.month + 1) // 12)
     _nn31 = _cal.monthrange(_nny, _nnm)[1] >= 31
@@ -1262,6 +1324,13 @@ def _run_inner() -> list[str]:
         assert _cr.get(_k), (_ep, f"{_k} 缺失")
         # 塔罗/六爻不得出现本命星座字段（不收生日，编造即错）
         assert "zodiac_sign" not in _cr, (_ep, "不得编造本命星座", _cr)
+    # R24：单牌没有「多数/各半」比例——正位普通牌与吃力正位牌
+    # 都必须用单牌口吻，否则塔罗首屏先读一句语法别扭的串台。
+    _one_ok = client.post("/api/tarot", json={"seed": 2, "n": 1}).json()
+    _one_hard = client.post("/api/tarot", json={"seed": 4, "n": 1}).json()
+    _m1 = ((_one_ok.get("cross_ref") or {}).get("message") or "")
+    _m2 = ((_one_hard.get("cross_ref") or {}).get("message") or "")
+    assert "这张是正位" in _m1 and "多数正位" not in _m1 and         "这张牌不轻" in _m2 and "正逆各半" not in _m2,         ("R24塔罗单牌串台口吻", _m1, _m2)
     print("  cross_ref.relation PASS（3×3 矩阵 9 格各异，真在比较两个信号）")
     ok.append("cross_ref.relation")   # R228f：print-PASS 也进 ok[]（regress 闸门认这个表）
     # R220b（P0-3 返工回归）：「换一批」连点三次必须零重复。
@@ -1523,18 +1592,18 @@ def _run_inner() -> list[str]:
     assert any("阻碍" in l and "阻碍位" in l for l in _pr), _pr
     assert any("希望" in l or "结果" in l for l in _pr), _pr
     ok.append("tarot.position_voice")
-    # R3119：正位硬牌判词钉——权杖10「扛太满」/宝剑8「受困」正位
+    # R3119：正位硬牌判词钉——权杖10「负担过重」/宝剑8「受困」正位
     # 落阻碍位不得领「好牌落阻碍位」档（实测病灶）；两张以上
     # 正位硬牌收尾不得说「整体是顺的」。
     _ht = client.post("/api/tarot", json={
         "seed": 22, "spread": "celtic",
         "question": "这段感情还有救吗"})
     _hr = " ".join((_ht.json().get("warm") or {}).get("reply") or [])
-    assert "扛太满" not in _hr or "要跨的坎" in _hr, \
+    assert "负担过重" not in _hr or "要跨的坎" in _hr, \
         ("tarot.hard_upright", _hr[:200])
     assert "好牌落阻碍位" not in \
         " ".join(l for l in (_ht.json().get("warm") or {})
-                 .get("reply") or [] if "扛太满" in l), _hr[:200]
+                 .get("reply") or [] if "负担过重" in l), _hr[:200]
     ok.append("tarot.hard_upright")
     _bad = client.post("/api/tarot", json={"spread": "bogus"})
     assert _bad.status_code == 400 and \
@@ -1596,6 +1665,18 @@ def _run_inner() -> list[str]:
     assert "满载" not in _t9w and "顶点" not in _t9w, \
         ("tarot.sword10.kw", _t9w[:120])
     ok.append("tarot.heavy.minor")
+    # 无提问快捷抽牌同样要看正逆位比例——seed=1 是星星逆位，
+    # 此前无 q 路径不看正逆位，恒回「整体是顺的」。
+    _tq = client.post("/api/tarot", json={"seed": 1, "n": 1})
+    _tqw = " ".join((_tq.json().get("warm") or {}).get("reply") or [])
+    assert "整体是顺的" not in _tqw and "走势比较顺" not in _tqw and \
+        ("别扭" in _tqw or "逆位" in _tqw), \
+        ("tarot.noq_reversed", _tqw[:120])
+    _tu = client.post("/api/tarot", json={"seed": 2, "n": 1})
+    _tuw = " ".join((_tu.json().get("warm") or {}).get("reply") or [])
+    assert "整体是顺的" in _tuw or "走势比较顺" in _tuw, \
+        ("tarot.noq_upright", _tuw[:120])
+    ok.append("tarot.noq_direction")
     # R233u（R53-P0-3 钉扎）：指引表 ↔ 牌面首关键词双向对齐——
     # 任何 kw0 掉出表就回到兜底复读，死键一律清掉。
     from guji import tarot as _T, voice as _V
@@ -1608,6 +1689,35 @@ def _run_inner() -> list[str]:
          _kw0s - set(_V._TAROT_KW_GUIDANCE),
          set(_V._TAROT_KW_GUIDANCE) - _kw0s)
     ok.append("tarot.guidance.coverage")
+    # R153：牌义文案自然化闸——旧网感/人格标签/逆位坏牌腔不回潮；
+    # 小牌释义不再裸吐内部维度类目。
+    _tarot_bad_copy = (
+        "想太美", "走真的", "玻璃心", "先爱己", "不稀罕", "没人捧场",
+        "情绪淹", "话说狠", "手头松", "火苗弱", "最坏的过了",
+        "只有回升一条路", "欺骗", "专制", "软弱", "伪善")
+    _copy_offenders = []
+    for _tn, _tu2, _tr2, _tm2 in _T.DECK:
+        _blob = " ".join((_tu2, _tr2, _tm2))
+        for _badcopy in _tarot_bad_copy:
+            if _badcopy in _blob:
+                _copy_offenders.append((_tn, _badcopy))
+        if any(x in _tm2 for x in ("（火）", "（水）", "（风）", "（土）")):
+            _copy_offenders.append((_tn, "内部类目前缀"))
+    assert not _copy_offenders, ("tarot.copy_natural", _copy_offenders[:8])
+    ok.append("tarot.copy_natural")
+    # R115（用户直报）：40 张数字小牌全部花色×rank 专用义——
+    # 权杖4/宝剑4/星币4 不再共享「稳固·休整·基础」。
+    _by_tarot_name = {d[0]: d for d in _T.DECK}
+    assert len(_T._RANK_OVERRIDE) == 40 and \
+        _by_tarot_name["权杖4"][1].startswith("庆祝") and \
+        _by_tarot_name["宝剑4"][1].startswith("休整") and \
+        _by_tarot_name["星币4"][1].startswith("守紧") and \
+        _by_tarot_name["权杖2"][1].startswith("筹划") and \
+        _by_tarot_name["宝剑2"][1].startswith("两难") and \
+        _by_tarot_name["星币10"][1].startswith("家业"), \
+        ("tarot.rank_suit_semantics", len(_T._RANK_OVERRIDE),
+         _by_tarot_name["权杖4"], _by_tarot_name["宝剑4"])
+    ok.append("tarot.rank_suit_semantics")
     # R2571（钉扎）：interpreter._TOPIC_MAP ↔ voice.TOPIC_WARM 关键词
     # 集合必须全等——两侧是同问题的专业/日常双表达，单侧加词会造成
     # 「pro 答得上、warm 落兜底」的口径分裂（R2542/R2571 两次实测
@@ -1704,6 +1814,17 @@ def _run_inner() -> list[str]:
                                  for k in set(_act_fe) | set(_act_be)
                                  if _act_fe.get(k) != _act_be.get(k)})
     ok.append("tengod.act.parity")
+    # R161：十神通用行动句可读性闸——既要接在「今天适合」后，
+    # 也要能单独出现在年运悬停；语病/圈层黑话/绕口重复禁回潮。
+    _act_joined = "\n".join(_act_be.values())
+    assert (
+        _act_be.get("比肩") == "找同伴一起做，把事情分出去一点" and
+        "硬扛顺" not in _act_joined and "AA" not in _act_joined and
+        "确认的事确认" not in _act_joined and
+        all(8 <= len(x) <= 18 and not x.endswith("。")
+            for x in _act_be.values())
+    ), "R161十神行动句语病/黑话/长度闸不通过"
+    ok.append("tengod.action_copy")
     # R3218：前端 _WX_TAG ↔ voice.WX_TAG 逐字钉（本命卡五行落点）。
     _wx_fe = dict(_re_hm.findall(
         r"'(\w+)':\s*'([^']+)'",
@@ -1726,6 +1847,18 @@ def _run_inner() -> list[str]:
                      # R2349l（R73-P1-1）：合拍指数常驻键，界内整数
                      and isinstance(j.get("match_score"), int)
                      and 35 <= j["match_score"] <= 99
+                     # R173：统一分档/真实分域/加减分原因常驻。
+                     and j.get("match_band") in
+                     {"high", "steady", "friction", "low"}
+                     and isinstance(j.get("match_band_label"), str)
+                     and j.get("match_scale") == {"min": 35, "max": 99}
+                     and isinstance((j.get("match_reasons") or {}).get("plus"), list)
+                     and isinstance((j.get("match_reasons") or {}).get("minus"), list)
+                     # R174：扫读摘要常驻且完整判词不缩水。
+                     and isinstance((j.get("warm") or {}).get("quick_read"), dict)
+                     and all((j["warm"]["quick_read"].get(k) or "")
+                             for k in ("base", "watch", "action"))
+                     and len((j.get("warm") or {}).get("reply") or []) >= 2
                      # R2350b（R98-P2-13）：a_bazi.render 常驻——
                      # pro 模式「A 四柱」pill 与甲乙卡悬停都读它
                      and j.get("a_bazi", {}).get("render")
@@ -1849,6 +1982,22 @@ def _run_inner() -> list[str]:
                      and len(j.get("dayun_hits", [])) == 8
                      and j.get("dayun_hits", [])[0]["relation"] == "合"
                      and j["dayun_hits"][0]["year_start"] == 1997))
+    # R12：大运应期按区间重叠对称匹配——甲乙互换后命中年份/冲合不得翻转。
+    _h12a = client.post("/api/hehun", json={"a_year": 1990,
+        "a_month": 5, "a_day": 15, "a_hour": 10, "a_gender": "男",
+        "b_year": 1992, "b_month": 8, "b_day": 20, "b_hour": 14,
+        "b_gender": "女"}).json()
+    _h12b = client.post("/api/hehun", json={"a_year": 1992,
+        "a_month": 8, "a_day": 20, "a_hour": 14, "a_gender": "女",
+        "b_year": 1990, "b_month": 5, "b_day": 15, "b_hour": 10,
+        "b_gender": "男"}).json()
+    _h12sa = [(d.get("year_start"), d.get("relation"))
+              for d in _h12a.get("dayun_hits") or []]
+    _h12sb = [(d.get("year_start"), d.get("relation"))
+              for d in _h12b.get("dayun_hits") or []]
+    assert _h12sa and _h12sa == _h12sb, \
+        ("hehun.dayun.symm", _h12sa, _h12sb)
+    ok.append("hehun.dayun.symm")
 
     # ── 错误路径：400 参数校验 / 422 计算失败 / 404 不存在 ────────────
     _expect_400("err.addr.scheme",
@@ -1886,13 +2035,19 @@ def _run_inner() -> list[str]:
                                                  "year": 1900, "month": 1,
                                                  "day": 1, "hour": 10}))
     _expect_400("err.hehun.year",
-                client.post("/api/hehun", json={"a_year": 1800, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1800, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     # R2349s（R84-P0-1/P1-5）：未成年与同盘两道人话闸 standing 覆盖。
     _expect_400("err.hehun.minor",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 2018, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
@@ -1940,46 +2095,75 @@ def _run_inner() -> list[str]:
     # R150b（D-196b）：hehun 乙侧 b_year/b_month/b_day 三条 400 校验分支
     # standing 覆盖——甲侧先抛 400 时乙侧代码路径从未执行。
     _expect_400("err.hehun.b_year",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1800, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.b_month",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 13,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.b_day",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 0, "b_hour": 14}))
     # R154b（D-200b）：hehun 甲侧 a_month/a_day/a_hour + 乙侧 b_hour 四条
     # 400 校验分支 standing 覆盖（year 断言不构成 month/day/hour 的覆盖）。
     _expect_400("err.hehun.a_month",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 13,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 13,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.a_day",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 0, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.a_hour",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 24,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
     _expect_400("err.hehun.b_hour",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 5,
                                                 "a_day": 15, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 24}))
+    _expect_400("err.hehun.gender_missing",
+                client.post("/api/hehun", json={"a_year": 1990, "a_month": 5,
+                                                "a_day": 15, "a_hour": 10,
+                                                "b_year": 1992, "b_month": 8,
+                                                "b_day": 20, "b_hour": 14}))
     # R164b（D-210b）：hehun 端点 422 排盘失败分支 standing 覆盖——err.hehun.*
     # 全为 400 参数校验断言，422 是 compute 抛异常路径（a 侧 1990-02-30）。
     _expect_422("err.hehun.paipan_fail",
-                client.post("/api/hehun", json={"a_year": 1990, "a_month": 2,
+                client.post("/api/hehun", json={
+                                                "a_gender": "女",
+                                                "b_gender": "男",
+                                                "a_year": 1990, "a_month": 2,
                                                 "a_day": 30, "a_hour": 10,
                                                 "b_year": 1992, "b_month": 8,
                                                 "b_day": 20, "b_hour": 14}))
@@ -1999,27 +2183,39 @@ def _run_inner() -> list[str]:
     _expect_400("err.huangli.day",
                 client.get("/api/huangli", params={"date": "2026-01-32"}))
     _expect_400("err.bazi.year",
-                client.post("/api/bazi", json={"year": 1800, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1800, "month": 5,
                                                "day": 15, "hour": 10}))
     # R161b（D-207b）：bazi month/day/hour 三条 400 校验分支 standing 覆盖
     # ——err.bazi.year 只测年份范围。实测 month=13/day=32/hour=25 均 400。
     _expect_400("err.bazi.month",
-                client.post("/api/bazi", json={"year": 1990, "month": 13,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 13,
                                                "day": 15, "hour": 10}))
     _expect_400("err.bazi.day",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 32, "hour": 10}))
     _expect_400("err.bazi.hour",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 25}))
     # R163b（D-209b）：bazi 端点 422 排盘失败分支 standing 覆盖——err.bazi.*
     # 全为 400 参数校验断言，422 是 compute 抛异常路径（1990-02-30 不存在）。
     _expect_422("err.bazi.paipan_fail",
-                client.post("/api/bazi", json={"year": 1990, "month": 2,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 2,
                                                "day": 30, "hour": 10}))
     # R229c/k：①非法日期的 422 detail 不许漏英文异常原文（人话化钉扎）；
     # ②question max_length=200 的 pydantic 422 钉扎（bazi/liuyao 各一）。
-    _r = client.post("/api/bazi", json={"year": 1990, "month": 2,
+    _r = client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 2,
                                         "day": 30, "hour": 10})
     assert "这一天不存在" in str(_r.json().get("detail", "")), (
         "err.bazi.paipan_friendly", _r.status_code, _r.text[:200])
@@ -2029,7 +2225,9 @@ def _run_inner() -> list[str]:
     # _expect_422（它要求 detail 为业务异常字符串）。
     for _n, _resp in (
         ("err.bazi.question_too_long",
-         client.post("/api/bazi", json={"year": 1990, "month": 5,
+         client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                         "day": 15, "hour": 10,
                                         "question": "啊" * 300})),
         ("err.liuyao.question_too_long",
@@ -2042,32 +2240,46 @@ def _run_inner() -> list[str]:
     # R139b（D-185b）：bazi calendar_type/scope/gender 三条 400 校验分支
     # standing 覆盖——err.bazi.year 只测年份范围。
     _expect_400("err.bazi.calendar",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "garbage"}))
     _expect_400("err.bazi.scope",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "garbage"}))
     _expect_400("err.bazi.gender",
                 client.post("/api/bazi", json={"year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "gender": "中"}))
+    # R11：性别参与大运顺逆——省略 gender 也必须报错，不得按旧默认男排。
+    _expect_400("err.bazi.gender_missing",
+                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                                               "day": 15, "hour": 10}))
     # R150b（D-196b）：bazi lunar 三条 400 校验分支 standing 覆盖——lunar
     # 缺失 / lunar_month=13 / lunar_day=31。
     _expect_400("err.bazi.lunar_missing",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar"}))
     _expect_400("err.bazi.lunar_month",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar",
                                                "lunar_year": 1990,
                                                "lunar_month": 13,
                                                "lunar_day": 15}))
     _expect_400("err.bazi.lunar_day",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar",
                                                "lunar_year": 1990,
@@ -2076,7 +2288,9 @@ def _run_inner() -> list[str]:
     # R156b（D-202b）：bazi lunar_year 超范围（lunar_to_solar ValueError 捕获
     # 分支）400 校验 standing 覆盖——形状校验不构成运行时换算失败的覆盖。
     _expect_400("err.bazi.lunar_year",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "calendar_type": "lunar",
                                                "lunar_year": 1800,
@@ -2086,7 +2300,9 @@ def _run_inner() -> list[str]:
     # 这个 false rejection）。下游干支/节气是天文算法不受表界限制，现按
     # YEAR_HI+1 放行——钉正向契约：2100-12-15 → 200 且日柱干支非空。
     check("bazi.lunar_spillover_2101",
-          client.post("/api/bazi", json={"year": 1990, "month": 5,
+          client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                          "day": 15, "hour": 10,
                                          "calendar_type": "lunar",
                                          "lunar_year": 2100,
@@ -2111,25 +2327,35 @@ def _run_inner() -> list[str]:
                         (j.get("paipan") or {}).get("warn", [])))
     # 四条 400 校验分支 standing 覆盖。
     _expect_400("err.bazi.ask_hour",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "ask_hour": 24}))
     _expect_400("err.bazi.ask_date",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "ask_date": "garbage"}))
     # R174b（D-221b）：bazi ask_date 年份越界分支 standing 覆盖——
     # err.bazi.ask_date 只测格式错误（"garbage"）。实测 1800-01-01 → 400。
     _expect_400("err.bazi.ask_date_year",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "ask_date": "1800-01-01"}))
     _expect_400("err.bazi.range_missing",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range"}))
     _expect_400("err.bazi.range_format",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range",
                                                "range_start": "garbage",
@@ -2137,13 +2363,17 @@ def _run_inner() -> list[str]:
     # R152b（D-198b）：bazi range 运行时值域校验（calc_range 内 ValueError
     # →400）两条 standing 覆盖——倒序（end 早于 start）、超 31 天。
     _expect_400("err.bazi.range_order",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range",
                                                "range_start": "2026-02-01",
                                                "range_end": "2026-01-01"}))
     _expect_400("err.bazi.range_span",
-                client.post("/api/bazi", json={"year": 1990, "month": 5,
+                client.post("/api/bazi", json={
+                                               "gender": "女",
+                                               "year": 1990, "month": 5,
                                                "day": 15, "hour": 10,
                                                "scope": "range",
                                                "range_start": "2026-01-01",
@@ -2151,11 +2381,15 @@ def _run_inner() -> list[str]:
     # R2349s（R84-P2-15）：姓氏放宽到 1-2 字（复姓合法）——非法输入
     # 改三字符断言 400。
     _expect_400("err.qiming.surname",
-                client.post("/api/qiming", json={"surname": "张伟伟",
+                client.post("/api/qiming", json={
+                                               "gender": "女",
+                                               "surname": "张伟伟",
                                                  "year": 1990, "month": 5,
                                                  "day": 15, "hour": 10}))
     _expect_400("err.qiming.surname_blank",
-                client.post("/api/qiming", json={"surname": " ",
+                client.post("/api/qiming", json={
+                                               "gender": "女",
+                                               "surname": " ",
                                                  "year": 1990, "month": 5,
                                                  "day": 15, "hour": 10}))
     # R140b（D-186b）：qiming gender/year 两条 400 校验分支 standing 覆盖。
@@ -2163,6 +2397,10 @@ def _run_inner() -> list[str]:
                 client.post("/api/qiming", json={"surname": "李", "year": 1990,
                                                  "month": 1, "day": 1,
                                                  "hour": 12, "gender": "中"}))
+    _expect_400("err.qiming.gender_missing",
+                client.post("/api/qiming", json={"surname": "李", "year": 1990,
+                                                 "month": 1, "day": 1,
+                                                 "hour": 12}))
     _expect_400("err.qiming.year",
                 client.post("/api/qiming", json={"surname": "李", "year": 1800,
                                                  "month": 1, "day": 1,
@@ -2635,30 +2873,27 @@ def _run_inner() -> list[str]:
     _cards = _re.findall(r'class="func-card[^"]*" data-view="([a-z]+)"', _home_seg)
     # R76（用户裁决·删排盘记录）：入口卡随 view 一起撤——该功能服务端
     # BOOKS_PAIPAN_HISTORY_DISABLE=1 常关，线上永远是空列表，留着只是
-    # 一枚点开什么都没有的卡。18 → 17。
-    assert len(_cards) == 17, ("home.ia.count", len(_cards), _cards)
+    # 一枚点开什么都没有的卡。R169 去掉与底部导航重复的 account 后为 18。
+    assert len(_cards) == 18, ("home.ia.count", len(_cards), _cards)
     # R208b：read 卡移除（用户裁决不提供读书渠道）
     # R3249i：五行人格（renge）钉首位——最低门槛的 1-tap 轻测试前门。
-    assert _cards[:6] == ["renge", "tarot", "bazi", "taohua", "hehun",
-                          "huangli"], \
+    # R59/R169：DOM/键盘/读屏顺序统一为常用 5 入口 → 更多玩法开关 →
+    # 分组后的 13 个次级入口；展开后开关留在内容前面，不再被挤到页尾。
+    assert _cards[:5] == ["renge", "tarot", "bazi", "huangli", "chat"], \
         ("home.ia.order", _cards)
-    # R2362（用户直报）：「和小满聊聊」伪视图卡钉在 history 后、抽屉前；
-    # R3210：起名上提主格（受众高频），抽屉只留六爻（术语门槛的问事向）。
-    # R76：history 卡已删（见 home.ia.count），顺序同步去掉。
-    assert _cards[6:] == ["xingzuo", "dream", "qiming", "liuyao",
-                          "account", "oracle", "mochi", "qian",
-                          "ansb", "muyu", "chat"], \
+    assert _cards[5:] == ["taohua", "hehun", "mochi", "xingzuo", "dream",
+                          "moodweek", "mantra", "qian", "ansb", "oracle",
+                          "liuyao", "muyu", "qiming"], \
         ("home.ia.drawer", _cards)
-    # R4939（外部评测+用户拍板）：首屏减负——5 主入口可见，12 张副卡
-    # 带 func-more 收进「更多玩法」开关（一次点开展全，DOM 序不变）。
+    # R4939/R169：首屏减负——5 主入口可见，13 张副卡
+    # 带 func-more 收进「更多玩法」开关（一次点开展全）。
     _more = _re.findall(
         r'class="func-card[^"]*func-more[^"]*" data-view="([a-z]+)"',
         _home_seg)
     # R76：history 卡随排盘记录一起撤（见 home.ia.count）。
     assert sorted(_more) == sorted(
-        ["taohua", "hehun", "xingzuo", "dream", "qiming", "liuyao",
-         "account", "oracle", "mochi", "qian", "ansb", \
-         "muyu"]), \
+        ["taohua", "hehun", "xingzuo", "dream", "moodweek", "mantra", "qiming", "liuyao",
+         "oracle", "mochi", "qian", "ansb", "muyu"]), \
         ("home.ia.more", _more)
     _prim = [c for c in _cards if c not in _more]
     assert _prim == ["renge", "tarot", "bazi", "huangli", "chat"], \
@@ -2688,7 +2923,7 @@ def _run_inner() -> list[str]:
     # 调研口径是 Nielsen「使用频率决定位置」——日活件在前、一次性
     # 低频入口收尾。钉源码序防重构挪回去。
     assert "_flHtml + _flEntryHtml +" not in _appsrc_g and \
-        _appsrc_g.index("_flEntryHtml;") > _appsrc_g.index(
+        _appsrc_g.index("_flEntryHtml +") > _appsrc_g.index(
             '\'<div class="checkin-q" id="checkinQ">\' +'), \
         ("home.ia.fl-entry-after-checkin",)
     ok.append("home.ia")
@@ -2899,9 +3134,22 @@ def _run_inner() -> list[str]:
         ca, cb = a.get("daily_card") or {}, b.get("daily_card") or {}
         return (ca == cb and isinstance(ca.get("name"), str) and
                 ca["name"] and isinstance(ca.get("upright"), bool) and
-                isinstance(ca.get("keywords"), str) and "·" in ca["keywords"])
+                isinstance(ca.get("keywords"), str) and "·" in ca["keywords"] and
+                isinstance(ca.get("hint"), str) and 8 <= len(ca["hint"]) <= 16 and
+                "·" not in ca["hint"])
     assert _dcard_ok(), "daily_card not deterministic or malformed"
     ok.append("daily.daily_card")
+    # R160：首页今日牌首屏提示——22 大牌正/逆位共 44 条完整映射；
+    # 裸压缩关键词只作深层/兼容字段，不再直接端上首页一行。
+    try:
+        from guji import tarot as _tarot_r160
+        _names160 = {row[0] for row in _tarot_r160.MAJOR_ARCANA}
+        _want160 = {(n, u) for n in _names160 for u in (True, False)}
+        _mapok160 = set(_tarot_r160.MAJOR_DAILY_HINTS) == _want160
+    except Exception:
+        _mapok160 = False
+    assert _mapok160, "R160 大阿卡纳今日提示 44 条映射不完整"
+    ok.append("daily.daily_card.hint_map")
     # R3318（审-P1-2）：lunar 串不得出现「月月」重字——month_cn 自带月。
     _dlx = client.get("/api/daily",
                       params={"date": "2026-10-03"}).json()
@@ -2949,7 +3197,9 @@ def _run_inner() -> list[str]:
           lambda j: (j.get("total") == 78
                      and isinstance(j.get("deck"), list)
                      and len(j["deck"]) == 78
-                     and isinstance(j.get("collected"), list)))
+                     and isinstance(j.get("collected"), list)
+                     and len(j.get("meta") or {}) == 78
+                     and (j.get("meta") or {}).get("权杖4", {}).get("up", "").startswith("庆祝")))
     try:
         from web import deps as _depsm
         with _depsm.knowledge() as _kbc:
@@ -3176,6 +3426,22 @@ def _run_inner() -> list[str]:
     _sm3 = _svc_dm.chat_action_view("灵魂伴侣长什么样")
     assert _sm3 and _sm3["view"] == "taohua", _sm3
     assert _svc_dm.chat_action_view("撕纸条那个功能在哪")["view"] == "home"
+    # R150a：普通打卡/存生日/情绪低落都要落到真实入口；旅行打卡
+    # 不送进每日打卡区。
+    _ck150 = _svc_dm.chat_action_view("我想打卡")
+    assert _ck150 == {"view": "home", "label": "✅ 去打卡",
+                      "anchor": "checkin"}, _ck150
+    _bd150 = _svc_dm.chat_action_view("怎么存生日")
+    assert _bd150 == {"view": "bazi", "label": "🎂 去填生日",
+                      "anchor": "birth"}, _bd150
+    _md150 = _svc_dm.chat_action_view("我心情不好")
+    assert _md150 == {"view": "home", "label": "🗑️ 去碎掉它",
+                      "anchor": "shred"}, _md150
+    assert _svc_dm.chat_action_view("明天去网红店打卡合适吗") is None
+    _afck150 = _svc_dm.chat_action_facts("我想打卡")
+    assert _afck150 and "不是黄历事项" in _afck150[0], _afck150
+    _afbd150 = _svc_dm.chat_action_facts("怎么存生日")
+    assert _afbd150 and "不会自动写进档案" in _afbd150[0], _afbd150
     # R3418：签/卦/筊夹字形态 + 福签/桃花签 + K线/星座/排盘/未来信
     # 路标（复扫词族修扎——防再漂移回子串死角）。
     assert _svc_dm.chat_action_view("起了个卦")["view"] == "liuyao"
@@ -3216,11 +3482,26 @@ def _run_inner() -> list[str]:
     assert _dfc and "开运色" in _dfc[0], _dfc
     _dfs = _svc_dm.chat_daily_facts("给我一句今日咒语")
     assert _dfs and "今日咒语" in _dfs[0], _dfs
+    _dfx = _svc_dm.chat_daily_facts("今天运势怎么样")
+    assert _dfx and any("星座值宫" in f for f in _dfx), _dfx
+    assert any("不是她的本命星座" in f for f in _dfx), \
+        ("chat.dailyfacts.sign_scope", _dfx)
     assert _svc_dm.chat_daily_facts("我睡不着") == []
-    # 咒语与服务端镜像池同哈希：两遍一致 + 属于池中成员。
+    # 咒语与服务端镜像池同哈希：两遍一致 + 前后端整池逐字同序。
+    # R170 回归修虫：只测“属于池中成员”看不见服务端仍滞留旧网梗池。
     from datetime import date as _dt_for_mantra
+    import re as _re_mantra
     _iso = _dt_for_mantra.today().isoformat()
     assert _svc_dm._day_mantra(_iso) in _svc_dm._MANTRA_POOL
+    _app_mantra_src = open("web/static/app.js", encoding="utf-8").read()
+    _pool_match = _re_mantra.search(
+        r"var _MANTRA_POOL = \[(.*?)\];", _app_mantra_src, _re_mantra.S)
+    assert _pool_match, "chat.dailyfacts.mantra_pool_frontend_missing"
+    _frontend_mantra_pool = _re_mantra.findall(
+        r"'([^']*)'", _pool_match.group(1))
+    assert _frontend_mantra_pool == list(_svc_dm._MANTRA_POOL), (
+        "chat.dailyfacts.mantra_pool_mirror",
+        len(_frontend_mantra_pool), len(_svc_dm._MANTRA_POOL))
     ok.append("chat.dailyfacts")
     # ------------------------------------------------------------------
     # R81：历史窗口 + 「前情提要」折叠
@@ -3566,6 +3847,7 @@ def _run_inner() -> list[str]:
                 ("post", "/api/couple/checkin",
                  {"json": {"pair_id": "ab" * 32, "member": 0,
                            "days": ["2026-10-01"]}}),
+                ("post", "/api/muyu", {"json": {"n": 1}}),
                 ("post", "/api/threads",
                  {"json": {"kind": "answer", "claim": "x",
                            "method": "manual"}})):
@@ -3744,14 +4026,14 @@ def _run_inner() -> list[str]:
     from guji.knowledge import KnowledgeBase as _KBt
     _kbt = _KBt(KNOWLEDGE_DB)
     try:
-        _t1 = _kbt.import_threads([{"topic": "回灌钉扎", "status": "parked",
+        _t1 = _kbt.import_threads([{"topic": "恢复钉扎", "status": "parked",
             "opened_at": "2026-01-01T00:00:00",
             "turns": [{"role": "user", "text": "开题", "seq": 1,
                        "created_at": "2026-01-01T00:00:00"}]}])
-        _t2 = _kbt.import_threads([{"topic": "回灌钉扎",
+        _t2 = _kbt.import_threads([{"topic": "恢复钉扎",
             "opened_at": "2026-01-01T00:00:00", "turns": []}])
         _row = _kbt.db.execute(
-            "SELECT id, status FROM thread WHERE topic='回灌钉扎'").fetchone()
+            "SELECT id, status FROM thread WHERE topic='恢复钉扎'").fetchone()
         _seq = _kbt.db.execute(
             "SELECT seq, role, text FROM turn WHERE thread_id=?",
             (_row["id"],)).fetchall()
@@ -3846,8 +4128,8 @@ def _run_inner() -> list[str]:
     _exp = sorted([
         ("六爻起卦", ""),
         ("考研二战来得及吗", "考研二战来得及吗"),
-        ("1996-08-16 时辰未知 女", ""),
-        ("1996-08-16 时辰未知 女", "工作怎么样"),
+        ("1996-08-16 时辰未知 性别未填", ""),
+        ("1996-08-16 时辰未知 性别未填", "工作怎么样"),
     ], key=lambda p: (p[0], p[1]))
     assert _pairs == _exp, ("paipan.sensitive_strip", _pairs)
     ok.append("paipan.sensitive_strip")
@@ -3945,7 +4227,7 @@ def _run_inner() -> list[str]:
     def _stub_ok(payload, headers, url, timeout):
         _time.sleep(0.2)
         return {"choices": [{"message": {"content":
-                "打桩文本：温柔的离线验收句，用于异步链路自测。"}}]}
+                "打桩文本：戊寅这柱土木相撑，先稳住节奏再靠近。"}}]}
 
     _cfg = dict(_L._DEFAULTS, api_key="k")
     _tid = _L.spawn_ai_task(["四柱：戊寅"], "感情？", config=_cfg,
@@ -4009,6 +4291,30 @@ def _run_inner() -> list[str]:
         assert _good.status_code == 200, (_ep, _good.status_code, _good.text[:120])
     ok.append("client_date.validate")
     _ccfg = {"base_url": "http://127.0.0.1:1", "api_key": "x", "model": "m"}
+    # R3338（R136-P1）：provider 会话路由头——vllm-sr/auto 用
+    # X-Session-Id 维持同会话模型阶梯；只在该 provider 配置显式声明
+    # session_header 时注入，值用稳定散列，不透传前端原始 session_id。
+    import hashlib as _hl136
+    _hh136 = []
+
+    def _tp_sess(payload, headers, url, timeout):
+        _hh136.append(dict(headers))
+        return {"choices": [{"message": {"content":
+                "嗯，我在听，你慢慢说，不着急，我都在。"},
+                "finish_reason": "stop"}]}
+
+    _sid136 = "st-vllm-session"
+    _cfg136 = dict(_ccfg, session_header="X-Session-Id")
+    assert _LC.chat(_sid136, "今天心里有点乱", config=_cfg136,
+                    _transport=_tp_sess)
+    assert _LC.chat(_sid136, "还是有点放不下", config=_cfg136,
+                    _transport=_tp_sess)
+    _exp136 = "books-" + _hl136.sha256(_sid136.encode("utf-8")).hexdigest()[:24]
+    assert len(_hh136) == 2, ("chat.provider_session_header.count", len(_hh136))
+    assert all(h.get("X-Session-Id") == _exp136 for h in _hh136), _hh136
+    assert all(_sid136 not in h.get("X-Session-Id", "") for h in _hh136)
+    _LC._chat_sessions.pop(_sid136, None)
+    ok.append("chat.provider_session_header")
     _crisis = _LC.chat("st-crisis", "不想活了", config=_ccfg)
     # R233r（R49-Top5-1）：转介文案带 12356 全国心理援助热线。
     assert _crisis and "12356" in _crisis, _crisis
@@ -4247,7 +4553,8 @@ def _run_inner() -> list[str]:
     assert _tid_s and _tid_s != "__rate_limited__"
     _st_s = _LC.ai_task_status(_tid_s)
     assert _st_s and _st_s["status"] == "done" and \
-        "医生和信得过的人" in (_st_s["text"] or ""), _st_s
+        "不要自行停药" in (_st_s["text"] or "") and \
+        "尽快就医" in (_st_s["text"] or ""), _st_s
     ok.append("chat.sensitive.no_quota")
     ok.append("chat.sensitive.narrow")
     # R3018（真修#17）：polish 路径的 question 是模板 user 位裸文本——
@@ -4266,6 +4573,25 @@ def _run_inner() -> list[str]:
             "content": "你应该直接分手，别理他了"}}]}, config=_ccfg)
     assert _banned and "你自己舒服" in _banned, _banned
     ok.append("chat.banned.fallback")
+    # R141（生产实测）：用户说「你好，小满」时，模型偶发回
+    # 「嗨呀，小满。」——把助手自称误当用户称呼复读。提示词钉边界，
+    # 输出侧把问候呼语确定性改成自然问候；合法自称/引用原话不误伤。
+    assert "绝不能拿来称呼对方" in _LC._CHAT_SYSTEM
+    assert _LC._sanitize("嗨呀，小满。今天想聊点什么？") == \
+        "嗨呀。今天想聊点什么？"
+    assert _LC._sanitize("你好，小满，今天想聊点什么？") == \
+        "你好呀，今天想聊点什么？"
+    assert "我是小满" in _LC._sanitize("我是小满，今天想聊点什么？")
+    assert "你好，小满想先问一句" in \
+        _LC._sanitize("你好，小满想先问一句。")
+    assert "你好，小满" in _LC._sanitize("用户说：你好，小满，我来了")
+    _voc = _LC.chat(
+        "st-vocative", "你好，小满",
+        _transport=lambda p, h, u, t: {"choices": [{"message": {
+            "content": "嗨呀，小满。今天想聊点什么？"}}]}, config=_ccfg)
+    assert _voc and _voc.startswith("嗨呀。") and \
+        "嗨呀，小满" not in _voc, _voc
+    ok.append("chat.persona.vocative")
     # R3069（巡#486）：出侧插符/繁体禁词绕闸——「注.定」「必-离」
     # 「你註定」模型吐出此前直通上屏（_scan_form 只剥空白不剥标点、
     # T2S 缺禁语族繁体）；现与输入闸同口径压平+繁折简判。
@@ -4355,7 +4681,9 @@ def _run_inner() -> list[str]:
         and len(_pf) == 11, _pf
     assert any(f == "她的生肖：属羊" for f in _pf), _pf
     # R4311：虚岁钉扎——形状断言（当年-2003+1 随年走）。
-    assert any(f == f"她的虚岁：{_dt.now().year - 2003 + 1}岁"
+    from datetime import timezone as _pftz, timedelta as _pftd
+    _pf_cn_year = _dt.now(_pftz(_pftd(hours=8))).year
+    assert any(f == f"她的虚岁：{_pf_cn_year - 2003 + 1}岁"
                for f in _pf), _pf
     # R4281：年命纳音钉扎——2003 癸未年生 = 杨柳木命。
     assert any(f == "她的年命：杨柳木命（癸未年生）"
@@ -4371,6 +4699,12 @@ def _run_inner() -> list[str]:
     assert _pf2 == ["生日：2003-99-99", "x"], _pf2
     _pf3 = _svc.chat_profile_facts([])
     assert _pf3 == [], _pf3
+    # R12：2024-02-06 腊月立春后——生肖按春节界仍属兔，年命按立春界
+    # 已是甲辰/龙；事实层必须附双口径说明，免得同屏看似矛盾。
+    _pf4 = _svc.chat_profile_facts(["生日：2024-02-06"])
+    assert any(f == "她的生肖：属兔" for f in _pf4) and \
+        any("甲辰年生" in f for f in _pf4) and \
+        any("按八字立春界属龙" in f for f in _pf4), _pf4
     ok.append("chat.profile_facts")
     # R3126（specs/013-P2）：partner 档案同款展开——TA的生日确定性
     # 展开成 TA 的日主/星座（聊「他」时小满手里得有 TA 的坐标）。
@@ -4454,6 +4788,168 @@ def _run_inner() -> list[str]:
                        "合拍指数：45/99"], "我们合吗")
     assert "判词口径·必须一致" in _pr and "不许说反话" in _pr, _pr[:300]
     ok.append("chat.result_verdicts")
+    # R149c：黄历权威行成稿一致性闸——「宜无、忌多项」不得被说成
+    # 「宜忌都空着」；宜栏真空时的准确说法不误伤。纠偏重试能救则救，
+    # 仍说反时确定性按黄历行兜底。
+    _vf149 = ["今天（2026-12-31）的黄历：宜【无】；"
+              "忌【动土、嫁娶、祈福、祭祀、纳财】。"]
+    assert _lp._chat_huangli_contra(
+        "黄历上宜忌都空着", _vf149) == "empty_over_full"
+    assert _lp._chat_huangli_contra(
+        "今天忌栏空空的", _vf149) == "empty_ji_over_list"
+    assert _lp._chat_huangli_contra(
+        "宜栏没列出特别适合的事，忌动土、嫁娶", _vf149) is None
+    assert _lp._chat_huangli_contra(
+        _lp._huangli_anchor_reply(_vf149), _vf149) is None
+    _anchor149 = _lp._huangli_anchor_reply(_vf149)
+    assert "忌动土、嫁娶、祈福、祭祀、纳财" in _anchor149
+    assert "宜忌都空" not in _anchor149
+    _vf149b = ["明天（2027-01-01）的黄历：宜【祭祀、出行】；忌【无】。"]
+    assert _lp._chat_huangli_contra(
+        "明天宜栏空着", _vf149b) == "empty_yi_over_list"
+    assert _lp._chat_huangli_contra(
+        "明天忌栏空着", _vf149b) is None
+    # 「没列出某事项」是中性口径，不等于把整栏说空；别误伤正常解释。
+    assert _lp._chat_huangli_contra(
+        "宜忌都没列出的事项属中性，不是不支持", _vf149b) is None
+    assert _lp._chat_huangli_contra(
+        "宜栏没列出搬家这件事", _vf149b) is None
+    _r149_cfg = {"base_url": "http://127.0.0.1:9", "api_key": "x",
+                 "model": "m", "max_tokens": 64, "timeout_s": 3}
+    _h149 = {"calls": 0, "corrected": False}
+    def _h149_tr(payload, headers, url, timeout):
+        _h149["calls"] += 1
+        if any(m.get("role") == "system" and "把黄历宜忌说空了" in m.get("content", "")
+               for m in payload.get("messages", [])):
+            _h149["corrected"] = True
+        _txt = ("黄历上宜忌都空着" if _h149["calls"] == 1
+                else "今天宜收尾，忌动土、嫁娶这几件先缓一缓。")
+        return {"choices": [{"message": {"content": _txt}}]}
+    _out149 = _lp.chat("st-r149", "今天运势怎么样",
+                       verdict_facts=_vf149, verdict_day="2026-12-31",
+                       config=_r149_cfg, _transport=_h149_tr)
+    assert _out149 == "今天宜收尾，忌动土、嫁娶这几件先缓一缓。"
+    assert _h149["calls"] == 2 and _h149["corrected"], _h149
+    _h149f = {"calls": 0}
+    def _h149f_tr(payload, headers, url, timeout):
+        _h149f["calls"] += 1
+        return {"choices": [{"message": {"content": "黄历上宜忌都空着"}}]}
+    _out149f = _lp.chat("st-r149f", "今天运势怎么样",
+                        verdict_facts=_vf149, verdict_day="2026-12-31",
+                        config=_r149_cfg, _transport=_h149f_tr)
+    assert _out149f == _anchor149, (_out149f, _anchor149)
+    assert _h149f["calls"] == 2, _h149f
+    _lp._chat_sessions.pop("st-r149", None)
+    _lp._chat_sessions.pop("st-r149f", None)
+    ok.append("chat.huangli_contra")
+    # R154：流式中断 continuation 基础件——overlap 只吃边界复读，
+    # synthetic 指令并入 user 角色，失败收口保留 partial 且不装完整。
+    assert _lp._continuation_tail(
+        "先把这件事拆小一点，", "拆小一点，今晚只做完最小的一步。"
+    ) == "今晚只做完最小的一步。"
+    assert _lp._continuation_tail(
+        "先把这件事拆小一点，", "今晚只做完最小的一步。"
+    ) == "今晚只做完最小的一步。"
+    assert _lp._continuation_tail(
+        "先把这件事拆小一点，", "\n拆小一点，今晚只做完最小的一步。"
+    ) == "\n今晚只做完最小的一步。"
+    assert _lp._continuation_effective_tail(
+        "先把这件事拆小一点，", "先把这件事拆小一点，今晚只做完最小的一步。"
+    ) == "今晚只做完最小的一步。"
+    assert _lp._continuation_effective_tail(
+        "先把这件事拆小一点，然后慢慢往前推。",
+        "先把这件事拆小一点，然后换个方向写。"
+    ) == "换个方向写。"
+    # 1–3 字的中文自然重字不当复读削掉，否则新句子会被削坏。
+    assert _lp._continuation_effective_tail(
+        "先把这件事拆小一点，", "小一点没关系，我们慢慢往前推。"
+    ) == "小一点没关系，我们慢慢往前推。"
+    _streamed154: list[str] = []
+    _filter154 = _lp._continuation_delta_filter(
+        "先把这件事拆小一点，", _streamed154.append)
+    for _ch154 in "拆小一点，今晚只做完最小的一步。":
+        _filter154(_ch154)
+    assert "".join(_streamed154) == "今晚只做完最小的一步。"
+    _natural154: list[str] = []
+    _filter154b = _lp._continuation_delta_filter(
+        "先把这件事拆小一点，", _natural154.append)
+    for _ch154 in "小一点没关系，我们慢慢往前推。":
+        _filter154b(_ch154)
+    assert "".join(_natural154) == "小一点没关系，我们慢慢往前推。"
+    _cm154 = _lp._continuation_messages(
+        [{"role": "system", "content": "sys"},
+         {"role": "user", "content": "测试中断续写"}],
+        "先把这件事拆小一点，")
+    assert _cm154[-1]["role"] == "user"
+    assert "刚才的回答在这里中断" in _cm154[-1]["content"]
+    assert "测试中断续写" in _cm154[-1]["content"]
+    assert _lp._interrupted_stream_reply("先别急着一次做完，") == (
+        "先别急着一次做完，……\n\n先说到这儿。后半段我可以接着聊。")
+    assert _lp._interrupted_stream_reply("这句话已经完整。") == (
+        "这句话已经完整。\n\n先说到这儿。后半段我可以接着聊。")
+    assert _lp._CHAT_CONTINUE_PAT.match("继续")
+    assert _lp._CHAT_CONTINUE_PAT.match("接着写！")
+    assert not _lp._CHAT_CONTINUE_PAT.match("继续说说我明天呢")
+    ok.append("chat.stream_continuation")
+    # R150a：铺内「打卡」不是黄历出行事项；旅行/拍照打卡仍保留
+    # 「出行」判定。session_id 独立，避免上一轮场景锚沿用。
+    from datetime import datetime as _dt150
+    assert _svc_dm.chat_huangli_facts(
+        "我想打卡", _dt150(2026, 12, 31), session_id="st-r150-ck") == []
+    assert _svc_dm.chat_huangli_facts(
+        "明天去网红店打卡合适吗", _dt150(2026, 12, 31),
+        session_id="st-r150-travel"), "旅行打卡应保留黄历出行判定"
+    ok.append("chat.daka_scene_split")
+    # R150a：假动作成稿闸——用户没真抽牌时不得编「正位的战车」。
+    # 纠偏能救则用纠偏稿，仍犯确定性只指真入口；用户自己报牌来问
+    # 含义、或已有真实卡面判词时不误伤。
+    _af150 = _svc_dm.chat_action_facts("我想抽塔罗")
+    assert _af150 and "别在聊里替她假抽" in _af150[0], _af150
+    assert _lp._chat_action_fabrication(
+        "今天这张是正位的战车", _af150, None, "我想抽塔罗"
+    ) == "tarot_fake_draw"
+    assert _lp._chat_action_fabrication(
+        "宝，去塔罗页亲手抽一张，抽完回来我陪你看。",
+        _af150, None, "我想抽塔罗") is None
+    assert _lp._chat_action_fabrication(
+        "正位的战车代表行动力", _af150, None,
+        "塔罗里正位战车是什么意思") is None
+    assert _lp._chat_action_fabrication(
+        "今天这张是正位的战车", _af150, ["牌面：战车"],
+        "我想抽塔罗") is None
+    _lf150 = _svc_dm.chat_action_facts("帮我起个卦")
+    assert _lf150 and "别在聊里替她假断" in _lf150[0], _lf150
+    assert _lp._chat_action_fabrication(
+        "卦象是小过卦", _lf150, None, "帮我起个卦"
+    ) == "liuyao_fake_cast"
+    assert _lp._chat_action_fabrication(
+        "你摇出的是什么卦？", _lf150, None, "帮我起个卦") is None
+    _good150 = "宝，去塔罗页亲手抽一张，抽完回来我陪你看。"
+    _a150 = {"calls": 0, "corrected": False}
+    def _a150_tr(payload, headers, url, timeout):
+        _a150["calls"] += 1
+        if any(m.get("role") == "system" and "编了结果" in m.get("content", "")
+               for m in payload.get("messages", [])):
+            _a150["corrected"] = True
+        _txt = ("今天这张是正位的战车，挺适合往前冲。" if _a150["calls"] == 1
+                else _good150)
+        return {"choices": [{"message": {"content": _txt}}]}
+    _out150 = _lp.chat("st-r150", "我想抽塔罗", trusted_facts=_af150,
+                       config=_r149_cfg, _transport=_a150_tr)
+    assert _out150 == _good150, _out150
+    assert _a150["calls"] == 2 and _a150["corrected"], _a150
+    _a150f = {"calls": 0}
+    def _a150f_tr(payload, headers, url, timeout):
+        _a150f["calls"] += 1
+        return {"choices": [{"message": {
+            "content": "你抽到了正位的战车，说明可以冲。"}}]}
+    _out150f = _lp.chat("st-r150f", "我想抽塔罗", trusted_facts=_af150,
+                        config=_r149_cfg, _transport=_a150f_tr)
+    assert _out150f == _lp._action_anchor_reply("tarot_fake_draw"), _out150f
+    assert _a150f["calls"] == 2, _a150f
+    _lp._chat_sessions.pop("st-r150", None)
+    _lp._chat_sessions.pop("st-r150f", None)
+    ok.append("chat.action_fabrication")
     # R3116：copy_bank chat_fallback_* 与 app.js 活池同源钉——
     # R3116 实测 JSON 已漂移（✨变体/4句 vs JS 6句），「同源复制」
     # 注释成空话。钉：JSON 每条文案须在 app.js 源文本中逐字命中。
@@ -4879,13 +5375,13 @@ def _run_inner() -> list[str]:
               "wuxing": "火", "liuqin": "官鬼", "is_shi": True},
              {"position": 5, "stem": "壬", "branch": "申",
               "wuxing": "金", "liuqin": "兄弟", "is_ying": True}]}}},
-        {"reply": ["应期参考（传统口径）：午支逢值 10/5",
+        {"reply": ["什么时候容易有动静：午支逢值 10/5",
                    "能做的最实一步：拆三步走"]},
         "感情")
     assert any("本卦：復" in f for f in _fly)
     assert any("变卦：蒙" in f for f in _fly)
     assert any("世爻" in f and "官鬼" in f for f in _fly), _fly
-    assert any("判词：应期参考" in f for f in _fly), _fly
+    assert any("判词：什么时候容易有动静" in f for f in _fly), _fly
     _fxz = _LC.facts_xzmatch({"a": "双鱼", "b": "天蝎", "elem_a": "水",
                               "elem_b": "水", "score": 88, "label": "同象",
                               "lines": ["水象自家人", "处方：轮流提反对意见",
@@ -4928,11 +5424,50 @@ def _run_inner() -> list[str]:
     _fc2 = set(_hlf.family_conflicts(["安葬"], ["行丧"]))
     assert {"安葬", "行丧"} <= _fc2, ("丧葬族漏裁", _fc2)
     ok.append("huangli.families.r136")
+
+    # R14：黄历历法边界——AI 事实不反转黄道/黑道，hard_note 透传，
+    # 闰月杨公忌只作异说软提示，时辰格透出时钟范围。
+    from guji import llm_polish as _lp14
+    from guji import huangli as _hl14
+    from datetime import datetime as _dt14
+    _zq14 = _hl14.day_query(_dt14(2026, 4, 10))
+    assert "值神：司命（黄道·吉）" in _lp14.facts_huangli(_zq14), \
+        "facts_huangli 司命黄道反转"
+    _zq14b = _hl14.day_query(_dt14(2026, 4, 11))
+    assert "值神：勾陈（黑道·凶）" in _lp14.facts_huangli(_zq14b), \
+        "facts_huangli 勾陈黑道反转"
+    assert _hl14.hour_zhishen(_dt14(2025, 7, 27))[0]["clock"] == "23:00–00:59", \
+        "子时跨日时钟范围缺失"
+    _hl14a = client.get("/api/huangli", params={"date": "2025-02-02"}).json()
+    assert _hl14a.get("hard_note") == "日值四绝，大事勿用（小事可为）", \
+        ("hard_note 未透传", _hl14a)
+    _hl14b = client.get("/api/huangli", params={"date": "2025-07-27"}).json()
+    assert "杨公忌（闰月异说）" in (_hl14b.get("day_flags") or []) and \
+        not _hl14b.get("hard_note") and "嫁娶" in (_hl14b.get("yi") or []), \
+        ("闰月杨公忌仍硬裁", _hl14b.get("day_flags"), _hl14b.get("yi"))
+    _appsrc14 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "static", "app.js"), encoding="utf-8").read()
+    assert "时辰对照：子23-1" in _appsrc14 and \
+        "j.term_today.tz" in _appsrc14, \
+        "黄历前端时辰范围/交节北京时间说明缺失"
+    ok.append("huangli.round14_boundaries")
     # R227b-fix（端到端审查抓到）：问一嘴输入的日期词必须参与判定——
     # 「明天适合出行吗」不许剥掉日期词后拿当前显示日充数答「今天…」。
     # 静态钉扎：抽日词函数存在、判定卡收到日词参数（不写死「今天」）。
-    _appsrc2 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "static", "app.js"), encoding="utf-8").read()
+    _appMainSrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    "static", "app.js"), encoding="utf-8").read()
+    try:
+        _acctsrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "static", "app_account.js"),
+                        encoding="utf-8").read()
+    except OSError:
+        _acctsrc = ""
+    # R199 起账号/历史/备份族拆进懒 chunk。旧静态钉扎关心的是产品
+    # 行为仍存在，不关心它在哪个打包文件；合并视图供这些历史断言用，
+    # R199 自己的拆包断言必须改用 _appMainSrc/_acctsrc 分别判断。
+    _appsrc2 = _appMainSrc + "\n/* __round199_account_chunk__ */\n" + _acctsrc
+    _swsrc_early = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "static", "sw.js"), encoding="utf-8").read()
     assert "_hlDayOffset(q)" in _appsrc2 and "_HL.dayWord" in _appsrc2, \
         "问一嘴日期词偏移：_hlDayOffset/_HL.dayWord 必须在 app.js 里"
     assert ", _dayWord" in _appsrc2, \
@@ -5073,14 +5608,14 @@ def _run_inner() -> list[str]:
         "_trHFestCn" in _appsrc2 and "_trXFestCn" in _appsrc2, \
         "裂变三轮：host 清场/双时区复判缺"
     ok.append("frontend.r3439_sweep")
-    # R3418 P0/P1：掷筊三重闸（feCrisis→feSensitive→BIGQ，先于
+    # R3418 P0/P1 + R15：掷筊分级闸（feSafetyKind 内含危机/侵害/医疗/财务→BIGQ，先于
     # 种子判词）+ tarot/liuyao 提问钩危机闸 + 粉碎机双闸——
     # 缺一则高危问句拿到确定性吉凶判词。
     _orP = _appsrc2.index("function doOracle")
     _orSeg = _appsrc2[_orP:_orP + 1400]
-    assert "feCrisis(q)" in _orSeg and "feSensitive(q)" in _orSeg and \
+    assert "feSafetyKind(q)" in _orSeg and \
         "_ANSB_BIGQ.test" in _orSeg and "_orReplyCard" in _orSeg, \
-        "掷筊三重闸缺（crisis/sensitive/BIGQ 须在种子前）"
+        "掷筊分级闸缺（safety/BIGQ 须在种子前）"
     _tq = _appsrc2.index("function tarotQuestionHook")
     assert "feCrisis(question)" in _appsrc2[_tq:_tq + 900], \
         "tarotQuestionHook 危机闸缺"
@@ -5102,6 +5637,1100 @@ def _run_inner() -> list[str]:
         "_muyuFlush" in _appsrc2 and "case 'muyu'" in _postsrc, \
         "敲敲木鱼：view/渲染/敲击/白名单/备份前缀/上报/海报缺一"
     ok.append("frontend.muyu_wiring")
+    # R99：公开写闸下木鱼不得把静止共享计数伪装成实时「全铺子」。
+    # GET 显式带 writable；前端写闸时降级成诚实本地提示，并停止
+    # POST/sendBeacon 无限重试。
+    assert (
+        '"writable": deps.public_writes_open()' in open(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                         "services.py"), encoding="utf-8").read() and
+        'var _muyuShared = null' in _appsrc2 and
+        '共敲数今天歇着，你敲的小满照样记着' in _appsrc2 and
+        '_favDemoWriteBlocked(ePost)' in _appsrc2 and
+        'if (_muyuShared === false) { _muyuPend = 0; return; }' in _appsrc2 and
+        '_muyuShared !== false' in _appsrc2
+    ), "R99木鱼写闸：writable/降级文案/清队列/停重试缺一"
+    ok.append("frontend.round99_muyu_write_gate")
+    # R100：桌面塔罗结果层级——三张牌是视觉主角，叙事/解读/行动
+    # 收 640px 中文阅读栏；牌阵网格不收，凯尔特/移动不误伤。
+    assert (
+        'R100：桌面塔罗结果曾是 140×210 的小牌 + 960px 的长行' in _csssrc2 and
+        '.tarot-result-card .tr-warm-r44,' in _csssrc2 and
+        'max-width:640px;margin-left:auto;margin-right:auto;' in _csssrc2 and
+        '.tarot-grid-three .tarot-card-wrap{width:180px;height:270px;}' in _csssrc2
+    ), "R100塔罗结果：640阅读栏/180×270三牌缺一"
+    ok.append("frontend.round100_tarot_result_composition")
+    # R101：合婚桌面结果只收连续“读”的层；干支/技术/大运这些
+    # “查”的数据区不被 640px 误压。
+    assert (
+        'R101：合婚桌面结果曾把连续正文/行动/收尾拉成 960px 长行' in _csssrc2 and
+        '#hhResult .card > .warm-wrap,' in _csssrc2 and
+        '#hhResult .card > .card-brand{' in _csssrc2 and
+        'calc-grid、' in _csssrc2
+    ), "R101合婚阅读栏：warm/action/收尾640或技术区说明缺一"
+    ok.append("frontend.round101_hehun_reading_column")
+    # R102：八字桌面结果统一640阅读轴；技术区保留宽扫读，320px
+    # 四柱盘改2×2，避免时柱被挤出技术折叠。
+    assert (
+        'R102：排盘桌面结果不是单行文字问题，而是阅读轴不齐' in _csssrc2 and
+        '.bazi-result-card > .bazi-persona,' in _csssrc2 and
+        '.bazi-result-card > .card-brand{' in _csssrc2 and
+        'grid-template-columns:repeat(4,minmax(0,1fr))' in _csssrc2 and
+        'R102：320px 技术折叠里四柱硬挤一行会把时柱顶出命盘卡' in _csssrc2 and
+        'grid-template-columns:repeat(2,minmax(0,1fr))' in _csssrc2
+    ), "R102八字阅读轴/窄屏四柱盘缺一"
+    ok.append("frontend.round102_bazi_reading_axis")
+    # R103：桃花桌面整条阅读链收640中心轴；轻量坐标/节奏折叠
+    # 跟随主轴，移动端仍原流体。
+    assert (
+        'R103：桃花桌面结果整条阅读链曾拉满960px' in _csssrc2 and
+        '#thResult .th-result-card > .deco-banner,' in _csssrc2 and
+        '#thResult .th-result-card > .warm-pro-fold,' in _csssrc2 and
+        '#thResult .th-result-card > .card-brand{' in _csssrc2
+    ), "R103桃花阅读轴：横幅/warm/折叠/收尾640缺一"
+    ok.append("frontend.round103_taohua_reading_axis")
+    # R104：styles.css 服务时压缩——路由先于/static mount，GET/HEAD同口径；
+    # 依赖在 runtime/CI 双清单，异常仍回落源文件。
+    _app_src104 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py"),
+                       encoding="utf-8").read()
+    _root104 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    _req_rt104 = open(os.path.join(_root104, "requirements-runtime.txt"), encoding="utf-8").read()
+    _req_ci104 = open(os.path.join(_root104, "requirements-ci.txt"), encoding="utf-8").read()
+    assert (
+        'R104：styles.css 是 render-blocking 主资源' in _app_src104 and
+        'import rcssmin as _rcssmin_mod' in _app_src104 and
+        '@application.api_route("/static/styles.css", methods=["GET", "HEAD"]' in _app_src104 and
+        '@application.api_route("/static/app.js", methods=["GET", "HEAD"]' in _app_src104 and
+        'rcssmin==1.2.1' in _req_rt104 and 'rcssmin==1.2.1' in _req_ci104
+    ), "R104 CSS压缩：路由/依赖/HEAD同口径缺一"
+    ok.append("frontend.round104_css_minified_serving")
+    # R105：带 shell-hash 的主资源走 immutable；裸URL仍 no-cache 校验，
+    # 避免回访在裸HTTP无SW形态下白付两次公网304往返。
+    assert (
+        'R105：HTML 注入的 ?v=<shell-hash> 已是内容版本' in _app_src104 and
+        'R105：与 app.js 同口径——版本化 URL 长缓存' in _app_src104 and
+        _app_src104.count('public, max-age=31536000, immutable') >= 2 and
+        'if "v=" in request.url.query else "no-cache"' in _app_src104
+    ), "R105版本化主资源immutable缓存缺一"
+    ok.append("frontend.round105_versioned_asset_cache")
+    # R106：用户实测 AI 感文案自然化——主表单不再解释机制，
+    # 起名/六爻/桃花用直接人话；禁词细则由 probe_banned_copy 把关。
+    _voice106 = open(os.path.join(_root104, "src/guji/voice.py"), encoding="utf-8").read()
+    assert (
+        '填了出生地，会帮你细算时辰。' in _idxsrc and
+        '按出生地细算时辰' in _idxsrc and
+        '想继续的话，把重点再带我一下' in _appsrc2 and
+        '细看桃花坐标' in _appsrc2 and
+        '卦面更像在说：' in _voice106 and
+        '缘分更可能从哪来：' in _voice106 and
+        '出处都放在下面了。' in _voice106
+    ), "R106自然文案：出生地/起名/六爻/桃花/失忆提示缺一"
+    ok.append("frontend.round106_natural_copy")
+    # R107：二访 mini 礼物缎带必须看得见“能点”——实体拆开 CTA、
+    # 读屏动作标签与 mini-compact 轻量策略同在；浏览器细节由
+    # probe_round107_mini_cover_cta 把关。
+    assert (
+        'class="daily-cover-cta"' in _idxsrc and
+        '.daily-cover.mini .daily-cover-cta' in _csssrc2 and
+        'linear-gradient' in _csssrc2 and
+        '拆开今日礼物：' in _appsrc2 and
+        'mini-compact' in _appsrc2
+    ), "R107 mini礼物缎带CTA/aria/compact缺一"
+    ok.append("frontend.round107_mini_cover_cta")
+    # R108：拆开后第一张扣牌不能被底部导航完整藏起来；遮挡时只做
+    # 最小滚动补偿。抽中后的身份奖励必须在卡内 inline，不再靠全局
+    # toast 叠住签面；浏览器几何/遮挡细节由 probe_round108 把关。
+    assert (
+        'window.scrollBy({ top: _delta + 20' in _appsrc2 and
+        'var _fxDelta = (_fxr.bottom + 14) - _limitCk' in _appsrc2 and
+        'toast-item:not(.toast-error):not(.toast-warn)' in _appsrc2 and
+        'window.__dailyLoadPromise = loadDaily()' in _appsrc2 and
+        '_alreadyRevealed' in _appsrc2 and
+        '<span class="ck-identity">' in _appsrc2 and
+        '.ck-identity{' in _csssrc2
+    ), "R108抽签可见性/inline身份奖励/被动toast让位缺一"
+    ok.append("frontend.round108_checkin_reward_loop")
+    # R159：7 星「小满寄语」必须稳定可回访；静态闸只钉结构，
+    # 浏览器级 0/1/6/7/8/14 星行为由 probe_round159_xmword_book 把关。
+    assert (
+        'var _XMWORD_POOL' in _appsrc2 and
+        'function _xmwordText(page)' in _appsrc2 and
+        'function _xmwordBookHtml(stars)' in _appsrc2 and
+        '小满寄语册：再攒 ' in _appsrc2 and
+        "esc('小满寄语：' + _xmwordText(_stars / 7))" in _appsrc2 and
+        '_xmwordBookHtml(_stars)' in _appsrc2 and
+        '.ck-xmword-list{' in _csssrc2 and
+        '.ck-xmword.is-lock' in _csssrc2
+    ), "R159小满寄语册/稳定页文案/渐进披露样式缺一"
+    ok.append("frontend.round159_xmword_book")
+    # R160：今日牌首屏不再裸端压缩关键词——浏览器级完整行为由
+    # probe_round160_daily_card_hint 把关；这里钉住前端取值顺序。
+    assert (
+        'esc(_dc.hint || _dc.keywords || ' in _appsrc2 and
+        'R160：首屏一行没有牌意上下文' in _appsrc2
+    ), "R160今日牌 hint 前端回退链缺失"
+    ok.append("frontend.round160_daily_card_hint")
+    # R109：首屏交互就绪——老客/游客墙在 HTML 解析阶段即按同一
+    # localStorage 资格收起；绑定前点击封面/宫格/底部导航/桌面聊天 FAB/
+    # 登录墙关键按钮必须有 queued 反馈并在脚本就绪后重放；R172 起生日旁路与通用签主路径也分开重放。浏览器慢网/深链/双击
+    # 细节由 probe_round109_click_ahead 把关。
+    assert (
+        'R109：老客/游客的进入资格' in _idxsrc and
+        '#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM' in _idxsrc and
+        'window.__earlyTap = { kind: q.kind' in _idxsrc and
+        "kind: 'birthpath'" in _idxsrc and
+        "kind: 'chatfab'" in _idxsrc and
+        "_etq.kind === 'chatfab'" in _appsrc2 and
+        "_etq.kind === 'birthpath'" in _appsrc2 and
+        'window.__funcCardsReady = true' in _appsrc2 and
+        'window.__bottomNavReady = true' in _appsrc2 and
+        'window.__dailyCoverReady = true' in _appsrc2 and
+        'window.__acctReady = true' in _appsrc2 and
+        'var _etq = window.__earlyTap' in _appsrc2 and
+        'window.__earlyTapOff = function ()' in _idxsrc and
+        'if (typeof window.__earlyTapOff === \'function\') window.__earlyTapOff();' in _appsrc2 and
+        '.early-tap{' in _csssrc2
+    ), "R109click-ahead/提前收墙/ready标记/重放缺一"
+    ok.append("frontend.round109_click_ahead")
+    # R138：慢加载死点击不是聊天 FAB 孤例。场景快捷条/更多玩法/
+    # 顶部账号/主题切换都进同一 click-ahead；deep link 只放行全局
+    # chrome（底部导航/聊天 FAB/主题），首页场景仍不误抢深链。
+    assert (
+        "var sc = t.closest('.scene-chip[data-scene]');" in _idxsrc and
+        "q.kind === 'scene' || q.kind === 'more'" in _idxsrc and
+        "var _global109 = q && (q.kind === 'chatfab' || q.kind === 'bnav' ||" in _idxsrc and
+        "_etq.kind === 'scene'" in _appsrc2 and
+        "_etq.kind === 'more'" in _appsrc2 and
+        "_etq.kind === 'theme'" in _appsrc2 and
+        "_etq.kind === 'acctentry'" in _appsrc2 and
+        'window.__themeToggleReady = true' in _appsrc2 and
+        'window.__dailyAcctReady = true' in _appsrc2
+    ), "R138场景/更多/账号/主题click-ahead或ready标记缺一"
+    ok.append("frontend.round138_shell_click_ahead")
+    # R139：deep-link 初始化前不再错误露出首页，也不提前伪装目标表单
+    # 可交互；有效 leaf 深链使用诚实加载壳，目标接管后才撤。
+    assert (
+        "document.documentElement.classList.add('deep-boot')" in _idxsrc and
+        "_q.get('stext') || _q.get('surl') || _q.get('stitle')" in _idxsrc and
+        "q.kind === 'theme' || q.kind === 'auth'" in _idxsrc and
+        'data-deep-view' in _idxsrc and
+        'id="deepBootPanel"' in _idxsrc and
+        '正在打开这一页…' in _idxsrc and
+        'href="/">回首页</a>' in _idxsrc and
+        'html.deep-boot body[data-view="home"] #homeMain,' in _csssrc2 and
+        'html.deep-boot body[data-view="home"] .deep-boot-panel{' in _csssrc2 and
+        "document.documentElement.classList.remove('deep-boot')" in _appsrc2 and
+        "_dbt.classList.contains('active')" in _appsrc2
+    ), "R139 deep-link启动壳/撤壳条件缺一"
+    ok.append("frontend.round139_deep_boot_shell")
+    # R140：异步 AI 补充是结果卡的上下文状态，不再用 fixed toast
+    # 遮收藏/分享动作；pending 与正式块同落点，失败/404撤占位。
+    assert (
+        'function ensureAiPolishPending(containerId, taskId)' in _appsrc2 and
+        '小满正在补一段 AI 解读…' in _appsrc2 and
+        'pending.parentNode.replaceChild(block, pending)' in _appsrc2 and
+        'pending.parentNode.replaceChild(note, pending)' in _appsrc2 and
+        'ensureAiPolishPending(containerId, taskId);' in _appsrc2 and
+        '_removeAiPolishPending(containerId);' in _appsrc2 and
+        "showToast('小满又补了一句 ✦'" not in _appsrc2 and
+        '.ai-polish-pending{' in _csssrc2 and
+        '.ai-pending-spinner{' in _csssrc2 and
+        'html[data-theme="dark"] .ai-polish-pending{' in _csssrc2
+    ), "R140 AI pending同位替换/toast退场/失败撤占位缺一"
+    ok.append("frontend.round140_ai_pending")
+    # R110：抽卡后的 investment 接续——心情记录仍收在手账抽屉，
+    # 但奖励区必须给明确下一步；点击只带路到真实 moodRow，不复制控件。
+    assert (
+        'var _moodNextHtml = (saved && !_moodDoneToday)' in _appsrc2 and
+        '顺手记个心情 →' in _appsrc2 and
+        '#ckMoodNext' in _appsrc2 and
+        'var _dy110 = 0;' in _appsrc2 and
+        '_mb110.focus({ preventScroll: true })' in _appsrc2 and
+        '_mn110.hidden' in _appsrc2 and
+        '.ck-mood-next{' in _csssrc2 and
+        '.ck-mood-next[hidden]{display:none;}' in _csssrc2
+    ), "R110抽卡后心情接续钮/真实心情行带路/退场缺一"
+    ok.append("frontend.round110_mood_next")
+
+    # R111：塔罗回看是查证据，不是重新抽签。冷启先等 manifest，
+    # 重画后直接亮正面；聊天 FAB 复用统一小满熊并只做 transform 微动效。
+    assert (
+        'R111：回看塔罗必须带真牌面' in _appsrc2 and
+        'document.body.dataset.view === \'tarot\'' in _appsrc2 and
+        'R111：正常抽牌的翻牌 timer 只住在 doTarot 流程里' in _appsrc2 and
+        "n.classList.add('flipped');" in _appsrc2 and
+        '.is-replay .tarot-card-inner{transition:none;}' in _csssrc2
+    ), "R111塔罗回看正面/manifest竞态缺一"
+    ok.append("frontend.round111_replay")
+
+    # R112：短屏回访首屏只做密度收紧，不回退 Round79 任务优先；
+    # mini 礼物缎带/CTA 必须重新完整落到底部导航上方。
+    assert (
+        '@media (max-width:560px) and (max-height:640px)' in _csssrc2 and
+        'R112：320×568/280×568 这类「窄且矮」回访首屏' in _csssrc2 and
+        '.func-grid > .func-card:not(.func-more),' in _csssrc2 and
+        'min-height:72px; padding:6px 4px;' in _csssrc2 and
+        '.daily-card.mini-compact .daily-cover.mini{min-height:44px; padding:4px 6px; gap:6px;}' in _csssrc2 and
+        '.daily-cover.mini .daily-cover-label{display:block; white-space:nowrap;' in _csssrc2 and
+        '@media (max-width:319px) and (max-height:640px)' in _csssrc2 and
+        '.scene-chip .ui-icon{display:none;}' in _csssrc2
+    ), "R112短屏密度/mini礼物露出/触控底线缺一"
+    ok.append("frontend.round112_short_mobile_density")
+
+    # R113：桌面聊天入口从圆形 FAB 升级为透明全身小满 mascot。
+    # 招手/开栏位移只动 transform；reduced-motion 完全静止，移动端仍交给底部导航。
+    assert (
+        'class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp"' in _idxsrc and
+        '<span class="recent-toggle-label">聊聊</span>' in _idxsrc and
+        'width:76px; height:86px; border-radius:18px;' in _csssrc2 and
+        '@keyframes xmMascotIdle' in _csssrc2 and
+        'animation:xmMascotIdle 14s ease-in-out infinite;' in _csssrc2 and
+        '@keyframes xmMascotWave' in _csssrc2 and
+        '.recent-toggle:hover .recent-toggle-bear{animation:xmMascotWave .86s ease-in-out 2;}' in _csssrc2 and
+        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px)) !important;' in _csssrc2 and
+        '.recent-toggle.is-open .recent-toggle-label,' in _csssrc2 and
+        '.recent-toggle-bear{animation:none;}' in _csssrc2 and
+        '.recent-toggle{display:none !important;}' in _csssrc2 and
+        "'/static/cream/xiaoman-mascot-wave.webp'," in _swsrc_early
+    ), "R113小满mascot入口/招手/开栏陪伴位/reduced-motion/移动隐藏缺一"
+    ok.append("frontend.round113_mascot_entry")
+
+    # R114：峰日提醒是首页日卡上下文，不得因 /api/daily 迟回弹进叶页。
+    # 叶页只挂起，回首页且礼物未拆才补；warn/error/主动反馈不受闸门影响。
+    assert (
+        'R114：峰日提醒若在叶页迟回，只先挂起；回到首页且礼物仍未拆时才补。' in _appsrc2 and
+        'window.__esPeakPending' in _appsrc2 and
+        "document.body.dataset.view === 'home'" in _appsrc2 and
+        "localStorage.setItem('esPeakTip', _today);" in _appsrc2 and
+        "showToast(_peakMsg, 'info');" in _appsrc2 and
+        "showToast(_pendPeak.msg, 'info');" in _appsrc2
+    ), "R114峰日提醒首页闸门/叶页挂起/回首页补出缺一"
+    ok.append("frontend.round114_passive_toast_scope")
+
+    # R117：塔罗牌册收集闭环——新牌只在确有本机首次见到时提示；
+    # 点开的是原牌册抽屉，回看/重放不传 newNames，不伪造奖励。
+    assert (
+        'R117：牌册已有 78 格收藏面，但“获得时”没有反馈' in _appsrc2 and
+        'var _trBeforeNames = {};' in _appsrc2 and
+        '_tarotMirrorNames().forEach(function (n) { _trBeforeNames[n] = 1; });' in _appsrc2 and
+        'buildTarotResult(j, { newNames: _trNewNames })' in _appsrc2 and
+        'renderTarotWarmR44(j, _opts)' in _appsrc2 and
+        'function _trCollectHtmlR117(_opts)' in _appsrc2 and
+        'id="trCollectOpen"' in _appsrc2 and
+        "dr.scrollIntoView({ block: 'nearest', behavior: 'auto' });" in _appsrc2 and
+        '.tr-collect{display:flex;align-items:center;gap:7px;max-width:640px;' in _csssrc2 and
+        '.tarot-result-card .tr-collect,' in _csssrc2 and
+        '已点亮 <strong>' in _appsrc2 and
+        '还没点亮牌 · 抽一签，第一盏就亮了' in _appsrc2
+    ), "R117塔罗新牌点亮/请求前快照/原牌册跳转/桌面阅读轴缺一"
+    ok.append("frontend.round117_tarot_collect")
+
+    # R119：牌册收藏可回看。已点亮格必须是真 button；详情紧跟被点牌
+    # 在网格内占满一行，不跳到用户看不见的网格顶部；收起焦点回原牌。
+    assert (
+        '<button type="button" class="tarot-cell got" data-tcard="' in _appsrc2 and
+        '" aria-pressed="false" aria-label="查看' in _appsrc2 and
+        'btn.after(detail);' in _appsrc2 and
+        "detail.scrollIntoView({ block: 'nearest', behavior: 'auto' });" in _appsrc2 and
+        '_selBeforeClose.focus({ preventScroll: true });' in _appsrc2 and
+        "_selBeforeClose.scrollIntoView({ block: 'nearest', behavior: 'auto' });" in _appsrc2 and
+        'button.tarot-cell:focus-visible' in _csssrc2 and
+        '.tarot-album-grid > .tarot-album-detail{grid-column:1/-1;' in _csssrc2
+    ), "R119牌册详情：真按钮/网格内详情/键盘焦点/样式缺一"
+    ok.append("frontend.round119_tarot_album_detail")
+
+    # R120：78 格牌册是长期所有权，不应寄存在会 LRU/清删的排盘镜像里。
+    # 新抽入账、旧镜像迁移、备份/忘掉/换主清扫任一缺失，都会变成
+    # 收集倒退、跨 owner 隐身或隐私破洞。
+    assert (
+        'function _tarotCollectionKey()' in _appsrc2 and
+        "return 'tr:collect:' + _phOwnerTag();" in _appsrc2 and
+        "if (viewKey === 'tarot' && json && Array.isArray(json.draws)) {" in _appsrc2 and
+        'Object.keys(_tarotCollectionLoad()).forEach' in _appsrc2 and
+        '_tarotCollectionAdd(_mirror, _mirrorDates);' in _appsrc2 and
+        "_lsRemoveKeyFamily('tr:collect');" in _appsrc2 and
+        'tr:hist|tr:collect:|dday:' in _appsrc2 and
+        'tr:hist$|tr:collect:|dday:' in _appsrc2 and
+        "k.indexOf('tr:collect:') === 0 ||" in _appsrc2 and
+        'function _tarotCollectionMergeInto(c)' in _appsrc2 and
+        'R120：牌册账本导入做并集' in _appsrc2 and
+        'tr:collect:_guest 会在登录后静默隐身' in _appsrc2
+    ), "R120塔罗收集账本：入账/迁移/备份忘掉链路缺一"
+    ok.append("frontend.round120_tarot_collection_ledger")
+
+    # R121：本机排盘镜像是回看可靠性的底座。loc 归并门禁/一对一
+    # 最近匹配/LRU 淘汰标/持久摘碑缺一，都会回到快速连排塌陷、
+    # 淘汰详情复活或旧快照借并集复尸。
+    assert (
+        'var _PH_LOC_TAB =' in _appsrc2 and
+        "String(it.id || '').indexOf('loc:') !== 0" in _appsrc2 and
+        "var _bestK = '', _bestDiff = Infinity" in _appsrc2 and
+        'function _phMirrorEvictMark(m, key)' in _appsrc2 and
+        'function _phMirrorCapDetails(m)' in _appsrc2 and
+        "if (w === 'details' && _evict[k]) return;" in _appsrc2 and
+        'var _persistedDel =' in _appsrc2 and
+        'function _phMirrorCapTombs(m)' in _appsrc2
+    ), "R121排盘镜像：loc门禁/一对一归并/LRU淘汰标/持久摘碑缺一"
+    ok.append("frontend.round121_mirror_integrity")
+
+    # R122：服务端禁用历史时，本机回看必须诚实透明且动作闭环。
+    # 列表行不落完整 result 副本；镜像行查看/删除不碰云端 id；
+    # 删空后回到明确“只在这台设备”的空态。
+    assert (
+        'function _phMirrorRows(m)' in _appsrc2 and
+        'function _phRenderMirrorList(listEl, m, opt)' in _appsrc2 and
+        '这些回看只留在这台设备上；删掉也只影响这里' in _appsrc2 and
+        '你在这台设备上测过的，会留在这里给你回看；想清掉随时可以删。' in _appsrc2 and
+        'delete _sumIt.result;' in _appsrc2 and
+        '完整内容不在这台设备上了' in _appsrc2 and
+        '镜像行只本地摘除，不碰云端。' in _appsrc2 and
+        'loadPaipanHistory();' in _appsrc2
+    ), "R122历史回看：禁用态透明文案/摘要减负/本地动作闭环缺一"
+    ok.append("frontend.round122_local_history")
+
+    # R123：首页陪伴/开运插画统一后，同名静态图必须靠版本参数防旧缓存；
+    # 日运档位图与 mood/bandaid 复用图都只能走同一个版本化 helper。
+    assert (
+        "var _WAP_IMG_V = " in _appsrc2 and
+        "var _BEAR_SCENE_V = 'r123';" in _appsrc2 and
+        'function _bearSceneUrl(nm)' in _appsrc2 and
+        '_bearSceneUrl(_lvImg)' in _appsrc2 and
+        "return '/static/cream/bear-scene-' + nm + '.jpg?v=' + _BEAR_SCENE_V;" in _appsrc2
+    ), "R123视觉资产：壁纸/日运场景缓存版本或统一 URL helper 缺一"
+    ok.append("frontend.round123_visual_asset_versions")
+
+    # R135：用户实测 wap-09/16/22 与多数派奶油绘本风断裂。三张就地重绘后，
+    # 壁纸版本必须升到 r135 防同名旧图缓存；离线生成脚本保留可复现 Prompt，
+    # 且 R123 历史脚本不能再把已确认跑偏的 wap-22 当风格参照。
+    _gen135 = open(os.path.join(_ROOT, "scripts", "gen_round135_wallpaper_style.py"),
+                   encoding="utf-8").read()
+    _gen123 = open(os.path.join(_ROOT, "scripts", "gen_round123_visual_unify.py"),
+                   encoding="utf-8").read()
+    assert (
+        '"wap-09"' in _gen135 and '"wap-16"' in _gen135 and
+        '"wap-22"' in _gen135 and
+        'wallpapers/wap-00.jpg' in _gen135 and
+        'wallpapers/wap-30.jpg' in _gen135 and
+        'wallpapers/wap-39.jpg' in _gen135 and
+        'no sparse blank clip-art background' in _gen135 and
+        'wallpapers/wap-22.jpg' not in _gen123.split('REFS = [', 1)[-1]
+    ), "R135开运壁纸：三张重绘脚本/多数派参照/防回退参照缺一"
+    ok.append("frontend.round135_wallpaper_style")
+
+    # R124：周目标必须由用户亲口选择。无键不再默认 5 天；明确退出用
+    # goal=0 记住偏好，接续钮只带路不代选，抽屉展开态随重渲保留。
+    assert (
+        'var _weekGoal = 0, _hasGoal = false, _goalOff = false;' in _appsrc2 and
+        '_goalV === 0' in _appsrc2 and
+        '未定；选一个' in _appsrc2 and
+        '_hasGoal && g === _weekGoal' in _appsrc2 and
+        'if (_hasGoal && _goalGap <= 0)' in _appsrc2 and
+        '_goalNextHtml' in _appsrc2 and
+        '!_hasGoal && !_goalOff && _stars >= 2' in _appsrc2 and
+        "localStorage.setItem('checkin:goal', '0')" in _appsrc2 and
+        '+_v >= 0 && +_v <= 30' in _appsrc2 and
+        "_ckJournalOpen ? ' open' : ''" in _appsrc2 and
+        '.ck-goal-clear' in _csssrc2 and
+        '.ck-goal-next' in _csssrc2
+    ), "R124周目标：显式选择/退出偏好/接续带路/庆祝门禁/抽屉保持缺一"
+    ok.append("frontend.round124_goal_choice")
+
+    # R125：日历提醒必须恢复真实 .ics 下载链，并让用户自选时间；
+    # 开张提醒两个入口可逆同步，软提醒不得把已选钟点重置回 21:00，
+    # 也不得把 21:00 这个内存默认值偷写成用户已选偏好。
+    assert (
+        'function _remindTimeValid(v)' in _appsrc2 and
+        'function _remindSyncToggles()' in _appsrc2 and
+        'function _remindTimeSyncUi()' in _appsrc2 and
+        "e.key === 'remind:1' || e.key === 'notify:time'" in _appsrc2 and
+        '_has(/^remind:/) || _has(/^notify:time$/)' in _appsrc2 and
+        "on('dailyIcs', function ()" in _appsrc2 and
+        'UID:xiaoman-daily-remind@books' in _appsrc2 and
+        'RRULE:FREQ=DAILY;COUNT=30' in _appsrc2 and
+        "'URL:' + _origin + '/'" in _appsrc2 and
+        'TRIGGER:PT0M' in _appsrc2 and
+        'DTEND:' in _appsrc2 and
+        'var _icsFold = function (line)' in _appsrc2 and
+        "if (!_remindTimeValid(localStorage.getItem('notify:time')))" not in _appsrc2 and
+        'id="dailyIcs"' in _idxsrc and
+        'class="notify-time-opt" data-t="08:30"' in _idxsrc and
+        '.notify-time-opt[aria-pressed="true"]' in _csssrc2
+    ), "R125日历提醒：ics链路/时间选择/可逆同步/钟点保留缺一"
+    ok.append("frontend.round125_calendar_reminder")
+
+    # R126：首访墙把游客路径摆回正当首选；账号转化延迟到第一次
+    # 真实手账投资之后，并且关闭偏好纳入备份/导入/清除/数据查看链。
+    assert (
+        '<div class="auth-hello-title">欢迎来到小满</div>' in _idxsrc and
+        '先逛逛也可以，灯给你留着' in _idxsrc and
+        'class="acct-choice-note"' in _idxsrc and
+        _idxsrc.find('id="acctGuest"') < _idxsrc.find('id="acctTabLogin"') and
+        '.auth-wall .acct-guest' in _csssrc2 and
+        'html[data-theme="dark"] #view-account .acct-guest' in _csssrc2 and
+        '.ck-acct-care' in _csssrc2 and
+        'var _acctCareHtml' in _appsrc2 and
+        'id="ckAcctCareGo"' in _appsrc2 and
+        'id="ckAcctCareNo"' in _appsrc2 and
+        'localStorage.setItem(\'acctCareDismissed\', \'1\')' in _appsrc2 and
+        "e.key === 'acctCareDismissed'" in _appsrc2 and
+        "showView('account')" in _appsrc2 and
+        'acctCareDismissed$|futureLetters' in _appsrc2 and
+        'voiceMode|acctCareDismissed)$/' in _appsrc2 and
+        "if (k === 'acctCareDismissed' && _v !== '1') return;" in _appsrc2 and
+        'eRC126' in _appsrc2 and
+        'function _prefillRegFromMe()' in _appsrc2 and
+        "e.key === 'mood:' + todayIso()" in _appsrc2
+    ), "R126渐进式账号转化：首访层级/延迟提示/关闭偏好/数据链路缺一"
+    ok.append("frontend.round126_progressive_account")
+
+    # R172：首访不再先过全屏账号墙。无账号时进店即游客态，
+    # 登录/注册仍保留在右上角与「我的」；这是价值优先的默认路径，
+    # 不是删掉账号能力。
+    assert (
+        "if (!ok && localStorage.getItem('xmguest') !== '1')" in _idxsrc and
+        "localStorage.setItem('xmguest', '1');" in _idxsrc and
+        'R172：首访不再先过账号墙' in _idxsrc and
+        'if (!c && !guest) {' in _appsrc2 and
+        'R172：游客是默认首访状态' in _appsrc2 and
+        'window.__xmAutoGuest = true;' in _idxsrc and
+        "if (slot && card.parentNode !== slot) slot.appendChild(card);" in _appsrc2
+    ), "R172首访零门槛：自动游客态/账号卡归位/内联收墙缺一"
+    ok.append("frontend.round172_zero_gate_first_visit")
+
+    # R173：合拍指数视觉不得再按 0-99/独立阈值/固定亲密插画各说各话。
+    # 前端必须读后端统一分档，披露 35-99 实际分域，并给出人话原因。
+    assert (
+        'j.match_band' in _appsrc2 and
+        'j.match_scale' in _appsrc2 and
+        'j.match_reasons' in _appsrc2 and
+        '/static/cream/hehun-bear-steady.jpg' in _appsrc2 and
+        '/static/cream/hehun-bear-friction.jpg' in _appsrc2 and
+        '范围35到99' in _appsrc2 and
+        'hh-g-scale' in _appsrc2 and
+        'hh-why' in _appsrc2 and
+        '.hh-gauge.band-high' in _csssrc2 and
+        '.hh-gauge.band-low' in _csssrc2 and
+        '.hh-why' in _csssrc2 and
+        os.path.exists(os.path.join(_ROOT, 'web/static/cream/hehun-bear-steady.jpg')) and
+        os.path.exists(os.path.join(_ROOT, 'web/static/cream/hehun-bear-friction.jpg'))
+    ), "R173合拍指数视觉同口径：统一分档/真实分域/动态插画/原因句缺一"
+    ok.append("frontend.round173_hehun_score_visual")
+
+    # R174：长结果扫读摘要——后端 warm.quick_read + 前端三行结构 +
+    # 旧 hh-tier 只作历史缓存兜底；完整判词保留并标明细看区。
+    assert (
+        'out["quick_read"]' in open(os.path.join(_ROOT, 'src/guji/voice.py'), encoding='utf-8').read() and
+        'def _hehun_quick_watch' in open(os.path.join(_ROOT, 'src/guji/voice.py'), encoding='utf-8').read() and
+        'def _hehun_quick_action' in open(os.path.join(_ROOT, 'src/guji/voice.py'), encoding='utf-8').read() and
+        'j.warm.quick_read' in _appsrc2 and
+        'hh-quick' in _appsrc2 and
+        '先读三句' in _appsrc2 and
+        '细看为什么这么判' in _appsrc2 and
+        'if (!_qr && _msN >= 90)' in _appsrc2 and
+        '.hh-quick' in _csssrc2 and
+        '.hh-detail-cap' in _csssrc2 and
+        'html[data-theme="dark"] .hh-quick h3' in _csssrc2
+    ), "R174合婚扫读摘要：quick_read/三行结构/完整判词保留/深色可读缺一"
+    ok.append("frontend.round174_hehun_quick_read")
+
+    # R175：合拍指数视觉重构——数字在弧线下方静态排版，颜色随档；
+    # 插画/仪表盘合并为横向分数卡，端点只保留 35/99。
+    assert (
+        '范围35到99' in _appsrc2 and
+        'hh-g-meta' in _appsrc2 and
+        '<span>35</span><span>99</span>' in _appsrc2 and
+        '指数最低35、最高99' not in _appsrc2 and
+        'grid-template-columns:92px minmax(0,1fr)' in _csssrc2 and
+        '--hh-band-ink' in _csssrc2 and
+        '.hh-g-num{margin-top:1px' in _csssrc2 and
+        'position:absolute' not in _csssrc2.split('.hh-g-num{', 1)[1].split('}', 1)[0] and
+        'html[data-theme="dark"] .hh-gauge.band-friction' in _csssrc2
+    ), "R175合拍指数视觉：弧下数字/横向分数卡/同档深色/端点简化缺一"
+    ok.append("frontend.round175_hehun_score_layout")
+
+    # R142：首访墙只先给账号选择，不把昵称/口令表单默认摊开。
+    # details 原生可键盘/读屏操作；卡回「我的」后自动展开。
+    assert (
+        '<details class="acct-entry" id="acctEntry">' in _idxsrc and
+        '<summary>登录或注册，找回手账</summary>' in _idxsrc and
+        '想换手机后还能找回手账，就来登录或注册' in _idxsrc and
+        _idxsrc.find('id="acctEntry"') < _idxsrc.find('id="acctTabLogin"') and
+        '.acct-entry summary{' in _csssrc2 and
+        '.acct-entry[open] summary::after' in _csssrc2 and
+        '#view-account .acct-entry summary{display:none;}' in _csssrc2 and
+        '#view-account .acct-choice-note{display:none;}' in _csssrc2 and
+        '.auth-wall:has(#acctEntry[open]) .auth-wall-art{display:none;}' in _csssrc2 and
+        "var _entry = el('acctEntry');" in _appsrc2 and
+        'if (_entry) _entry.open = true;' in _appsrc2 and
+        "var _ae142 = el('acctEntry');" in _appsrc2
+    ), "R142首访账号表单渐进披露：details/自动展开/样式/文案缺一"
+    ok.append("frontend.round142_auth_progressive_disclosure")
+
+    # R143/R144：日卡关键内容不等辅助接口。xingzuo/明天预告仍并行，
+    # 主 daily 先渲染；辅助 promise 用独立回调原位补水，互不串行。
+    assert (
+        "var _xp = api('/api/xingzuo?date=' + _today, { silent: true })" in _appsrc2 and
+        "var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })" in _appsrc2 and
+        'const j = await (async function () {' in _appsrc2 and
+        '_tmp.then(function (tm) {' in _appsrc2 and
+        '_xp.then(function (x) {' in _appsrc2 and
+        'var tm = await _tmp;' not in _appsrc2 and
+        'var x = await _xp;' not in _appsrc2 and
+        'const [j, x, tm] = await Promise.all' not in _appsrc2 and
+        _appsrc2.find('const j = await (async function () {') <
+        _appsrc2.find('_tmp.then(function (tm) {') and
+        _appsrc2.find('const j = await (async function () {') <
+        _appsrc2.find('_xp.then(function (x) {')
+    ), "R144日卡辅助补水：明天预告/十二宫不得互相串行阻塞"
+    ok.append("frontend.round144_aux_independent_hydration")
+
+    # R145：明日钩子要有折叠态信息 scent。真实预告仍藏两层 drawer，
+    # 但外层副标题在 tomorrow 补水后给出具体节日/等级、幸运色或宜做。
+    assert (
+        'class="daily-journal-sub" id="dailyJournalSub"' in _idxsrc and
+        "var _djSub0 = el('dailyJournalSub');" in _appsrc2 and
+        "var _djSub = el('dailyJournalSub');" in _appsrc2 and
+        "_djSub.textContent = _subParts.join(' · ');" in _appsrc2 and
+        "_subHead = '明天' + tm.festival[0] +" in _appsrc2 and
+        "_subParts.push('穿' + tm.lucky.color);" not in _appsrc2 and
+        "_subParts.push('宜' + _subFirst);" not in _appsrc2
+    ), "R145/R202明日钩子：折叠态副标题只保留一个具体回访钩"
+    ok.append("frontend.round145_tomorrow_scent")
+
+    # R127/R172：生辰表单保持按需展开，但生日不再挡住第一份今日价值。
+    # 未建档游客可直接拆通用小签；补生日是拆开后/封面旁的增强路径，
+    # 封面/表单相邻区域明确说明生日只用于排盘，「先看通用小签」必须真的揭示内容。
+    assert (
+        'class="da-collapse" type="button">先看通用小签</button>' in _idxsrc and
+        '生日只用于排盘' in _appsrc2 and
+        'id="dailyGenericReveal"' in _idxsrc and
+        'id="dailyBirthOpen"' in _idxsrc and
+        '先看今天的通用小签' in _idxsrc and
+        '.daily-cover-birth' in _csssrc2 and
+        '.daily-personalize' in _csssrc2 and
+        'function _setDailyAskOpen(open, focusFirst)' in _appsrc2 and
+        'function _syncDailyAskCover()' in _appsrc2 and
+        'function _resetCoverAfterBirth()' in _appsrc2 and
+        'function _mountPersonalizeNudge()' in _appsrc2 and
+        "_bp.setAttribute('aria-expanded', _open ? 'true' : 'false');" in _appsrc2 and
+        '_bp.hidden = false;' in _appsrc2 and
+        'delete window.__meSessionMap[e.key];' in _appsrc2 and
+        "out.classList.remove('is-stale');" in _appsrc2 and
+        '今天先看的是通用小签。补生日后' in _appsrc2 and
+        'if (_cov) _cov.click();' in _appsrc2 and
+        'if (_hasMe) {' in _appsrc2 and
+        '      _resetCoverAfterBirth();' in _appsrc2 and
+        'if (_ask.dataset.bound) return;' in _appsrc2 and
+        '_hasBirth127' in _appsrc2 and
+        'if (cv && _v <= 1 && _hasBirth127)' in _appsrc2
+    ), "R172生辰按需增强：通用签/生日旁路/后置提示/排盘用途说明缺一"
+    ok.append("frontend.round127_progressive_birth_ask")
+
+    # R179：生日表单必填透明。性别实际会影响大运顺逆且服务端/排盘
+    # 需要，不得让用户提交后才发现；说明按短语换行，隐私用途仍由
+    # 相邻封面/后置提示明确披露。
+    assert (
+        '年月日和性别必填；' in _idxsrc and
+        '时辰可空；' in _idxsrc and
+        '性别决定大运顺逆' in _idxsrc and
+        'class="da-note-text"' in _idxsrc and
+        'class="da-note-part"' in _idxsrc and
+        'aria-label="性别（必填，用于大运顺逆）"' in _idxsrc and
+        'title="性别必填，会影响大运顺逆"' in _idxsrc and
+        _idxsrc.count('aria-required="true"') >= 4 and
+        'aria-label="出生时辰（可留空）"' in _idxsrc and
+        '.da-note-part{white-space:nowrap;}' in _csssrc2 and
+        '填生日只用于排盘，也可以先看通用签' in _appsrc2
+    ), "R179生日表单：必填/可空/性别用途/aria 透明化缺一"
+    ok.append("frontend.round179_birth_form_transparency")
+
+    # R220：首访封套里的生日增强路径必须是真触控目标，不再被说明句
+    # 挤成 32px 小链接；隐私用途前移到输入区。点击后属于用户主动“带路”，
+    # 必须复用 R201 落点闪烁，而不是只静默聚焦。
+    assert (
+        '.daily-cover:not(.open):not(.mini) .daily-cover-birth{' in _csssrc2 and
+        'min-height:44px; margin:0; padding:6px 10px;' in _csssrc2 and
+        'clip-path:inset(50%)' in _csssrc2 and
+        '.home-gift:has(> .daily-ask:not([hidden])) .daily-cover:not(.open):not(.mini) .daily-cover-subtxt{display:none;}' in _csssrc2 and
+        '生日只用于排盘；' in _idxsrc and
+        "_flashScrollTarget(_askB, '↓ 生日填在这里');" in _appsrc2 and
+        'R220：封套里的生日增强路径也属于用户主动“带路”' in _appsrc2
+    ), "R220首访生日路径：44px次级按钮/视觉减负/隐私前移/位置提示缺一"
+    ok.append("frontend.round220_daily_birth_path")
+
+    # R180：抽签反馈可见性不能只量点击当下一帧。慢字体 swap/牌面
+    # 异步长高会把 #checkinFx 再推到底部导航后；自动补偿必须在短窗内
+    # 随真实重排复校正，同时用户手动滚动后立即停手。移动端浏览器
+    # 自身的 scrollIntoView/焦点滚动也要知道固定底栏占位。
+    assert (
+        'var _fxEnsure = function () {' in _appsrc2 and
+        "var _fxEl = box.querySelector('#checkinFx');" in _appsrc2 and
+        'new ResizeObserver(_fxEnsure)' in _appsrc2 and
+        '_fxRO.observe(box);' in _appsrc2 and
+        "window.addEventListener('wheel', _fxStop, { passive: true, once: true });" in _appsrc2 and
+        "window.addEventListener('touchmove', _fxStop, { passive: true, once: true });" in _appsrc2 and
+        'setTimeout(_fxEnsure, 900);' in _appsrc2 and
+        'setTimeout(_fxEnsure, 1600);' in _appsrc2 and
+        'window.scrollBy({ top: _fxDelta + 10, behavior: \'auto\' });' in _appsrc2 and
+        'html{scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom, 0px));}' in _csssrc2
+    ), "R180抽签反馈：重排复校正/用户滚动意图/底栏scroll-padding缺一"
+    ok.append("frontend.round180_feedback_clear_nav")
+
+    # R181：抽签回执要句读完整、收口不拆行；动态重渲不能把
+    # 键盘/读屏焦点随旧 DOM 一起销毁。签册保留纯文本格式，
+    # 即时回执另用结构化 HTML。
+    assert (
+        'function checkinFeedbackParts(opt, dateKey)' in _appsrc2 and
+        'function checkinFeedbackHtml(opt, dateKey)' in _appsrc2 and
+        'checkinFeedbackHtml(saved, dateKey) + _buffFxHtml' in _appsrc2 and
+        "'<span class=\"ck-fb-main\">'" in _appsrc2 and
+        "'<span class=\"ck-fb-close\">'" in _appsrc2 and
+        "if (main && !/[。！？!?…]$/.test(main)) main += '。';" in _appsrc2 and
+        'return checkinFeedbackMain(p) + p.closer;' in _appsrc2 and
+        'var _ckFocusPlan = null;' in _appsrc2 and
+        'optIndex: _aei, opt: _aeOpt.dataset.opt' in _appsrc2 and
+        '_ckFocusBack.focus({ preventScroll: true });' in _appsrc2
+    ), "R181抽签回执：句读结构/焦点恢复缺一"
+    _cssflat181 = "".join(_csssrc2.split())
+    assert '.ck-fb-close{display:inline-block;white-space:nowrap;}' in _cssflat181, \
+        "R181抽签回执：收口短语未禁止拆行"
+    ok.append("frontend.round181_checkin_feedback_continuity")
+
+    # R182：新打开时四签仍可随机洗牌，但同一页面会话内因点击或
+    # loadDaily/状态刷新重渲时必须沿用同一排列。空间记忆比“每次
+    # 都重新洗”的虚假随机感更重要；已打卡冷回访无会话顺序时仍
+    # 走原确定性顺序，不新增持久键。
+    assert (
+        'var _ckPoolKey = String(dateKey || \'\') + \'|\'' in _appsrc2 and
+        'window.__ckOrderKey === _ckPoolKey' in _appsrc2 and
+        'Array.isArray(window.__ckOrder)' in _appsrc2 and
+        '_ckSessionOrder = window.__ckOrder.slice();' in _appsrc2 and
+        'if (_ckSessionOrder) {' in _appsrc2 and
+        '} else if (!saved) {' in _appsrc2 and
+        'window.__ckOrder = _todays.slice();' in _appsrc2
+    ), "R182抽签位置：会话洗牌顺序未固定"
+    ok.append("frontend.round182_checkin_position_stability")
+
+    # R183：锁定签不能无声消失。问句在已收签后改说状态；其余签
+    # 用 aria-disabled 保留键盘/读屏可发现性，动作手动拦截并解释，
+    # 视觉压暗但仍可读。绝不能回到原生 disabled 的“点了没反应”。
+    assert (
+        "var _ckQuestion = saved ? '今天收下的签：'" in _appsrc2 and
+        '(_lock ? \'aria-disabled="true" \' : \'\')' in _appsrc2 and
+        "_lock ? '；今天已锁定，明天再翻' : ''" in _appsrc2 and
+        "btn.getAttribute('aria-disabled') === 'true'" in _appsrc2 and
+        '今天这张已经定下了，其余的明天会重新翻开' in _appsrc2
+    ), "R183锁定签：状态句/aria-disabled/解释动作缺一"
+    assert (
+        '.checkin-opt.ck-lock{opacity:.62;' in _csssrc2 and
+        '.checkin-opt.ck-lock i{opacity:.86;}' in _csssrc2 and
+        'cursor:not-allowed' in _csssrc2
+    ), "R183锁定签：可读压暗/not-allowed视觉态缺一"
+    ok.append("frontend.round183_checkin_lock_clarity")
+
+    # R184：心情记录不是纯图标猜谜。四个情绪档位必须有可见文字，
+    # 回执是可程序化 status；整行重渲后焦点还给等价按钮，选后短窗
+    # 补滚让回执完整高于底部导航。解梦嵌卡窄处显式 2×2，避免孤儿钮。
+    assert (
+        "var _mt = (_MOOD_META[i] && _MOOD_META[i].t) || '';" in _appsrc2 and
+        '<span class="mood-txt" aria-hidden="true">' in _appsrc2 and
+        'role="status" aria-live="polite"' in _appsrc2 and
+        'var _moodFocusPlan = null;' in _appsrc2 and
+        'function _ensureNodeAboveNavSoon(id) {' in _appsrc2 and
+        "_ensureNodeAboveNavSoon('moodAns');" in _appsrc2 and
+        "_ensureNodeAboveNavSoon('dmMoodAns');" in _appsrc2 and
+        "window.addEventListener('wheel', _navStop" in _appsrc2 and
+        'setTimeout(_ensureNavClear, 800);' in _appsrc2
+    ), "R184心情记录：可见标签/status/焦点恢复/回执补滚缺一"
+    assert (
+        '.mood-txt{font-size:11px;' in _csssrc2 and
+        '.dm-mood{display:grid; grid-template-columns:repeat(2,minmax(0,1fr));' in _csssrc2 and
+        '.mood-backfill-grid{display:grid' in _csssrc2 and
+        '.mood-tools.has-mood-grid{flex-basis:100%;' in _csssrc2 and
+        '@media (min-width:640px)' in _csssrc2
+    ), "R184心情记录：标签样式/解梦2×2布局缺一"
+    ok.append("frontend.round184_mood_record_clarity")
+
+    # R185：记录结果必须先确认「记下了」，选中态不能只靠颜色/缩放。
+    # 形状证据用本地 i-check SVG；异常/空回应不伪造成功确认。
+    assert (
+        '<span class="mood-ans-ok">记下了。</span>' in _appsrc2 and
+        '<span class="mood-ans-copy">' in _appsrc2 and
+        'if (!_reply) {' in _appsrc2 and
+        "_uiSvg('i-check', 'mood-check-svg')" in _appsrc2 and
+        'mood-check' in _appsrc2
+    ), "R185心情确认：记下文案/空值守卫/本地勾选结构缺一"
+    assert (
+        '.mood-check{position:absolute;' in _csssrc2 and
+        '.mood-b.on .mood-check{display:grid;}' in _csssrc2 and
+        '.mood-ans-ok{color:var(--accent-ink);' in _csssrc2
+    ), "R185心情确认：勾选徽标/确认文案样式缺一"
+    ok.append("frontend.round185_mood_confirmation")
+
+    # R186：解梦未提交空态是轻量安定提示，不能用半张高插画制造
+    # “页面没加载完”的完整性错觉；短屏再降级店况行保输入闭环。
+    assert (
+        '<span class="dm-empty-copy">梦是情绪的回声，不是预言书。</span>' in _idxsrc and
+        '<div class="ph-empty dm-empty">' in _idxsrc and
+        '梦是情绪的回声，不是预言书：说说看？' not in _idxsrc
+    ), "R186解梦空态：紧凑文案/结果槽结构错误"
+    assert (
+        '#view-dream #dmResult .ph-empty.dm-empty{display:grid;' in _csssrc2 and
+        '#view-dream #dmResult .dm-empty .ph-empty-img{grid-row:1 / span 2;' in _csssrc2 and
+        '@media (max-width:480px) and (max-height:640px)' in _csssrc2 and
+        '#view-dream #dmResult .dm-empty .ph-shop{display:none;}' in _csssrc2
+    ), "R186解梦空态：compact/短屏降级样式缺一"
+    ok.append("frontend.round186_dream_empty_compact")
+
+    # R187：个性化来源透明。首屏能量不能让游客误以为已按生日算；
+    # 明日预告复用主 daily 响应里的 personal.tomorrow_energy，不新增
+    # 请求，并把个人分与通用 level/宜忌用明确口径分层。
+    assert (
+        "(_hasPersonalEnergy ? '你的今日能量' : '今日通用能量')" in _appsrc2 and
+        '未存生日时的今日通用估算' in _appsrc2 and
+        '按你的生日和今天的对位估算' in _appsrc2 and
+        'var _tmrPersonal = (j.personal && j.personal.tomorrow_energy' in _appsrc2 and
+        "var _tmHead = '明天通用「' + _tmLevel + '」';" in _appsrc2 and
+        "_tmHead = '明天' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';" in _appsrc2 and
+        'var _subPersonalOnly = !!_tmPersonalBit;' not in _appsrc2 and
+        "var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })" in _appsrc2 and
+        "postJSON('/api/daily', Object.assign({}, _bdayPost, {date:_isoShift" not in _appsrc2
+    ), "R187个性化来源透明：能量标签/明日分层/零新增请求钉扎缺一"
+    ok.append("frontend.round187_personalization_provenance")
+
+    # R188：生辰表单必填透明——八字/合婚/起名/桃花都在提交前
+    # 贴字段讲清性别必填与用途；required/aria 是机器可读事实，
+    # 缺性别错误按功能语境说话，不套错「大运顺逆」。
+    assert (
+        _idxsrc.count('class="birth-req-note"') == 4 and
+        '年月日和性别必填；其余可空。性别决定大运顺逆。' in _idxsrc and
+        '两人年月日和性别必填；性别决定大运顺逆。' in _idxsrc and
+        '姓氏、年月日和性别必填；性别影响排盘和名字风格。' in _idxsrc and
+        '年月日和性别必填；性别影响排盘和桃花走势。' in _idxsrc and
+        'id="gender" required aria-required="true"' in _idxsrc and
+        'id="hh_a_gender" required aria-required="true"' in _idxsrc and
+        'id="hh_b_gender" required aria-required="true"' in _idxsrc and
+        'id="qm_gender" required aria-required="true"' in _idxsrc and
+        'id="th_gender" required aria-required="true"' in _idxsrc and
+        'id="qm_surname" type="text" maxlength="2" required aria-required="true"' in _idxsrc and
+        '填好两个人的生日和性别，点「合一下」' in _idxsrc and
+        '填好姓氏、生日和性别，点「起一个名」' in _idxsrc and
+        '.birth-req-note{margin:3px 0 6px;' in _csssrc2 and
+        '性别会影响排盘和名字风格，先选一个' in _appsrc2 and
+        '性别会影响排盘和桃花走势，先选一个' in _appsrc2
+    ), "R188生辰表单必填透明：说明/语义/空态/缺性别文案钉扎缺一"
+    ok.append("frontend.round188_birth_form_transparency")
+
+    # R189：主任务未提交空态紧凑化——合婚/起名/桃花/六爻/筊杯/人格/
+    # 星座本命小卡不再是 96px 插画+强制换行的 193px 假结果卡。
+    # 只覆盖明确任务表单，不把古籍/塔罗范围外空态误收掉。
+    assert (
+        _idxsrc.count('ph-empty form-empty') == 7 and
+        '<span class="form-empty-copy">填好两个人的生日和性别，点「合一下」</span>' in _idxsrc and
+        '<span class="form-empty-copy">填好姓氏、生日和性别，点「起一个名」</span>' in _idxsrc and
+        '<span class="form-empty-copy">填好生日和性别，点「测测桃花」</span>' in _idxsrc and
+        '<span class="form-empty-copy">想好要问的事，点「摇一卦」～</span>' in _idxsrc and
+        '<span class="form-empty-copy">拿不定的时候，掷一次筊杯，听听另一种回答。</span>' in _idxsrc and
+        '<span class="form-empty-copy">填完生日点一下——一分钟看清你是哪一型～</span>' in _idxsrc and
+        '<span class="form-empty-copy">挑完生日，看你的本命小卡～</span>' in _idxsrc and
+        '<br>填好两个人的生日和性别' not in _idxsrc and
+        '<br>想好要问的事，点「摇一卦」' not in _idxsrc and
+        '.bazi-form-note,\n.form-empty{' in _csssrc2 and
+        '.form-empty-copy{min-width:0;}' in _csssrc2 and
+        '.form-empty .ph-empty-img{width:28px; height:28px; border-radius:8px;}' in _csssrc2
+    ), "R189主任务空态紧凑化：结构/文案/短屏规则钉扎缺一"
+    ok.append("frontend.round189_form_empty_compact")
+
+    # R190：生辰数字失焦 inline validation + 提交错误具体化。
+    # 输入中途/空着探索不报；有错贴字段但不抢焦点；首页首用生日
+    # 也不再只有 toast+红框。
+    assert (
+        'function _markFieldError(f, text, key)' in _appsrc2 and
+        'function _ymdFailCheck(yId, mId, dId, boxId, opt)' in _appsrc2 and
+        'function _optionalIntRangeFail(fid, boxId, min, max, text)' in _appsrc2 and
+        "document.addEventListener('focusout', function (ev)" in _appsrc2 and
+        "_ymdFailCheck('year', 'month', 'day', 'result', { calId: 'calendar_type' })" in _appsrc2 and
+        "_ymdFailCheck('qm_year', 'qm_month', 'qm_day', 'qmResult', { calId: 'qm_cal' })" in _appsrc2 and
+        "_ymdFailCheck('th_year', 'th_month', 'th_day', 'thResult', { calId: 'th_cal' })" in _appsrc2 and
+        "_ymdFailCheck('rg_year', 'rg_month', 'rg_day', 'rgResult')" in _appsrc2 and
+        "_ymdFailCheck('b_year', 'b_month', 'b_day', 'birthResult', { calId: 'b_cal' })" in _appsrc2 and
+        "_markFieldError(f, tip, 'dailyAsk_' + k)" in _appsrc2 and
+        "mst.n + '月没有' + st.n + '号'" in _appsrc2 and
+        "m + '月没有' + d + '号'" in _appsrc2 and
+        ' compact-row-error' in _appsrc2 and
+        "var daCells = daRow.querySelectorAll('.da-cell');" in _appsrc2 and
+        '.compact-row-error{grid-column:1/-1;' in _csssrc2 and
+        '.da-cell .field-error{margin-top:1px;font-size:10.5px;' in _csssrc2 and
+        'line-height:1.35; grid-column:1/-1;}' in _csssrc2 and
+        '日期看起来不太对，检查一下年月日再试～' not in _appsrc2
+    ), "R190生辰数字校验：失焦贴字段/提交具体化/首用生日inline错误钉扎缺一"
+    ok.append("frontend.round190_birth_numeric_validation")
+
+    # R191：AI 补充层具体化 + 同盘同稿。空话收尾只许被拦/重试/隐藏，
+    # 不许稀释确定性判词；同 facts+question 在进程内复用同一成稿。
+    _llmsrc191 = open(os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "src", "guji", "llm_polish.py"), encoding="utf-8").read()
+    assert (
+        '具体坐标或生活场景' in _llmsrc191 and
+        '空话收尾' in _llmsrc191 and
+        '_GENERIC_CLOSER_PAT' in _llmsrc191 and
+        '_has_fact_anchor(out, facts)' in _llmsrc191 and
+        '_ZH_MEASURE_PAT' in _llmsrc191 and
+        '回复速度' in _llmsrc191 and
+        '快读先做：' in _llmsrc191 and
+        '细节：' in _llmsrc191 and
+        '_ai_cache_key(facts, question, cfg' in _llmsrc191 and
+        '_cached_ai_task(_ckey)' in _llmsrc191 and
+        'AI 生成 · 仅供娱乐 · 同盘短时不换说法' in _appsrc2 and
+        'AI 生成 · 仅供娱乐 · 每次生成可能不一样' not in _appsrc2 and
+        'AI 文本仍不落库' in _llmsrc191
+    ), "R191 AI补充层：具体素材/空话闸/锚点闸/同盘同稿缓存钉扎缺一"
+    ok.append("backend.round191_ai_specific_consistency")
+
+    # R192：90 字从提示词承诺变成出侧硬闸。超长稿必须带实际字数
+    # 和取舍方向重试；宁可隐藏，也不在句中硬截断。
+    assert (
+        '_MAX_POLISH_CHARS = 90' in _llmsrc191 and
+        '最多两句中文' in _llmsrc191 and
+        '不复述全部细节' in _llmsrc191 and
+        '_visible_len = len(re.sub' in _llmsrc191 and
+        '超过90字' in _llmsrc191 and
+        '删去原理解释和重复细节' in _llmsrc191 and
+        '宁可最终隐藏，也不在句中硬截断' in _llmsrc191
+    ), "R192 AI补充层：两句结构/90字硬闸/纠偏提示钉扎缺一"
+    ok.append("backend.round192_ai_concise")
+
+    # R193：幸运色/数字是卡面趣味点缀，不能被 AI 写成化解/观察信号；
+    # 同时把确定性「今天适合」行动行喂进 facts，避免模型缺素材后编因果。
+    assert (
+        '幸运色/幸运数字只是趣味点缀' in _llmsrc191 and
+        '观察信号或现实因果' in _llmsrc191 and
+        '_LUCKY_ADVICE_CUE_PAT' in _llmsrc191 and
+        'def _has_lucky_advice' in _llmsrc191 and
+        '今日可做：' in _llmsrc191 and
+        '今日互动：' in _llmsrc191 and
+        '不要编化解方法' in _llmsrc191
+    ), "R193 AI补充层：幸运点缀接地/今日可做 facts 钉扎缺一"
+    ok.append("backend.round193_ai_lucky_grounding")
+
+    # R194：起名用字五行是可验证实体属性——facts 给 `字=五行`，
+    # 出侧闸拦“悠=土被说成带木意”式矛盾，不让模型凭语感猜。
+    assert (
+        '用字五行只能照事实里的「字=五行」' in _llmsrc191 and
+        '事实没给就不能自己判断' in _llmsrc191 and
+        '_QM_CHAR_ELEMENT_CLAIM_PAT' in _llmsrc191 and
+        'def _has_qiming_element_conflict' in _llmsrc191 and
+        '用字五行：' in _llmsrc191 and
+        '用字五行说错' in _llmsrc191
+    ), "R194 起名AI：逐字五行 facts/矛盾闸钉扎缺一"
+    ok.append("backend.round194_qiming_element_truth")
+
+    # R195：塔罗 AI 不能只写通用建议——facts 补逐牌关键词/牌位解读，
+    # 出侧闸要求成稿带回至少一张已抽牌名（数字牌接受中文数字写法）。
+    assert (
+        '至少自然提到一张已抽牌名' in _llmsrc191 and
+        '不许只写通用建议' in _llmsrc191 and
+        '_TAROT_CARD_NAME_PAT' in _llmsrc191 and
+        'def _has_tarot_coordinate' in _llmsrc191 and
+        '牌面坐标：' in _llmsrc191 and
+        '牌位解读：' in _llmsrc191 and
+        '没有带回这次抽到的牌名' in _llmsrc191
+    ), "R195 塔罗AI：逐牌 facts/牌名坐标闸钉扎缺一"
+    ok.append("backend.round195_tarot_coordinate")
+
+    # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
+    # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
+    # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余
+    # toast 遮首屏，但保留读屏不可见播报。
+    assert (
+        '<details class="retention-drawer" id="retentionDrawer">' in _idxsrc and
+        '把铺子留在手边' in _idxsrc and
+        '桌面 / 提醒' in _idxsrc and
+        _idxsrc.find('id="funcGrid"') < _idxsrc.find('id="retentionDrawer"') <
+        _idxsrc.find('id="installPwaWrap"') < _idxsrc.find('id="notifySoftRow"') and
+        '.retention-drawer' in _csssrc2 and
+        '.retention-drawer>summary' in _csssrc2 and
+        'function _retentionDrawerSync()' in _appsrc2 and
+        "sub.textContent = '已开 · 日历 ' + hm;" in _appsrc2 and
+        "sub.textContent = '日历 ' + hm;" in _appsrc2 and
+        '_retentionDrawerSync();' in _appsrc2 and
+        "_srSay('已进到铺子首页');" in _appsrc2 and
+        "showToast('先进铺逛逛吧'" not in _appsrc2
+    ), "R128回访入口渐进披露：折叠结构/功能组位置/状态摘要/冗余toast缺一"
+    ok.append("frontend.round128_retention_timing")
+    # R129：首载减负——登录墙/未拆礼物阶段不为海报、地名库、牌面、
+    # 档位场景和开运预览付网络成本；但拆开后统一补水，分享海报和
+    # 出生地候选能力不删。海报 chunk 只在 load 后空闲窗预热。
+    assert (
+        'function _dailyRevealedNow()' in _appsrc2 and
+        'function _dailyImgSrcAttr(src)' in _appsrc2 and
+        'data-daily-lazy-src' in _appsrc2 and
+        'function _hydrateDailyLazyMedia()' in _appsrc2 and
+        'if (_dailyRevealedNow()) _wapBannerPaint(window._wapPickNm);' in _appsrc2 and
+        'try { _hydrateDailyLazyMedia(); } catch (eHD) {}' in _appsrc2 and
+        "window.addEventListener('load', _warmLater, { once: true });" in _appsrc2 and
+        'var _kickPlaces = function ()' in _appsrc2 and
+        "_advP.addEventListener('toggle'" in _appsrc2 and
+        'try {\n  ensurePlaceOptions();' not in _appsrc2
+    ), "R129首载减负：礼物媒体/海报/地名库按需加载缺一"
+    ok.append("frontend.round129_firstload_budget")
+
+    # R130：ZCOOL 标题字体精确子集——首访 preload 的字体从 97KB 泛文本
+    # 子集降到 <35KB；库存必须覆盖静态/动态标题与明星名，否则标题会
+    # 混回文楷甚至豆腐块。源字体/库存/生成脚本入仓，未来可再生成。
+    import json as _json_zc
+    import re as _re_zc
+    _zname = "zcool-kuaile-display-r130.woff2"
+    _zfont = os.path.join(_ROOT, "web", "static", "fonts", _zname)
+    _zsrc = os.path.join(_ROOT, "assets-src", "fonts", "ZCOOLKuaiLe-Regular.woff2")
+    _zinvp = os.path.join(_ROOT, "assets-src", "fonts", "zcool-kuaile-needed.txt")
+    _zbuild = os.path.join(_ROOT, "scripts", "build_zcool_display_font.py")
+    assert os.path.exists(_zfont) and os.path.exists(_zsrc) and \
+        os.path.exists(_zinvp) and os.path.exists(_zbuild), \
+        "R130字体资产链缺一（display/source/inventory/build）"
+    assert 10000 < os.path.getsize(_zfont) < 35000, \
+        ("R130字体体积越界", os.path.getsize(_zfont))
+    _zsw = open(os.path.join(_ROOT, "web", "static", "sw.js"),
+                encoding="utf-8").read()
+    assert (
+        "/static/fonts/" + _zname in _idxsrc and
+        "./fonts/" + _zname in _csssrc2 and
+        "/static/fonts/" + _zname in _zsw and
+        "zcool-kuaile-subset.woff2" not in _idxsrc and
+        "zcool-kuaile-subset.woff2" not in _csssrc2 and
+        "zcool-kuaile-subset.woff2" not in _zsw
+    ), "R130 ZCOOL preload/CSS/SW 引用或旧字体清退不完整"
+    _zinv = open(_zinvp, encoding="utf-8").read().replace("\n", "")
+    _ztexts = [
+        _re_zc.sub(r"<[^>]+>", "", x)
+        for x in _re_zc.findall(r"<h[12][^>]*>(.*?)</h[12]>", _idxsrc, _re_zc.S)
+    ]
+    _ztexts += ["小满的解忧铺", "欢迎来到小满", "和「」的合盘",
+                "八字合婚", "桃花运", "起名推荐", "今日完整解读",
+                "排盘结果", "六爻卦象", "梦翻翻", "塔罗占卜",
+                "先抱抱你，这件事不该靠占卜定",
+                "这不是你该承受的，也不该靠占卜定",
+                "身体和治疗的事，不能靠占卜定",
+                "生死和重病的事，不能靠占卜定",
+                "这件事风险太重，不能靠占卜定",
+                "先别急着让牌替你拍板", "这个话题不该靠占卜定"]
+    _ztexts += [str(x.get("n") or "") for x in _json_zc.loads(
+        open(os.path.join(_ROOT, "web", "static", "celeb.json"),
+             encoding="utf-8").read())]
+    _zmissing = sorted({c for c in "".join(_ztexts) if c.strip()} -
+                       set(_zinv))
+    assert not _zmissing, ("R130 ZCOOL 字符库存漏标题字", "".join(_zmissing))
+    ok.append("frontend.round130_zcool_font_budget")
+
+    # R131：主 JS/CSS 在既有 jsmin/rcssmin 之上做 Brotli/zopfli-gzip 内容协商。
+    # 只钉住可回退契约：显式 q 值解析、双端点 br/zopfli-gzip 缓存、Vary 和依赖
+    # 双清单缺一不可；真实字节/浏览器传输由 probe_round131 把关。
+    assert (
+        'import brotli as _brotli_mod' in _app_src104 and
+        'def _encoding_qvalue(header: str, token: str)' in _app_src104 and
+        'def _brotli_compress(body: bytes)' in _app_src104 and
+        'def _gzip_compress(body: bytes)' in _app_src104 and
+        '_zopfli_compress(body, numiterations=2)' in _app_src104 and
+        '_brotli_mod.compress(body, quality=9)' in _app_src104 and
+        '_appjs_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}' in _app_src104 and
+        '_styles_min_cache: dict = {"key": None, "body": None, "br": None, "gz": None}' in _app_src104 and
+        _app_src104.count('_h["Content-Encoding"] = "br"') == 3 and
+        _app_src104.count('_h["Content-Encoding"] = "gzip"') == 3 and
+        _app_src104.count('_h["Vary"] = "Accept-Encoding"') >= 3 and
+        'Brotli==1.2.1' in _req_rt104 and 'Brotli==1.2.1' in _req_ci104 and
+        'zopfli==0.4.3' in _req_rt104 and 'zopfli==0.4.3' in _req_ci104
+    ), "R131压缩协商：q值/br+gzip双缓存/Vary/依赖清单缺一"
+    ok.append("frontend.round131_brotli_negotiation")
+
+    # R132/R169：LXGW 首页字体链——home 库存随文案补字、切片 unicode-range 收窄到
+    # 真实 cmap。真实字形/年度 daily/浏览器资源链由 probe_round132 把关。
+    _lxcss132 = open(os.path.join(_ROOT, "web", "static", "fonts", "lxgw.css"),
+                     encoding="utf-8").read()
+    _lxinv132 = open(os.path.join(_ROOT, "assets-src", "fonts",
+                                  "lxgw-home-extra-r132.txt"),
+                     encoding="utf-8").read()
+    _lxbuild132 = open(os.path.join(_ROOT, "scripts",
+                                    "build_lxgw_home_supplement.py"),
+                       encoding="utf-8").read()
+    _lxnarrow132 = open(os.path.join(_ROOT, "scripts",
+                                     "narrow_lxgw_unicode_ranges.py"),
+                        encoding="utf-8").read()
+    assert (
+        './lxgw/lxgwwenkai-home-r169.woff2' in _lxcss132 and
+        'unicode-range 已收窄到' in _lxcss132 and
+        os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
+                                    'lxgwwenkai-home-r169.woff2')) and
+        os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
+                                    'lxgwwenkai-home-r132.woff2')) and
+        os.path.exists(os.path.join(_ROOT, 'web', 'static', 'fonts', 'lxgw',
+                                    'lxgwwenkai-home.woff2')) and
+        all(ch in _lxinv132 for ch in '丈另响坎坡寸尼悉救杉民洛疆矶秒纽继罐辩逛陆韩守岔锋临付俱助坚弯恢扰抓溜猜盼眠胀膨♡✓✗═○▍') and
+        'def add_codepoint' in _lxbuild132 and
+        'copy.deepcopy' in _lxbuild132 and
+        'def narrowed_css' in _lxnarrow132 and
+        'declared & cmap' in _lxnarrow132 and
+        'fonttools==4.65.0' in _req_ci104 and
+        'fonttools==' not in _req_rt104
+    ), "R132/R169 LXGW：home-r169/补丁清单/构建脚本/range收窄/CI依赖缺一"
+    ok.append("frontend.round132_lxgw_font_chain")
+
+    # R133：年月日 memorable-date 用 text+数字键盘语义；粘贴只分发值，
+    # 不自动跳焦。真实浏览器/格式矩阵由 probe_round133 把关。
+    _idx133 = open(os.path.join(_ROOT, "web", "static", "index.html"),
+                   encoding="utf-8").read()
+    _css133 = open(os.path.join(_ROOT, "web", "static", "styles.css"),
+                   encoding="utf-8").read()
+    _dateids133 = [
+        'acctY', 'acctM', 'acctD', 'year', 'month', 'day',
+        'ly_year', 'ly_month', 'ly_day', 'hl_year', 'hl_month', 'hl_day',
+        'qm_year', 'qm_month', 'qm_day', 'th_year', 'th_month', 'th_day',
+        'rg_year', 'rg_month', 'rg_day', 'hh_a_year', 'hh_a_month', 'hh_a_day',
+        'hh_b_year', 'hh_b_month', 'hh_b_day', 'b_year', 'b_month', 'b_day']
+    _dblk133 = _appsrc2[_appsrc2.find('var _DATE_TRIPLES'):_appsrc2.find(
+        '/* 用户手动输入即解除预填标记')]
+    assert (
+        _idx133.count('date-part') == 33 and
+        all(('id="' + x + '" type="text"' in _idx133 or
+             ('id="' + x + '"' in _idx133 and 'type="text"' in _idx133))
+            for x in _dateids133) and
+        all(('id="' + x + '" type="number"') not in _idx133 for x in _dateids133) and
+        _idx133.count('inputmode="numeric"') >= 33 and
+        _idx133.count('enterkeyhint=') >= 33 and
+        'data-k="y" type="text"' in _idx133 and
+        'data-k="h" type="number"' in _idx133 and
+        'function _parseDatePasteText' in _appsrc2 and
+        "document.addEventListener('paste'" in _appsrc2 and
+        "new Event('input'" in _appsrc2 and
+        "document.addEventListener('beforeinput'" in _appsrc2 and
+        '.focus(' not in _dblk133 and
+        '.field:has(> input.date-part)' in _css133
+    ), "R133 生日输入：33字段/数字键盘/粘贴分发/不跳焦/布局保护缺一"
+    ok.append("frontend.round133_memorable_date_inputs")
+    # R134：日卡信任一致性——首屏个人能量与后端 personal.energy 同数同义；
+    # 用户可见「通版」机制词退出，日主/流年行动态拼接自然，贵人 tooltip
+    # 名实相符。真实浏览器分值/布局矩阵由 probe_round134 把关。
+    _svc134 = open(os.path.join(_ROOT, "web", "services.py"),
+                   encoding="utf-8").read()
+    assert (
+        "Number(j.personal.energy.score)" in _appsrc2 and
+        "_hasPersonalEnergy" in _appsrc2 and
+        "你的今日能量" in _appsrc2 and
+        "_LEVEL_PLAIN" in _appsrc2 and
+        "今日通用：" in _appsrc2 and
+        "今日通版" not in _appsrc2 and
+        "通版日签" not in _appsrc2 and
+        "通版参考" not in _appsrc2 and
+        "你的日主「{_ug}」遇上今天的「{_dg}」" in _svc134 and
+        "# R162：personal.line 是日卡大字主承诺" in _svc134 and
+        "{_yy}年是你的" in _svc134 and
+        "（流年{_yg}）" in _svc134 and
+        "天乙贵人按今天的天干推成属相" in _idx133 and
+        "方位/时段" not in _idx133 and
+        "幸运数</span>" in _appsrc2 and
+        "background:rgba(122,86,56,.10); color:var(--primary-ink);" in _css133
+    ), "R134 日卡信任/文案：同分/通用口径/自然文案/贵人tooltip/幸运数缺一"
+    ok.append("frontend.round134_daily_trust_copy")
     # R3456 旺你的方位：按钮/出卡/海报 case/别名/钩子五件套——
     # 缺一则钮不现、卡空渲、海报死链或归错视图。
     assert "shareFortuneDir" in _appsrc2 and "_fdOpen" in _appsrc2 and \
@@ -5169,13 +6798,1183 @@ def _run_inner() -> list[str]:
     ok.append("frontend.mantra_book_slots")
     # R80（用户实测本轮「写给未来的自己那个排版感觉还是有问题，你好像
     # 压根没改过他」）：入口从 12.5px 主色文字钮改成与签册/许愿瓶/烦恼
-    # 粉碎机同族的 quiet 行（.ck-fl + .ck-fl-sum + ▸ chevron）。旧
+    # 粉碎机同族的 quiet 行（.ck-fl + .ck-fl-sum）。旧
     # .fl-entry/.fl-write 两套死类若还在，说明改了一半。
     assert 'class="ck-fl"' in _appsrc2 and "ck-fl-sum" in _appsrc2 and \
         "ck-fl-sum" in _csssrc2 and "ck-fl" in _csssrc2 and \
         ".fl-entry{" not in _csssrc2 and "fl-write{" not in _csssrc2, \
         "写给未来的自己入口：同族 quiet 行/chevrone/旧死类未清"
     ok.append("frontend.ck_fl_row")
+    # R22（用户点名「鼠标放在上面有不同的动态效果」）：未来信链路精准收
+    # 口——quiet 行 hover 不位移/不粉影，写信弹层有独立内边距正文层，
+    # 已收信跟入口同层，Esc 后焦点归还。缺一项就是用户点名的那块又散架。
+    assert ".ck-fl-sum:hover" in _csssrc2 and \
+        "transform:none; box-shadow:none" in _csssrc2 and \
+        "fl-modal-body" in _csssrc2 and "fl-modal-body" in _appsrc2 and \
+        "_flDueHtml" in _appsrc2 and "_flDoneHtml" in _appsrc2 and \
+        "aria-label=\"写给未来自己的信正文\"" in _appsrc2 and \
+        "_openDetails" in _appsrc2, \
+        "未来信排版/动效：hover收口/弹层正文/已收信分层/焦点归还缺一"
+    ok.append("frontend.round22_future_letter")
+    # R48（用户点名未来信排版/悬停后续审）：入口的视觉 CTA 必须在真实按钮里，
+    # 父级不再画 dead chevron；未寄出的信进 draft:flText 本机草稿，成功寄出才清；
+    # 入口/弹层/到日/已收/救援结构图标统一本地 i-mail。
+    assert "flText: 1," in _appsrc2 and "_draftClear('flText')" in _appsrc2 and \
+        "ck-fl-cta" in _appsrc2 and ".ck-fl-cta{" in _csssrc2 and \
+        ".ck-fl::after" not in _csssrc2 and \
+        'id="i-mail"' in _idxsrc and "_uiSvg('i-mail')" in _appsrc2 and \
+        "没写完会自动存草稿；寄出后日期不能改" in _appsrc2 and \
+        "小满也偷看不了" not in _appsrc2 and \
+        "封在途中 · " in _appsrc2 and "_flCnDate" in _appsrc2 and \
+        "_journalWasOpen" in _appsrc2, \
+        "R48未来信：CTA命中/草稿 continuity/本地信封图标/中文日期缺一"
+    ok.append("frontend.round48_future_letter")
+    # R49：八字结果行动层级——显式唯一聊天入口在细看折叠前，分享降为次级；
+    # 年度/K线安静小行，能量卡移动双列瘦身，结构图标统一本地 SVG。
+    assert "bz-action-panel" in _appsrc2 and ".bz-action-panel{" in _csssrc2 and \
+        '.bz-result-actions .chat-entry' in _csssrc2 and \
+        '<button class="chat-entry" type="button" data-chat-entry ' in _appsrc2 and \
+        "bz-share-mini" in _appsrc2 and ".bz-share-mini{" in _csssrc2 and \
+        "card-brand\">' + _uiSvg('i-bear')" in _appsrc2 and \
+        '.energy-item:last-child:nth-child(odd)' in _csssrc2 and \
+        'id="i-clock"' in _idxsrc and 'id="i-chart"' in _idxsrc and \
+        'id="i-sliders"' in _idxsrc and 'id="i-scale"' in _idxsrc and \
+        "_uiSvg('i-scale')" in _appsrc2 and "_uiSvg('i-chart')" in _appsrc2 and \
+        "const title = o.title || '古籍原文依据'" in _appsrc2 and \
+        '<span>排盘结果</span>' in _appsrc2, \
+        "R49八字结果：行动层级/能量卡/本地结构图标缺一"
+    ok.append("frontend.round49_bazi_actions")
+    # R50：古籍读书工作台——一级页签短标签/ARIA tabs/高级筛选折叠、
+    # 长证据视觉收低但原文 textContent 完整、书目类目 mini-IA。
+    _researchsrc = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                     "static", "app_research.js"),
+                        encoding="utf-8").read()
+    assert "read-main-tabs" in _idxsrc and 'role="tablist"' in _idxsrc and \
+        'role="tabpanel"' in _idxsrc and 'aria-selected' in _idxsrc and \
+        'class="read-advanced"' in _idxsrc and \
+        '<use href="#i-book"/></svg> 古籍读书' in _idxsrc and \
+        "_tabArrowNavigate" in _appsrc2 and "data-ev-toggle" in _appsrc2 and \
+        "读全段（" in _appsrc2 and "ev-open" in _appsrc2 and \
+        ".read-main-tabs{" in _csssrc2 and "#view-read #searchBtn" in _csssrc2 and \
+        ".ev-item:not(.ev-open) .ev-text.ev-long" in _csssrc2 and \
+        ".ev-more{" in _csssrc2 and "_WORK_GROUP_ORDER" in _researchsrc and \
+        "work-group" in _researchsrc and ".work-group>summary" in _csssrc2 and \
+        "按类目收成" in _researchsrc, \
+        "R50古籍读书：tabs语义/高级筛选/长证据展开/书目分组缺一"
+    ok.append("frontend.round50_reading_workspace")
+    # R51：心情周记空态行动化——就地四档心情、月历 details、全链本地 SVG
+    # 与同一个 mood:<today> 写键缺一不可；只改文案不算修掉死路空态。
+    assert 'id="i-jar"' in _idxsrc and 'id="i-mood-tired"' in _idxsrc and \
+        '<use href="#i-book"/></svg> 这周的你' in _idxsrc and \
+        '<use href="#i-download"/></svg> 生成周记卡' in _idxsrc and \
+        "_moodIcon" in _appsrc2 and "mw-mood-picker" in _appsrc2 and \
+        "mw-month-fold" in _appsrc2 and "todayHtml" in _appsrc2 and \
+        "localStorage.setItem('mood:' + todayIso(), _mi)" in _appsrc2 and \
+        "_renderMoodRow(_lvNow)" in _appsrc2 and \
+        "_moodBtnFace(i)" in _appsrc2 and \
+        ".mw-mood-picker{" in _csssrc2 and ".mw-mood-b{" in _csssrc2 and \
+        ".mw-month-fold>summary" in _csssrc2 and \
+        ".mw-e-empty{display:none;}" in _csssrc2, \
+        "R51心情周记：就地记录/月历折叠/本地心情脸/写键同步缺一"
+    ok.append("frontend.round51_moodweek_action")
+    # R52：首页回访降噪与今日手账二级渐进披露。静态钉住四件事：
+    # 回访钮清全局 margin/CTA 当日收起；ret_tip 教学 toast 不再新写；
+    # lucky/life 动态粒按 section 真归位；Round51 心情脸尺寸/颜色不被
+    # `.ui-icon` 基础规则与全局 button 白字盖掉。
+    assert 'id="i-image"' in _idxsrc and 'id="i-camera"' in _idxsrc and \
+        'id="i-hanger"' in _idxsrc and \
+        'class="ghost return-chat" id="returnChat"' in _idxsrc and \
+        'id="djPersonalFold"' in _idxsrc and 'id="djLuckyFold"' in _idxsrc and \
+        'class="daily-meta-item dm-pair"' in _idxsrc and \
+        '<use href="#i-check"/></svg><span>宜试试</span>' in _idxsrc and \
+        '<use href="#i-image"/></svg><span>今日开运图</span>' in _idxsrc, \
+        "R52首页手账：图标 sprite/回访结构/二级折叠/首层键值缺一"
+    assert '一次性「点第一张卡」toast 退役' in _appsrc2 and \
+        "showToast('日签每天更新：点第一张卡看今天的'" not in _appsrc2 and \
+        "var _grp = _META_GROUP_OF[id] || '';" in _appsrc2 and \
+        "_host = el('djLuckyBody');" in _appsrc2 and \
+        "_host = el('djPersonalMain') || el('djPersonalBody');" in _appsrc2 and \
+        "dailyWeekHint: 'life'" in _appsrc2 and \
+        "_uiSvg('i-scroll')" in _appsrc2 and \
+        "_uiSvg('i-hanger', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-compass', 'subfeature-icon')" in _appsrc2 and \
+        "localStorage.setItem('returnBannerDismissed', todayIso())" in _appsrc2, \
+        "R52首页手账：toast退役/动态粒归位/结构图标/CTA收起缺一"
+    assert '.return-banner .return-chat{' in _csssrc2 and \
+        '.return-banner{box-sizing:border-box;' in _csssrc2 and \
+        '.dj-fold>summary{' in _csssrc2 and \
+        '.mood-face-wrap .mood-face{width:24px; height:24px;}' in _csssrc2 and \
+        '.mood-face{width:24px; height:24px;}' in _csssrc2 and \
+        '.mood-b{color:var(--secondary);}' in ''.join(_csssrc2.split()) and \
+        '.dm-yiji{flex-direction:column;}' in ''.join(_csssrc2.split()) and \
+        '#djLuckyBody>.daily-meta-item,#djPersonalMain>.daily-meta-item,' in ''.join(_csssrc2.split()) and \
+        '#djShopBody>.daily-meta-item{display:block;' in ''.join(_csssrc2.split()), \
+        "R52首页手账：紧凑横幅/二级summary/心情脸/宜忌换行/自然文本流缺一"
+    ok.append("frontend.round52_home_journal")
+    # R53：桌面首页圆形聊天入口恢复。用户直报它“不见了”——Round20
+    # 的首页隐藏规则与真实使用记忆冲突。静态钉住：首页隐藏规则不再
+    # 回来，≤839px 移动退役规则仍保留，页内聊天卡仍作非 FAB 入口。
+    assert 'R53（用户直报）' in _csssrc2 and \
+        'body[data-view="home"].recent-toggle{display:none;}' not in ''.join(_csssrc2.split()) and \
+        '.recent-toggle{display:none!important;}' in ''.join(_csssrc2.split()) and \
+        'func-card func-entry func-chat' in _idxsrc, \
+        "R53聊天入口：桌面首页FAB恢复/移动退役/页内备用入口缺一"
+    ok.append("frontend.round53_desktop_chat_fab")
+    # R54：用户直评首页图标割裂。静态钉住：首页入口统一走
+    # func-icon-badge + 本地 SVG use，不再在入口卡拼混源位图；17 个
+    # 功能符号、三枚误读结构符号（咒语册/穿搭/占卜）和分色徽章底缺一
+    # 都说明只改了局部图片而没有收编视觉语言。R169 后卡片入口为 18。
+    _home_grid = _idxsrc.split('<nav class="func-grid" id="funcGrid"', 1)[1].split('</nav>', 1)[0]
+    _r54_symbols = (
+        'i-feat-elements', 'i-feat-tarot', 'i-feat-bazi', 'i-feat-blossom',
+        'i-feat-rings', 'i-feat-huangli', 'i-feat-zodiac', 'i-feat-dream',
+        'i-feat-nametag', 'i-feat-yao', 'i-feat-jiao', 'i-feat-mochi',
+        'i-feat-qian', 'i-feat-answer-book', 'i-feat-muyu', 'i-feat-mood',
+        'i-feat-mantra')
+    assert _home_grid.count('func-icon-badge') == 19 and \
+        _home_grid.count('</span><div class="func-name">') == 18 and \
+        '<img class="func-icon-img"' not in _home_grid and \
+        '<use href="#i-chat"/></svg>' in _home_grid and \
+        'src="/static/cream/avatar-xiaoman-cream.jpg" alt="知命"' in _idxsrc and \
+        all('id="' + _s + '"' in _idxsrc for _s in _r54_symbols) and \
+        all('href="#' + _s + '"' in _home_grid for _s in _r54_symbols), \
+        "R54图标统一：18入口徽章/本地符号/聊天入口/小熊品牌标缺一"
+    assert 'M9 4.5v15' in _idxsrc and \
+        'M8.3 5.5 4.8 8.1' in _idxsrc and \
+        'M7 4.8h10M7 7.7h3.6' in _idxsrc and \
+        'M7.2 17.4h9.6' in _idxsrc, \
+        "R54结构图标：咒语册书脊/穿搭T恤/六爻爻线/占卜水晶球缺一"
+    assert 'R54（用户直评' in _csssrc2 and \
+        '.func-icon-badge{' in _csssrc2 and \
+        '.deco-icon-badge{' in _csssrc2 and \
+        'background:color-mix(in srgb,var(--card-accent,var(--primary)) 18%,var(--card));' in _csssrc2 and \
+        '.func-icon-svg{width:30px;height:30px;display:block;}' in _csssrc2 and \
+        '.func-card[data-view="muyu"]   {--card-accent:var(--c-muyu);}' in _csssrc2 and \
+        '.func-card:hover .func-icon, .func-card:hover .func-icon-img, .func-card:hover .func-icon-badge' in _csssrc2, \
+        "R54图标统一：徽章底/分色映射/统一尺寸/动效收口缺一"
+    assert "icon: 'i-feat-bazi'" in _appsrc2 and \
+        "icon: 'i-feat-nametag'" in _appsrc2 and \
+        '<span class="deco-icon-badge"' in _appsrc2 and \
+        'cream-icon-bazi.jpg' not in _appsrc2 and \
+        'cream-icon-tarot.jpg' not in _appsrc2, \
+        "R54结果装饰：结果页装饰砖仍引用混源位图或未改本地符号"
+    ok.append("frontend.round54_icon_unification")
+    # R55：用户直评「心情历与周复盘」看不出是功能。静态钉住：
+    # 首页手账 disclosure rows 必须有本地图标、明确 scent、边框/底色/chevron；
+    # 心情历零记录也不再把整行藏掉，预览与完整 moodweek 页入口分清。
+    assert 'id="i-feat-mood"' in _idxsrc and \
+        '<use href="#i-book"/></svg><span>今日手账小卡' in _idxsrc and \
+        '<use href="#i-bell"/></svg><span class="dj-section-title" id="djPersonalTitle">' in _idxsrc and \
+        '<use href="#i-gem"/></svg><span class="dj-section-title" id="djLuckyTitle">' in _idxsrc, \
+        "R55可发现性：手账/提醒/开运/心情历图标缺一"
+    assert "_uiSvg('i-scroll', 'disclosure-icon')" in _appsrc2 and \
+        "_uiSvg('i-feat-mood', 'disclosure-icon')" in _appsrc2 and \
+        'id="moodHistorySub"' in _appsrc2 and \
+        '_mh.hidden = false' in _appsrc2 and \
+        '先点上面一个心情 · 记 2 天后有周复盘' in _appsrc2 and \
+        '<span>打开心情周记</span>' in _appsrc2 and \
+        '看看这周的你' not in _appsrc2, \
+        "R55心情入口：零记录教学/动态scent/完整页命名缺一"
+    assert 'R55（第五十五轮' in _csssrc2 and \
+        '.ck-journal>summary,.daily-journal>summary,.dj-fold>summary,.mood-history>summary{' in _csssrc2 and \
+        '.mood-history-sub{' in _csssrc2 and \
+        '.mood-week-link{gap:4px;' in _csssrc2 and \
+        '.mood-empty-note{' in _csssrc2 and \
+        '.mood-backfill{gap:4px;' in _csssrc2, \
+        "R55可发现性：功能行底色/边框/副标题/胶囊入口/空态样式缺一"
+    ok.append("frontend.round55_discoverability")
+    # R56：二层/条件功能可发现性。签册/许愿瓶/粉碎机/心情罐子/穿搭/
+    # 更多线索统一 subfeature-row；咒语册与心情罐子零数据仍保留教学入口，
+    # 今日咒语收藏钮明说「收进咒语册」。缺一即回到隐藏功能/裸文字入口。
+    assert 'id="i-shred"' in _idxsrc and \
+        "_uiSvg('i-feat-qian', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-jar', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-shred', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-hanger', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-compass', 'subfeature-icon')" in _appsrc2 and \
+        "_uiSvg('i-mail', 'subfeature-icon')" in _appsrc2 and \
+        '<span>收进咒语册</span>' in _appsrc2 and \
+        '咒语册 · 收来的好句子放这里' in _appsrc2 and \
+        '点一个心情开始攒，7 个色点换第一张场景图' in _appsrc2 and \
+        "dailyMantraBook: 'life'" in _appsrc2 and \
+        "'<details class=\"ck-album\"><summary>📒 '" not in _appsrc2 and \
+        "'<details class=\"ck-album ck-wish\"><summary>🫙 许愿瓶'" not in _appsrc2 and \
+        'R56（第五十六轮·二层/条件功能可发现性）' in _csssrc2 and \
+        '.ck-album>summary,.fl-done>summary,.mood-jar-fold>summary,.dp-more>summary,' in _csssrc2 and \
+        '.ck-fl-sum{' in _csssrc2 and \
+        '.mood-jar-teaser{' in _csssrc2 and \
+        '.mantra-book-link{' in _csssrc2 and \
+        '.dp-notice-line .qw-nav,.qw-nav{' in _csssrc2, \
+        "R56二层可发现性：本地图标/零态教学/虚线功能行/胶囊入口缺一"
+    ok.append("frontend.round56_secondlayer_discoverability")
+    # R57：展开区动作图标一致性。文字已清楚的按钮不再让系统 emoji
+    # 假装图标；相机类 icon-only 小钮改本地 SVG；后端下周早知道也不把
+    # 平台 emoji 当结构图标。任一关键串回填，旧设备/无彩色 emoji 字体
+    # 环境会重新出现方框或混源图标。
+    _svcsrc57 = open("web/services.py", encoding="utf-8").read()
+    assert '🤗 递个好运给 TA' not in _appsrc2 and \
+        '📮 安利铺子' not in _appsrc2 and \
+        '🔔 每天开张喊我' not in _appsrc2 and \
+        '📸 晒这张签' not in _appsrc2 and \
+        '📸 晒连签' not in _appsrc2 and \
+        '收进许愿瓶 🫙' not in _appsrc2 and \
+        '封进明年 🧨' not in _appsrc2 and \
+        '碎掉它 🗑️' not in _appsrc2 and \
+        '<summary>🧸 小满知道这些</summary>' not in _appsrc2 and \
+        '<summary>📝 今天一件小事</summary>' not in _appsrc2 and \
+        '<div class="ck-quest ck-hug">🍀 ' not in _appsrc2 and \
+        '<div class="ck-quest ck-duel">⚔️ 群擂榜：' not in _appsrc2 and \
+        '^(?:🎉|🧨|🎃|🌸|🎄|🍂|🌕|🌑)\\s*' in _appsrc2 and \
+        'aria-label="晒这封小记" title="把这封小记晒成图">\' + _uiSvg(\'i-camera\') + \'</button>' in _appsrc2 and \
+        '📲 装到桌面（点开当 app 用）' not in _idxsrc and \
+        '🔔 让小满轻轻叫我' not in _idxsrc and \
+        '💼 事业</button>' not in _idxsrc and \
+        'm["glyph"] + m["label"]' not in _svcsrc57 and \
+        '🧨 跨年封愿关窗' not in _svcsrc57 and \
+        '(12, 31): "跨年封愿关窗"' in _svcsrc57, \
+        "R57动作图标一致性：系统 emoji 按钮/周信相机/下周事件清理缺一"
+    ok.append("frontend.round57_action_icon_consistency")
+    # R58：深层结构图标收尾。toast 已有本地语义图标，消息首尾不再
+    # 携带装饰性系统 emoji；分区标题/聊天记忆行/八字深层解释行不靠
+    # 平台 emoji 做结构符号。正文里的情绪表达与塔罗/月相等有意义符号保留。
+    assert 'function _toastCleanText(s)' in _appsrc2 and \
+        '_toastCleanText(_humanizeErr(msg))' in _appsrc2 and \
+        '消息首尾的系统 emoji 只是装饰' in _appsrc2 and \
+        '📌 小满记得你提过' not in _appsrc2 and \
+        "🌾 这周小满陪了你" not in _appsrc2 and \
+        "📌 上次你聊起" not in _appsrc2 and \
+        "📋 你的" not in _appsrc2 and \
+        "🧠 ' + _mTxt" not in _appsrc2 and \
+        '🏮 小满还醒着' not in _appsrc2 and \
+        '🕯️ 小满在灯下' not in _appsrc2 and \
+        '<div class="sm-tip">🧭 ' not in _appsrc2 and \
+        '<div class="sm-tip">💡 ' not in _appsrc2 and \
+        '<div class="nc-head">📇 ' not in _appsrc2 and \
+        'sm-tip nc-row"><strong>' in _appsrc2 and \
+        'var _FD_WX_ICON' in _appsrc2 and \
+        "_uiSvg(_FD_WX_ICON[_p.wx]" in _appsrc2 and \
+        '<div class="gd-beast"><strong>' in _appsrc2 and \
+        '<div class="cr-gem"><strong>' in _appsrc2 and \
+        '<div class="ic-fig"><strong>' in _appsrc2 and \
+        'return b.glyph + b.name' not in _appsrc2 and \
+        'esc((r.g ?' not in _appsrc2 and \
+        '✨ 今天想看点什么' not in _idxsrc and \
+        '✨ 相关功能（同一张盘）' not in _idxsrc and \
+        '⚙️ 账号' not in _idxsrc, \
+        "R58深层结构图标：toast/标题/聊天记忆/八字解释行清理缺一"
+    ok.append("frontend.round58_deep_icon_cleanup")
+    # R59：首页入口显性化。五个场景 chip 不再横向藏；「更多玩法」
+    # 是带本地网格图标、数量提示、实体边界和状态箭头的展开卡；DOM/
+    # 键盘/读屏顺序保持常用 5 入口 → 开关 → 次级入口。R169 后次级
+    # 入口为 13 个并按意图分组。
+    assert 'id="i-grid"' in _idxsrc and \
+        'id="i-chevron-right"' in _idxsrc and \
+        'aria-label="心里有事，和小满说说"' in _idxsrc and \
+        'aria-label="挑个日子，宜忌速查"' in _idxsrc and \
+        '五个一级场景不横向藏' in _csssrc2 and \
+        '.scene-bar{flex-wrap:wrap; overflow-x:visible' in _csssrc2 and \
+        '.scene-chip i{display:none;}' in _csssrc2 and \
+        '这是“进入次级玩法”的门' in _csssrc2 and \
+        '.fmb-icon{' in _csssrc2 and \
+        '.func-grid.more-open .fmb-chev svg{transform:rotate(90deg);}' in _csssrc2 and \
+        '还有13个玩法' in _idxsrc and \
+        'class="func-icon-badge fmb-icon"' in _idxsrc and \
+        "_fmb.setAttribute('aria-label'" in _appsrc2 and \
+        '收起玩法' in _appsrc2 and \
+        '收起 ↑' not in _appsrc2 and \
+        _home_seg.index('data-view="chat"') < _home_seg.index('id="funcMoreBtn"') < _home_seg.index('data-view="taohua"'), \
+        "R59首页入口显性化：场景直出/更多玩法门/本地图标/展开顺序缺一"
+    ok.append("frontend.round59_home_entry_discoverability")
+    # R60：首页首屏密度。压缩的是网格/卡片/封套/档案行的非内容空白；
+    # 「更多玩法」必须吃掉全局 button 外边距并和普通功能卡同向排版，
+    # 否则它会恰好跌到底部导航后形成 false floor。
+    assert '收到 12px，保留卡片分离度但消灭 false floor' in _csssrc2 and \
+        'gap:12px; margin-bottom:32px;' in _csssrc2 and \
+        'padding:16px 16px; text-align:center; cursor:pointer;' in _csssrc2 and \
+        '20px 外边距会让它和同排功能卡错位' in _csssrc2 and \
+        'justify-content:flex-start' in _csssrc2 and \
+        'margin-top:0;\n  padding:20px 24px 14px 14px;' in _csssrc2 and \
+        '图片收到约 124px 宽后仍清楚' in _csssrc2 and \
+        '.daily-cover:not(.open):not(.mini){min-height:128px;' in _csssrc2 and \
+        'width:clamp(64px,20vw,128px);' in _csssrc2, \
+        "R60首页首屏密度：网格/按钮错位/封套/档案头像压缩缺一"
+    ok.append("frontend.round60_firstscreen_density")
+    # R61/R211：页内目录只服务长页。oracle 在 R204 后已经是短页，
+    # 目录有意退役；xingzuo 仍长，只保留本命盘/速配两个明确的向下跳链，
+    # 不再重复指向眼前的「今日运势」。点击 details 目标仍先展开再滚动。
+    assert 'data-toc-target="orText"' not in _idxsrc and \
+        'data-toc-target="sqCard"' not in _idxsrc and \
+        'R211：第204轮收起小测后，这页已经不是长页' in _idxsrc and \
+        'class="page-toc page-toc-in-card" aria-label="跳到日运后面的玩法"' in _idxsrc and \
+        '日运后面还有' in _idxsrc and 'data-toc-target="xzResult"' not in _idxsrc and \
+        'aria-label="跳到本命盘"' in _idxsrc and 'aria-label="跳到星座速配"' in _idxsrc and \
+        '<span>本命盘</span>' in _idxsrc and '<span>星座速配</span>' in _idxsrc and \
+        'data-toc-target="birthDrawer" data-toc-open="birthDrawer"' in _idxsrc and \
+        'data-toc-target="xzMatchDrawer" data-toc-open="xzMatchDrawer"' in _idxsrc and \
+        '复合页页内目录' in _csssrc2 and '.page-toc-chip{' in _csssrc2 and \
+        'min-height:44px; margin:0;' in _csssrc2 and \
+        '.toc-jump-arrow{' in _csssrc2 and \
+        '.page-toc-label{flex:0 0 100%;}' in _csssrc2 and \
+        'R61/R211：只有长页才保留页内目录' in _appsrc2 and \
+        "querySelectorAll('.page-toc-chip[data-toc-target]')" in _appsrc2 and \
+        "if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;" in _appsrc2 and \
+        "target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});" in _appsrc2 and \
+        "focusTarget = target.querySelector('summary');" in _appsrc2, \
+        "R211页内目录：短页退役/长页跳链/展开直达/焦点移动缺一"
+    ok.append("frontend.round61_inpage_feature_nav")
+    # R62：合婚必填生辰按人分组。fieldset+legend 让“我/TA”成为语义分组；
+    # 窄屏不再退回 2×2 长表，性别占位与二级存档文案都使用短词。
+    assert '<fieldset class="hh-person">' in _idxsrc and \
+        '<legend>我</legend>' in _idxsrc and '<legend>TA</legend>' in _idxsrc and \
+        '<label for="hh_a_year">出生年</label>' in _idxsrc and \
+        '<label for="hh_a_gender">性别</label>' in _idxsrc and \
+        '<label for="hh_b_year">出生年</label>' in _idxsrc and \
+        '<label for="hh_b_gender">性别</label>' in _idxsrc and \
+        '<option value="" disabled selected>性别</option>' in _idxsrc and \
+        'class="field hh-question"' in _idxsrc and \
+        '只存 TA 生日' in _idxsrc and \
+        'R62：两个人先分成两组' in _csssrc2 and \
+        '.hh-person{' in _csssrc2 and \
+        '.hh-person legend{' in _csssrc2 and \
+        'grid-template-columns:1.1fr .68fr .68fr 1fr; gap:5px;' in _csssrc2 and \
+        '.hh-person .compact-birth input,.hh-person .compact-birth select{' in _csssrc2, \
+        "R62合婚表单：fieldset分组/短label/窄屏四列/输入可读性缺一"
+    _ix_hh2_submit = _idxsrc.index('id="hhSubmit"')
+    _ix_hh2_celeb = _idxsrc.index('id="celebDrawer"')
+    _ix_hh2_fav = _idxsrc.index('id="hhFavRow"')
+    _ix_hh2_daily = _idxsrc.index('id="hhDailyBox"')
+    assert _ix_hh2_submit < _ix_hh2_celeb < _ix_hh2_fav < _ix_hh2_daily, \
+        "R62合婚：明星合盘必须先于测过CP/今日合拍"
+    ok.append("frontend.round62_hehun_form_groups")
+    # R63：合婚极窄屏可读性。问句是选填而非首屏必填视觉负担；
+    # 抽屉关闭态压缩、标题不再空留 92px，320px 主 CTA 才能完整进首屏。
+    assert 'R63：问句/时辰/昵称/农历同为选填' in _idxsrc and \
+        '<details class="pro-drawer hh-more"' in _idxsrc and \
+        '选填：问题/时辰/昵称</summary>' in _idxsrc and \
+        'id="hh_question"' in _idxsrc and \
+        'R63：合婚标题没有右上角绝对按钮' in _csssrc2 and \
+        '#view-hehun .card h2{padding-right:0;}' in _csssrc2 and \
+        '.hh-more{padding:6px 10px;}' in _csssrc2 and \
+        '.hh-more summary::after{' in _csssrc2 and \
+        '.hh-more[open] summary::after{' in _csssrc2 and \
+        '#view-hehun .card{margin-top:10px; padding:16px 12px 14px;}' in _csssrc2 and \
+        '.hh-more{padding:4px 8px;}' in _csssrc2 and \
+        '#hhSubmit{margin-top:8px;}' in _csssrc2, \
+        "R63合婚极窄屏：选填抽屉/标题空位/紧凑卡片/CTA密度缺一"
+    _ix_hh3_more = _idxsrc.index('class="pro-drawer hh-more"')
+    _ix_hh3_q = _idxsrc.index('id="hh_question"')
+    _ix_hh3_hour = _idxsrc.index('id="hh_a_hour"')
+    _ix_hh3_submit = _idxsrc.index('id="hhSubmit"')
+    assert _ix_hh3_more < _ix_hh3_q < _ix_hh3_hour < _ix_hh3_submit, \
+        "R63合婚：问句必须在选填抽屉内且先于时辰"
+    ok.append("frontend.round63_hehun_narrow_form")
+    # R64：功能页标题区不再为无对象角标统一让出 92px。真正的直接子级
+    # 角标按钮回来时，:has 例外仍恢复让位，避免回到 P1 压题。
+    assert 'R64：旧规则一刀切给所有功能页 h2 让出 92px' in _csssrc2 and \
+        '.view .card h2{padding-right:0;}' in _csssrc2 and \
+        '.view .card:has(> .fav-btn) h2,' in _csssrc2 and \
+        '.view .card:has(> .share-row) h2{padding-right:92px;}' in _csssrc2 and \
+        '#view-huangli .card h2{padding-right:0;}' in _csssrc2 and \
+        '#view-hehun .card h2{padding-right:0;}' in _csssrc2, \
+        "R64标题区密度：默认清零/动态角标例外/已有例外缺一"
+    ok.append("frontend.round64_heading_density")
+    # R65：八字首填只保留必填生辰 + 主表单出生地；时辰/问句是可选项，
+    # 必须在明确命名的抽屉最前，不能再把主 CTA 压出 390×667/320×568 首屏。
+    assert '选填：时辰/问题 · 更多设置</summary>' in _idxsrc and \
+        'class="row bazi-optional-row"' in _idxsrc and \
+        'R65：时辰/问句同为可选项' in _idxsrc and \
+        'R65：时辰/问句进选填抽屉后' in _csssrc2 and \
+        'grid-template-columns:1.1fr .68fr .68fr 1fr' in _csssrc2 and \
+        '#form > .compact-birth-4 input,#form > .compact-birth-4 select{' in _csssrc2, \
+        "R65八字首填：选填抽屉/四列生辰/窄屏输入密度缺一"
+    _ix_b65_loc = _idxsrc.index('id="location"')
+    _ix_b65_adv = _idxsrc.index('id="baziAdvanced"')
+    _ix_b65_hour = _idxsrc.index('id="hour"')
+    _ix_b65_q = _idxsrc.index('id="question"')
+    _ix_b65_min = _idxsrc.index('id="minute"')
+    _ix_b65_submit = _idxsrc.index('id="submit"')
+    assert _ix_b65_loc < _ix_b65_adv < _ix_b65_hour < _ix_b65_q < _ix_b65_min < _ix_b65_submit, \
+        "R65八字首填：出生地须留主表单，hour/question 须在抽屉内且先于分钟"
+    ok.append("frontend.round65_bazi_first_form")
+    # R66：起名首填同样先保必填主路径。时辰/历法/避讳字是可选项，
+    # 收进明确抽屉；移动端姓氏+性别、年月日两行，不再把 CTA 压出首屏。
+    assert 'id="qmMore"' in _idxsrc and \
+        '选填：时辰/历法/避讳字</summary>' in _idxsrc and \
+        'class="row qm-optional-row"' in _idxsrc and \
+        'R66：起名首填——主路径只留姓氏/生辰/性别' in _csssrc2 and \
+        '#view-qiming .compact-birth{grid-template-columns:repeat(6,minmax(0,1fr))' in _csssrc2 and \
+        '#qmMore > summary::after' in _csssrc2, \
+        "R66起名首填：选填抽屉/两行生辰网格/折叠箭头缺一"
+    _ix_qm66_row = _idxsrc.index('id="qm_day"')
+    _ix_qm66_more = _idxsrc.index('id="qmMore"')
+    _ix_qm66_hour = _idxsrc.index('id="qm_hour"')
+    _ix_qm66_cal = _idxsrc.index('id="qm_cal"')
+    _ix_qm66_avoid = _idxsrc.index('id="qm_avoid"')
+    _ix_qm66_submit = _idxsrc.index('id="qmSubmit"')
+    _ix_qm66_fav = _idxsrc.index('id="qmFavRow"')
+    assert _ix_qm66_row < _ix_qm66_more < _ix_qm66_hour < _ix_qm66_cal < _ix_qm66_avoid < _ix_qm66_submit < _ix_qm66_fav, \
+        "R66起名首填：主生辰须在抽屉前，hour/cal/avoid 须在抽屉内，心水名单不得压住主 CTA"
+    ok.append("frontend.round66_qiming_first_form")
+    # R67/R211：替你决定首屏密度。R204 后短页目录退役；保留示例 chips，
+    # 删掉的是叠加空白、窄屏装饰图挤压和 chip/CTA 误吃的全局 20px 上外边距。
+    assert '掷筊 · 一天一问</span>' in _idxsrc and \
+        'class="or-text" rows="2" maxlength="60"' in _idxsrc and \
+        'R67/R211：替你决定首屏' in _csssrc2 and \
+        '#view-oracle .or-chip{margin:0; min-width:44px;}' in _csssrc2 and \
+        '#view-oracle .or-icon{display:none;}' in _csssrc2 and \
+        '#view-oracle .page-toc' not in _csssrc2, \
+        "R211替你决定首屏：短副题/rows2/目录退役/chip外边距/窄屏装饰图缺一"
+    ok.append("frontend.round67_oracle_first_screen")
+    # R68：六爻首填——铜钱起卦不吃年月日/时辰，时辰对照也不能留在
+    # 主按钮前；切时间起卦再恢复。固定编号抽屉保持可见但轻量化。
+    assert 'class="row ly-main-row"' in _idxsrc and \
+        '高级：固定编号</summary>' in _idxsrc and \
+        'placeholder="今年"' in _idxsrc and 'placeholder="此时"' in _idxsrc and \
+        'R68：铜钱起卦不吃时辰，时辰对照表同样不该留在主按钮前' in _appsrc2 and \
+        'R68：时辰对照挂载晚于 initDivination' in _appsrc2 and \
+        'R68：六爻首填——label 不为已隐藏的兄弟字段预留' in _csssrc2 and \
+        'grid-template-columns:1.25fr .8fr .8fr .95fr' in _csssrc2 and \
+        '#lySeedDrawer > summary::after' in _csssrc2, \
+        "R68六爻首填：方式同步/固定编号抽屉/紧凑生辰网格缺一"
+    ok.append("frontend.round68_liuyao_first_form")
+    # R69：桃花首填——年月日/性别是主路径；时辰/历法进明确抽屉但
+    # 仍保留原输入 ID、时辰对照挂载点、payload/算法。
+    assert 'class="row compact-birth compact-birth-4 th-main-row"' in _idxsrc and \
+        'id="thMore"' in _idxsrc and '选填：时辰/历法</summary>' in _idxsrc and \
+        _idxsrc.find('for="th_gender"') < _idxsrc.find('id="thMore"') < _idxsrc.find('for="th_hour"') < _idxsrc.find('id="thSubmit"') and \
+        'R69：桃花首填——年月日性别是主路径' in _csssrc2 and \
+        'grid-template-columns:1.1fr .68fr .68fr 1fr' in _csssrc2 and \
+        '#thMore > summary::after' in _csssrc2, \
+        "R69桃花首填：主路径/选填抽屉/紧凑生辰网格缺一"
+    ok.append("frontend.round69_taohua_first_form")
+    # R70：每日一签极窄屏——签筒图保留但降密度，主题 chips 仍 44px
+    # 并排成两行，主摇签 CTA 回到 320×568 首屏。
+    assert 'R70：极窄屏签筒降密度但保留仪式感' in _csssrc2 and \
+        '.qian-tube-img{width:64px;height:64px' in _csssrc2 and \
+        '.qian-tpick{padding-left:10px;padding-right:10px;}' in _csssrc2 and \
+        '.qian-topics{gap:6px;margin:10px 0;}' in _csssrc2 and \
+        'min-height: 44px' in _csssrc2, \
+        "R70每日一签首屏：窄屏签筒/主题chip密度规则缺一"
+    ok.append("frontend.round70_qian_first_screen")
+    # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
+    # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
+    assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
+        "ck-week-simple" in _appsrc2 and "ck-journal-more" in _appsrc2 and \
+        "ck-group-rhythm" not in _appsrc2 and "ck-group-journal" not in _appsrc2 and \
+        "ck-group-share" not in _appsrc2 and \
+        ".ck-album > summary:hover" in _csssrc2, \
+        "R23/R202交互层级：按钮收口/首层简化/低频收纳/summary反馈缺一"
+    ok.append("frontend.round23_interaction_hierarchy")
+    # R24：结果页手账化——日主人设接本地 cream 插画；八字先结论/四柱，
+    # 分享与专业细节后置分组；塔罗分享和异步 AI 不再飞出结果卡。
+    assert "/static/cream/persona-" in _appsrc2 and "bazi-persona-img" in _appsrc2 and \
+        "bazi-pillar-strip" in _appsrc2 and "result-detail-zone" in _appsrc2 and \
+        "result-share-actions" in _appsrc2 and "细看这张盘" in _appsrc2 and \
+        "tarot-result-card > #shareTarot" in _csssrc2 and \
+        "result-detail-zone" in _csssrc2 and \
+        "persona-wood.jpg" in open("web/static/sw.js", encoding="utf-8").read() and \
+        "place.anchor.parentNode.insertBefore(block, place.anchor)" in _appsrc2, \
+        "R24结果页：人设插画/四柱速览/分享后置/细看分组/AI进卡缺一"
+    _r24b = client.post("/api/bazi", json={
+        "year": 1998, "month": 5, "day": 21, "hour": 10, "gender": "女"}).json()
+    _r24reply = ((_r24b.get("warm") or {}).get("reply") or [])
+    assert not any(str(x).startswith("你是「") or str(x).startswith("高光时刻：")
+                   for x in _r24reply[:2]),         ("R24人设正文去重", _r24reply[:2])
+    ok.append("frontend.round24_result_hierarchy")
+    # R25：手账抽屉内部也要有 mini-IA；旧 id/事件保留但重复入口收编，
+    # 分享墙按主次与解锁状态重排，手账件展开才有容器边界。
+    assert 'id="djTodayBody"' in _idxsrc and 'id="djPersonalBody"' in _idxsrc and \
+        'id="djLuckyBody"' in _idxsrc and 'daily-disclaimer' in _idxsrc and \
+        'id="wapBannerGo"' not in _idxsrc and \
+        'class="wap-banner-go" id="dailyWap"' in _idxsrc, \
+        "R25手账结构：三段容器/免责声明/唯一开运入口缺一"
+    assert 'djTodayBody' in _appsrc2 and 'djPersonalBody' in _appsrc2 and \
+        'dailyTomorrowRow' in _appsrc2 and 'mood-history' in _appsrc2 and \
+        '.dj-section-title' in _csssrc2 and '.mood-history' in _csssrc2 and \
+        '#checkinShare:not(:disabled)' in _csssrc2 and \
+        '.ck-share-row .checkin-share:disabled{order:9;}' in _csssrc2 and \
+        '.ck-album[open]' in _csssrc2 and '.ck-fl-sum::before{content:none;}' in _csssrc2, \
+        "R25手账层级：动态归位/心情历/分享主次/子抽屉边界缺一"
+    ok.append("frontend.round25_journal_hierarchy")
+    # R26：专属提醒卡从 <br> 文本瀑布改成语义层级——能量/判词/周趋势
+    # 先扫读，古话/通版/年度/生辰依据收进单一 details；图表直接写峰值分。
+    assert '_pcEnergy' in _appsrc2 and '_pcMine' in _appsrc2 and \
+        '_pcWeek' in _appsrc2 and '_pcMore' in _appsrc2 and \
+        'dp-more' in _appsrc2 and '_pc2.join' not in _appsrc2 and \
+        '最足（' in _appsrc2 and 'ariaParts' in _appsrc2, \
+        "R26专属提醒：语义分轨/详情披露/峰值分缺一"
+    assert '.dp-verdict-line' in _csssrc2 and '.e-week-bars' in _csssrc2 and \
+        '.dp-more > summary' in _csssrc2 and '.dp-more-line' in _csssrc2, \
+        "R26专属提醒：层级/图表/details 样式缺一"
+    assert '.daily-mine{color:var(--primary-ink);}' in _csssrc2 and \
+        '.daily-energy{color:#835B12;}' in _csssrc2 and \
+        'html[data-theme="dark"] .daily-recall-btn{background:var(--card);color:#EDE1CF;}' in _csssrc2 and \
+        '.daily-tomorrow{min-height:var(--tap);}' in _csssrc2 and \
+        '.dp-more .dq-line' in _csssrc2 and '#signPeekBtn{min-width:44px;' in _csssrc2, \
+        "R26专属提醒：对比度/暗色接续/触控热区缺一"
+    ok.append("frontend.round26_personal_hierarchy")
+    # R27：聊天首开先做「能不能开始聊」，再做记忆/工具。所有旧功能保留，
+    # 但必须归并进单一 details；长回复只在用户贴底时跟随。
+    assert 'id="chatJump"' in _idxsrc and 'aria-label="回到底部"' in _idxsrc and \
+        '_chatToolsBody' in _appsrc2 and '_chatToolInsert' in _appsrc2 and \
+        '小满记得 ' in _appsrc2 and 'chat-memory-list' in _appsrc2 and \
+        "var _tools = n.querySelector('#chatTools')" in _appsrc2 and \
+        '_chatScrollBottom(false)' in _appsrc2 and \
+        "_chatScrollBottom(role === 'me')" in _appsrc2 and \
+        _appsrc2.count('#chatTools,.chat-empty') >= 2 and \
+        'flow.scrollTop = flow.scrollHeight;   /* 边打边跟滚 */' not in _appsrc2, \
+        "R27聊天：工具宿主/记忆摘要/持久移栽/智能滚动缺一"
+    assert '.chat-tools > summary' in _csssrc2 and '.chat-tools-body' in _csssrc2 and \
+        '.chat-memory-chip' in _csssrc2 and '.side-chat > .chat-tools' in _csssrc2 and \
+        '.chat-tools-label' in _csssrc2 and '.chat-jump' in _csssrc2 and \
+        '.side-chat{position:relative;}' in _csssrc2, \
+        "R27聊天：工具详情/记忆胶囊/持久位/回底钮样式缺一"
+    ok.append("frontend.round27_chat_hierarchy")
+    # R28：第一眼字体与可点性细节。快乐体只有 Regular/400，不能再靠
+    # UA/作者 700 让浏览器合成假粗体；首页牌背和聊天语境行也不依赖
+    # 系统 emoji 字体，窄侧栏里的工具详情必须弱于开聊 chips。
+    assert _csssrc2.count('font-synthesis-weight:none') >= 3 and \
+        '.brand-title{' in _csssrc2 and 'font-size:38px; font-weight:400;' in _csssrc2 and \
+        '.card h2{' in _csssrc2 and 'font-size:20px; font-weight:400;' in _csssrc2 and \
+        '.side-brand{' in _csssrc2 and 'font-weight:400;' in _csssrc2, \
+        "R28视觉细节：快乐体原重/禁假粗体缺一"
+    assert '.checkin-opt.ck-back::before' in _csssrc2 and \
+        'avatar-xiaoman-cream.jpg' in _csssrc2 and \
+        "content:'🐻'" not in _csssrc2 and \
+        '<div class="ck-hint">牌背都扣着呢' in _appsrc2, \
+        "R28视觉细节：牌背本地小熊/无 emoji 提示缺一"
+    assert 'chat-tools-chev' in _appsrc2 and 'cef-dot' in _appsrc2 and \
+        'cef-text' in _appsrc2 and '接着聊：' in _appsrc2 and \
+        '个话题 · 小工具' in _appsrc2, \
+        "R28视觉细节：工具箭头/语境卡/话题计数缺一"
+    assert '.chat-tools-chev' in _csssrc2 and \
+        'border:1px dashed var(--border);border-radius:12px;background:rgba(255,253,250,.38);' in _csssrc2 and \
+        '.cef-text{' in _csssrc2 and \
+        'font-size:15px; line-height:1.65; white-space:pre-wrap;' in _csssrc2, \
+        "R28视觉细节：低强调工具/单行跟进/气泡正文样式缺一"
+    ok.append("frontend.round28_visual_details")
+    # R29：首页日卡移动构图。窄屏插图与能量主读数并排，三维/咒语/能量
+    # 图标走本地 SVG，星级降级为辅读；不删除任何既有数据槽位。
+    assert 'class="daily-copy"' in _idxsrc and 'class="daily-hero-lines"' in _idxsrc and \
+        'class="daily-flow-lines"' in _idxsrc and 'id="i-briefcase"' in _idxsrc and \
+        'id="i-bolt"' in _idxsrc, \
+        "R29日卡：语义分组/本地图标 symbol 缺一"
+    assert '<svg class="ui-icon energy-icon"' in _appsrc2 and \
+        '<svg class="ui-icon mantra-icon"' in _appsrc2 and \
+        "'#i-briefcase'" in _appsrc2 and "'#i-money'" in _appsrc2 and \
+        "'⚡ 今日能量" not in _appsrc2 and "'✨ 今日咒语" not in _appsrc2 and \
+        "'<span class=\"dim-ic\">' + _ic + '</span>'" not in _appsrc2, \
+        "R29日卡：能量/咒语/三维仍依赖系统 emoji"
+    _cssflat29 = "".join(_csssrc2.split())
+    assert '.daily-card:not(.mini-compact).daily-main{display:grid;' in _cssflat29 and \
+        'grid-template-columns:clamp(104px,34vw,132px)minmax(0,1fr);' in _cssflat29 and \
+        '.daily-card:not(.mini-compact).daily-copy{display:contents;}' in _cssflat29 and \
+        '.daily-card:not(.mini-compact).daily-dims.dim-bar:nth-child(3){grid-column:1/-1;}' in _cssflat29 and \
+        'font-size:22px;letter-spacing:4px;line-height:36px;min-height:36px;' in _cssflat29, \
+        "R29日卡：移动 grid/三维整行/星级降级样式缺一"
+    ok.append("frontend.round29_daily_card")
+    # R30：今日牌/四签网格。今日牌文本与动作保持邻近，窄屏是媒体+文本+
+    # 动作两列块；四签不吃全局按钮 margin，扣牌态等高，桌面限宽居中。
+    _cssflat30 = "".join(_csssrc2.split())
+    assert '.daily-card-line.dc-text{flex:01auto;min-width:0;}' in _cssflat30 and \
+        '.daily-card-line.dc-acts{margin-left:0;display:flex;' in _cssflat30 and \
+        '.daily-card-line{display:grid;grid-template-columns:autominmax(0,1fr);' in _cssflat30 and \
+        '.daily-card-line.dc-thumb{width:40px;height:64px;}' in _cssflat30, \
+        "R30今日牌：邻近动作/移动媒体网格样式缺一"
+    assert '.daily-checkin.checkin-opt{width:auto;margin:0;}' in _cssflat30 and \
+        '.daily-checkin.checkin-opts{max-width:520px;margin-left:auto;margin-right:auto;}' in _cssflat30 and \
+        '.daily-card:not(.mini-compact).checkin-opt.ck-back{height:66px;box-sizing:border-box;' in _cssflat30, \
+        "R30四签：margin 清除/桌面限宽/扣牌等高样式缺一"
+    ok.append("frontend.round30_tarot_checkin_grid")
+    # R176：首拆 quick win 前置。真实四签必须在 DOM 中位于小满主答案
+    # 之后、三维/咒语/今日牌次要读数之前；补生日提示插到打卡之后。
+    # 这同时钉住视觉顺序与键盘/读屏顺序，不用 CSS order 制造错觉。
+    assert _idxsrc.index('class="xm-say"') < _idxsrc.index('id="dailyCheckin"') < \
+        _idxsrc.index('class="daily-flow-lines"'), \
+        "R176首签：DOM 顺序不是 主答案→抽签→次要读数"
+    assert '_anchor.parentNode.insertBefore(_box, _anchor.nextSibling)' in _appsrc2, \
+        "R176首签：补生日提示未后置到打卡后"
+    _cssflat176 = "".join(_csssrc2.split())
+    assert '.daily-main>.daily-flow-lines{flex:00100%;box-sizing:border-box;min-width:0;}' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).checkin-opt.ck-back{height:62px;}' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).daily-checkin{grid-column:1/-1;order:3;min-width:0;}' in _cssflat176, \
+        "R176首签：整行结构/窄屏收紧/移动排序样式缺一"
+    ok.append("frontend.round176_first_quick_win")
+    # R177：签力反馈可读。+n 角标必须带可访问名称；移动无 hover，
+    # 三维区要有 visible text 说明加到哪个维度。320px 半栏放不下时，
+    # 彩条换到整宽下一行，维度名/数字/角标永不折行。脏维度白名单拦截。
+    assert "['感情', '做事', '钱袋'].indexOf(_bf.d) >= 0" in _appsrc2 and \
+        'class="dim-buff" role="note" title="翻牌签加持"' in _appsrc2 and \
+        'aria-label="翻牌签加持，给' in _appsrc2 and \
+        '这张签给今天的「' in _appsrc2 and '点签力</div>' in _appsrc2, \
+        "R177签力：白名单/aria/visible note 缺一"
+    assert '.dim-buff-note{width:100%;margin-top:2px;' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).dim-bar{flex-wrap:wrap;row-gap:3px;}' in _cssflat176 and \
+        '.daily-card:not(.mini-compact).dim-bar.dim-track{flex:10100%;order:5;width:100%;min-width:0;}' in _cssflat176, \
+        "R177签力：窄屏两行彩条/说明样式缺一"
+    ok.append("frontend.round177_checkin_buff_readability")
+    # R178：签力即时回执贴近动作。三维区说明保留作受影响元素的
+    # 近场指示；牌面/奖励句旁同样用本地 SVG，不再靠系统 emoji 猜。
+    assert 'var _buffFxHtml = _buffNow' in _appsrc2 and \
+        "'签力 +' + String(_buffNow.n) + ' 已加到「'" in _appsrc2 and \
+        'checkinFeedbackHtml(saved, dateKey) + _buffFxHtml' in _appsrc2 and \
+        "_buffNow.d === '感情' ? 'i-heart'" in _appsrc2 and \
+        "_buffNow.d === '做事' ? 'i-briefcase'" in _appsrc2 and \
+        "_uiSvg(_buffIc) + '</i>'" in _appsrc2, \
+        "R178签力：即时回执/本地 SVG 缺一"
+    assert '.ck-buff-fx{display:block;margin-top:3px;' in _cssflat176 and \
+        '.checkin-opt.ck-buff{display:inline-flex;align-items:center;gap:2px;' in _cssflat176, \
+        "R178签力：即时回执/牌面图标样式缺一"
+    ok.append("frontend.round178_checkin_buff_immediate")
+    # R31：提示层减负与关键图标本地化。toast 语义图标、首屏问候、
+    # 查看完整解读、聊聊这件事都走本地 SVG；toast 不再继承按钮 margin，
+    # 移动端也不固定拉成 360px 宽条。
+    assert 'id="i-check"' in _idxsrc and 'id="i-alert"' in _idxsrc and \
+        'id="i-error"' in _idxsrc and 'id="i-sun"' in _idxsrc and \
+        'id="i-search"' in _idxsrc, \
+        "R31提示层：本地 SVG symbol 缺一"
+    assert 'var icon = kind === \'error\' ? \'#i-error\'' in _appsrc2 and \
+        '\'<use href="#i-chat"/></svg><span>聊聊这件事</span>\'' in _appsrc2 and \
+        '\'<use href="#i-search"/></svg><span>\'' in _appsrc2 and \
+        "'☀️ 早呀，今日玄学搭子'" not in _appsrc2 and \
+        "'🔍 查看完整解读 →'" not in _appsrc2 and \
+        "showToast('日签每天更新：点第一张卡看今天的 ✨'" not in _appsrc2, \
+        "R31提示层：toast/行动/问候仍依赖系统 emoji"
+    _cssflat31 = "".join(_csssrc2.split())
+    assert 'width:max-content;max-width:calc(100vw-24px);' in _cssflat31 and \
+        '.toast-x{border:0;background:transparent;color:inherit;font-size:14px;line-height:1;padding:6px;min-width:44px;min-height:44px;margin:0;' in _cssflat31 and \
+        '#dailyGreet{display:inline-flex;align-items:center;gap:5px;}' in _cssflat31, \
+        "R31提示层：toast 减负/问候布局样式缺一"
+    ok.append("frontend.round31_toast_icons")
+    # R32：我的页隐私清单——六组记忆、卡头、历史入口和历史工具条都走
+    # 本地 SVG；摘要允许两行完整读出典型生辰/足迹，不再单行硬截。
+    assert 'id="i-memory"' in _idxsrc and 'id="i-thought"' in _idxsrc and \
+        'id="i-footsteps"' in _idxsrc and 'id="i-scroll"' in _idxsrc and \
+        'id="i-refresh"' in _idxsrc and 'id="i-upload"' in _idxsrc and \
+        'id="i-download"' in _idxsrc and 'id="i-save"' in _idxsrc, \
+        "R32我的页：本地 SVG symbol 缺一"
+    assert "{ id: 'me', icon: '#i-user'" in _appsrc2 and \
+        "{ id: 'mind', icon: '#i-thought'" in _appsrc2 and \
+        "{ id: 'trk', icon: '#i-footsteps'" in _appsrc2 and \
+        "'<use href=\"#i-memory\"/></svg><span>她注意到：'" in _appsrc2 and \
+        "icon: '👤'" not in _appsrc2 and "icon: '💭'" not in _appsrc2 and \
+        "icon: '👣'" not in _appsrc2, \
+        "R32我的页：记忆行图标未本地化"
+    assert '<button id="acctHistoryLink" type="button" class="ghost"><svg class="ui-icon"' in _idxsrc and \
+        '<button id="historyRefresh" type="button" class="ghost"><svg class="ui-icon"' in _idxsrc and \
+        '<button id="historyImportBtn" type="button" class="ghost"><svg class="ui-icon"' in _idxsrc, \
+        "R32我的页：历史入口/工具条 SVG 缺一"
+    _cssflat32 = "".join(_csssrc2.split())
+    assert '.mem-sum{flex:1;min-width:0;color:var(--secondary);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;' in _cssflat32 and \
+        '.ph-toolbar.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:0;padding:10px14px;white-space:nowrap;}' in _cssflat32 and \
+        '#view-accounth2.card-sub,#view-historyh2.card-sub{font-size:12px;}' in _cssflat32, \
+        "R32我的页：摘要两行/历史工具条/副题样式缺一"
+    ok.append("frontend.round32_account_memory")
+    # R33：叶页返回胶囊与历史等待态——返回控件收成左上 44px 胶囊，
+    # 程序聚焦不取消但焦点环主题化；历史加载用列表骨架，禁用/空态有出口。
+    assert 'id="i-back"' in _idxsrc and \
+        '<svg class="ui-icon" aria-hidden="true"><use href="#i-back"/></svg><span>返回</span>' in _idxsrc, \
+        "R33叶页：返回 SVG symbol/按钮结构缺一"
+    _cssflat33 = "".join(_csssrc2.split())
+    assert 'display:inline-flex;width:max-content;min-width:var(--tap);min-height:44px;' in _cssflat33 and \
+        '.view-back:focus-visible{outline:3pxsolidvar(--primary-ink);outline-offset:2px;}' in _cssflat33 and \
+        'h2.card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:keep-all;padding-left:7px;}' in _cssflat33 and \
+        '#view-account.cardh2,#view-history.cardh2{padding-right:0;}' in _cssflat33 and \
+        '.ph-skel-row{border:1pxsolidvar(--border);' in _cssflat33, \
+        "R33叶页：返回胶囊/副题/骨架样式缺一"
+    assert "function _phSkeletonHtml()" in _appsrc2 and \
+        "listEl.setAttribute('aria-busy', 'true');" in _appsrc2 and \
+        "listEl.removeAttribute('aria-busy');" in _appsrc2 and \
+        '还没有回看' in _appsrc2 and \
+        'cream-icon-history.jpg' in _appsrc2 and \
+        "_phEmptyBtn('home', 'i-sparkle', '去抽今日一签')" in _appsrc2 and \
+        '✨ 去抽今日一签' not in _appsrc2, \
+        "R33叶页：历史骨架/空态出口逻辑缺一"
+    ok.append("frontend.round33_leaf_chrome")
+    # R34：黄历阅读层级——分享动作回结果尾部；冲煞/历注/时辰/老话收进
+    # 一个默认关闭的 details；时辰网格可视；结构图标不再依赖系统 emoji。
+    assert 'id="i-bell"' in _idxsrc and \
+        '<svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg> 黄历 ·' in _idxsrc, \
+        "R34黄历层级：新增 SVG symbol/标题图标缺一"
+    assert 'var _hlDetailRows = [];' in _appsrc2 and \
+        'function _hlDetailRow(label, inner, cls)' in _appsrc2 and \
+        'class="hl-more"' in _appsrc2 and '老黄历细节' in _appsrc2 and \
+        'class="hl-hours-grid"' in _appsrc2 and 'hl-result-actions' in _appsrc2 and \
+        "replace(/^🌙\\s*/, '')" in _appsrc2 and \
+        'result-actions hl-result-actions' in _appsrc2, \
+        "R34黄历层级：细节归并/时辰网格/分享归位逻辑缺一"
+    assert '<use href="#i-check"/></svg><span>宜</span>' in _appsrc2 and \
+        '<use href="#i-error"/></svg><span>忌</span>' in _appsrc2 and \
+        '<use href="#i-bell"/></svg>' in _appsrc2 and \
+        '📅 这 7 天宜忌速览' not in _appsrc2, \
+        "R34黄历层级：宜忌/关注/周览图标未本地化"
+    _cssflat34 = "".join(_csssrc2.split())
+    assert '#view-huangli.cardh2{padding-right:0;}' in _cssflat34 and \
+        '.result-actions.hl-result-actions.fav-btn{flex:00auto;' in _cssflat34 and \
+        '.hl-more>summary{min-height:44px;display:flex;' in _cssflat34 and \
+        '.hl-detail-row{display:grid;grid-template-columns:44pxminmax(0,1fr);' in _cssflat34 and \
+        '.hl-hours-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));' in _cssflat34 and \
+        '.hl-hours-grid.hl-hour{display:flex;' in _cssflat34 and \
+        'html[data-theme="dark"].hl-more{background:#282329;}' in _cssflat34, \
+        "R34黄历层级：详情折叠/时辰网格/分享/深色样式缺一"
+    ok.append("frontend.round34_huangli_hierarchy")
+    # R35：灵魂原型小测不再 8 题长墙——同卡一题一屏、radio 语义、
+    # 回改/完成态/键盘焦点和本地 SVG 都钉死；题库/算法/分享参数不改。
+    assert 'id="i-oracle"' in _idxsrc and 'id="i-compass"' in _idxsrc and \
+        'id="i-leaf"' in _idxsrc and 'id="i-flame"' in _idxsrc and \
+        'id="i-mountain"' in _idxsrc and 'id="i-gem"' in _idxsrc and \
+        'id="i-drop"' in _idxsrc and \
+        '<use href="#i-oracle"/></svg> 替你决定' in _idxsrc and \
+        '<use href="#i-compass"/></svg> 灵魂原型小测' in _idxsrc and \
+        '<button id="orSubmit" type="button"><svg class="ui-icon"' in _idxsrc, \
+        "R35灵魂小测：标题/提交/五型 SVG symbol 缺一"
+    assert 'function _sqRenderStep()' in _appsrc2 and \
+        'function _sqShowQuestion(i)' in _appsrc2 and \
+        'function _sqQueueStepRender()' in _appsrc2 and \
+        'role="radiogroup"' in _appsrc2 and 'aria-checked="' in _appsrc2 and \
+        'data-sqjump="' in _appsrc2 and 'class="sq-complete"' in _appsrc2 and \
+        '题目速览 · 改答案' in _appsrc2 and \
+        "_sqSvg(arch.icon, 'sq-arch-icon')" in _appsrc2 and \
+        "class=\"chat-chip sq-opt' + (sel === oi ? ' on' : '')" in _appsrc2 and \
+        "compat.replace(/^💞\\s*/, '')" in _appsrc2 and \
+        '键盘答题自动前进后不丢焦点' in _appsrc2, \
+        "R35灵魂小测：一题一屏/回改/键盘焦点/结果图标逻辑缺一"
+    _cssflat35 = "".join(_csssrc2.split())
+    assert '.sq-opt{text-align:left;white-space:normal;line-height:1.4;padding:9px12px;margin-top:0;width:100%;}' in _cssflat35 and \
+        '.sq-nav{display:grid;grid-template-columns:1fr1fr;' in _cssflat35 and \
+        '.sq-complete{margin:012px4px;' in _cssflat35 and \
+        '.sq-review>summary{min-height:44px;display:flex;' in _cssflat35 and \
+        '.sq-jump{margin:0;min-height:44px;' in _cssflat35 and \
+        '.sq-review>summary:focus-visible{outline:3pxsolidvar(--primary-ink);' in _cssflat35 and \
+        '.sq-intro{max-width:560px;margin:6pxauto12px;}' in _cssflat35 and \
+        '#sqCardh2.card-sub{display:block;' in _cssflat35, \
+        "R35灵魂小测：分步密度/完成态/桌面栏宽/副题样式缺一"
+    ok.append("frontend.round35_soul_quiz_stepper")
+    # R36：星座页日运主线前置——精确日期/十二宫按需披露；不把本命盘、
+    # 速配抽屉或 1747px 宫格压在今日结果前。算法/API/宫卡三运不改。
+    assert 'id="i-star"' in _idxsrc and \
+        '<use href="#i-star"/></svg> 星座' in _idxsrc and \
+        'id="xzDateToggle"' in _idxsrc and 'aria-controls="xzCustomPanel"' in _idxsrc and \
+        'id="xzCustomPanel" hidden' in _idxsrc and \
+        '<div class="xz-quick xz-actions">' in _idxsrc and \
+        '<use href="#i-user"/></svg><span class="xz-drawer-main">查我的本命盘</span>' in _idxsrc and \
+        '<use href="#i-heart"/></svg><span class="xz-drawer-main">星座速配</span>' in _idxsrc, \
+        "R36星座页：标题/日期 disclosure/抽屉图标结构缺一"
+    assert _idxsrc.index('id="xzResult"') < _idxsrc.index('id="birthDrawer"') < \
+        _idxsrc.index('id="xzMatchDrawer"'), \
+        "R36星座页：结果必须先于两个低频抽屉"
+    assert 'function _xzSvg(icon)' in _appsrc2 and \
+        'xzDateLabel' in _appsrc2 and '_xzGridOpen' in _appsrc2 and \
+        '<details class="xz-more-signs"' in _appsrc2 and \
+        '看看十二宫全览' in _appsrc2 and \
+        "_xzSvg('i-heart')" in _appsrc2 and "_xzSvg('i-briefcase')" in _appsrc2 and \
+        "_xzSvg('i-money')" in _appsrc2 and \
+        "xzBtn.innerHTML = _xzSvg('i-download') + '<span>分享图</span>'" in _appsrc2, \
+        "R36星座页：日期标签/十二宫收纳/三运图标/分享图标逻辑缺一"
+    _cssflat36 = "".join(_csssrc2.split())
+    assert '.xz-datebar{display:grid;grid-template-columns:44pxminmax(0,1fr)44px;' in _cssflat36 and \
+        '.xz-custom[hidden]{display:none;}' in _cssflat36 and \
+        '.xz-actions{display:grid;grid-template-columns:1fr1fr1.25fr;}' in _cssflat36 and \
+        '#xzSubmit{width:100%;margin:0;min-height:44px;' in _cssflat36 and \
+        '.xz-more-signs>summary{min-height:44px;display:flex;' in _cssflat36 and \
+        '.xz-more-signs.xz-grid{grid-template-columns:repeat(2,minmax(0,1fr));}' in _cssflat36 and \
+        '#view-xingzuo.pro-drawer{margin:10px00;padding:012px;}' in _cssflat36, \
+        "R36星座页：紧凑日期条/二级抽屉/十二宫两列样式缺一"
+    ok.append("frontend.round36_xingzuo_hierarchy")
+    # R37：默契挑战一题一屏——五题仍留 DOM 供既有答案读取/换题逻辑使用，
+    # 视觉上只开当前题；回看不删答案，自写题逐题 disclosure，结构图标本地化。
+    assert 'id="i-cup"' in _idxsrc and 'id="i-pencil"' in _idxsrc and \
+        'id="i-link"' in _idxsrc and 'id="i-trophy"' in _idxsrc and \
+        '<use href="#i-cup"/></svg> 默契挑战' in _idxsrc, \
+        "R37默契挑战：标题/结构 SVG symbol 缺一"
+    assert 'function _mcStepShell(qs, set)' in _appsrc2 and \
+        'function _mcStepSync(box, focus)' in _appsrc2 and \
+        'function _mcRememberOpt(box, q, o)' in _appsrc2 and \
+        'function _mcRestoreAns(box)' in _appsrc2 and \
+        'data-mc="stepPrev"' in _appsrc2 and 'data-mc="stepNext"' in _appsrc2 and \
+        'data-mc="jump"' in _appsrc2 and \
+        "act === 'stepPrev' || act === 'stepNext' || act === 'jump'" in _appsrc2 and \
+        'box.dataset.hp !== undefined && box.dataset.hp !== _hp' in _appsrc2 and \
+        '首次作答短延迟自动前进；回改答案不自动推走' in _appsrc2, \
+        "R37默契挑战：分步导航/进度/回看/自动前进逻辑缺一"
+    assert '_mcStepShell(qs, _set)' in _appsrc2 and \
+        '<details class="mc-eq" id="mochiE' in _appsrc2 and \
+        '<span>回看答案</span><span class="mc-review-count"' in _appsrc2 and \
+        "_mcSvg('i-cup')" in _appsrc2 and "_mcSvg('i-heart')" in _appsrc2 and \
+        "_mcSvg('i-pencil')" in _appsrc2 and "_mcSvg('i-link')" in _appsrc2 and \
+        "_mcSvg('i-download')" in _appsrc2 and \
+        '<span>领默契证书</span></button>' in _appsrc2 and \
+        "var medals = ['1', '2', '3'];" in _appsrc2, \
+        "R37默契挑战：题壳/自写题收纳/图标替换逻辑缺一"
+    _cssflat37 = "".join(_csssrc2.split())
+    assert '.mc-q[hidden]{display:none;}' in _cssflat37 and \
+        '.mc-opt{width:100%;margin:0;' in _cssflat37 and \
+        '.mc-step-nav{display:grid;grid-template-columns:1fr1fr;' in _cssflat37 and \
+        '.mc-review>summary{min-height:44px;display:flex;' in _cssflat37 and \
+        '.mc-review-row{width:100%;margin:0;min-height:44px;' in _cssflat37 and \
+        '.mc-eq>summary{min-height:44px;display:flex;' in _cssflat37 and \
+        '.mc-pack{margin:0;border:1pxsolid' in _cssflat37 and \
+        '.mc-bar{display:none;' in _cssflat37, \
+        "R37默契挑战：一题一屏/44px/回看/自写题紧凑样式缺一"
+    ok.append("frontend.round37_mochi_stepper")
+    # R38：轻仪式页——签文懒加载先有骨架；咒语册空册不因深链时序写
+    # undefined；签筒/答案书走本地奶油图，结构动作走 SVG；低频历史
+    # 默认折叠但 DOM 完整；触控约 44px，非必要动效尊重减少动态。
+    assert 'id="i-book"' in _idxsrc and 'id="i-beads"' in _idxsrc and \
+        'id="i-knock"' in _idxsrc and \
+        '<use href="#i-scroll"/></svg> 每日一签' in _idxsrc and \
+        '<use href="#i-book"/></svg> 答案之书' in _idxsrc and \
+        '<use href="#i-knock"/></svg> 敲敲木鱼' in _idxsrc and \
+        '<use href="#i-beads"/></svg> 我的咒语册' in _idxsrc, \
+        "R38轻仪式页：标题/本地 SVG symbol 缺一"
+    assert 'function _uiSvg(icon, cls)' in _appsrc2 and \
+        'function _mbSlots() { return _MB_SLOTS || 6; }' in _appsrc2 and \
+        'function _qianLoadingHtml()' in _appsrc2 and \
+        'function _qianCorpusReady()' in _appsrc2 and \
+        'if (!_qianCorpusReady()) qnBoxEl.innerHTML = _qianLoadingHtml();' in _appsrc2 and \
+        'window.QIAN.length === 100' in _appsrc2 and \
+        'data-qian="retry"' in _appsrc2 and \
+        "act === 'back' || act === 'retry'" in _appsrc2 and \
+        '/static/cream/cream-icon-qian.jpg' in _appsrc2 and \
+        '/static/cream/cream-icon-ansb.jpg' in _appsrc2 and \
+        '<details class="qian-hist"><summary>' in _appsrc2 and \
+        '<details class="ansb-hist"><summary>' in _appsrc2 and \
+        '最近抽过的签' in _appsrc2 and '最近翻过的页' in _appsrc2 and \
+        '_uiSvg(\'i-download\') + \'<span>晒这支签</span></button>\'' in _appsrc2 and \
+        '_uiSvg(\'i-beads\') + \'<span>今日念一遍</span>\'' in _appsrc2, \
+        "R38轻仪式页：骨架/空册兜底/本地视觉/历史折叠逻辑缺一"
+    _cssflat38 = "".join(_csssrc2.split())
+    assert '.qian-loading' in _cssflat38 and '.qian-sk::after' in _cssflat38 and \
+        '.qian-hist>summary{min-height:44px;display:flex;' in _cssflat38 and \
+        '.ansb-hist>summary{min-height:44px;display:flex;' in _cssflat38 and \
+        '.qian-tpick{' in _cssflat38 and 'min-height:44px;margin:0;' in _cssflat38 and \
+        '.ansb-flip{margin:0;min-width:200px;min-height:44px;' in _cssflat38 and \
+        '.ansb-q{width:100%;max-width:300px;padding:10px12px;min-height:44px;' in _cssflat38 and \
+        '.mb-today{' in _cssflat38 and 'min-height:44px;margin:0;' in _cssflat38 and \
+        '.muyu-acts.ghost{min-height:44px;margin:0;' in _cssflat38 and \
+        '#view-qianh2.card-sub,#view-ansbh2.card-sub,' in _cssflat38 and \
+        '#view-muyuh2.card-sub,#view-mantrah2.card-sub{' in _cssflat38 and \
+        '.qian-tube.is-shaking.qian-tube-img,' in _cssflat38 and \
+        '.ansb-card{animation:none;}' in _cssflat38, \
+        "R38轻仪式页：触控/折叠/紧凑/减少动态样式缺一"
+    ok.append("frontend.round38_light_ritual")
+    # R39：八字合婚主任务前置——测过的 CP/今日合拍仍在 DOM 但移到
+    # 问句+主 CTA 后；结果页先看配对/小熊/合拍指数，干支坐标回技术区；
+    # 标题、回显、行动、坐标、日更合拍等结构图标走本地 SVG。
+    assert '<use href="#i-heart"/></svg> 八字合婚' in _idxsrc and \
+        '<use href="#i-sparkle"/></svg><span>和明星合盘' in _idxsrc, \
+        "R39合婚：标题/明星抽屉本地 SVG 缺一"
+    _ix_hh_q = _idxsrc.index('id="hh_question"')
+    _ix_hh_submit = _idxsrc.index('id="hhSubmit"')
+    _ix_hh_save = _idxsrc.index('id="hhSavePartner"')
+    _ix_hh_fav = _idxsrc.index('id="hhFavRow"')
+    _ix_hh_daily = _idxsrc.index('id="hhDailyBox"')
+    assert _ix_hh_q < _ix_hh_submit < _ix_hh_save < _ix_hh_fav < _ix_hh_daily, \
+        "R39合婚：低频 CP/今日合拍仍压在问句或主 CTA 前"
+    assert 'var _hhCoordHtml = \'\';' in _appsrc2 and \
+        'if (_hhCoordHtml) html += _hhCoordHtml;' in _appsrc2 and \
+        '_uiSvg(\'i-compass\') + \'<span>合婚坐标（干支原值）</span></summary>\'' in _appsrc2 and \
+        '_uiSvg(\'i-download\') + \'<span>分享图</span></button>\'' in _appsrc2 and \
+        '_uiSvg(\'i-heart\') + \'<span>存这对</span></button>\'' in _appsrc2 and \
+        '_uiSvg(\'i-link\') + \'<span>喊 TA 来对盘</span></button></div>\'' in _appsrc2 and \
+        '((j.a_name || \'\') ? \'<small class="hh-side">你</small>\' : \'\')' in _appsrc2 and \
+        '((j.b_name || \'\') ? \'<small class="hh-side">TA</small>\' : \'\')' in _appsrc2 and \
+        '\'<span>今日合拍指数 · \'' in _appsrc2 and \
+        '_uiSvg(\'i-download\') + \'<span>晒今天</span></button>\'' in _appsrc2 and \
+        'return t ? \'<p class="hit-cite">\' + _uiSvg(\'i-calendar\')' in _appsrc2, \
+        "R39合婚：结果重排/人物标识/本地动作图标逻辑缺一"
+    _cssflat39 = "".join(_csssrc2.split())
+    assert '#view-hehun.compact-birth-4{grid-template-columns:1.05fr.65fr.65fr1.2fr;}' in _cssflat39 and \
+        '#shareHehun,#hhSavePair,#hhInvite{display:inline-flex;' in _cssflat39 and \
+        '.hh-coord>summary,.hh-dayun-fold>summary{display:flex;' in _cssflat39 and \
+        '.hh-daily-share{margin-top:10px;min-height:44px;}' in _cssflat39, \
+        "R39合婚：表单比例/hero 紧凑/动作与细节图标样式缺一"
+    ok.append("frontend.round39_hehun_hierarchy")
+
+    # R40：五行起名结果——名字先于技术依据，评分拆解按卡折叠，
+    # 候选池不重复成第二堵卡片墙；结构含义不押系统 emoji。
+    assert '<use href="#i-leaf"/></svg> 五行起名' in _idxsrc and \
+        '_uiSvg(\'i-leaf\') + \' 起名推荐</h2>\'' in _appsrc2, \
+        "R40起名：表单/结果标题本地 SVG 缺一"
+    assert 'var _qmBasisBody = \'\';' in _appsrc2 and \
+        '<details class="warm-basis qm-basis"><summary>' in _appsrc2 and \
+        '<span>为什么这样挑（五行、八字与候选池）</span></summary>' in _appsrc2 and \
+        'if (_qmBasisHtml) html += _qmBasisHtml;' in _appsrc2, \
+        "R40起名：技术依据未统一收进名单后的 qm-basis"
+    assert '<details class="qm-score-detail"><summary>' in _appsrc2 and \
+        '<span>评分怎么来</span></summary><div class="qm-parts">' in _appsrc2 and \
+        '_uiSvg(\'i-trophy\') + \'<span>首选</span>' in _appsrc2 and \
+        '_uiSvg(\'i-heart\') + \'</button></h3>' in _appsrc2, \
+        "R40起名：名单卡评分折叠/徽章/心水图标逻辑缺一"
+    assert 'summary>单字候选池（' not in _appsrc2 and \
+        'class="qm-story">' in _appsrc2 and \
+        'class="qm-origin">' in _appsrc2 and \
+        'class="qm-disclaimer">' in _appsrc2 and \
+        '<span>让 AI 用古籍典故点评这些名字</span></button>' in _appsrc2, \
+        "R40起名：重复候选池或故事/出处/AI/免责结构回归"
+    _cssflat40 = "".join(_csssrc2.split())
+    assert _re.search(r"\.qm-style-chip\{[^}]*margin:0", _csssrc2, _re.S) and \
+        '.qm-score-detail>summary{min-height:var(--tap);' in _cssflat40 and \
+        '.qm-basis{margin-top:12px;}' in _cssflat40 and \
+        '.qm-basis.table-scroll{max-height:320px;overflow:auto;}' in _cssflat40 and \
+        '.qm-story,.qm-origin,.qm-name-note,.qm-disclaimer{display:flex;' in _cssflat40 and \
+        '#shareQiming.ui-icon,#nameReviewBtn.ui-icon{width:15px;height:15px;' in _cssflat40, \
+        "R40起名：chip 清零/评分折叠/技术表限高/本地图标样式缺一"
+    ok.append("frontend.round40_qiming_hierarchy")
+
+    # R41：公开演示写闸不把昵称/生日碎片写进共享库，但个人收藏不能
+    # 因此假死；写闸兜底进 favorites mirror，本地 id 删除不打整数 API。
+    assert 'function _favDemoWriteBlocked(e)' in _appsrc2 and \
+        'function _favLocalAdd(type, refId, title)' in _appsrc2 and \
+        "id: 'local:' + typ + ':' + ref" in _appsrc2 and \
+        'function _favIsLocalId(id)' in _appsrc2, \
+        "R41收藏：演示写闸识别/本地新增/local id 缺一"
+    assert "'这个名字先存在这台设备上啦'" in _appsrc2 and \
+        "'这对先存在这台设备上啦～下次点上面的标签就能直接填'" in _appsrc2 and \
+        '_favLocalAdd(\'qiming\', nm.slice(0, 64), nm)' in _appsrc2 and \
+        '_favLocalAdd(\'hehun\', ref.slice(0, 64), _favTitle)' in _appsrc2, \
+        "R41收藏：起名/合婚写闸本地保存与明确提示缺一"
+    assert '_favIsLocalId(qd.dataset.qmFavDel)' in _appsrc2 and \
+        '_favIsLocalId(hd.dataset.hhFavDel)' in _appsrc2 and \
+        '_favDemoWriteBlocked(e)' in _appsrc2 and \
+        'read-your-writes' in _appsrc2 and \
+        "{ silent: true }).catch(function () {});" in _appsrc2, \
+        "R41收藏：local id/写闸删除/read-your-writes 闭环缺一"
+    ok.append("frontend.round41_favorites_local")
+
+    # R42：桃花结果不再把判词/入口/解释混成连续长文；前二段语义卡片化、
+    # 中段事实折叠、画像动作先于分享，结构图标全走本地 SVG。
+    assert '<use href="#i-heart"/></svg> 桃花运' in _idxsrc and \
+        '<div class="card th-result-card"><h2>' in _appsrc2 and \
+        '<span> 桃花运</span></h2>' in _appsrc2, \
+        "R42桃花：表单/结果标题本地 SVG 缺一"
+    assert 'function _thStripLead(s)' in _appsrc2 and \
+        'var _thVerdict = _thr[0] || \'\';' in _appsrc2 and \
+        'var _thEntry = _thr[1] || \'\';' in _appsrc2 and \
+        'var _thClose = _thr.length > 2 ? _thr[_thr.length - 1] : \'\';' in _appsrc2 and \
+        '<section class="th-key-card th-key-verdict">' in _appsrc2 and \
+        '<section class="th-key-card th-key-entry">' in _appsrc2, \
+        "R42桃花：判词/入口语义卡缺一"
+    assert '<details class="warm-basis th-why-fold"><summary>' in _appsrc2 and \
+        '<span>为什么这样说（' in _appsrc2 and \
+        '<div class="th-close-note">' in _appsrc2 and \
+        '_uiSvg(\'i-thought\')' in _appsrc2 and \
+        '_uiSvg(\'i-search\')' in _appsrc2 and \
+        '_uiSvg(\'i-calendar\')' in _appsrc2 and \
+        '_uiSvg(\'i-pencil\')' in _appsrc2, \
+        "R42桃花：解释折叠/交权收口/结构 SVG 缺一"
+    _sm_pos = _appsrc2.find('id="shareSoulmate"')
+    _sh_pos = _appsrc2.find('id="shareTaohua"')
+    assert 0 < _sm_pos < _sh_pos and \
+        'class="ghost fav-btn sm-open-btn"' in _appsrc2 and \
+        'class="ghost fav-btn share-secondary"' in _appsrc2 and \
+        '<div class="sm-tip">' in _appsrc2 and \
+        '<div class="sm-timing">' in _appsrc2 and \
+        '<span>晒出 TA 的画像</span></button>' in _appsrc2, \
+        "R42桃花：画像主动作/分享次动作/画像卡图标缺一"
+    _cssflat42 = "".join(_csssrc2.split())
+    assert '.th-key-grid{display:grid;' in _cssflat42 and \
+        '.th-do-line{margin-top:8px;' in _cssflat42 and \
+        '.th-close-note{display:flex;' in _cssflat42 and \
+        '.th-result-actions.result-actions .fav-btn:first-child{flex-basis:auto;}' in _csssrc2 and \
+        '.th-result-actions button.fav-btn.sm-open-btn{' in _csssrc2 and \
+        '.sm-tip,.sm-timing{' in _cssflat42, \
+        "R42桃花：答案卡/动作同行/画像卡样式缺一"
+    ok.append("frontend.round42_taohua_hierarchy")
+
+    # R43：六爻结果不再以连续长文压住卦面/行动；前二段拆成定性/节奏，
+    # 行动紧跟双卡，世应/倾向/应期/动爻/走向按稳定句首扫读化，低频依据
+    # 与专业经文默认折叠但事实完整。敏感/短回复仍回退连续渲染。
+    assert '<use href="#i-oracle"/></svg> 六爻占卜' in _idxsrc and \
+        '<div class="card ly-result-card"><h2>' in _appsrc2 and \
+        '<span> 六爻卦象</span></h2>' in _appsrc2 and \
+        '<div class="ly-cast-line">' in _appsrc2, \
+        "R43六爻：表单/结果标题与起卦时间本地 SVG 缺一"
+    assert '_lyUsed[0] = true;' in _appsrc2 and \
+        '_lyUsed[1] = true;' in _appsrc2 and \
+        '<section class="ly-key-card ly-key-verdict">' in _appsrc2 and \
+        '<section class="ly-key-card ly-key-rhythm">' in _appsrc2 and \
+        '<span>这卦定性</span>' in _appsrc2 and \
+        '<span>节奏</span>' in _appsrc2, \
+        "R43六爻：定性/节奏双卡缺一"
+    assert "label: '先看哪里'" in _appsrc2 and \
+        "label: '劲往哪走'" in _appsrc2 and \
+        "label: '时间窗口'" in _appsrc2 and \
+        "label: '变与不动'" in _appsrc2 and \
+        "label: '走向'" in _appsrc2 and \
+        "t.indexOf('卦里代表你的') === 0" in _appsrc2 and \
+        "t.indexOf('什么时候容易有动静') === 0" in _appsrc2, \
+        "R43六爻：信号行分类/稳定句首缺一"
+    _ly_act = _appsrc2.find('html += _lyActionHtml;')
+    _ly_sig = _appsrc2.find('if (_lySignals.length) {')
+    assert 0 < _ly_act < _ly_sig and \
+        'data-chat-entry ' in _appsrc2 and \
+        'class="ghost fav-btn share-secondary"' in _appsrc2 and \
+        'id="shareLiuyao" ' in _appsrc2 and \
+        '<span>聊聊这件事</span></button>' in _appsrc2 and \
+        '<span>分享图</span></button></div>' in _appsrc2 and \
+        _appsrc2.count('id="shareLiuyao"') == 1, \
+        "R43六爻：读后动作/唯一聊天入口/分享静态流缺一"
+    assert '<details class="warm-basis ly-why-fold"><summary>' in _appsrc2 and \
+        '<span>为什么这样说（' in _appsrc2 and \
+        '<div class="ly-close-note">' in _appsrc2 and \
+        '<details class="warm-basis warm-pro-fold ly-pro-fold">' in _appsrc2 and \
+        '<div class="cross-ref ly-cross-ref">' in _appsrc2 and \
+        '<div class="warm-reply">' in _appsrc2, \
+        "R43六爻：依据折叠/经文收口/专业折叠/短回复回退缺一"
+    _cssflat43 = "".join(_csssrc2.split())
+    assert '.ly-key-grid{display:grid;' in _cssflat43 and \
+        '.ly-signal-grid{display:grid;' in _cssflat43 and \
+        '.ly-result-actions .chat-entry{' in _csssrc2 and \
+        '.yao-row{flex-wrap:wrap;' in _cssflat43 and \
+        '.yao-coord{order:4;flex:1 1 100%;' in _csssrc2 and \
+        '.yao-bar{width:84px;' in _cssflat43 and \
+        '#lySubmit{width:100%;min-height:46px;}' in _cssflat43, \
+        "R43六爻：双卡/信号/动作/移动爻行样式缺一"
+    ok.append("frontend.round43_liuyao_hierarchy")
+
+    # R44：塔罗 warm.reply 稳定结构重排为「答案 → 读后动作 → 逐牌指引」，
+    # 逐牌象征/统计/问题复述收进默认折叠；敏感/异常短回复保留连续渲染回退。
+    assert '<use href="#i-sparkle"/></svg> 塔罗占卜' in _idxsrc and \
+        '<div class="card tarot-result-card"><h2>' in _appsrc2 and \
+        '<span> 塔罗占卜</span></h2>' in _appsrc2, \
+        "R44塔罗：表单/结果标题本地 SVG 缺一"
+    assert 'function renderTarotWarmR44(j, _opts)' in _appsrc2 and \
+        'function _trReplySplitR44(lines)' in _appsrc2 and \
+        'function _trIsCardReplyLineR44(ln)' in _appsrc2 and \
+        'html += renderTarotWarmR44(j, _opts);' in _appsrc2 and \
+        'renderVoice(j, \'牌面解读\') + _trActionsHtmlR44() +' in _appsrc2, \
+        "R44塔罗：结构化 warm 渲染/稳定拆行/无 warm 兜底缺一"
+    assert '<section class="tr-answer-card" aria-label="这组牌的答案">' in _appsrc2 and \
+        '<span>这组牌的答案</span></div>' in _appsrc2 and \
+        '<div class="tr-guide-lead">' in _appsrc2 and \
+        '<div class="tr-guide-list">' in _appsrc2 and \
+        'function _trGuideRowR44(ln, idx)' in _appsrc2 and \
+        'subMatch[1]' in _appsrc2, \
+        "R44塔罗：答案卡/引导语/逐牌指引行缺一"
+    _tr_ans = _appsrc2.find('<section class="tr-answer-card"')
+    _tr_act = _appsrc2.find('html += _trActionsHtmlR44();')
+    _tr_guide = _appsrc2.find('html += \'<div class="tr-guide-list">\';')
+    assert 0 < _tr_ans < _tr_act < _tr_guide and \
+        'class="chat-entry tr-chat-primary"' in _appsrc2 and \
+        'data-chat-entry ' in _appsrc2 and \
+        'class="ghost fav-btn share-secondary"' in _appsrc2 and \
+        'id="shareTarot" ' in _appsrc2 and \
+        '<span>聊聊这件事</span></button>' in _appsrc2 and \
+        '<span>分享图</span></button></div>' in _appsrc2 and \
+        _appsrc2.count('id="shareTarot"') == 1, \
+        "R44塔罗：答案后动作/唯一聊天入口/分享静态流缺一"
+    assert '<details class="warm-basis warm-pro-fold tr-details-fold">' in _appsrc2 and \
+        '<span>细看逐牌依据（' in _appsrc2 and \
+        'annotatePowers(ln)' in _appsrc2 and \
+        'renderCiteTree(cites)' in _appsrc2 and \
+        '<div class="warm-reply">' in _appsrc2, \
+        "R44塔罗：依据折叠/引文保留/短回复回退缺一"
+    assert 'tr-echo">' in _appsrc2 and \
+        "tarot-deep\"><summary>' + _uiSvg('i-oracle')" in _appsrc2 and \
+        'cross-ref tr-cross-ref' in _appsrc2, \
+        "R44塔罗：echo/串牌/cross-ref 本地 SVG 缺一"
+    _cssflat44 = "".join(_csssrc2.split())
+    assert '.tr-answer-card{' in _cssflat44 and \
+        '.tr-guide-row{display:grid;' in _cssflat44 and \
+        '.tr-result-actions .chat-entry{' in _csssrc2 and \
+        '.tr-details-fold>summary{' in _cssflat44 and \
+        '.tr-guide-row{grid-template-columns:1fr' in _csssrc2 and \
+        '#view-tarot h2 .ui-icon' in _csssrc2, \
+        "R44塔罗：答案/动作/指引/折叠样式缺一"
+    ok.append("frontend.round44_tarot_hierarchy")
+
+    # R45：日夜间切换后功能卡整行空白——display:none 展开会按规范
+    # 重启逐卡 opacity/transform 动画，fill-mode:both 又把动画结束后的
+    # will-change/层叠副作用长期保留。导航卡不再逐格入场；外层与日卡
+    # 保留一次性入场但只用 backwards 填充。
+    assert '.home-main .ia-group,\n.daily-card{\n  animation:animotion-fadeInUp .45s ease-out backwards;\n}' in _csssrc2 and \
+        'html[data-daypart] .func-grid .func-card:nth-child' not in _csssrc2 and \
+        '.func-grid .func-card{\n  animation:animotion' not in _csssrc2 and \
+        '.home-main .ia-group,.daily-card,.func-grid .func-card{animation:none;}' not in _csssrc2 and \
+        '.home-main .ia-group,.daily-card{animation:none;}' in _csssrc2, \
+        "R45首页：功能卡逐格动画/永久填充未拆除"
+    ok.append("frontend.round45_theme_home_reveal")
+
+    # R46：解梦首填/结果层级——高频梦默认折叠，textarea 紧凑起步并随输入
+    # 增高；安抚后先给聊聊/梦卡图/小动作，册子注与细节默认折叠但事实完整。
+    assert '<use href="#i-moon"/></svg> 解梦' in _idxsrc and \
+        '<details class="dm-chip-fold">' in _idxsrc and \
+        '<span>没头绪？看看常做的梦</span>' in _idxsrc and \
+        'id="dm_text" class="dm-text" rows="2"' in _idxsrc and \
+        '<div class="dm-chips" role="group" aria-label="常做的梦">' in _idxsrc and \
+        _idxsrc.count('class="chat-chip dm-chip"') == 8, \
+        "R46解梦：标题 SVG/高频梦折叠/紧凑输入缺一"
+    assert 'function _dmActionsHtmlR46()' in _appsrc2 and \
+        'html += _dmActionsHtmlR46();' in _appsrc2 and \
+        'Math.max(80, Math.min(180, _dmTa.scrollHeight))' in _appsrc2 and \
+        '_dmTa._fitR46 = _dmFit;' in _appsrc2 and \
+        "if (viewId === 'dream') {" in _appsrc2 and \
+        '_dmt._fitR46();' in _appsrc2 and \
+        'if (_dmFold) _dmFold.open = false;' in _appsrc2 and \
+        '<span>聊聊这个梦</span></button>' in _appsrc2 and \
+        '<span>梦卡图</span></button></div>' in _appsrc2 and \
+        _appsrc2.count('id="shareDream"') == 1, \
+        "R46解梦：读后动作/唯一分享/输入自动增高缺一"
+    _dm_act = _appsrc2.find('html += _dmActionsHtmlR46();')
+    _dm_sym = _appsrc2.find('if (syms.length) {')
+    assert 0 < _dm_act < _dm_sym and \
+        '<details class="dm-sym-fold"><summary>' in _appsrc2 and \
+        '<span>册子注与细节</span></summary>' in _appsrc2 and \
+        '<span class="dm-mini-label">册子注</span>' in _appsrc2 and \
+        '<span class="dm-mini-label">想想最近</span>' in _appsrc2 and \
+        '<span class="dm-mini-label">细节</span>' in _appsrc2 and \
+        '_uiSvg(\'i-leaf\')' in _appsrc2 and \
+        'renderAiPolish(j);' in _appsrc2, \
+        "R46解梦：动作先于象征/细节折叠/小动作 SVG/AI 锚点缺一"
+    _cssflat46 = "".join(_csssrc2.split())
+    assert 'textarea.dm-text{width:100%;box-sizing:border-box;min-height:80px;' in _cssflat46 and \
+        '.dm-chip-fold>summary{' in _cssflat46 and \
+        '.dm-sym-fold>summary{' in _cssflat46 and \
+        '.dm-result-actions .chat-entry{' in _csssrc2 and \
+        '#view-dream h2 .ui-icon' in _csssrc2 and \
+        '.dm-mini-label{' in _cssflat46, \
+        "R46解梦：紧凑输入/折叠/动作/mini-label 样式缺一"
+    ok.append("frontend.round46_dream_hierarchy")
+
+    # R47：五行人格结果层级——一句判词后先给聊聊/分享，三段解释保持完整；
+    # 完整命盘是三级深入行，小红书/帮 TA 收进默认关闭的更多玩法，结构图标本地化。
+    assert '<use href="#i-sparkle"/></svg> 五行人格' in _idxsrc and \
+        'id="rgSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon"' in _idxsrc and \
+        '<use href="#i-sparkle"/></svg><span>看我是哪型</span>' in _idxsrc, \
+        "R47人格：标题/提交本地 SVG 缺一"
+    assert 'var html = \'<div class="card renge-card"><div class="rg-top">\';' in _appsrc2 and \
+        'html += \'<div class="rg-id">\';' in _appsrc2 and \
+        '<div class="result-actions rg-result-actions">' in _appsrc2 and \
+        '<span>聊聊这型</span></button>' in _appsrc2 and \
+        '<span>分享图</span></button></div></div></div>' in _appsrc2 and \
+        'class="ghost rg-full-link" id="rgFull"' in _appsrc2 and \
+        '<details class="rg-more"><summary>' in _appsrc2 and \
+        '<span>复制文案 · 帮 TA 测</span></summary>' in _appsrc2 and \
+        '<span>复制小红书文案</span></button>' in _appsrc2 and \
+        '<span>帮 TA 也测一型</span></button>' in _appsrc2 and \
+        '<div class="card-brand">' in _appsrc2 and \
+        _appsrc2.count('id="rgPoster"') == 1, \
+        "R47人格：结果动作/更多玩法/品牌结构缺一"
+    _rg_act = _appsrc2.find('<div class="result-actions rg-result-actions">')
+    _rg_lines = _appsrc2.find('pts.slice(0, 3).forEach')
+    _rg_full = _appsrc2.find('class="ghost rg-full-link" id="rgFull"')
+    _rg_more = _appsrc2.find('<details class="rg-more"><summary>')
+    assert 0 < _rg_act < _rg_lines < _rg_full < _rg_more, \
+        "R47人格：动作/解释/深入/更多玩法顺序回归"
+    _cssflat47 = "".join(_csssrc2.split())
+    assert '.rg-result-actions .chat-entry{' in _csssrc2 and \
+        (('.rg-result-actions.fav-btn.share-secondary{' in _cssflat47) or
+         ('.rg-result-actions .fav-btn.share-secondary{' in _csssrc2)) and \
+        '.rg-full-link{' in _cssflat47 and \
+        '.rg-more>summary{' in _cssflat47 and \
+        '.rg-more-actions{' in _cssflat47 and \
+        '.rg-top{display:flex;gap:16px;align-items:center;text-align:left;}' in _cssflat47 and \
+        '.rg-top .rg-hero{flex:0 0 154px;margin:0;}' in _csssrc2 and \
+        '#view-renge h2 .ui-icon' in _csssrc2, \
+        "R47人格：动作/折叠/桌面双列/图标样式缺一"
+    ok.append("frontend.round47_renge_actions")
+
     # R80（用户实测本轮截图 4）：功能网格外沿那道黑色边框是浏览器焦点环
     # 画在 tabindex=-1 的 #funcGrid 上——toast/欢迎条/装机提示/分享弹层
     # 关闭后 funcGrid.focus() 逐个触发。摘环（不摘程序聚焦）。
@@ -5310,20 +8109,20 @@ def _run_inner() -> list[str]:
     ok.append("warm.liuyao.answers_not_refuse")
     # R3100（specs/010 判词层）：六爻倾向行——用神/应爻×世爻五行
     # 生克报「那股劲的方向」。固定卦（time 2026-09-27 10时 已实测
-    # 世克用神/应）须有「照传统口径看」行，且随问题场景分化。
+    # 世克用神/应）须有「卦面更像在说」行，且随问题场景分化。
     _ly1 = client.post("/api/liuyao", json={"method": "time",
         "year": 2026, "month": 9, "day": 27, "hour": 10,
         "question": "今年考研能上岸吗"}).json()
     _lr1 = "".join((_ly1.get("warm") or {}).get("reply") or [])
-    assert "照传统口径看" in _lr1, ("liuyao.lean", _lr1[:220])
+    assert "卦面更像在说" in _lr1, ("liuyao.lean", _lr1[:220])
     _ly2 = client.post("/api/liuyao", json={"method": "time",
         "year": 2026, "month": 9, "day": 27, "hour": 10,
         "question": "这个offer该接吗"}).json()
     _lr2 = "".join((_ly2.get("warm") or {}).get("reply") or [])
     _lean1 = [l for l in (_ly1.get("warm") or {}).get("reply") or []
-              if "照传统口径看" in l]
+              if "卦面更像在说" in l]
     _lean2 = [l for l in (_ly2.get("warm") or {}).get("reply") or []
-              if "照传统口径看" in l]
+              if "卦面更像在说" in l]
     # 考研（用神=父母）与 offer（用神=官鬼）的用神不同，倾向应分化。
     assert _lean1 and _lean2, ("liuyao.lean.both", _lr1[:150], _lr2[:150])
     ok.append("liuyao.lean_line")
@@ -5424,6 +8223,9 @@ def _run_inner() -> list[str]:
                        "warn",
                        # R2349l（R73-P1-1）：合拍指数
                        "match_score",
+                       # R173：视觉/判词统一分档事实源 + 真实分域 + 原因
+                       "match_band", "match_band_label", "match_scale",
+                       "match_reasons",
                        # C-003：交叉引用——合婚结果页增加星座配对维度
                        "cross_ref",
                        # R3152：可空问句 echo 进响应（判词定向行依据）
@@ -5574,6 +8376,7 @@ def _run_inner() -> list[str]:
                # R3317：开运壁纸底图同口径
                "wallpapers/*.jpg",
                "fonts/lxgw/lxgwwenkai-regular-subset-*.woff2",
+               "fonts/lxgw/lxgwwenkai-home*.woff2",
                # R2349u（R91-P2-5）：og 分享卡纳入哈希同口径
                "shared/og-card.jpg",
                # R3317-F：vendored 懒加载库同口径
@@ -5581,7 +8384,7 @@ def _run_inner() -> list[str]:
                # R3341：cream 运行时懒载图族同口径（与 bump_sw 一致）
                "cream/dream-*.jpg", "cream/sign-*.jpg",
                "cream/scene-*.jpg", "cream/bear-scene-*.jpg",
-               "cream/persona-*.jpg", "cream/hehun-bear.jpg",
+               "cream/persona-*.jpg", "cream/hehun-bear*.jpg",
                # R3247：明星合盘名单同口径（与 bump_sw 一致）
                "celeb.json",
                # R3403：soulmate 六张氛围图同口径——R3402 发现本表
@@ -5778,7 +8581,8 @@ def _run_inner() -> list[str]:
     # n 上限 500（schema 闸）、越界 422、回读同日期口径。
     _r = client.get("/api/muyu")
     assert _r.status_code == 200 and \
-        isinstance(_r.json().get("today"), int), \
+        isinstance(_r.json().get("today"), int) and \
+        _r.json().get("writable") is True, \
         ("muyu.get", _r.status_code, _r.text[:200])
     ok.append("muyu.get")
     _n0 = _r.json()["today"]
@@ -5824,7 +8628,8 @@ def _run_inner() -> list[str]:
 
     # R3425 前端接线：daily 卡容器 + ref 解码 + poster case + 晒钮委托。
     _hsrc = open("web/static/index.html", encoding="utf-8").read()
-    _asrc = open("web/static/app.js", encoding="utf-8").read()
+    _asrc = (open("web/static/app.js", encoding="utf-8").read() +
+             "\n/* __round199_account_chunk__ */\n" + _acctsrc)
     _psrc = open("web/static/app_poster.js", encoding="utf-8").read()
     assert ('id="hhDailyBox"' in _hsrc and
             "_hhDailyRender" in _asrc and
@@ -5833,6 +8638,1224 @@ def _run_inner() -> list[str]:
             "case 'cpdaily'" in _psrc), \
         "hehun.daily.wiring"
     ok.append("frontend.hehun_daily_wiring")
+
+    # R71/R203：塔罗首屏主路径先于次级玩法。R203 进一步把大众占卜/
+    # 自定义牌阵/牌册收进明确的「更多塔罗玩法」按钮；功能 id 不删，
+    # 自己抽面板保持在主路径旁，结果区不被三条次级抽屉压后。
+    _css71 = open("web/static/styles.css", encoding="utf-8").read()
+    assert (_hsrc.find('id="tr_question"') < _hsrc.find('class="tr-quick"') <
+            _hsrc.find('id="trPickPanel"') < _hsrc.find('id="tarotMore"') <
+            _hsrc.find('id="pileBlock"') < _hsrc.find('<summary>自定义牌阵') <
+            _hsrc.find('id="tarotAlbumDrawer"') < _hsrc.find('id="trResult"') and
+            'id="tarotMoreBtn"' in _hsrc and 'id="tarotMoreBody"' in _hsrc and
+            'tr-quick-btn tr-quick-primary' in _hsrc and
+            '大众占卜、自定义牌阵和牌册' in _hsrc and
+            'function _tarotMoreOpen' in _asrc and
+            "on('tarotMoreBtn'" in _asrc and
+            '.tr-quick-btn.tr-quick-primary{grid-column:1 / -1' in _css71 and
+            '.tarot-more-body[hidden]{display:none!important;}' in _css71), \
+        "R71/R203塔罗首屏顺序：主动作/更多玩法收纳/功能保留缺一"
+    ok.append("frontend.round71_tarot_order")
+
+    # R72/R206：黄历页内直达跟随信息层级演进。R205 已把查事场景
+    # 前移进首屏，独立「快速直达」条和查事链接继续存在只会重复；
+    # 7天速览仍是深层目的地，并入日期 chip 行且保留异步等待/聚焦。
+    # 昨天快捷chip退役，但自选日期能力保留。
+    assert ('class="page-toc page-toc-in-card hl-toc"' not in _hsrc and
+            'data-toc-target="hlScenes"' not in _hsrc and
+            'data-hloffset="-1"' not in _hsrc and
+            'class="hl-chip page-toc-chip hl-chip-week"' in _hsrc and
+            'data-toc-target="hlWeek"' in _hsrc and
+            '<span>7天速览</span>' in _hsrc and
+            'R206：7天速览也坐在日期行里' in _asrc and
+            "btn.hasAttribute('data-toc-target')" in _asrc and
+            'R72：黄历等页的目的地由接口异步渲染' in _asrc and
+            'if (!target || target.hidden || waitAbove)' in _asrc and
+            "(btn.getAttribute('data-toc-target') || '') === 'hlWeek'" in _asrc and
+            '.hl-toc' not in _css71), \
+        "R72/R206黄历直达：7天并入日期行/动态等待/旧电梯退役缺一"
+    ok.append("frontend.round72_huangli_toc")
+
+    # R73：默契挑战先答题后要昵称——mochiNick 保留同一 ID/回填/payload，
+    # 但从第一题前移到 stepper 后、生成按钮前；窄屏只收空白不缩 44px 选项。
+    _r73 = _asrc.find('选你会选的答案，答完生成挑战书')
+    assert (_r73 >= 0 and
+            _asrc.find('_mcStepShell(qs, _set) +', _r73) <
+            _asrc.find('for="mochiNick"', _r73) <
+            _asrc.find('id="mochiMake"', _r73) and
+            'R73：昵称只有生成挑战书时才用' in _asrc and
+            'R73：320px 首题四选项要完整落在底部导航前' in _css71 and
+            '#view-mochi .mc-opts{gap:6px;}' in _css71), \
+        "R73默契挑战首题：昵称顺序/窄屏密度规则缺一"
+    ok.append("frontend.round73_mochi_first_question")
+
+    # R74：默认界面只说用户需要知道的话。登录/游客/备份功能保留，
+    # 但服务器/云端/同步机制解释、示例生日和出厂假数据不再首屏外露。
+    assert ('<div class="auth-hello-sub">先逛逛也可以，灯给你留着</div>' in _hsrc and
+            'class="auth-value"' not in _hsrc and
+            '<span class="acct-sub" id="acctStatus">未登录</span>' in _hsrc and
+            '<span class="acct-birth-lab">生辰 · 不知道时辰可以空着</span>' in _hsrc and
+            '<button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>' in _hsrc and
+            '口令码至少 6 位，记牢它。' in _hsrc and
+            '<span id="acctLastSync">—</span>' in _hsrc and
+            '不登录也能直接玩' not in _hsrc and
+            '表单里是示例生日' not in _hsrc and
+            '写死的规则转述' not in _hsrc and
+            '算命先生' not in _hsrc and
+            '点开当 app 用' not in _hsrc and
+            '只本机，可关' not in _hsrc and
+            '不知道就留空，自动来' not in _hsrc and
+            '传统命理图个参考；大事仍由你自己决定。' in _hsrc), \
+        "R74默认界面文案：机制话术/工程黑话残留"
+    assert ('<input id="year" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="qm_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="th_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="rg_year" type="text" inputmode="numeric" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="hh_a_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="hh_b_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">' in _hsrc and
+            '<input id="qm_surname" type="text" maxlength="2" required aria-required="true" autocomplete="family-name">' in _hsrc and
+            'value="1990"' not in _hsrc and 'value="1992"' not in _hsrc and
+            'value="2000"' not in _hsrc and 'value="李"' not in _hsrc and
+            'value="無爲"' not in _hsrc and 'value="九二"' not in _hsrc), \
+        "R74出厂示例数据：生日/姓氏/研究示例值残留"
+    assert ("showToast('先进铺逛逛吧', 'info');" not in _asrc and
+            "b.title = n ? ('已登 ' + n + ' · 打开账号') :" in _asrc and
+            "_status.textContent = _issue ? _issue : (c ? '已登录' : '未登录');" in _asrc and
+            "if (_T) _T.textContent = '口令码至少 6 位，记牢它。';" in _asrc and
+            '账号在服务器上，换设备登录能拉回生辰和数据' not in _asrc and
+            '口令码记个牢的就好' not in _asrc and
+            '想换设备同步时再登账号' not in _asrc and
+            '答案跟着链接走，不上服务器' not in _asrc and
+            '题目和答案都跟着链接走，不上服务器' not in _asrc and
+            '仅供陪伴，不构成任何建议' not in _asrc and
+            '宫名·星名照原典写法' not in _asrc and
+            '星座日运看个开心，不构成任何建议' not in _asrc and
+            '黄历按传统历法规则计算' not in _asrc and
+            '上次上传 ' not in _asrc and '上次拉回 ' not in _asrc and
+            '还没同步过' not in _asrc and '同步好啦' not in _asrc and
+            '正在给你同步第一份备份' not in _asrc and '已同步到云端' not in _asrc and
+            '固定规则生成' not in _asrc and
+            '服务重启清掉了' not in _asrc and
+            '台账没开' not in _asrc and '排盘台账备份' not in _asrc and
+            '不构成决策依据' not in _asrc and
+            '按你输入的生日排盘；图个参考，大事仍由你自己决定。' in _asrc and
+            'function _pillarsFirstLine(render, hourKnown)' in _asrc and
+            "if (_fy2) _fy2.value = '';" in _asrc and
+            "if (_fm2) _fm2.value = '';" in _asrc and
+            "if (_fd2) _fd2.value = '';" in _asrc), \
+        "R74动态文案/出厂重置：登录态、默契链接或人格帮TA测清理缺一"
+    ok.append("frontend.round74_user_facing_copy")
+
+    # R75：未来信入口与同组手账行同族。空 pend 不占幻影 flex 行；
+    # 窄屏元信息按正文缩进竖排，hover 不再整行变粉/漂移。
+    assert ('.fl-pend:empty{display:none;}' in _css71 and
+            'padding-left:38px;' in _css71 and
+            '.ck-fl .fl-pend-sep{display:none;}' in _css71 and
+            'R75：hover 只换行底色/边框' in _css71 and
+            '.ck-fl-sum:hover{background:var(--accent-soft);\n  transform:none; box-shadow:none;}' in _css71 and
+            '.ck-fl-sum:hover{background:var(--accent-soft); color:var(--accent-ink);' not in _css71), \
+        "R75未来信排版：幻影行/窄屏元信息/hover 同族规则缺一"
+    ok.append("frontend.round75_futureletter_layout")
+
+    # R76：账号卡归位到「我的」后不再带登录墙门面/第二圈卡。
+    # 320×568 的登录主行动不能被底部导航压住；首登墙仍保留完整门面。
+    assert ('#view-account .acct-card{' in _css71 and
+            'margin-top:8px; padding:0; border:0; border-radius:0; background:transparent;' in _css71 and
+            '#view-account .auth-hello{display:none;}' in _css71 and
+            '#view-account .acct-form{margin-top:8px; gap:7px;}' in _css71 and
+            '#view-account .acct-gender-btn{margin-top:0;}' in _css71 and
+            '#view-account .acct-gender-note{grid-column:2; grid-row:1; align-self:center;' in _css71 and
+            '#view-account .acct-go{margin-top:4px;}' in _css71 and
+            '<span class="acct-birth-lab">生辰 · 不知道时辰可以空着</span>' in _hsrc and
+            'max="23" placeholder="时辰">' in _hsrc and
+            'placeholder="时辰·选填"' not in _hsrc), \
+        "R76账号页层次：嵌套卡/迎宾门面/表单密度规则缺一"
+    ok.append("frontend.round76_account_layout")
+
+    # R77：rlast:<view> 是存储键不是界面语言。账号足迹展开后
+    # 只能给用户可读中文功能名；未知键也绝不回退拼音/内部 ID。
+    # 同轮修深链 ?view=account 初渲早于 memory renderer 注册导致的空白。
+    assert ('var _RLAST_LABEL = {' in _asrc and
+            "bazi: '八字排盘'" in _asrc and
+            "liuyao: '六爻占卜'" in _asrc and
+            "qiming: '五行起名'" in _asrc and
+            "taohua: '桃花运'" in _asrc and
+            "tarot: '塔罗占卜'" in _asrc and
+            "xzm: '星座速配'" in _asrc and
+            "function _rlastLabel(pg) { return _RLAST_LABEL[pg] || '其他功能'; }" in _asrc and
+            "'上次看' + _rlastLabel(pg)" in _asrc and
+            '_PAGE_LABEL[pg] || pg' not in _asrc and
+            'R77：深链 ?view=account 会在模块尾部的 memory renderer 注册前' in _asrc and
+            'setTimeout(function () {' in _asrc), \
+        "R77账号足迹标签：中文映射/未知键兜底/深链补渲规则缺一"
+    ok.append("frontend.round77_memory_labels")
+
+    # R78：320×568 人格生辰不再退回 2×2；合婚次行动短文案同排，
+    # 不被底部导航压住。触控高度/输入 ID/功能语义不变。
+    assert ('R78：320px 人格生辰不再退回 2×2' in _css71 and
+            '#view-renge .compact-birth-4{' in _css71 and
+            'grid-template-columns:1.1fr .68fr .68fr 1fr; gap:5px;' in _css71 and
+            '#view-renge .compact-birth input,#view-renge .compact-birth select{' in _css71 and
+            '#hhSavePartner{margin-top:10px; min-height:44px;' in _css71 and
+            'white-space:nowrap; vertical-align:top;}' in _css71 and
+            '>只存 TA 生日</button>' in _hsrc and
+            'title="只在本地记下 TA 生日：只给你一个人看，不提交、不测"' in _hsrc and
+            '<select id="rg_gender"><option value="" disabled selected>性别</option>' in _hsrc and
+            '<select id="th_gender" required aria-required="true"' in _hsrc and
+            '<select id="th_gender" required aria-required="true" title="性别影响排盘和桃花走势" aria-label="性别，影响排盘和桃花走势"><option value="" disabled selected>性别</option>' in _hsrc and
+            '<select id="b_gender"><option value="" disabled selected>性别</option>' in _hsrc and
+            'disabled selected>排盘性别</option>' not in _hsrc and
+            '先存 TA 生日（不测）' not in _hsrc), \
+        "R78窄屏表单：人格四列/合婚次行动同排/短文案规则缺一"
+    ok.append("frontend.round78_narrow_forms")
+
+    # R79：已建档移动回访首页行动优先。DOM 物理重排（不用 CSS order）
+    # 保持键盘/读屏一致；次级玩法仍收合，mini-compact 不再隐藏 scene-bar。
+    # R208 起前移对象收窄为 #homeQuick 轻量心事直达，完整宫格留在礼物后。
+    assert ('R79：已建档的移动回访者带任务回来' in _asrc and
+            "window.matchMedia('(min-width:360px) and (max-width:560px)')" in _asrc and
+            "home-actions-first" in _asrc and
+            "var _quick79 = el('homeQuick');" in _asrc and
+            "_main79.insertBefore(_quick79, _gift79);" in _asrc and
+            "_acts79.insertBefore(_quick79, _grid79);" in _asrc and
+            '.func-grid:not(.more-open) > .func-more{display:none;}' in _css71 and
+            '.func-grid.more-open > .func-card.func-more{display:grid;}' in _css71 and
+            '.func-grid > .func-card::before{' in _css71 and
+            '.home-main:has(.daily-card.mini-compact) .scene-bar{display:none;}' not in _css71), \
+        "R79首页行动优先：DOM重排/渐进披露/场景条规则缺一"
+    ok.append("frontend.round79_home_actions_first")
+
+    # R80：首访生日礼物窄屏表单。年月日/时辰是短逻辑字段，320px
+    # 不再退成 2×2 长表；≤279px 才保留极小屏兜底。
+    assert ('R80：年月日/时辰是 NN/g 允许同排的短逻辑字段' in _css71 and
+            '.da-row{grid-template-columns:repeat(12,minmax(0,1fr)); gap:6px;}' in _css71 and
+            '.da-cell{grid-column:span 3;}' in _css71 and
+            '.da-btn{grid-column:span 6;}' in _css71 and
+            '@media (max-width:279px){' in _css71), \
+        "R80首访礼物表单：窄屏同排/行动行/极小屏兜底规则缺一"
+    ok.append("frontend.round80_daily_gift_form")
+
+    # R81：心情周记登记进功能清单。用户反馈“心情历和周复盘”不像
+    # 功能；它已有独立 view/本地图标，不能只藏在手账上下文里。R169
+    # 后仍在「看懂自己」分组内。
+    assert \
+        'data-view="moodweek"' in _home_seg and \
+        '<use href="#i-feat-mood"/></svg>' in _home_seg and \
+        '<div class="func-name">心情周记</div>' in _home_seg and \
+        '7天心情点 · 看懂这周的你' in _home_seg and \
+        '还有13个玩法' in _idxsrc and \
+        "'还有13个玩法'" in _appsrc2 and \
+        '更多玩法，还有 13 个，点开看看' in _appsrc2 and \
+        '.func-card[data-view="moodweek"]{--card-accent:var(--c-mood);}' in _css71 and \
+        _home_seg.index('data-view="dream"') < _home_seg.index('data-view="moodweek"') < _home_seg.index('data-view="mantra"') < _home_seg.index('data-view="qiming"'), \
+        "R81心情周记入口：清单登记/本地图标/数量文案/分色/顺序缺一"
+    ok.append("frontend.round81_moodweek_entry")
+
+    # R82：自己抽牌背扇响应式。桌面不能把 1010px 内容区机械三等分
+    # 成 330×495 巨卡；手机/平板/桌面分别用 4/6/9 列吃横向空间。
+    assert ('R82（用户反馈桌面 3×3 太大）' in _css71 and
+            '.tr-fan{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;' in _css71 and
+            '.tr-fan{grid-template-columns:repeat(6,1fr); gap:10px;}' in _css71 and
+            '.tr-fan{grid-template-columns:repeat(9,1fr);}' in _css71 and
+            'max-width:920px' in _css71 and
+            '#trPickPanel{scroll-margin-top:12px;}' in _css71 and
+            '#trPickGo{margin-top:10px;}' in _css71 and
+            'R82：牌扇在本页中后部' in _appsrc2 and
+            "panel.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });" in _appsrc2), \
+        "R82塔罗自己抽：响应式列数/居中限宽/滚动入视口/按钮密度缺一"
+    ok.append("frontend.round82_tarot_pick_fan")
+
+    # R83：星座日运移动首屏内容优先。今天/明天/查一查不删，
+    # 但都是精确日期面板里的次级控制；默认首屏先看到签语和爱情判词。
+    assert ('R83：今天/明天/查一查都是日期次级控制' in _idxsrc and
+            _idxsrc.index('id="xzCustomPanel"') < _idxsrc.index('class="xz-quick xz-actions"') < _idxsrc.index('id="xzResult"') and
+            'id="xzToday"' in _idxsrc and 'id="xzTomorrow"' in _idxsrc and 'id="xzSubmit"' in _idxsrc and
+            '#xzCustomPanel .xz-quick{margin:8px 0 0;}' in _css71 and
+            '#view-xingzuo .page-toc-label{display:none;}' in _css71 and
+            '#view-xingzuo .page-toc-chip{flex:1 1 0;min-width:0;padding:6px 4px;white-space:nowrap;}' in _css71 and
+            '.xz-today-img{width:52px;height:52px;}' in _css71 and
+            '.xz-detail{padding:8px 10px;}' in _css71 and
+            '.xz-palace-line{font-size:13px;color:var(--secondary);line-height:1.5;}' in _css71 and
+            '.xz-palace-note{font-size:13px;color:var(--secondary);line-height:1.5;}' in _css71 and
+            '#view-xingzuo h2 .card-sub{display:inline;padding-left:8px;margin-top:0;}' in _css71), \
+        "R83星座首屏：快捷日期收纳/目录压缩/值宫密度/正文层级缺一"
+    ok.append("frontend.round83_xingzuo_first_content")
+
+    # R84：排盘历史内容优先。数据工具全部保留可见，但移动端收成
+    # 筛选一行 + 工具 2×2；桌面记录行右置操作，不再让按钮 margin
+    # 和空摘要容器把记录撑成大空卡。
+    assert ('id="historyFilter" class="ph-filter"' in _idxsrc and
+            '.ph-fchip{margin-top:0;min-height:44px;' in _css71 and
+            '.ph-toolbar .ghost{flex:1 1 calc(50% - 4px);min-width:0;padding:8px 6px;font-size:13px;gap:4px;letter-spacing:0;}' in _css71 and
+            '.ph-toolbar .ph-fchip{padding-left:7px;padding-right:7px;}' in _css71 and
+            '.ph-head{display:flex;justify-content:flex-start;' in _css71 and
+            '.ph-ts{font-size:12px;color:var(--muted);margin-left:auto;}' in _css71 and
+            '.ph-render:empty{display:none;}' in _css71 and
+            '.ph-actions .ghost{margin-top:0;min-height:44px;padding:8px 18px;}' in _css71 and
+            '.ph-actions .ph-del:not(.ph-del-armed){color:var(--secondary);border-color:var(--border);}' in _css71 and
+            '.ph-item{display:grid;grid-template-columns:minmax(0,1fr) auto;' in _css71 and
+            '.ph-item>.ph-actions{grid-column:2;grid-row:1 / span 3;margin-top:0;align-self:center;}' in _css71), \
+        "R84排盘历史：移动工具密度/宽屏行网格/空摘要/操作层级缺一"
+    ok.append("frontend.round84_history_density")
+
+    # R85：咒语册登记进功能清单。它和心情周记一样是用户数据型
+    # 独立页，不应只藏在日卡 meta；≤360px 教学空格两列，实句整行。
+    # R169 后仍在「看懂自己」分组内。
+    assert (
+        'data-view="mantra"' in _home_seg and
+        'id="i-feat-mantra"' in _idxsrc and
+        '<use href="#i-feat-mantra"/></svg>' in _home_seg and
+        '<div class="func-name">咒语册</div>' in _home_seg and
+        '收来的好句子 · 每天念一遍' in _home_seg and
+        '.func-card[data-view="mantra"]  {--card-accent:var(--c-mantra);}' in _css71 and
+        '.mb-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}' in _css71 and
+        '.mb-cell:not(.mb-blank){grid-column:1/-1;}' in _css71 and
+        '还有13个玩法' in _idxsrc and
+        "'还有13个玩法'" in _appsrc2 and
+        '更多玩法，还有 13 个，点开看看' in _appsrc2
+    ), "R85咒语册入口：清单登记/本地图标/数量文案/分色/窄屏空格密度缺一"
+    ok.append("frontend.round85_mantra_entry_density")
+
+    # R86：移动端场景快捷条恢复 44px 触控目标；加高成本由
+    # 首页品牌簇非内容留白补回，不能反过来压功能入口。
+    assert (
+        'R86：触控目标回到全站 44px 下限' in _css71 and
+        '.wrap:has(.home-main:not([hidden])){padding-top:22px;}' in _css71 and
+        '.home-main .brand{gap:8px; padding-inline-end:48px;}' in _css71 and
+        '.home-main .ink-hero-wrap,.home-main .ink-hero{width:44px; height:44px;}' in _css71 and
+        '.home-main .brand-tagline{font-size:12.5px; letter-spacing:0; white-space:nowrap; margin-top:1px;}' in _css71 and
+        '#homeMain .ia-group[data-group="ask"]{margin-top:6px;}' in _css71 and
+        '.scene-chip{padding:6px 9px; min-height:44px;}' in _css71 and
+        '.scene-chip{padding:5px 6px; min-height:44px;}' in _css71 and
+        '.home-main .brand-tagline{display:none;}' in _css71 and
+        '.scene-chip{padding:6px 9px; min-height:36px;}' not in _css71 and
+        '.scene-chip{padding:5px 6px; min-height:34px;}' not in _css71
+    ), "R86场景入口触控：44px下限/首页品牌密度/旧窄屏覆盖残留缺一"
+    ok.append("frontend.round86_scene_touch_density")
+
+    # R87：久归问候按优先级换承载。移动端不再用 53px 全宽
+    # banner 重复聊天 CTA，而是标题行右端的被动小注；桌面保留原横幅。
+    assert (
+        'R87：移动端久归问候降为标题行右端的被动小注' in _idxsrc and
+        'id="iaReturnNote"' in _idxsrc and
+        '<span>小满一直在</span>' in _idxsrc and
+        '.ia-return-note{margin-left:auto; font-size:11.5px;' in _css71 and
+        '.ia-return-note{display:none !important;}' in _css71 and
+        '.return-banner{display:none !important;}' in _css71 and
+        "var _rn = el('iaReturnNote');" in _appsrc2 and
+        "var _rn1 = el('iaReturnNote');" in _appsrc2 and
+        "var _rn2 = el('iaReturnNote');" in _appsrc2
+    ), "R87久归问候：移动小注/桌面横幅/触发解锁/双端同步收起缺一"
+    ok.append("frontend.round87_return_note_density")
+
+    # R88：底部导航视口的首张功能卡不再重复继承 20px 列表
+    # margin。返回钮自身 12px 下间距已经承担分隔；后续卡片与桌面不变。
+    assert (
+        'R88：返回钮自身已经留 12px 下间距' in _css71 and
+        '.view.active>.card:first-child{margin-top:0;}' in _css71
+    ), "R88移动功能页首屏chrome：首卡重复margin清除规则缺失"
+    ok.append("frontend.round88_mobile_view_chrome_density")
+
+    # R89：用户可见措辞信任修复。保留小满的温度，但去掉粗糙网感、
+    # 读心式判断、默认亲密称呼、性别化集合称呼和玩梗过度的奖励文案。
+    assert (
+        '>财运顺不顺</b><i>事业财运</i>' in _idxsrc and
+        '拿不定的时候，掷一次筊杯，听听另一种回答。' in _idxsrc and
+        '筊杯都点头了——顺着更踏实的方向走。' in _appsrc2 and
+        '筊杯没有阻拦——如果心里也愿意，就试试看。' in _appsrc2 and
+        '笑而不答——换个更具体的问法，明天再来。' in _appsrc2 and
+        '这件事阻力很大。先停一停，把风险想清再决定。' in _appsrc2 and
+        '接下来的变化值得认真看清。' in _appsrc2 and
+        '也许你已经有一点倾向' in _appsrc2 and
+        '状态稳一点，答案会更清楚' in _appsrc2 and
+        '低气压天适合低功耗养生' in _appsrc2 and
+        "var _who = '';" in _appsrc2 and
+        "if (_nick) _who = _nick + '，';" in _appsrc2 and
+        "'的朋友' + _dayWord" in _appsrc2 and
+        '今天全铺子的人一起敲了 ' in _appsrc2 and
+        '整一周，仪式感稳了' in _appsrc2 and
+        '一百天连签，认真得发光' in _appsrc2 and
+        '百日不间断，小满真心佩服你' in _appsrc2
+    ), "R89措辞信任：入口/掷筊/六爻/答案之书/聊天/黄历/木鱼/奖励替换缺一"
+    ok.append("frontend.round89_voice_tone")
+
+    # R90：移动端首页首层排版。用户实测“下半部分全是紧密的一行行”；
+    # 五个主入口+更多玩法改 3×2 服务宫格，14 个次级玩法展开后仍全宽成行。
+    assert (
+        'R90：用户实测首屏下半部分“全是紧密的一行行”' in _css71 and
+        '.func-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;' in _css71 and
+        '.func-grid > .func-more{grid-column:1/-1;}' in _css71 and
+        'min-height:80px; padding:9px 5px 7px; border-radius:var(--radius);' in _css71 and
+        '.func-grid > .func-card:not(.func-more)::before{display:none;}' in _css71 and
+        '.func-grid > .func-card:not(.func-more) .fd-full{display:none;}' in _css71 and
+        '.fd-short{display:none;}' in _css71 and
+        '<span class="fd-full">填个生日 · 看你是哪一型</span><span class="fd-short">看你是哪型</span>' in _idxsrc and
+        '<span class="fd-full">抽一张，看看指引</span><span class="fd-short">抽一张看看</span>' in _idxsrc and
+        '<span class="fd-full">生日一填 · 大白话解读</span><span class="fd-short">大白话解读</span>' in _idxsrc and
+        '<span class="fd-full">宜忌一览 · 轻决策</span><span class="fd-short">宜忌速查</span>' in _idxsrc and
+        '<span class="fd-full">有心事随时来说</span><span class="fd-short">有心事来说</span>' in _idxsrc
+    ), "R90移动首页宫格：3×2首层/次级跨列/短注/完整桌面说明缺一"
+    ok.append("frontend.round90_mobile_home_service_grid")
+
+    # R91：视觉活力。调研后不采用高饱和全屏跑动渐变；只做两团
+    # transform/opacity 慢呼吸环境光、移动宫格模块色浅洗层和按压微反馈。
+    assert (
+        'R91：用户实测整体“有点素”' in _css71 and
+        '.page-glow::before,.page-glow::after' in _css71 and
+        '@media (prefers-reduced-motion:no-preference)' in _css71 and
+        'animation:pageGlowDriftA 38s ease-in-out infinite alternate;' in _css71 and
+        'animation:pageGlowDriftB 48s ease-in-out infinite alternate;' in _css71 and
+        '@keyframes pageGlowDriftA' in _css71 and
+        'translate3d(-44px,28px,0) scale(1.055)' in _css71 and
+        'R91：第一眼“素”的主因是六张首层卡几乎全是白卡' in _css71 and
+        'color-mix(in srgb,var(--card-accent,var(--primary)) 9%,var(--card))' in _css71 and
+        'color-mix(in srgb,var(--card-accent,var(--primary)) 22%,var(--surface-line))' in _css71 and
+        '.func-grid > .func-card:not(.func-more):active .func-icon-badge,' in _css71 and
+        'transform:scale(1.08) rotate(-3deg);' in _css71 and
+        '.func-grid > .func-more-btn .fmb-icon{transition:none;}' in _css71 and
+        'R91 回滚边界：legacy 主题不吃本轮新增的宫格洗层/按压反馈' in _css71 and
+        'html[data-theme="legacy"] .func-grid > .func-card:not(.func-more),' in _css71
+    ), "R91视觉活力：环境光/宫格浅洗层/按压反馈/reduced-motion/legacy缺一"
+    ok.append("frontend.round91_visual_vitality")
+
+    # R92：核心聊天侧栏宽度与破字符。移动实测 320px 屏侧栏仅 262px、
+    # 输入框 158px；近全宽浮层用足 Material 400dp 上限，空态问候不再赌系统 emoji。
+    assert (
+        'R92：移动实测 320px 屏侧栏仅 262px、输入框仅 158px' in _css71 and
+        'width:min(400px, calc(100vw - 24px));' in _css71 and
+        'padding:20px 12px; text-align:center;' in _css71 and
+        'transform:translateX(calc(min(400px, calc(100vw - 24px)) - 24px)) !important;' in _css71 and
+        'R92：系统 emoji ✨ 在部分 Linux/Android 字体栈渲染成破方框' in _css71 and
+        '.chat-empty-sparkle{width:.95em; height:.95em;' in _css71 and
+        '<use href="#i-sparkle"/></svg></p>' in _idxsrc and
+        '我是小满 ✨' not in _idxsrc and
+        '我是小满 ✨' not in _appsrc2 and
+        '生日快乐 🎂' not in _appsrc2 and
+        '我在这儿 🌙' not in _appsrc2 and
+        '先看看运 ☀️' not in _appsrc2 and
+        '_hi.innerHTML = esc(_hiTxt)' in _appsrc2 and
+        "_uiSvg(_hiIco, 'chat-empty-sparkle')" in _appsrc2
+    ), "R92聊天侧栏：近全宽/FAB让位/本地问候图标/系统emoji清理缺一"
+    ok.append("frontend.round92_chat_sidebar_width")
+
+    # R93：聊天近全宽浮层纳入 History API 模态栈。浏览器 Back 只关浮层，
+    # Forward 可恢复；×/遮罩/Esc/右滑主动消化历史项，主动跳页不埋陈旧聊天层。
+    assert (
+        'R93：聊天近全宽浮层必须参与浏览器/系统返回语义' in _appsrc2 and
+        "modal: 'chat'" in _appsrc2 and
+        'function chatClose(opts)' in _appsrc2 and
+        "e.state && e.state.modal === 'chat'" in _appsrc2 and
+        'window.__setRecentSidebar = _setRecent;' in _appsrc2 and
+        "chatClose({ navigate: true })" in _appsrc2 and
+        'window.__chatHistGen' in _appsrc2 and
+        '_closeGen !== window.__chatHistGen' in _appsrc2 and
+        'history.replaceState({ view: (st && st.view) || _chatBaseView() }' in _appsrc2 and
+        "if (sb && sb.classList.contains('open')) { chatClose(); }" in _appsrc2 and
+        "if (cls) cls.addEventListener('click', function () { chatClose(); });" in _appsrc2 and
+        "if (bd) bd.addEventListener('click', function () { chatClose(); });" in _appsrc2
+    ), "R93聊天返回语义：modal历史项/popstate恢复/主动关闭/跳页replace缺一"
+    ok.append("frontend.round93_chat_back_history")
+
+    # R94：咒语册空态降噪。空格保留“册子会填满”的位置感，但不再
+    # 6 次重复伪按钮教学；集中说明位于空格前，装饰格对读屏隐藏。
+    assert (
+        'R94：空格只保留“册子会填满”的位置感' in _appsrc2 and
+        '\'<div class="mb-cell mb-blank" aria-hidden="true">\'' in _appsrc2 and
+        "_uiSvg('i-heart', 'mb-blank-icon')" in _appsrc2 and
+        '还有 <strong>' in _appsrc2 and
+        '个空格——点「今日念一遍」，或在首页那句咒语旁点小心心就能收进来' in _appsrc2 and
+        '(_blank ? _hintHtml : \'\')' in _appsrc2 and
+        '(_blank ? \'\' : _hintHtml)' in _appsrc2 and
+        '.mb-blank{border-style:dashed; background:rgba(214,137,90,.045);' in _css71 and
+        'min-height:56px; align-items:center; justify-content:center;' in _css71 and
+        'color:var(--muted); padding:10px;' in _css71 and
+        '.mb-blank-mark{width:28px; height:28px; border-radius:50%;' in _css71 and
+        'mb-t-blank' not in _appsrc2 and
+        'mb-t-blank' not in _css71 and
+        '今日咒语旁那颗小心心</div>' not in _appsrc2
+    ), "R94咒语册空态：装饰空格/ARIA/集中教学顺序/旧重复文案清理缺一"
+    ok.append("frontend.round94_mantra_empty_state")
+
+    # R95：默契挑战完成桥。5/5 前昵称/生成或默契分按钮沉在底部导航下；
+    # 完成条挂在 body 级避开功能卡 transform，只把下一步露出而不自动提交。
+    assert (
+        'R95：默契挑战 5/5 完成桥' in _idxsrc and
+        'id="mochiCompleteDock" hidden>' in _idxsrc and
+        'id="mochiCompleteGo">去写名字</button>' in _idxsrc and
+        'function _mcCompleteAct()' in _appsrc2 and
+        "go.textContent = el('mochiDone') ? '看默契分' : '去写名字'" in _appsrc2 and
+        "dock.dataset.dismissed = '1'" in _appsrc2 and
+        'nick.focus({ preventScroll: true })' in _appsrc2 and
+        "_mcCompleteGo.addEventListener('click', _mcCompleteAct)" in _appsrc2 and
+        'R95：5/5 完成时把下一步抬到底部导航上方' in _css71 and
+        'bottom: calc(66px + env(safe-area-inset-bottom, 0px)); z-index: 150;' in _css71 and
+        '.mc-complete-go { flex: none; margin: 0; min-height: 44px;' in _css71 and
+        'body[data-view="mochi"] .mc-complete-dock:not([hidden]) { display: flex; }' in _css71 and
+        '@media (prefers-reduced-motion:no-preference)' in _css71
+    ), "R95默契完成桥：body级完成条/显隐/出题人或受邀人动作/reduced-motion缺一"
+    ok.append("frontend.round95_mochi_completion_bridge")
+
+    # R96：桌面书写/账号阅读栏。输入长度应匹配预期内容；桌面不再把
+    # 解梦/掷筊/账号表单拉成约 1010px 长条，移动端仍保持容器内满宽。
+    assert (
+        'R96：同类桌面长条收口' in _css71 and
+        '#view-dream .dm-panel{max-width:640px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-oracle .or-panel{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-account .acct-card{max-width:430px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '@media (min-width:681px){' in _css71
+    ), "R96桌面阅读栏：解梦640/掷筊560/账号430/媒体查询缺一"
+    ok.append("frontend.round96_desktop_reading_columns")
+
+    # R97：站内返回是真 Back。旧实现把「返回」当 Home 再推一颗首页历史，
+    # 浏览器 Back 会复活刚离开的叶页；现在优先弹出当前历史项。
+    assert (
+        'aria-label="返回上一页"' in _idxsrc and
+        'R97：顶层返回条是真 Back' in _appsrc2 and
+        'canPop = !!(window.history && history.length > 1)' in _appsrc2 and
+        'try { history.back(); return; } catch (eHB) {}' in _appsrc2 and
+        "showView('home');" in _appsrc2
+    ), "R97站内返回：aria/history.back/无历史兜底缺一"
+    ok.append("frontend.round97_view_back_history")
+
+    # R98：结果槽与输入栏同宽。否则桌面端是 640/560px 输入、1010px
+    # 结果，短判词和陪拆文案被拉成超出中文舒适行长的长行。
+    assert (
+        'R98：结果槽与 Round96 输入栏同宽' in _css71 and
+        '#view-dream #dmResult{max-width:640px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-oracle #orResult{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71 and
+        '#view-oracle #sqResult{max-width:560px;margin-left:auto;margin-right:auto;}' in _css71
+    ), "R98结果阅读栏：dm640/or560/sq560 缺一"
+    ok.append("frontend.round98_result_reading_columns")
+
+    # R146：账号/记忆/备份链路去系统腔。用户多次实测指出的
+    # 「只登出，数据不动」「救不回」不能只局部替换；危险操作确认
+    # 沿用同一个动作词，备份入口用自然动词+对象，旧句式不得回潮。
+    assert (
+        '<b>两边都改过手账</b>' in _idxsrc and
+        '保存一份备份' in _idxsrc and
+        '从备份恢复' in _idxsrc and
+        '下载表格' in _idxsrc and
+        "btn.textContent = '再点一次忘掉';" in _appsrc2 and
+        '我的手账备份' in _appsrc2 and
+        '建议收在只有你能看到的地方' in _appsrc2 and
+        '<span class="poster-modal-title">从备份恢复</span>' in _appsrc2 and
+        '恢复这份备份' in _appsrc2 and
+        '换设备后，小满会接着聊，之前的聊天语境不会一起带过来' in _appsrc2 and
+        "b.push('记过 ' + n + ' 天心情')" in _appsrc2 and
+        "b.push('来过 ' + v + ' 天')" in _appsrc2 and
+        '想换手机后还能找回手账，就来登录或注册' in _idxsrc and
+        '<summary>登录或注册，找回手账</summary>' in _idxsrc and
+        '不知道时辰可以空着' in _idxsrc
+    ), "R146账号/备份文案：危险动作同词、自然备份恢复、旧系统腔清理缺一"
+    ok.append("frontend.round146_account_copy_voice")
+
+    # R148：商用产品口径——按钮下不常驻解释。退出/注销/历史入口只留
+    # 动作名；注销的具体后果在用户主动点开后的确认层说明，且默认焦点
+    # 落在取消上，确认按钮仍用同一个动作词。
+    assert (
+        '<button id="acctLogout" type="button" class="ghost">退出登录</button>' in _idxsrc and
+        '<button id="historyWipe" type="button" class="ghost">注销账户</button>' in _idxsrc and
+        '<h2><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 我的</h2>' in _idxsrc and
+        '<span>排盘历史</span></button>' in _idxsrc and
+        '<h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 排盘历史</h2>' in _idxsrc and
+        '手账还留在这台设备' not in _idxsrc and
+        '以前看过的盘都在这儿' not in _idxsrc and
+        '账号和手账都会删掉，不能恢复' not in _idxsrc and
+        'function _acctChoice(title, body, actions)' in _appsrc2 and
+        "_box.setAttribute('aria-label', title);" in _appsrc2 and
+        "'账户和这台设备上的手账都会删掉，不能恢复。'" in _appsrc2 and
+        "{ label: '注销账户', value: 'yes', danger: true }" in _appsrc2 and
+        "{ label: '取消', value: '', focus: true }" in _appsrc2 and
+        'min-height:44px; padding:8px; font-size:14px; font-weight:600;' in _css71 and
+        '.acct-choice-btns button.danger{background:var(--rose);' in _css71
+    ), "R148冗余解释删减：按钮动作名/注销确认层/紧凑布局缺一"
+    ok.append("frontend.round148_redundant_copy_trim")
+
+    # R147：跨年季手账密度——首层节日胶囊只带短动作，完整解释仍由
+    # `_festTip` 服务主动阅读层；零记录心情历不自动展开，有真实色点的
+    # 桌面预览保留。二者都不删内容，只修空态/长句吃掉首层空间。
+    assert (
+        'function _festCompactTip(festName)' in _appsrc2 and
+        'var _FEST_COMPACT_TIP = [' in _appsrc2 and
+        "['跨年', '零点前给今年收个尾']" in _appsrc2 and
+        "['万圣', '尽兴玩也早点休息']" in _appsrc2 and
+        'var _ft1 = _festCompactTip(j.festival[0]);' in _appsrc2 and
+        'replace(/这一年/g, \'今年\')' in _appsrc2 and
+        'var _tip = _pStr(_d.term && _d.term.tip) || _festTip(_f);' in _appsrc2 and
+        'if (_mh0 && has && window.matchMedia &&' in _appsrc2 and
+        "window.matchMedia('(min-width: 900px)').matches" in _appsrc2
+    ), "R147跨年季密度：节日短提示/完整解释分层/零记录心情历收口缺一"
+    ok.append("frontend.round147_seasonal_density")
+
+    # R163：聊天空态首屏可读性——问候必须是自然完整句；夜间/清晨
+    # 梦入口用短标签完整显示，完整第一人称问题留在 data-ask。 chip 不在
+    # 所有宽度靠省略号表达核心行动，浏览器截断矩阵由 probe_round163 把关。
+    assert (
+        "'早啊，先看看今天的运势'" in _appsrc2 and
+        "'生日快乐，今天先讨个好彩头'" in _appsrc2 and
+        "chips[0].textContent = '讲讲这个梦';" in _appsrc2 and
+        "chips[0].setAttribute('data-ask', '我刚做了个梦，想讲给你听');" in _appsrc2 and
+        '新的一天先看看运' not in _appsrc2 and
+        '占个彩头' not in _appsrc2 and
+        '做了个梦，讲给你听' not in _appsrc2
+    ), "R163聊天空态：自然问候/短梦入口/完整data-ask缺一"
+    ok.append("frontend.round163_chat_empty_state")
+
+    # R164：塔罗今日参考牌首读——这张卡是塔罗页空态邀请，不是
+    # 后端字段 dump。首层只保留牌名/正逆位/自然 meaning；压缩关键词
+    # 仍在真实抽牌卡面与深层牌义，不进这段说明。浏览器矩阵由
+    # probe_round164 把关。
+    assert (
+        'R164：参考牌首层不是字段 dump' in _appsrc2 and
+        '今日参考牌</span>' in _appsrc2 and
+        'tarot-preview-head' in _appsrc2 and
+        'tarot-preview-copy' in _appsrc2 and
+        '今日参考牌 · 还没抽' not in _appsrc2 and
+        "(d.meaning ? '：' + esc(d.meaning)" not in _appsrc2 and
+        '.tarot-preview-head{display:flex;' in _css71 and
+        '.tarot-preview-copy{display:block;' in _css71
+    ), "R164塔罗参考牌：自然分层/关键词退层/样式钉扎缺一"
+    ok.append("frontend.round164_tarot_reference_copy")
+
+    # R165：参考牌图文一致与塔罗首屏微文案——既然牌名/正逆位已亮出，
+    # 图像就该是同一张真实牌面（逆位倒置）；首层入口不用网络语言或
+    # 含混的“高级设置”冒充功能名。浏览器矩阵由 probe_round165 把关。
+    assert (
+        'R165：既然已经亮明是哪张参考牌' in _appsrc2 and
+        "tarotImg(d.name) || '/static/tarot/card-back.jpg'" in _appsrc2 and
+        'return _ensureTarotManifest().then(function () { return tj; });' in _appsrc2 and
+        '.tarot-preview-img.is-reversed{transform:rotate(180deg);}' in _css71 and
+        '<b>自己抽</b><i>点牌背，亲手选</i></button>' in _hsrc and
+        '<summary>大众占卜<span class="pile-sub">凭直觉选一叠</span></summary>' in _hsrc and
+        '<summary>自定义牌阵<span class="pile-sub">牌阵、张数、编号</span></summary>' in _hsrc and
+        '仪式感拉满' not in _hsrc and
+        '凭直觉选一堆' not in _hsrc and
+        '懂牌阵？展开自己选' not in _hsrc
+    ), "R165塔罗首屏：真实牌面/逆位/微文案钉扎缺一"
+    ok.append("frontend.round165_tarot_landing_visual_copy")
+
+    # R166：日运/节日提示语气系统——复访最高频的一日一句不能靠
+    # 网络梗、性别/家庭预设或夸张承诺撑留存。池长度与哈希分发不变；
+    # 浏览器矩阵由 probe_round166 把关。
+    _xzsrc = open("src/guji/xingzuo.py", encoding="utf-8").read()
+    _svcsrc = open("web/services.py", encoding="utf-8").read()
+    assert (
+        '宜开口：想到的话，找合适的人说' in _xzsrc and
+        '纠结时把选项写下来，比较完再决定。' in _xzsrc and
+        '直接表达心意，也给对方回应的空间。' in _xzsrc and
+        '投资或借贷别只凭直觉，先核对风险。' in _xzsrc and
+        '适合约一顿饭或一次散步，面对面更容易说开。' in _xzsrc and
+        '适合收尾，清掉一件拖着的任务。' in _xzsrc and
+        '闲置物品可以挂出去，换回一点空间和钱。' in _xzsrc and
+        '今日宜开口：想到的话别憋着' not in _xzsrc and
+        '抛硬币' not in _xzsrc and
+        '成功率翻倍' not in _xzsrc and
+        '走哪条路都对' not in _xzsrc and
+        '偏财运好' not in _xzsrc and
+        '别一把梭' not in _xzsrc and
+        '戳一下' not in _xzsrc and
+        '宜直球' not in _xzsrc and
+        '薅羊毛' not in _xzsrc and
+        '回血' not in _xzsrc and
+        _xzsrc.count('"宜') >= 20 and
+        'f"{_when}轮到{sign}座当班，{note}"' in _svcsrc and
+        '("元旦", "新年第一天：写下一个小而具体的愿望")' in _svcsrc and
+        '["元旦", "新年第一天：写下一个小而具体的愿望"]' not in _svcsrc and
+        "['元旦', '新年第一天：写下一个小而具体的愿望']" in _appsrc2 and
+        "['元旦', '写下一个小愿望']" in _appsrc2 and
+        '容易灵' not in _svcsrc and '容易灵' not in _appsrc2 and
+        '可以鬼混' not in _svcsrc and '可以鬼混' not in _appsrc2 and
+        '允许自己躺平' not in _svcsrc and '允许自己躺平' not in _appsrc2 and
+        '她在等' not in _svcsrc and '她在等' not in _appsrc2 and
+        '告诉她' not in _svcsrc and '告诉她' not in _appsrc2
+    ), "R166日运/节日提示：语气池/拼接句/镜像钉扎缺一"
+    ok.append("frontend.round166_daily_voice_copy")
+
+    # R167：日签/打卡/今日咒语是复访闭环的高频语气层。它们可以
+    # 保留轻松陪伴感，但不能靠过期网梗、虚构承诺或预设生活撑粘性；
+    # 池长/键名/哈希分发不变，daily_cache 代际抬到 10。
+    _cbsrc = open("src/guji/copy_bank.json", encoding="utf-8").read()
+    assert (
+        '适合记账或补一条记录，心里更有数' in _cbsrc and
+        '想求财就先看清账，今天适合做点实在整理' in _cbsrc and
+        '围观图个乐，手里的正事留点位置' in _cbsrc and
+        '生日签收好，今天的愿望认真写下来' in _cbsrc and
+        '先把今天过好' in _appsrc2 and
+        '把烦恼放下一点' in _appsrc2 and
+        '小满未满，慢慢就好' in _appsrc2 and
+        '明天想来时再挑一张' in _appsrc2 and
+        '明天再来挑一个' not in _appsrc2 and
+        '好运搭子' not in _appsrc2 and
+        '签筒一直在' not in _appsrc2 and
+        '平淡里藏着小确幸' not in _cbsrc and
+        '今天的小确幸要自己找' not in _cbsrc and
+        '今天的功课是「放过自己」' not in _cbsrc and
+        '冲鸭' not in _cbsrc and '冲鸭' not in _appsrc2 and
+        '财神今天站你这边' not in _cbsrc and '财神今天站你这边' not in _appsrc2 and
+        '上岸稳了' not in _cbsrc and '上岸稳了' not in _appsrc2 and
+        '有人正在偷偷想你' not in _cbsrc and '有人正在偷偷想你' not in _appsrc2 and
+        '把烦恼放下一点' in _svcsrc and
+        '好运充值成功' not in _appsrc2 and '好运充值成功' not in _svcsrc and
+        '今天的我是限量版' not in _appsrc2 and '今天的我是限量版' not in _svcsrc and
+        '小确幸浓度拉满' not in _appsrc2 and '小确幸浓度拉满' not in _svcsrc
+    ), "R167日签/打卡/咒语：高频语气池/镜像/缓存代际钉扎缺一"
+    ok.append("frontend.round167_daily_checkin_voice")
+
+    # R168：日签前半段是事实转译层，不是后端坐标 dump。裸计数会
+    # 被用户误读成严重程度（实测不线性），五行强元素也不再作为
+    # 第三层信息挤进同一行；专业明细仍留在排盘/relmap 深层。
+    assert (
+        '今天有些事需要放慢，另一些可以照常推进' in _svcsrc and
+        '今天有可以借力的地方' in _svcsrc and
+        '今天做事更容易遇到小卡点' in _svcsrc and
+        '今天盘面比较平和，按自己的节奏来就好' in _svcsrc and
+        '盘里火气偏旺：反应快，情绪也更容易急' in _svcsrc and
+        '_FACT_MIXED_LEAD' in _svcsrc and
+        '_FACT_GOOD_LEAD' in _svcsrc and
+        '_FACT_BAD_LEAD' in _svcsrc and
+        '处小阻力' not in _svcsrc and
+        '处助力' not in _svcsrc and
+        '稳一点就好' not in _svcsrc and
+        '适合把事情往前推' not in _svcsrc and
+        '火气比较足' not in _svcsrc and
+        '五行平和，无大冲大合' not in _svcsrc and
+        '"cv": 11' in _svcsrc and 'if _c.get("cv") == 11' in _svcsrc
+    ), "R168日签事实转译：形状文案/计数退场/缓存代际钉扎缺一"
+    ok.append("frontend.round168_daily_fact_summary")
+
+    # R169：视觉强调从控件柔影回到整体氛围；次级玩法不删功能，
+    # 去掉与底部导航重复的「我的」后按用户意图分组；排盘历史塔罗
+    # 回看必须先有 manifest 再亮正面，不能只留牌背。
+    assert (
+        'animation:pageGlowDriftA 38s ease-in-out infinite alternate;' in _css71 and
+        'animation:pageGlowDriftB 48s ease-in-out infinite alternate;' in _css71 and
+        'color-mix(in srgb,var(--card-accent,var(--primary)) 9%,var(--card))' in _css71 and
+        'color-mix(in srgb,var(--card-accent,var(--primary)) 6%,transparent)' in _css71 and
+        '.func-grid > .func-more-btn::after{height:3px; opacity:.42;}' in _css71 and
+        '.func-group-label{display:none;}' in _css71 and
+        '.func-grid.more-open > .func-group-label{' in _css71 and
+        '>感情与人际</div>' in _idxsrc and
+        '>看懂自己</div>' in _idxsrc and
+        '>问事求签</div>' in _idxsrc and
+        '>解压与工具</div>' in _idxsrc and
+        'data-view="account"' not in _home_seg and
+        '还有13个玩法' in _idxsrc and
+        "'还有13个玩法'" in _appsrc2 and
+        '更多玩法，还有 13 个，点开看看' in _appsrc2 and
+        _home_seg.index('data-view="taohua"') < _home_seg.index('data-view="hehun"') < _home_seg.index('data-view="mochi"') and
+        _home_seg.index('data-view="xingzuo"') < _home_seg.index('data-view="dream"') < _home_seg.index('data-view="moodweek"') < _home_seg.index('data-view="mantra"') and
+        _home_seg.index('data-view="qian"') < _home_seg.index('data-view="ansb"') < _home_seg.index('data-view="oracle"') < _home_seg.index('data-view="liuyao"') and
+        _home_seg.index('data-view="muyu"') < _home_seg.index('data-view="qiming"') and
+        'await _ensureTarotManifest();' in _appsrc2 and
+        "detailEl.querySelectorAll('.tarot-card-inner')" in _appsrc2 and
+        "n.classList.add('flipped');" in _appsrc2
+    ), "R169氛围/入口/历史回看：哑光控件/分组/13入口/塔罗翻面钉扎缺一"
+    ok.append("frontend.round169_ambient_ia_history")
+
+    # R170：手账抽屉按频率与心智分层。目标编辑、分享/提醒、卦签/值宫/
+    # 情绪接应、铺子动态都走有信息 scent 的渐进披露；未解锁报告不再做
+    # 禁用死按钮，聊天路标必须展开整条祖先 details 链。
+    assert (
+        '<details class="dj-today-more dj-fold" id="djTodayMore">' in _idxsrc and
+        '卦签、值宫和聊聊' in _idxsrc and
+        'id="djPersonalMain"' in _idxsrc and
+        'id="djShopBody"' in _idxsrc and
+        '铺子动态与收集' in _idxsrc and
+        '_clueHost170' in _appsrc2 and
+        '_clueHost171' in _appsrc2 and
+        '<span class="mood-tools">' in _appsrc2 and
+        "_host = el('djShopBody') || el('djPersonalBody');" in _appsrc2 and
+        'ck-goal-edit' in _appsrc2 and
+        'ck-goal-opts' in _appsrc2 and
+        '_ckSharePrimaryHtml' in _appsrc2 and
+        '提醒与报告' in _appsrc2 and
+        '_ckReportNoteHtml' in _appsrc2 and
+        'checkin-share" disabled' not in _appsrc2 and
+        'weeklyLuckyRow' in _appsrc2 and
+        'while (_det)' in _appsrc2 and
+        '_go124.hidden = false;' in _appsrc2 and
+        '.ck-goal-opts[hidden]{display:none;}' in _css71 and
+        '.ck-dday{order:11;}' in _css71 and
+        '.ck-share-more{order:22;}' in _css71 and
+        '.ck-report-note{' in _css71 and
+        '.dj-today-more{' in _css71 and
+        '.dj-shop-fold{' in _css71 and
+        '.mood-tools{' in _css71
+    ), "R170手账减负：线索/铺子动态/目标编辑/分享二级/死按钮/路标展开钉扎缺一"
+    ok.append("frontend.round170_journal_density")
+
+    # R171：用户实测六项首屏问题收口。开运图手机端不再满铺裁切；
+    # 完整解读不重复播开头；同级手账收藏件排他展开；头像只保留右上角
+    # 唯一身份入口；分享/提醒去掉寒暄拉新噪声；氛围动效保持低速、可关闭。
+    assert (
+        'var _WAP_IMG_V = \'r171\';' in _appsrc2 and
+        'R171（用户实测「手机版今日开运图显示不全」' in _css71 and
+        'grid-template-columns:minmax(0,1fr) auto auto;' in _css71 and
+        'object-fit:contain; object-position:center bottom; border-radius:10px;' in _css71 and
+        'var _fullJ = j;' in _appsrc2 and
+        'renderVoice(_fullJ' in _appsrc2 and
+        '展开剩余解读 ▾' in _appsrc2 and
+        '_bindExclusiveDisclosure' in _appsrc2 and
+        '#djPersonalFold[open],#djLuckyFold[open]' in _appsrc2 and
+        ':scope > details.ck-album[open]' in _appsrc2 and
+        '独立档案' in _appsrc2 and
+        '摘要行退役' in _appsrc2 and
+        'meacct && meacct.y ? \'档案\'' in _appsrc2 and
+        '打开铺子时提醒我' in _appsrc2 and
+        '打开提醒已开' in _appsrc2 and
+        'id=\"ckDuel\"' not in _appsrc2 and
+        'id=\"ckHug\"' not in _appsrc2 and
+        'id=\"shopShare\"' not in _appsrc2 and
+        'prefers-reduced-motion:no-preference' in _css71
+    ), "R171开运图/解读去重/排他折叠/唯一头像/分享降噪钉扎缺一"
+    ok.append("frontend.round171_mobile_clarity")
+
+    # R196：扣牌首签是“默念心愿后抽一张”，不是看着主题卡选择；
+    # 首访也必须看到牌背机制。签面副标用 pretty 避免单字孤行，
+    # 不用 balance 把中文词拦腰拆开。
+    assert (
+        '心里默念今天想要的事：' in _appsrc2 and
+        '默念一个小愿望：' in _appsrc2 and
+        '许个愿，翻一张签：' in _appsrc2 and
+        '今天的签藏在牌背里：' in _appsrc2 and
+        '闭眼一秒，挑一张：' in _appsrc2 and
+        '今天的幸运签躲在哪张：' in _appsrc2 and
+        '今天想求点什么：' not in _appsrc2 and
+        '挑一个今天想要的：' not in _appsrc2 and
+        '牌背扣着呢——默念心愿，' in _appsrc2 and
+        '抽一张攒第一颗星' in _appsrc2 and
+        '牌背都扣着呢——心里想着' in _appsrc2 and
+        '.checkin-opt i{display:block' in _css71 and
+        'text-wrap:pretty;' in _css71
+    ), "R196首签仪式：牌背心智/首访说明/副标孤字换行钉扎缺一"
+    ok.append("frontend.round196_checkin_mystery_copy")
+
+    # R197：首屏性能——1MB 主脚本是首屏交互关键路径，defer 提前到
+    # head 让下载与 HTML 并行；不套 high priority 抢首屏像素。游客
+    # 默认进店后 authWall 初始即 hidden，马上被收起的登录墙不许再
+    # 触发 auth-wall-bg/gate-bear 这些隐藏资源抢带。
+    assert (
+        _idxsrc.count('<script src="/static/app.js" defer></script>') == 1 and
+        _idxsrc.find('<script src="/static/app.js" defer></script>') <
+        _idxsrc.find('</head>') and
+        '<script src="/static/app.js" defer fetchpriority="high"></script>' not in _idxsrc and
+        '<div class="auth-wall" id="authWall" hidden>' in _idxsrc and
+        'class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp" alt="" width="60" height="80" loading="lazy"' in _idxsrc
+    ), "R197首屏性能：app.js head defer/隐藏资源懒加载钉扎缺一"
+    ok.append("frontend.round197_first_screen_performance")
+
+    # R198：慢网自适应加载——装饰字体/海报预热不能再凭粗糙的
+    # effectiveType 抢首次互动带宽。slow4G 可能仍报 4g，所以
+    # index/app.js 必须同看 saveData/effectiveType/downlink/rtt；
+    # 3g 不许再被旧正则漏掉。省流量/极慢网跳过装饰字体，慢网延迟
+    # 注入；海报预热只在非受限网络进行，用户真点分享仍按需加载。
+    assert (
+        'window.__xmNet' in _idxsrc and
+        '_down < 2' in _idxsrc and
+        'rtt >= 250' in _idxsrc and
+        'if (_verySlow) return;' in _idxsrc and
+        'var _delay = _constrained ? 4000 : 800;' in _idxsrc and
+        'var _netOk = !_xn.constrained;' in _appsrc2 and
+        '_down < 2' in _appsrc2 and
+        'rtt >= 250' in _appsrc2 and
+        '/(^|-)2g/.test' not in _appsrc2
+    ), "R198慢网自适应：字体/海报预热网络闸钉扎缺一"
+    ok.append("frontend.round198_adaptive_network_loading")
+
+    # R199：账号/记忆卡/排盘历史/备份族是低频管理能力，不再进首屏
+    # 主包。拆包必须是真拆：主 app.js 不含账号注册和历史实现，按需
+    # chunk 含实现；进入 account/history 立即加载，正常网络首屏互动
+    # 窗口后空闲恢复云同步。档案早写若撞上 chunk 未恢复，也必须留下
+    # pending 桥，不能让已登录用户的同步意图蒸发。
+    assert (
+        'function _loadAccountJs()' in _appMainSrc and
+        '/static/app_account.js' in _appMainSrc and
+        '_ensureAccountChunk(viewId, true)' in _appMainSrc and
+        'function warmAccountChunk()' in _appMainSrc and
+        'xmaccount:pending' in _appMainSrc and
+        'document.getElementById(\'acctRegister\')' not in _appMainSrc and
+        'async function loadPaipanHistory' not in _appMainSrc and
+        'document.getElementById(\'acctRegister\')' in _acctsrc and
+        'async function loadPaipanHistory' in _acctsrc and
+        'window.__acctDirtyPush = _acctDirtyPush;' in _acctsrc and
+        '/static/app_account.js' not in _idxsrc and
+        '_accountjs_min_cache' in _app_src104 and
+        '@application.api_route("/static/app_account.js"' in _app_src104 and
+        "'/static/app_account.js'" in _swsrc_early
+    ), "R199账号历史懒拆包：loader/入口/同步桥/真拆/压缩服务/SW钉扎缺一"
+    ok.append("frontend.round199_account_lazy_chunk")
+
+    # R200：打开提醒是真的 in-app 首开提醒，不是关闭网页后还能主动
+    # 响起的系统推送。名称和说明必须把两条路说清：回铺时提醒 vs
+    # 系统日历按钟点提醒；弹出的 toast 也要解释它为什么出现。
+    assert (
+        '>打开铺子时提醒我</button>' in _idxsrc and
+        '铺子没打开时不能发系统通知' in _idxsrc and
+        '想按钟点提醒，就把日历提醒加进系统日历' in _idxsrc and
+        "nb.textContent = on ? '打开提醒已开' : '打开铺子时提醒我';" in _appsrc2 and
+        "showToast('你开了打开提醒：今天还没抽，抽一签吧', 'info')" in _appsrc2 and
+        '开张时喊我' not in _idxsrc and
+        '开张时喊我' not in _appsrc2 and
+        '说好今天喊你的' not in _appsrc2
+    ), "R200打开提醒真实边界：名称/说明/toast因果钉扎缺一"
+    ok.append("frontend.round200_open_reminder_truth")
+
+    # R201：用户主动点击的页内“带路”必须同时回答两个问题——页面为什么
+    # 换位、我被带到哪里。共用助手负责展开祖先 details、给目标短暂描边
+    # +「↓ 在这里」箭头，并在字体/卡片异步长高后做短窗最小补偿；被动
+    # 布局校正不调它，减少满屏乱闪。
+    _css201 = open("web/static/styles.css", encoding="utf-8").read()
+    assert (
+        "function _flashScrollTarget(target, cue, hostSel, ensureVisible)" in _appsrc2 and
+        "host.closest ? host.closest('details') : null" in _appsrc2 and
+        "window.addEventListener('wheel', _stopGuide" in _appsrc2 and
+        "window.addEventListener('touchmove', _stopGuide" in _appsrc2 and
+        "setTimeout(_ensureGuideVisible, 1600)" in _appsrc2 and
+        "_guideRO.observe(host)" in _appsrc2 and
+        "setTimeout(_ensureGuideVisible, 3200)" in _appsrc2 and
+        "_flashScrollTarget(_mr110, '↓ 心情在这里', null, true)" in _appsrc2 and
+        "_flashScrollTarget(_mr, '↓ 心情在这里', null, true)" in _appsrc2 and
+        "_flashScrollTarget(_ask, '↓ 生日填在这里')" in _appsrc2 and
+        "_flashScrollTarget(_tgt, '↓ 在这里')" in _appsrc2 and
+        "_flashScrollTarget(sc, '↓ 解签在这里')" in _appsrc2 and
+        "_flashScrollTarget(w, '↓ 许愿瓶在这里')" in _appsrc2 and
+        _appsrc2.count("_flashScrollTarget(") >= 13 and
+        ".scroll-target-hit" in _css201 and
+        ".scroll-target-cue-in::after" in _css201 and
+        "content:attr(data-scroll-cue)" in _css201 and
+        "@keyframes scrollTargetGlow" in _css201 and
+        "@media (prefers-reduced-motion:reduce)" in _css201
+    ), "R201页内带路位置提示：助手/展开/details/补偿/CSS/入口接线缺一"
+    ok.append("frontend.round201_scroll_target_cue")
+
+    # R202：用户直报最严重问题——首页两块手账不能再把二三十个
+    # 小功能/解释句平铺出来。静态钉住：今日手账首层只留心情、
+    # 今日贵人/宜忌、明天一句话；签册/许愿/报告/提醒统一进一个
+    # 明确二级入口。功能 id/事件保留，旧分组说明不得回潮。
+    assert (
+        'id="djMoreFold"' in _idxsrc and
+        'id="djMoreBody"' in _idxsrc and
+        _idxsrc.find('id="djTodayMore"') < _idxsrc.find('id="djPersonalFold"') and
+        '周记、线索、开运和分享' in _idxsrc and
+        'ck-week-simple' in _appsrc2 and
+        'ck-journal-more' in _appsrc2 and
+        '_ckJournalMoreOpen' in _appsrc2 and
+        '手账件与仪式' in _appsrc2 and
+        '签册、许愿、报告和提醒' in _appsrc2 and
+        'ck-group-rhythm' not in _appsrc2 and
+        'ck-group-share' not in _appsrc2 and
+        'ck-group-journal' not in _appsrc2 and
+        "var _personalBox = el('djTodayBody')" in _appsrc2 and
+        "var _recHome = el('djTodayMoreBody')" in _appsrc2 and
+        'var _mhHome202' in _appsrc2 and
+        '_mh.dataset.toolsBound' in _appsrc2 and
+        '_tmrEl.title = _tmHead + _tmc' in _appsrc2 and
+        '.ck-week-simple .ck-goal' in _css71 and
+        '.ck-journal-more .ck-album>summary' in _css71 and
+        '#djMoreBody .dj-fold>summary' in _css71 and
+        '#djTodayBody>.daily-meta' in ''.join(_css71.split()) and
+        '#djTodayTitle{display:none;}' in ''.join(_css71.split()) and
+        '#dailyJournal[open] .daily-journal-sub' in _css71
+    ), "R202首页化繁为简：更多手账/手账件入口/首层三件事/扁平化样式缺一"
+    ok.append("frontend.round202_journal_simplification")
+
+    # R203：塔罗首层不再用六个同权重入口迎接新客。静态钉住
+    # 主动作层级、次级玩法 button+hidden 容器和轻量参考牌提示。
+    assert (
+        'tarot-landing-cta' in _appsrc2 and
+        '点上面「抽一张」就开始了' in _appsrc2 and
+        '_tarotMoreOpen(true);' in _appsrc2 and
+        '#tarotMoreBody #pileBlock{margin-top:0;}' in _css71 and
+        '.tarot-landing-cta{display:block;' in _css71 and
+        '想好要问的事，点「抽一张」就开始了。' in _idxsrc
+    ), "R203塔罗渐进披露：主动作/次级收纳/轻提示接线缺一"
+    ok.append("frontend.round203_tarot_progressive")
+
+    # R204：替你决定页不再把第二种玩法的答题控件直接摊开。
+    # 小测仍有明示入口并原地展开；受邀/对对碰深链和页内目录自动打开。
+    assert (
+        'id="sqToggle"' in _idxsrc and 'id="sqBody" hidden' in _idxsrc and
+        '开始8题小测' in _idxsrc and
+        'function _sqSetOpen' in _asrc and
+        "on('sqToggle'" in _asrc and
+        'if (_peer) {' in _asrc and
+        'if (!sqc || window.scrollY > 40) return;' in _asrc and
+        "(btn.getAttribute('data-toc-target') || '') === 'sqCard'" in _asrc and
+        '_flashScrollTarget(_cueHost' in _asrc and
+        '.sq-toggle[aria-expanded="true"]>.ui-icon' in _css71 and
+        '.sq-body[hidden]{display:none!important;}' in _css71
+    ), "R204小测渐进披露：入口/展开接线/深链/目录/样式缺一"
+    ok.append("frontend.round204_oracle_quiz_progressive")
+
+    # R205：黄历首层先服务“我要办什么事”，传统宜忌不再用整张双列
+    # 长表把场景入口推出首屏。全量宜忌词留在紧凑索引，每项白话解释
+    # 收进同级 details；展开状态随原位翻日/点场景保留。
+    assert (
+        'function _hlProgressiveResult(box, yi, ji, keepOpen)' in _asrc and
+        "var _hlYijiOpen = !!document.querySelector('#hlResult .hl-yiji-detail[open]');" in _asrc and
+        "_hlProgressiveResult(el('hlResult'), yi, ji, _hlYijiOpen);" in _asrc and
+        '点场景，或直接问一句' in _asrc and
+        '白话宜忌' in _asrc and
+        'hl-yiji-detail' in _asrc and
+        'hl-yiji-index' in _asrc and
+        '点一个场景，看看' not in _asrc and
+        '.hl-yiji-detail>summary' in _css71 and
+        '.hl-yiji-index' in _css71 and
+        '.hl-scene{margin:0;' in _css71 and
+        'flex:1 1 calc(33.333% - 6px)' in _css71
+    ), "R205黄历化繁为简：任务前移/索引/白话折叠/状态保留/紧凑样式缺一"
+    ok.append("frontend.round205_huangli_simplification")
+
+    # R206：黄历页头去重。独立电梯条不为已经在首屏的查事入口
+    # 重复占位；7天速览作为唯一深层目的地并入日期行。
+    assert (
+        '独立「快速直达」条退役' in _idxsrc and
+        'R206：7天是唯一仍需要长滚动才能发现的目的地' in _idxsrc and
+        'aria-label="跳到7天速览"' in _idxsrc and
+        '昨天</button>' not in _idxsrc and
+        "_flashScrollTarget(_cueHost, '↓ 在这里', null," in _asrc and
+        '无论是否原位刷新，请求期都标记 loading' in _asrc and
+        '_HL.weekJumpUntil = Date.now() + 8000;' in _asrc and
+        "var maxAttempt = targetId === 'hlWeek' ? 80 : 40;" in _asrc and
+        'var waitAbove = targetId === \'hlWeek\'' in _asrc and
+        'classList.contains(\'is-loading\')' in _asrc and
+        "c.removeAttribute('aria-pressed');" in _asrc and
+        '#hlChips .hl-chip-week{font-size:12.5px' in _css71 and
+        'hl-chip-week' in _idxsrc
+    ), "R206黄历页头去重：旧电梯/7天chip/昨天快捷/位置补偿缺一"
+    ok.append("frontend.round206_huangli_header_dedup")
+
+    # R207：默契挑战先专心答当前题。昵称/生成/看分是完成后的下一步，
+    # 保留 DOM/事件/回填，但未满 5/5 不进入视觉和焦点序。
+    assert (
+        'class="mc-finish" id="mochiFinish" hidden' in _asrc and
+        'R207：这层再按完成度渐进披露' in _asrc and
+        'R207：受邀侧同样先专心答题' in _asrc and
+        "var finish = el('mochiFinish');" in _asrc and
+        'finish.hidden = (done < qNodes.length);' in _asrc and
+        '.mc-finish { display: flex; flex-direction: column; gap: 10px; }' in _css71 and
+        '.mc-finish[hidden] { display: none; }' in _css71
+    ), "R207默契完成层：隐藏接线/5比5显示/受邀侧/样式缺一"
+    ok.append("frontend.round207_mochi_finish_progressive")
+
+    # R208：回访首页内容优先。轻量心事直达可以前移，完整功能宫格
+    # 不再一起压到礼物卡前；DOM/键盘/读屏顺序仍由物理移动保持一致。
+    assert (
+        'class="home-quick" id="homeQuick"' in _idxsrc and
+        'R208：心事直达是轻量快捷层' in _idxsrc and
+        'R208：前提炼的是“轻量心事直达”' in _asrc and
+        "var _quick79 = el('homeQuick');" in _asrc and
+        '_main79.insertBefore(_quick79, _gift79);' in _asrc and
+        '_acts79.insertBefore(_quick79, _grid79);' in _asrc and
+        '_main79.insertBefore(_acts79, _gift79);' not in _asrc and
+        '#homeQuick>.ia-label{display:flex; align-items:center; gap:8px;}' in _css71 and
+        '.home-actions-first > .home-quick .scene-bar{margin-bottom:0;}' in _css71 and
+        '.home-actions-first .daily-card{margin-top:12px;}' in _css71 and
+        '≤359px 小屏心事chip' in _asrc
+    ), "R208首页快捷层：homeQuick结构/宫格后置/恢复接线/样式缺一"
+    ok.append("frontend.round208_home_quickstrip_content_first")
+
+    # R209：日卡次级读数渐进披露。三维小分仍直出承接签力 buff；
+    # 咒语/今日牌/星运收进原生 details，功能/id/事件不删。
+    assert (
+        'class="daily-extras dj-fold" id="dailyExtras"' in _idxsrc and
+        'id="dailyExtrasBody"' in _idxsrc and
+        'R209：三维小分是签力 buff 的即时旁证' in _idxsrc and
+        '今日咒语与今日牌' in _idxsrc and
+        '星运、牌意和收藏' in _idxsrc and
+        '.daily-extras-title{flex:1 1 auto; min-width:0; color:var(--primary-ink);' in _css71 and
+        '.daily-card.mini-compact .daily-extras{display:none;}' in _css71 and
+        '.daily-extras-body .daily-mantra{margin-top:2px;}' in _css71
+    ), "R209日卡次级读数：dailyExtras结构/标题/样式/mini隐藏缺一"
+    ok.append("frontend.round209_daily_extras_progressive")
+
+    # R210：首访手机态先完成拆礼物 quick win。心事 chip 直出；
+    # 完整宫格/留铺子入口延后，但保留明确按需入口且不删功能。
+    assert (
+        'class="func-first-more" id="funcFirstMore" hidden' in _idxsrc and
+        '先看看铺子里的玩法' in _idxsrc and
+        '塔罗、命盘、星座等' in _idxsrc and
+        'R210：首访聚焦必须在 1MB 主包下载前就成立' in _idxsrc and
+        "document.body.classList.add('home-first-focus')" in _idxsrc and
+        "dailyRevealed:' + _iso210" in _idxsrc and
+        '_vis210[0] === _iso210' in _idxsrc and
+        'window.__ff210Opened = true;' in _idxsrc and
+        'g.focus({ preventScroll: true })' in _idxsrc and
+        'R210：宫格预置隐藏后，入口也不能等 1MB 主包才出现/可点' in _idxsrc and
+        'var _firstFocusOpened = !!window.__ff210Opened;' in _appsrc2 and
+        'function _syncHomeFirstFocus()' in _appsrc2 and
+        "window.matchMedia('(max-width:720px)')" in _appsrc2 and
+        "localStorage.getItem('visits')" in _appsrc2 and
+        "document.body.classList.toggle('home-first-focus', _on)" in _appsrc2 and
+        '_syncHomeFirstFocus();' in _appsrc2 and
+        'body.home-first-focus #funcGrid,' in _css71 and
+        'body.home-first-focus #retentionDrawer{display:none;}' in _css71 and
+        'body.home-first-focus .skip-link{display:none;}' in _css71 and
+        '.func-first-more[hidden]{display:none;}' in _css71
+    ), "R210首访聚焦：入口/同步逻辑/宫格隐藏/样式缺一"
+    ok.append("frontend.round210_first_use_focus")
+
+    # R211：页内目录只服务长页。oracle 短页退役；xingzuo 长页跳链
+    # 不再重复当前内容，并用 ↓/aria-label 明说“跳到下面”而非 tab。
+    assert (
+        'data-toc-target="orText"' not in _idxsrc and
+        'data-toc-target="sqCard"' not in _idxsrc and
+        'aria-label="跳到日运后面的玩法"' in _idxsrc and
+        'data-toc-target="xzResult"' not in _idxsrc and
+        'aria-label="跳到本命盘"' in _idxsrc and
+        'aria-label="跳到星座速配"' in _idxsrc and
+        '<span class="toc-jump-arrow" aria-hidden="true">↓</span>' in _idxsrc and
+        '.toc-jump-arrow{' in _css71 and
+        '#view-oracle .or-chip{padding-left:8px;padding-right:8px;}' in _css71 and
+        'R61/R211：只有长页才保留页内目录' in _appsrc2
+    ), "R211页内目录长度适配：oracle退役/xingzuo跳链语义缺一"
+    ok.append("frontend.round211_toc_length_fit")
+
+    # R212：合婚已知信息自动化。只有当前“我”侧准确等于本地 me 档案时
+    # 才收成原生 details 摘要；首访/档案不全/口径不一致仍展开完整表单。
+    # details 语义让校验错误能自动展开并聚焦，邀请链可按 B 侧本人处理。
+    assert (
+        'function _hhSelfCompactSync(forceClose)' in _appsrc2 and
+        'function _hhSelfCompactMatches(prefix, me, mg)' in _appsrc2 and
+        "var invite = !!window.__hhInviteMode;" in _appsrc2 and
+        "num(prefix + '_year') === +me.y" in _appsrc2 and
+        "val(prefix + '_cal') !== 'lunar'" in _appsrc2 and
+        "prefix + '_cal'" in _appsrc2 and
+        "det.id = 'hhSelfCompact';" in _appsrc2 and
+        "det.className = 'hh-self-compact';" in _appsrc2 and
+        '修改我的生日，当前 ' in _appsrc2 and
+        '_hhSelfCompactSync(true)' in _appsrc2 and
+        '.hh-self-compact{' in _css71 and
+        '.hh-self-compact>summary{' in _css71 and
+        '.hh-self-compact .hh-person{margin:0;border:0;border-radius:0;background:transparent;}' in _css71
+    ), "R212合婚已知信息自动化：摘要/匹配/邀请侧/样式缺一"
+    ok.append("frontend.round212_hehun_known_self")
+
+    # R213：指针失焦校验不能抢在 click 前改布局；重贴字段错也不能
+    # 顺走结果顶部副本。迟到的同值 change 不算用户新的修正。
+    assert (
+        'function _afterValidationPointerClick(fn)' in _appsrc2 and
+        "document.addEventListener('pointerdown', _noteValidationPointerDown, true)" in _appsrc2 and
+        'Date.now() - _lastPointerDownAt < 900' in _appsrc2 and
+        'function _fieldErrSnapshot(f)' in _appsrc2 and
+        '_clearFieldError(f, k, true)' in _appsrc2 and
+        '!preserveResult && f.dataset' in _appsrc2 and
+        '_fieldErrSnapshot(f) === _errSnap' in _appsrc2 and
+        '_fieldErrSnapshot(f) === _errResSnap' in _appsrc2
+    ), "R213校验点击稳定性：指针延迟/结果副本保护/迟到change Guard 缺一"
+    ok.append("frontend.round213_validation_click_stability")
+
+    # R214：八字结果 summary-first。空问题先见日主/底色/今日建议/下一步，
+    # 提问路径保留答案主干；年/时/冲合细讲与幸运小参考都进原生
+    # details，DOM 事实不删，行动区因此上移。
+    assert (
+        'skipLead, foldSecs, foldCore)' in _appsrc2 and
+        'var _isAsked = /^(?:先抱抱你——)?你问/.test(_firstReply);' in _appsrc2 and
+        'var _replyTail = null;' in _appsrc2 and
+        "if (_replyTail) html += '<p>' + esc(_replyTail) + '</p>';" in _appsrc2 and
+        "(_firstReply.indexOf('这类看方向的问题') >= 0 ? 5 : 4) : 3;" in _appsrc2 and
+        '继续看小满细讲（' in _appsrc2 and
+        '<details class="energy-fold"><summary>本命小参考：幸运色、数字、时段等' in _appsrc2 and
+        "renderVoice(j, '小满的解读', ['evidence'], true, true, true)" in _appsrc2 and
+        '.energy-fold{' in _css71 and
+        '.energy-fold .energy-card{margin:0;border:0;border-top:1px solid var(--border);border-radius:0;}' in _css71 and
+        '.warm-reply-fold>summary{' in _css71
+    ), "R214八字渐进阅读：摘要分层/提问答案保护/小参考折叠/样式缺一"
+    ok.append("frontend.round214_bazi_progressive_reading")
+
+    # R215：起名名单已按契合度排序且有 TOP1/2/3，首层只完整展示前三；
+    # 第4–8名连同评分/出处/心水仍在 DOM，收进数量明确的原生 details。
+    assert (
+        'calc-grid qm-names-grid' in _appsrc2 and
+        'var _qmMoreOpen = false;' in _appsrc2 and
+        'class="qm-more-names"' in _appsrc2 and
+        '(_scored.length - 3)' in _appsrc2 and
+        'calc-grid qm-more-grid' in _appsrc2 and
+        "if (_qmMoreOpen) html += '</div></details>';" in _appsrc2 and
+        '.qm-more-names{' in _css71 and
+        'grid-column:1/-1;' in _css71 and
+        '.qm-more-names>summary{' in _css71 and
+        '.qm-more-names .calc-grid{margin:10px;}' in _css71
+    ), "R215起名渐进名单：前三分层/再看计数details/网格样式缺一"
+    ok.append("frontend.round215_qiming_names_progressive")
+
+    # R216：合婚 quick_read 已是摘要，完整判词进带数量的原生 details；
+    # 时辰/农历口径提示直出。聊天在行动排第一且唯一，品牌水印手动补回。
+    assert (
+        'result-actions hh-result-actions' in _appsrc2 and
+        'data-chat-entry' in _appsrc2 and
+        'hhActionHtml +=' in _appsrc2 and
+        'var _hhCaveats = [];' in _appsrc2 and
+        '/时辰没填|生日按农历换算/.test(ln)' in _appsrc2 and
+        '<details class="hh-warm-fold"><summary>细看为什么这么判（' in _appsrc2 and
+        '旧历史缓存没有 quick_read 时维持原连续全文' in _appsrc2 and
+        'card-brand' in _appsrc2 and
+        '.hh-warm-fold>summary{' in _css71 and
+        '.hh-result-actions .chat-entry{' in _css71 and
+        '#hhInvite{flex:1 1 112px;}' in _css71
+    ), "R216合婚渐进细看：折叠/透明提示/聊天主钮/品牌补回/样式缺一"
+    ok.append("frontend.round216_hehun_progressive_chat")
+
+    # R217：已建档用户的星座主卡必须分清「你的太阳星座」和轮转
+    # 「今日当班」。前端只上送星座名 focus_sign，不发生日；AI facts、
+    # 聊天上下文和分享海报与主卡同一 focus 宫，游客路径不变。
+    _routersrc217 = open("web/routers/bazi.py", encoding="utf-8").read()
+    assert (
+        'focus_sign: str = Query("", max_length=4)' in _routersrc217 and
+        'def xingzuo(date_str: str | None = None, *, focus_sign: str = "")' in _svcsrc and
+        'out["focus_sign"] = _focus' in _svcsrc and
+        'focus_sign 只接星座名作展示/AI 个性化焦点，不接收生日本体' in _svcsrc and
+        '用户太阳星座：{}座（只按星座名个性化，不知道生日明细）' in _llmsrc191 and
+        '写作重点：爱情/事业/财运按用户太阳星座写' in _llmsrc191 and
+        'function xzMySign()' in _appsrc2 and
+        "'&focus_sign=' + encodeURIComponent(_xzMine0)" in _appsrc2 and
+        '你的太阳星座' in _appsrc2 and
+        '当班 · 也是你的星座' in _appsrc2 and
+        'xz-duty-label' in _appsrc2 and
+        '按你存的生日 ' in _appsrc2 and
+        'j._xz_focus = { mine: _fx.mine' in _appsrc2 and
+        '我的太阳星座：' in _appsrc2 and
+        '页面主卡讲“我的太阳星座”时，聊天也按同一星座讲' in _appsrc2 and
+        '页面主卡若已切到「我的太阳星座」，分享图必须讲同一座' in _psrc and
+        'j && j._xz_focus && j._xz_focus.mine' in _psrc and
+        "k: '今日当班'" in _psrc and
+        '.xz-hero-text{' in _css71 and
+        '.xz-hero-src{' in _css71 and
+        '.xz-duty-label{' in _css71
+    ), "R217星座个性化：focus接口/AI事实/主卡分层/聊天海报/样式缺一"
+    ok.append("frontend.round217_xingzuo_personal_focus")
+
+    # R218：桃花与塔罗/六爻/八字/合婚保持同一读后动作模式。
+    # 聊天显式进动作排且唯一，气质画像仍排分享前并保持专属 primary；
+    # 自动补挂被抑制后，卡尾品牌水印必须手动补回。
+    assert (
+        'chat-entry th-chat-primary' in _appsrc2 and
+        'data-chat-entry' in _appsrc2 and
+        'R218：桃花与塔罗/六爻/八字/合婚同一读后动作模式' in _appsrc2 and
+        'R218：显式聊天入口抑制了 attachChatEntry 的自动追加' in _appsrc2 and
+        ".th-result-actions{align-items:center;justify-content:flex-start;" in _css71 and
+        '.th-result-actions .chat-entry{' in _css71 and
+        '.th-result-actions.result-actions .chat-entry{flex:1 1 100%;' in _css71 and
+        '.th-result-actions button.fav-btn.sm-open-btn{' in _css71
+    ), "R218桃花聊天主行动：显式入口/品牌补回/窄屏布局/主次样式缺一"
+    ok.append("frontend.round218_taohua_chat_action")
+
+    # R219：起名结果也补上同一个读后聊天主行动；页内 AI 点评只是
+    # 生成典故卡，不能再借用聊天胶囊外观。显式入口抑制自动补挂后，
+    # 品牌水印同样必须手动补回。
+    assert (
+        'chat-entry qm-chat-primary' in _appsrc2 and
+        'class="result-actions qm-result-actions"' in _appsrc2 and
+        'R219：起名也按塔罗/六爻/八字/合婚/桃花同一读后动作模式' in _appsrc2 and
+        'class="qm-review-btn" type="button" id="nameReviewBtn"' in _appsrc2 and
+        'R219：显式聊天入口抑制了 attachChatEntry 的自动追加' in _appsrc2 and
+        '.qm-result-actions .chat-entry{' in _css71 and
+        '.qm-review-btn{' in _css71 and
+        'html[data-theme="dark"] .qm-result-actions .chat-entry{' in _css71
+    ), "R219起名聊天主行动：显式入口/点评外观/品牌补回/深色主视觉缺一"
+    ok.append("frontend.round219_qiming_chat_action")
+
     return ok
 
 

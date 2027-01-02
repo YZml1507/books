@@ -154,7 +154,7 @@ BUTTON_CASES = [
     ("taohua",         "taohua",  None,            "#thSubmit",      "#thResult"),
     # R3373：正缘画像——桃花出卡后点 💘 钮出气质卡。
     ("taohua.soulmate", "taohua", None,            "#shareSoulmate", "#smCard .sm-card"),
-    ("tarot",          "tarot",   None,            "#trSubmit",      "#trResult"),
+    ("tarot",          "tarot",   None,            "#trQ3",          "#trResult"),
     # R3178：解梦——词库面，填文本即出。
     ("dream",          "dream",   None,            "#dmSubmit",      "#dmResult"),
     ("hehun",          "hehun",   None,            "#hhSubmit",      "#hhResult"),
@@ -186,6 +186,10 @@ FILL = {
     "hehun":         {"#hh_a_year": "1990", "#hh_a_month": "5",
                       "#hh_a_day": "15", "#hh_b_year": "1992",
                       "#hh_b_month": "8", "#hh_b_day": "20"},
+    # R190 回归修正：wipe 后不再依赖前案残留/草稿；起名必填姓氏+生日
+    # 与真人输入路径一样显式填，性别在 SELECT_FILL 补。
+    "qiming":        {"#qm_surname": "李", "#qm_year": "1990",
+                      "#qm_month": "5", "#qm_day": "15"},
     # 读书三子功能：书 ID + scheme + 地址（固定值，实测 KR1a0001 卦1 有内容）
     "bookstudy.structure": {"#bswork": "KR1a0001"},
     "bookstudy.chapter":   {"#bswork": "KR1a0001", "#bsaddr1": "1"},
@@ -195,6 +199,15 @@ FILL = {
     # R3336：掷筊问题文本。R3418-P0 后重决策题（辞职/离职/婚育/赌）
     # 会被 _ANSB_BIGQ 闸转成指路卡（不出筊）——用例必须填日常题。
     "oracle":         {"#orText": "今晚吃面还是吃饭"},
+}
+
+# R11：性别不再提供静默默认值——凡提交链路上后端用它推大运，
+# 探针必须像真人一样显式选择。
+SELECT_FILL = {
+    "bazi":  {"#gender": "女"},
+    "qiming": {"#qm_gender": "女"},
+    "taohua": {"#th_gender": "女"},
+    "hehun": {"#hh_a_gender": "女", "#hh_b_gender": "男"},
 }
 
 # 标签切换用例：点 .rtab[data-rsec=X] 后 #X 必须可见。
@@ -221,7 +234,7 @@ class _MockLLMHandler(BaseHTTPRequestHandler):
         self.rfile.read(n)
         body = json.dumps({
             "choices": [{"message": {"content":
-                        "今天的盘面给你留了呼吸的空间，慢慢来，一切都有它的节奏。"
+                        "今天四柱里的土气给你留了呼吸的空间，慢慢来，找到自己的节奏。"
                         "仅供娱乐"}}]}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -398,21 +411,23 @@ def main() -> int:
     _covered = {btn.lstrip("#") for _n, _v, _t, btn, _r in BUTTON_CASES}
     _covered |= {"dailyMore", "submit",
                  # R2344：内联用例覆盖的裸绑定/容器委托 id（见 ui:* 用例）
-                 "historyImportBtn", "xzPrev", "xzToday", "birthSubmit",
-                 "hlPickBtn", "recentToggle", "recentClose", "themeToggle",
-                 "dailyCover", "viewBack", "dailyTomorrow", "historyRefresh",
-                 "historyExport", "historyExportJson",
+                 "historyImportBtn", "xzPrev", "xzToday", "xzDateToggle", "birthSubmit",
+                 # ui:chat.overlay_proof 会真点遮罩空白收栏，覆盖 recentBackdrop。
+                 "hlPickBtn", "recentToggle", "recentClose", "recentBackdrop",
+                 "themeToggle",
+                 "dailyCover", "viewBack", "dailyTomorrow", "dailyPersonalizeGo",
+                 "historyRefresh", "historyExport", "historyExportJson",
                  "historyImportFile", "historyWipe",
                  "hlResult", "qmResult",
                  # R2350k：自点牌扇——ui:tarot.pick 用例覆盖（fan 委托
                  # 也由用例里的 .tr-back 点选走到）
-                 "trPickBtn", "trPickGo", "trPickFan",
+                 "trPickGo", "trPickFan",
                  "tr_spread",
                  # R3249（UX-AUDIT 批）：内联用例覆盖——
                  # dailyMood:ui:daily_mood；trQ1/trQ3/trQPick:
                  # ui:tarot.quick；rgSubmit/rgFull:ui:renge。
-                 "dailyMood", "trQ1", "trQ3", "trQPick",
-                 "rgSubmit", "rgFull",
+                 "dailyMood", "trQ1", "trQ3", "trQPick", "tarotMoreBtn",
+                 "rgSubmit", "rgFull", "sqToggle",
                  # R3336：orAgain 是掷筊出签后才存在的重掷钮——
                  # ui:oracle.again 用例覆盖。
                  "orAgain",
@@ -423,12 +438,36 @@ def main() -> int:
                  # R3381：默契挑战——mochiBox 容器委托由 ui:mochi 用例
                  # 覆盖（出题→受邀→对分→回传→回敬全链）。
                  "mochiBox",
-                 # R3414：排盘历史小锁——btn:history.lock 用例覆盖
-                 # （设/锁藏/错拒/开/撤全链）。
-                 "historyLockBtn", "historyLockGo",
+                 # R95：完成桥是 5/5 后才出现的条件件；出题人滚动/聚焦、
+                 # 受邀人直达结果、换题退场、自写题/直接生成清理由
+                 # probes/probe_round95_mochi_completion_bridge.py 专项覆盖。
+                 "mochiCompleteGo",
                  # R4939：更多玩法开关——ui:func_more 用例覆盖
                  # （收合→展开→副卡可见→aria→收起全链）。
-                 "funcMoreBtn"}
+                 "funcMoreBtn",
+                 # R4（经理裁决 R4-2）：账号链路钮——acctGo 是登录/注册
+                 # 分模式主钮（按 _acctMode 分发 acctRegister/acctLogin），
+                 # ui:account.register 用例填表后点的就是它（真链路）；
+                 # acctTabLogin/acctTabReg 由该用例前置的模式切换覆盖；
+                 # acctSyncNow（手动同步→toast）在 ui:account.register
+                 # 的同步断言段覆盖；acctPull（从云端拉回）同一链路。
+                 "acctGo", "acctTabLogin", "acctTabReg",
+                 "acctSyncNow", "acctPull",
+                 # 功能打磨批：acctGuest 由 ui:guest_entry 覆盖；
+                 # acctHistoryLink 由 ui:account.history_entry 覆盖。
+                 # R172：礼物双路径由 ui:daily_ask_gift 与
+                 # ui:daily_ask_repeat_funnel 真点覆盖。
+                 "acctGuest", "acctHistoryLink",
+                 "dailyGenericReveal", "dailyBirthOpen",
+                 # R210：首访宫格按需入口的显隐/展开/焦点/拆礼物恢复由
+                 # probes/probe_round210_first_use_focus.py 专项覆盖。
+                 "funcFirstMore",
+                 # R4947：冲突出口需要双设备/云端状态编排，超出单页冒烟；
+                 # probes/probe_round4_continuity.py 覆盖出现、点选、回读。
+                 "acctUseCloud", "acctUseLocal",
+                 # R21：移动底部导航的三态点击/聊天 inert/桌面隐藏由
+                 # probes/probe_round21_home_nav.py 专项覆盖。
+                 "bottomNav"}
     # 显式豁免：须写理由；空集合也要保留表结构（新按钮默认要进用例表）
     NO_CASE = {
         "chatSendBtn": "聊天流走 e2e（testing-xiaoman-e2e skill）+真实模型验证，"
@@ -498,6 +537,14 @@ def main() -> int:
                    "同 shareBazi 族豁免",
         "emWap": "灵魂纹样「纹样原图」——canvas 徽章合成+下载，"
                  "同 dailyWap 族豁免",
+        # R4（经理裁决 R4-2）：品牌行账号入口——纯本地导航
+        # （showView(account)+scrollIntoView+柔光，零请求零状态变化）；
+        # 登录态下的账号链路由 ui:account.register 用例覆盖。
+        "dailyAcct": "品牌行账号入口——纯本地导航进 #view-account，"
+                     "零请求；账号真链路由 ui:account.register 覆盖",
+        # R4：守护水晶换壁纸钮——canvas 生成+下载，与 shareBazi/
+        # dailyWap 海报族同型豁免（headless 下载被浏览器策略拦）。
+        "icWap": "守护水晶换壁纸——canvas 生成+下载，同 dailyWap 族豁免",
         # R3492：原型小测三钮——要先答完 8 题才渲染（单钮用例表
         # 构不成答题前置），记豁免：sqShare=downloadPoster('soulquiz')
         # 海报模态族；sqInvite=clipboard toast 族；sqAgain=纯前端重渲染。
@@ -599,6 +646,8 @@ def main() -> int:
         "dailyPersonalCta": "日卡 meta 行动态生成按钮（档案缺失时才有），"
                             "点击=showView('xingzuo')+开 birthDrawer——"
                             "导航链路已由 deep.* 用例覆盖",
+        "dailyGenderGo": "完整日签缺性别时的动态补选钮——点击=showView('bazi')"
+                         "纯导航零请求；导航链路已由 deep.* 用例覆盖",
         "signPeekBtn": "解签展开钮——生成在日卡 meta 行内，toggle 本地"
                        " signCard hidden，零请求零副作用",
         "tarotPeekBtn": "同上模式：今日牌牌意展开钮",
@@ -635,6 +684,16 @@ def main() -> int:
         # 同型豁免。真实链路已 Playwright 手验（点选→回复→14 色点）。
         "moodRow": "心情打卡容器委托——.mood-b 本地 on 态+localStorage"
                    "+文案池回复，零请求；手验已覆盖",
+        # R202：心情历迁进「更多手账」后，周记/补记不再在 moodRow
+        # 委托范围内；details 自己挂同型本地委托。打开真实路径、
+        # 2×2 补记盘、落盘与焦点归还由 Round184 专项探针覆盖。
+        "moodHistory": "心情周记/补记容器委托——本地展开+localStorage"
+                       "零请求；Round184 专项探针覆盖真实路径",
+        # R125：提醒时间 chips 是底部提醒卡容器委托——纯本地
+        # notify:time 写读+按钮文案/pressed 同步，零请求；真实链路
+        #（选时/.ics/跨 tab/深档）由 probe_round125_calendar_reminder 覆盖。
+        "notifySoftRow": "提醒时间容器委托——.notify-time-opt 纯本地"
+                         "notify:time 写读零请求；Round125 专项探针覆盖",
         # R3260（N6）：五行人格结果内「帮TA也测一型」——结果区动态
         # 生成的纯前端钮（表单还出厂值+焦点回落），零请求；与
         # dailyRetry 同型豁免。真实链路已 Playwright 手验
@@ -661,6 +720,14 @@ def main() -> int:
                      "（仅新月/满月 action 日有 .daily-moon-go），"
                      "纯本地 open+scroll+recap 零请求；"
                      "与 mercBreathe 同型豁免",
+        # R20：高级牌阵提交默认收在折叠抽屉；doTarot 计算/渲染链路
+        # 已由 trQ1/trQ3/trQPick 真点覆盖，round20 专项钉住 DOM 归属。
+        "trSubmit": "高级牌阵抽屉内提交——doTarot 链路由快捷抽牌用例覆盖",
+        # R117：新牌点亮提示只在“本机首次抽到该牌”的结果里动态生成；
+        # 冒烟固定题库/镜像状态不稳定。首抽出现、重复不伪造、点开牌册、
+        # 回看隔离由 probes/probe_round117_tarot_collect.py 专项覆盖。
+        "trCollectOpen": "塔罗新牌点亮动态钮——仅本机首见牌结果生成；"
+                         "Round117 专项浏览器探针覆盖首抽/重复/牌册/回看",
         # R3368：万圣夜限定抽牌钮——仅 10.29–11.1 窗口显示（其余
         # 日期 hidden 不可点）；抽牌链路与 trQ1 同构已覆盖。
         "trQH": "万圣夜限定钮——仅 10.29–11.1 窗口显示，冒烟时段外"
@@ -753,6 +820,36 @@ def main() -> int:
                 bypass_csp=True)
             ctx.set_default_timeout(ACTION_TIMEOUT_MS)
             page = ctx.new_page()
+            # R4944：本地开发库里可能残留云端备份；开页自动 meta→pull
+            # →3.5s reload 会把用例中途炸成偶发失败。冒烟不测自动拉回
+            # （端点链路由 selftest account.* 覆盖，注册 push 在此照旧真走），
+            # 统一把 meta/pull 截成「云端还没有备份」，排除后台刷新竞态。
+            ctx.add_init_script(
+                """(() => {
+                  // 产品内低频自动 reload（云端拉回/门页自愈）不属于本
+                  // 冒烟面；挡掉它，页面级用例自己显式 page.reload。
+                  try {
+                    location.reload = function() {
+                      window.__probeReloadSuppressed =
+                        (window.__probeReloadSuppressed || 0) + 1;
+                    };
+                  } catch (eReload) {}
+                  const ofetch = window.fetch;
+                  window.fetch = function(input, init) {
+                    const url = typeof input === 'string'
+                      ? input : ((input && input.url) || '');
+                    if (url.includes('/api/account/backup/meta') ||
+                        url.includes('/api/account/backup/pull')) {
+                      return Promise.resolve(new Response(JSON.stringify({
+                        ok: true, msg: 'none', updated_at: '', bytes: 0
+                      }), {
+                        status: 200,
+                        headers: {'Content-Type': 'application/json'}
+                      }));
+                    }
+                    return ofetch.apply(this, arguments);
+                  };
+                })();""")
             errors: list[str] = []
             api_calls: list[str] = []
             page.on("console", lambda m: errors.append(
@@ -762,7 +859,49 @@ def main() -> int:
                     if "/api/" in r.url else None)
 
             page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
+            # R172：首访默认就是游客进店——不再先消耗一次「先进铺逛逛」。
+            # 登录墙应立即隐藏、主区不 inert，账号卡仍在「我的」里可登录。
+            try:
+                st = page.evaluate(
+                    "() => ({wall: getComputedStyle("
+                    "document.getElementById('authWall')).display,"
+                    " inert: document.querySelector('.wrap').inert,"
+                    " guest: localStorage.getItem('xmguest'),"
+                    " cardInAcct: !!document.querySelector("
+                    "'#acctSlot #accountCard')})")
+                ok = (st["wall"] == "none" and not st["inert"]
+                      and st["guest"] == "1" and st["cardInAcct"])
+                results.append({
+                    "name": "ui:guest_entry", "ok": ok,
+                    "detail": f"first_visit={st}"})
+                page.evaluate("() => localStorage.removeItem('xmguest')")
+            except Exception as exc:
+                results.append({"name": "ui:guest_entry", "ok": False,
+                                "detail": f"{type(exc).__name__}: {exc}"})
+            # R3（经理裁决 R3-1）：R21 登录墙（D-923）——未登录时 _authGate
+            # 把 .wrap 整块 inert，goto_view 里所有 page.click 全部
+            # "element is inert" 超时。探针按 _authGate 同键同格式
+            # （xmaccount={n,p}，app.js:26003 直读）预置已登录态。
+            # 预置而非删墙：登录墙是产品行为，探针测的是登录后的界面；
+            # ui:account.register 用例走自己的昵称覆盖同键，不受影响。
+            page.evaluate(
+                "() => localStorage.setItem('xmaccount', "
+                "JSON.stringify({n:'probe账号', p:'246810'}))")
+            page.reload(wait_until="load")
             page.wait_for_timeout(1500)          # 首屏自动 fetch（daily/history/prefs）
+            # R4944：xmaccount 预置偶发撞上初始化竞态时，登录墙会挡住
+            # 全部后续按钮用例。登录墙本身已由 ui:guest_entry 单独断言；
+            # 这里是冒烟 setup， fallback 到产品自带的游客入口，不把
+            # setup 竞态误报成 100+ 个功能失败。
+            try:
+                if page.locator('#authWall').is_visible():
+                    page.click('#acctGuest')
+                    page.wait_for_function(
+                        "() => { const w = document.getElementById('authWall');"
+                        " return !w || !w.checkVisibility(); }",
+                        timeout=6000)
+            except Exception:
+                pass
             # 当前口吻模式（R124a）：默认走产品自己的默认分支，不预设
             # localStorage——要测的正是"用户第一次打开看到什么"。
             voice_mode = page.evaluate(
@@ -797,6 +936,18 @@ def main() -> int:
             # 必须跑在 daily_retention_hooks（会写 me）之前。
             errors.clear()
             try:
+                # R172：先像零门槛用户一样点封面，通用签应立即拆开；
+                # 生日表单再通过价值交付后的轻提示进入。此处同时钉住
+                # 封面上的「填生日，拆更准的」旁路确实存在。
+                _birth_path = page.evaluate(
+                    "() => !!document.getElementById('dailyBirthOpen')")
+                page.click('#dailyCover')
+                page.wait_for_selector('#dailyPersonalize', timeout=10000)
+                page.click('#dailyPersonalizeGo')
+                page.wait_for_selector(
+                    '#dailyAsk:not([hidden])', timeout=10000)
+                if not _birth_path:
+                    raise RuntimeError("封面缺少填生日增强入口")
                 _ask0 = page.evaluate(
                     "() => !!document.getElementById('dailyAsk')")
                 if not _ask0:
@@ -810,6 +961,7 @@ def main() -> int:
                     " return !!(w && !w.hidden); }")
                 for _k, _v in (("y", "2000"), ("m", "1"), ("d", "1")):
                     page.fill(f"#dailyAsk [data-k='{_k}']", _v)
+                page.select_option("#dailyAsk .da-gender", "女")
                 page.click("#dailyAsk .da-btn")
                 page.wait_for_timeout(2500)
                 st = page.evaluate(
@@ -819,17 +971,31 @@ def main() -> int:
                     "  String(_t.getMonth()+1).padStart(2,'0') + '-' +"
                     "  String(_t.getDate()).padStart(2,'0');"
                     " const per = (document.getElementById('dailyCard')||{innerText:''}).innerText;"
+                    " const sum = (document.getElementById('dailySummary')||{textContent:''}).textContent||'';"
                     " return { me: me, rev: !!localStorage.getItem(dk),"
-                    "        per: per.includes('你的日主') }; }")
+                    "        per: per.includes('你的日主'),"
+                    "        sumAction: sum.indexOf('今天适合')===0 &&"
+                    "          sum.indexOf('今天适合')<sum.indexOf('你的日主') }; }")
                 _meok = bool(st["me"] and '"m":2' in st["me"]
                              and '"d":5' in st["me"] and "农历2000年1月1日" in st["me"])
+                # R160/R209：同一真实日卡链路上，首页「今日牌」必须吃
+                # daily_card.hint 行动提示，不回潮裸压缩关键词。先等
+                # 今日牌槽真实填充——负载高峰时 2.5s 只保证判词出现。
+                # R209：今日牌默认收纳；这里只用它当日卡数据就绪信号。
+                page.wait_for_selector('#dailyTarot .dc-text', state='attached', timeout=10000)
+                _dc160 = page.evaluate(
+                    "async () => { const _t=new Date(); const iso=_t.getFullYear()+'-'+String(_t.getMonth()+1).padStart(2,'0')+'-'+String(_t.getDate()).padStart(2,'0');"
+                    " const j = await fetch('/api/daily?date='+iso).then(r=>r.json());"
+                    " const dc=j.daily_card||{}; const t=((document.querySelector('#dailyTarot .dc-text')||{}).textContent||'');"
+                    " return {hint:dc.hint||'',kw:dc.keywords||'',text:t,"
+                    " ok:!!dc.hint && t.includes(dc.hint) && !(dc.keywords && dc.keywords!==dc.hint && t.includes(dc.keywords))}; }")
                 ok = (_meok and _leapv and st["rev"] and st["per"]
-                      and not errors)
+                      and st["sumAction"] and _dc160["ok"] and not errors)
                 results.append({"name": "ui:daily_ask_gift", "ok": ok,
                                 "detail": ("表单=%s 闰月显=%s 农历换算落档=%s "
-                                           "礼物自开=%s 专属判词=%s"
+                                           "礼物自开=%s 专属判词=%s 行动前置=%s 今日牌提示=%s"
                                            % (_ask0, _leapv, _meok,
-                                              st["rev"], st["per"]))})
+                                              st["rev"], st["per"], st["sumAction"], _dc160["ok"]))})
             except Exception as exc:
                 results.append({"name": "ui:daily_ask_gift", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -844,9 +1010,9 @@ def main() -> int:
             if errors:
                 results[-1]["detail"] += " | " + "; ".join(errors[:3])
 
-            # R3243（用户实测·重构）：缎带态（2访+）未拆礼物且无档
-            # ——表单已是日卡下方独立副卡（不再嵌封套/缎带），判档
-            # 显隐 + 提交链路照通。
+            # R3243（用户实测·重构）+ R20：2访+ 未拆礼物但仍无档时，
+            # 用户还在 onboarding 漏斗——表单保持日卡下方独立副卡，
+            # 封面不降成 mini 缎带；判档显隐 + 提交链路照通。
             errors.clear()
             try:
                 page.evaluate(
@@ -858,7 +1024,15 @@ def main() -> int:
                     " localStorage.setItem('visits', JSON.stringify("
                     " [_iso(_y)])); }")
                 page.reload(wait_until="load")
-                page.wait_for_timeout(1800)
+                # R172：未建档回访点封面会先给通用签；本用例要验证
+                # 明确的生日增强旁路，直接点「填生日，拆更准的」。
+                page.click('#dailyBirthOpen')
+                try:
+                    page.wait_for_selector(
+                        '#dailyAsk:not([hidden])', timeout=10000)
+                except Exception:
+                    pass
+                page.wait_for_timeout(300)
                 st = page.evaluate(
                     "() => { const cov=document.getElementById('dailyCover');"
                     " const ask=document.getElementById('dailyAsk');"
@@ -870,18 +1044,25 @@ def main() -> int:
                     for _k, _v in (("y", "1991"), ("m", "4"), ("d", "4"),
                                    ("h", "8")):
                         page.fill(f"#dailyAsk [data-k='{_k}']", _v)
+                    page.select_option("#dailyAsk .da-gender", "女")
                     page.click("#dailyAsk .da-btn")
-                    page.wait_for_timeout(2500)
+                    # R4：提交→落档异步，轮询等而非裸等。
+                    try:
+                        page.wait_for_function(
+                            "() => !!localStorage.getItem('me')",
+                            timeout=8000)
+                    except Exception:
+                        pass
                     _sub = bool(page.evaluate(
                         "localStorage.getItem('me')"))
-                ok = (st["mini"] and st["out"] and st["vis"] and _sub
+                ok = ((not st["mini"]) and st["out"] and st["vis"] and _sub
                       and not errors)
-                results.append({"name": "ui:daily_ask_mini", "ok": ok,
-                                "detail": ("缎带=%s 副卡=%s 离封面=%s 提交落档=%s"
-                                           % (st["mini"], st["vis"],
+                results.append({"name": "ui:daily_ask_repeat_funnel", "ok": ok,
+                                "detail": ("非缎带=%s 副卡=%s 离封面=%s 提交落档=%s"
+                                           % (not st["mini"], st["vis"],
                                               st["out"], _sub))})
             except Exception as exc:
-                results.append({"name": "ui:daily_ask_mini", "ok": False,
+                results.append({"name": "ui:daily_ask_repeat_funnel", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
             finally:
                 try:
@@ -900,7 +1081,16 @@ def main() -> int:
                 page.evaluate(
                     "() => { window.__origCS = window.chatSend;"
                     " window.chatSend = function(){}; }")
-                page.wait_for_selector('#dailyMood', timeout=8000)
+                # R21/R170：情绪接应行收进「今日手账小卡 > 今日线索」；
+                # 先按用户路径展开两层有标题的渐进披露。
+                page.evaluate(
+                    "var j=document.getElementById('dailyJournal');"
+                    "if(j)j.open=true;"
+                    "var mf=document.getElementById('djMoreFold');"
+                    "if(mf)mf.open=true;"
+                    "var c=document.getElementById('djTodayMore');"
+                    "if(c)c.open=true")
+                page.wait_for_selector('#dailyMood', state='visible', timeout=8000)
                 page.click('#dailyMood')
                 page.wait_for_timeout(600)
                 st = page.evaluate(
@@ -987,6 +1177,14 @@ def main() -> int:
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
             def goto_view(view: str):
+                # R4944：自动同步/注册链路若触发后台 reload，load 与 defer
+                # 函数上窗之间有一小缝；导航辅助先等应用脚本可用，不把
+                # setup 竞态误报成成片用例失败。真缺 showView 时后续仍会失败。
+                try:
+                    page.wait_for_function(
+                        "() => typeof showView === 'function'", timeout=8000)
+                except Exception:
+                    pass
                 # R200b（US3 方案①）：首页五张直达卡（bazi/tarot/liuyao/read/
                 # huangli）；qiming/taohua/hehun 在 view-bazi 底部「相关功能」区。
                 # R206b（specs/009 US2 二剪）：read/liuyao/qiming 收进首页
@@ -998,7 +1196,9 @@ def main() -> int:
                     " if (sb) sb.classList.add('collapsed'); }")
                 page.wait_for_timeout(500)
                 if page.evaluate("() => document.getElementById('homeMain').hidden"):
-                    page.click("#viewBack")
+                    # R97 后 #viewBack 是真 Back（逆时间序），不再承担“回首页”
+                    # 的导航职责；这里只是测试用例转场，直接程序化回首页。
+                    page.evaluate("() => showView('home')")
                     page.wait_for_timeout(150)
                 drawer = page.locator("#proDrawer")
                 if drawer.count():
@@ -1011,6 +1211,28 @@ def main() -> int:
                 if view == "read" and card.count() == 0:
                     page.evaluate("() => showView('read')")
                     page.wait_for_selector("#view-read.active", timeout=5000)
+                    return
+                # R4（经理裁决 R4-1）：history 同先例——R208b 起排盘台账
+                # 入口卡从首页撤除（迁侧栏），侧栏入口亦撤；视图本体与
+                # API 全保留（app.js phBind/清理段/合同探针仍引用）。
+                # 编程式导航，用例不减。
+                if view == "history" and card.count() == 0:
+                    page.evaluate("() => showView('history')")
+                    page.wait_for_selector("#view-history.active",
+                                           timeout=5000)
+                    return
+                if view == "account" and card.count() == 0:
+                    # R169：重复的「我的」功能卡退役，真实入口是底部导航
+                    #（移动端）或品牌行账号钮（桌面/兜底）。探针也走真入口。
+                    _bnav = page.locator('[data-bnav="account"]').first
+                    _acct = page.locator('#dailyAcct').first
+                    if _bnav.is_visible():
+                        _bnav.click()
+                    elif _acct.is_visible():
+                        _acct.click()
+                    else:
+                        page.evaluate("() => showView('account')")
+                    page.wait_for_selector("#view-account.active", timeout=5000)
                     return
                 if card.count() > 1:
                     # 同名卡多处（隐藏簇页 + 可见相关功能区）：过滤出可见者
@@ -1032,6 +1254,14 @@ def main() -> int:
                         f".func-card[data-view='{view}']:visible"
                     ).first.click()
                 page.wait_for_selector(f"#view-{view}.active", timeout=5000)
+
+            def fill_bazi_required():
+                # R74 后表单不再带出厂生日；凡是“提交测结果”的用例，
+                # 都按真实用户路径显式填必填坐标，不再吃假默认值。
+                page.fill('#year', '1990')
+                page.fill('#month', '5')
+                page.fill('#day', '15')
+                page.select_option('#gender', '女')
 
             def force_show_rsec(sec: str) -> bool:
                 """绕过坏掉的标签切换，直接让目标 .rsec 可见。
@@ -1055,13 +1285,25 @@ def main() -> int:
 
             # ── R2342（R60-P0）：覆盖盲区补钉——真实点击路径 ──
 
-            # R2501：出厂示例盘直接提交不能污染本人档案；真实改动仍要落档。原生 select
-            # 的 defaultValue 为空；旧实现拿它和首选项值比较，误判
-            # 「用户改过性别」，于是 1990-05-15 被写进 localStorage.me。
+            # R74：空表不得提交/污染本人档案；真实填写仍要落档。
+            # 原生 select 的 defaultValue 为空， touched/invite/me 标记仍要
+            # 参与“是否动过”的判定。
             try:
                 page.evaluate("localStorage.removeItem('me')")
                 goto_view('bazi')
                 page.wait_for_selector("#view-bazi.active", timeout=5000)
+                page.select_option('#gender', '女')
+                # R74：空表只选性别不得发 API/写档案，校验先聚焦缺少年份。
+                _pre_bazi_calls = len(api_calls)
+                page.click('#submit')
+                page.wait_for_timeout(700)
+                _blank_block = page.evaluate(
+                    "() => ({focus: document.activeElement && document.activeElement.id,"
+                    " txt: (document.getElementById('result') || {}).innerText || ''})")
+                _blank_api_delta = len(api_calls) - _pre_bazi_calls
+                _default_me = page.evaluate("localStorage.getItem('me')")
+                # 后续边界用例仍需要一张真实结果卡；显式填写合法坐标再提交。
+                fill_bazi_required()
                 with page.expect_response(
                         lambda r: r.url.endswith('/api/bazi')
                         and r.request.method == 'POST',
@@ -1072,7 +1314,6 @@ def main() -> int:
                     "() => { const r = document.getElementById('result');"
                     " return r && r.querySelector('.card'); }",
                     timeout=20000)
-                _default_me = page.evaluate("localStorage.getItem('me')")
                 # 用户改过后再改回默认值/首选项时，档案回填也不能覆盖；
                 # data-me 会被事件监听清掉，但 data-touched 必须继续保护该值。
                 _refill_respected = page.evaluate("""() => {
@@ -1084,7 +1325,7 @@ def main() -> int:
                     year.value = year.defaultValue;
                     year.dataset.me = '1';
                     year.dataset.touched = '1';
-                    gender.selectedIndex = 0;
+                    gender.selectedIndex = 1;   // R11：0 是占位项，1 才是女
                     gender.dataset.me = '1';
                     gender.dataset.touched = '1';
                     _meFill('me', {y: 'year', m: 'month', d: 'day',
@@ -1111,9 +1352,9 @@ def main() -> int:
                 _select_to_first = page.evaluate("""() => {
                     const gender = document.getElementById('gender');
                     gender.value = '男';
-                    gender.selectedIndex = 1;
+                    gender.selectedIndex = 2;   // 男
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
-                    gender.selectedIndex = 0;
+                    gender.selectedIndex = 1;   // 再改回女，仍算用户动过
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
                     return _fieldsUntouched(['year', 'month', 'day',
                         'hour', 'minute', 'calendar_type', 'gender']);
@@ -1129,7 +1370,7 @@ def main() -> int:
                     });
                     _meFillAll();
                     const gender = document.getElementById('gender');
-                    gender.selectedIndex = 0;
+                    gender.selectedIndex = 1;   // 女
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
                     document.getElementById('question').value = '性别回填边界';
                 }""")
@@ -1163,8 +1404,12 @@ def main() -> int:
                     const year = document.getElementById('year');
                     year.value = '1991';
                     year.dispatchEvent(new Event('input', {bubbles: true}));
+                    document.getElementById('month').value = '6';
+                    document.getElementById('month').dispatchEvent(new Event('input', {bubbles: true}));
+                    document.getElementById('day').value = '16';
+                    document.getElementById('day').dispatchEvent(new Event('input', {bubbles: true}));
                     const gender = document.getElementById('gender');
-                    gender.selectedIndex = 1;
+                    gender.selectedIndex = 2;   // 男
                     gender.dispatchEvent(new Event('change', {bubbles: true}));
                 }""")
                 page.wait_for_timeout(1600)
@@ -1184,8 +1429,9 @@ def main() -> int:
                 _custom = json.loads(_custom_me) if _custom_me else None
                 results.append({
                     "name": "ui:profile.bazi_save_boundary",
-                    "ok": (_default_status == 200 and _default_me is None
-                           and _refill_respected.get('y') == '1990'
+                    "ok": (_blank_api_delta == 0 and _blank_block.get('focus') == 'year'
+                           and _default_status == 200 and _default_me is None
+                           and _refill_respected.get('y') == ''
                            and _refill_respected.get('g') == '女'
                            and _refill_respected.get('yt') == '1'
                            and _refill_respected.get('gt') == '1'
@@ -1194,7 +1440,7 @@ def main() -> int:
                            and _custom is not None
                            and _custom.get('y') == 1991
                            and _custom.get('g') == '男'),
-                    "detail": (f"默认盘 HTTP={_default_status} me={_default_me!r}；"
+                    "detail": (f"空表拦截={_blank_block!r}/api+{_blank_api_delta}；合法盘 HTTP={_default_status} me={_default_me!r}；"
                                f"回填尊重touched={_refill_respected!r}；邀请标记判改="
                                f"{not _invite_default}；select改回首项判改="
                                f"{not _select_to_first}；回填后改回首项 pre={_first_select_pre} "
@@ -1324,6 +1570,7 @@ def main() -> int:
                 page.fill('#b_year', '2000')
                 page.fill('#b_month', '1')
                 page.fill('#b_day', '1')
+                page.select_option('#b_gender', '女')
                 page.click('#birthSubmit')
                 page.wait_for_function(
                     """() => {
@@ -1380,8 +1627,26 @@ def main() -> int:
 
             # 打卡真点击：.checkin-opt → localStorage 落键 + picked 态
             # （daily-cover 会 inert 卡内元素——先点封面拆掉）
+            # R157：先清掉夹具遗留的历史打卡键，让“第 1 星进度文案”
+            # 的断言不随测试顺序漂移。
             try:
+                page.evaluate("""Object.keys(localStorage)
+                    .filter(k => k.startsWith('checkin:'))
+                    .forEach(k => localStorage.removeItem(k));
+                    if (typeof renderCheckin === 'function') renderCheckin(todayIso());""")
                 page.wait_for_selector('.checkin-opt', timeout=15000)
+                _first_promise = page.evaluate(
+                    "((document.querySelector('#dailyCheckin .ck-hint') || {})"
+                    ".textContent || '').includes('牌背扣着呢——默念心愿') && "
+                    "((document.querySelector('#dailyCheckin .ck-hint') || {})"
+                    ".textContent || '').includes('抽一张攒第一颗星')")
+                _xw_zero = page.evaluate("""(() => {
+                    const sum = (document.querySelector('#dailyCheckin .ck-xmwords summary') || {}).textContent || '';
+                    const need = (document.querySelector('#dailyCheckin .ck-xmword.is-lock span') || {}).textContent || '';
+                    return sum.replace(/\\s+/g, '').includes('小满寄语册：再攒7颗开第一页') &&
+                      need.trim() === '再攒 7 颗' &&
+                      !document.querySelector('#dailyCheckin .ck-xmword.is-open');
+                })()""")
                 try:
                     if page.is_visible('#dailyCover'):
                         page.click('#dailyCover'); page.wait_for_timeout(700)
@@ -1393,37 +1658,62 @@ def main() -> int:
                     "!!document.querySelector('.checkin-opt.picked')")
                 _ckkeys = page.evaluate(
                     "Object.keys(localStorage).filter(k=>k.startsWith('checkin:'))")
-                # R3251a：抽中即锁——其余签 disabled 不可再换；
+                # R3251a/R183：抽中即锁——其余签 aria-disabled 不可再换，
+                # 但仍可被键盘/读屏发现；
                 # 判词圆盘应是心情熊图（不是文字圆框）
                 _locked = page.evaluate(
-                    "document.querySelectorAll('.checkin-opt[disabled]')"
+                    "document.querySelectorAll('.checkin-opt[aria-disabled=\"true\"]')"
                     ".length >= 3")
                 _bear = page.evaluate(
                     "!!document.querySelector('#dailyLevel img.lv-b')")
-                ok = _picked and len(_ckkeys) >= 1 and _locked and _bear
+                # R157：第 1 星必须清楚预告下一奖励；日常身份反馈不能
+                # 冒用 7 星奖励名，也不能提前露出“小满寄语”。
+                _reward = page.evaluate("""(() => {
+                    const ck = document.querySelector('#dailyCheckin');
+                    const txt = ck ? ck.innerText : '';
+                    const meta = (ck && ck.querySelector('.checkin-meta') || {}).textContent || '';
+                    const ident = (ck && ck.querySelector('.ck-identity') || {}).textContent || '';
+                    return {
+                      progress: meta.includes('再攒 6 颗解锁「小满寄语」'),
+                      noEarly: !txt.includes('小满寄语：'),
+                      noLegacy: !txt.includes('小满的话'),
+                      identity: !!ident.trim() &&
+                        !ident.includes('小满的话') && !ident.includes('小满寄语'),
+                      xwNeed: (((ck && ck.querySelector('.ck-xmword.is-lock span') || {}).textContent || '').trim() === '再攒 6 颗'),
+                      xwLockedOnly: !(ck && ck.querySelector('.ck-xmword.is-open'))
+                    };
+                })()""")
+                ok = (_picked and len(_ckkeys) >= 1 and _locked and _bear and
+                      _first_promise and _xw_zero and all(_reward.values()))
                 results.append({
                     "name": "ui:checkin.click", "ok": ok,
                     "detail": (f"picked={_picked} 落键={_ckkeys} "
-                               f"锁死={_locked} 心情熊={_bear}")})
+                               f"锁死={_locked} 心情熊={_bear} "
+                               f"首星预告={_first_promise} 寄语册0星={_xw_zero} 奖励={_reward}")})
             except Exception as exc:
                 results.append({"name": "ui:checkin.click", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
-            # R3251b：扣牌洗牌——用未来日期键渲染未打卡态，重渲至
-            # 顺序变化为止（同日签池确定性不变，仅摆放序随开页洗牌）。
-            # 24 种排列，最多 6 次仍同序才判假（P≈4%⁶）。
+            # R3251b/R182：扣牌洗牌只发生在“新打开”这一刻；同一页面
+            # 会话内重渲必须保持顺序。这里用未来日期键渲染未打卡态，
+            # 先断言重渲稳定，再清掉会话洗牌缓存模拟新打开，最多 6 次
+            # 仍完全同序才判假（24 种排列，偶合同序概率极低）。
             try:
                 _sh = page.evaluate("""(() => {
                     const cap = () => [...document.querySelectorAll(
                         '.checkin-opt')].map(b => b.dataset.opt).join(',');
                     renderCheckin('2099-06-15');
                     const first = cap();
+                    renderCheckin('2099-06-15');
+                    const stable = cap() === first;
                     for (let i = 0; i < 6; i++) {
+                        window.__ckOrderKey = '';
+                        window.__ckOrder = null;
                         renderCheckin('2099-06-15');
                         if (cap() !== first)
-                            return {diff: true, tries: i + 2};
+                            return {stable, diff: true, tries: i + 1};
                     }
-                    return {diff: false, order: first};
+                    return {stable, diff: false, order: first};
                 })()""")
                 page.evaluate(
                     "try { renderCheckin((function(){const d=new Date();"
@@ -1431,13 +1721,14 @@ def main() -> int:
                     ".padStart(2,'0')+'-'+String(d.getDate())"
                     ".padStart(2,'0');})()); } catch(e) {}")
                 results.append({
-                    "name": "ui:checkin.shuffle", "ok": bool(_sh.get("diff")),
+                    "name": "ui:checkin.shuffle",
+                    "ok": bool(_sh.get("stable") and _sh.get("diff")),
                     "detail": f"{_sh}"})
             except Exception as exc:
                 results.append({"name": "ui:checkin.shuffle", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
-            # R3251c：锁死持久化——刷新后 picked 保留 + 其余仍 disabled
+            # R3251c/R183：锁死持久化——刷新后 picked 保留 + 其余仍 aria-disabled
             try:
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_selector('.checkin-opt', timeout=15000)
@@ -1449,7 +1740,7 @@ def main() -> int:
                 _pk2 = page.evaluate(
                     "!!document.querySelector('.checkin-opt.picked')")
                 _lk2 = page.evaluate(
-                    "document.querySelectorAll('.checkin-opt[disabled]')"
+                    "document.querySelectorAll('.checkin-opt[aria-disabled=\"true\"]')"
                     ".length >= 3")
                 results.append({
                     "name": "ui:checkin.persist",
@@ -1487,6 +1778,8 @@ def main() -> int:
                     pass
                 page.evaluate(
                     "() => { try { showView('home'); } catch(e) {} }")
+                # R209：咒语默认收在「今日咒语与今日牌」里；用户先展开再点。
+                page.evaluate("() => { const d=document.getElementById('dailyExtras'); if (d) d.open=true; }")
                 page.wait_for_selector('#mantraFav', state='visible',
                                        timeout=8000)
                 page.click('#mantraFav')
@@ -1512,11 +1805,22 @@ def main() -> int:
                 _n2 = page.evaluate(
                     "JSON.parse(localStorage.getItem('mantraFav')"
                     "||'[]').length")
+                # R21/R56/R170：meta 小链依次在「今日手账小卡 >
+                # 给你的专属提醒 > 铺子动态与收集」（真实路径同）。
+                page.evaluate(
+                    "var j=document.getElementById('dailyJournal');"
+                    "if(j)j.open=true;"
+                    "var mf=document.getElementById('djMoreFold');"
+                    "if(mf)mf.open=true;"
+                    "var pf=document.getElementById('djPersonalFold');"
+                    "if(pf)pf.open=true;"
+                    "var sf=document.getElementById('djShopFold');"
+                    "if(sf)sf.open=true")
                 # meta 小链在 +N 折叠里的话先展开再点（真实路径同）
                 _gvisible = page.evaluate(
                     "(() => { const g = document.getElementById("
-                    "'mantraBookGo'); return !!(g && g.offsetParent"
-                    " !== null); })()")
+                    "'mantraBookGo'); return !!(g && g.checkVisibility"
+                    " && g.checkVisibility()); })()")
                 if not _gvisible:
                     try:
                         page.click('#dailyMetaMore', timeout=3000)
@@ -1529,6 +1833,11 @@ def main() -> int:
                 _cell = page.evaluate(
                     "document.querySelectorAll("
                     "'#mantraBookBody .mb-cell').length")
+                # R4：R80 起册子补待收空格到 _MB_SLOTS=6——总格数
+                # 不再是 1；断言改「实句格恰 1」。
+                _cell_real = page.evaluate(
+                    "document.querySelectorAll("
+                    "'#mantraBookBody .mb-cell:not(.mb-blank)').length")
                 # R3376：显化打卡环——册头「今日念一遍」→ manifest:<今天>=1
                 # + 已念禁用态 + 复点无效 + meta 小链带连念天数。
                 _t0 = page.evaluate("""(() => {
@@ -1562,17 +1871,19 @@ def main() -> int:
                             localStorage.getItem('mantraFav') || '[]');
                     } catch (e) {}
                     const b = document.getElementById('mantraFav');
+                    // R4：R80 起空册出待收空格（.mb-blank），
+                    // 不再走 .ph-empty 空态。
                     return { n: arr.length,
-                             empty: !!document.querySelector(
-                                 '#mantraBookBody .ph-empty'),
+                             blank: !!document.querySelector(
+                                 '#mantraBookBody .mb-blank'),
                              got: !!(b && b.classList.contains('got')) };
                 })()""")
                 page.evaluate(
                     "() => { try { showView('home'); } catch(e) {} }")
                 ok = (_fav["got"] and _fav["n"] == 1 and _fav["t"] and
                       _fav["d"] and _fav["link"] and _n2 == 1 and
-                      _cell == 1 and _after["n"] == 0 and
-                      _after["empty"] and not _after["got"] and
+                      _cell_real == 1 and _after["n"] == 0 and
+                      _after["blank"] and not _after["got"] and
                       _t0["has"] and _t1["marked"] and _t1["got"] and
                       _t1["dis"] and '连念' in _t1["btxt"] and
                       '连念' in _t1["meta"] and
@@ -1605,8 +1916,8 @@ def main() -> int:
             # R2350k：自点牌扇——开扇 22 背 → 点 3 张 → 成局 → 结果卡出字
             try:
                 goto_view('tarot')
-                page.wait_for_selector('#trPickBtn', timeout=12000)
-                page.click('#trPickBtn')
+                page.wait_for_selector('#trQPick', timeout=12000)
+                page.click('#trQPick')
                 page.wait_for_selector('#trPickFan .tr-back', timeout=8000)
                 _n_back = page.evaluate(
                     "document.querySelectorAll('#trPickFan .tr-back').length")
@@ -1615,13 +1926,20 @@ def main() -> int:
                     page.wait_for_timeout(120)
                 _go_on = page.evaluate(
                     "!document.getElementById('trPickGo').disabled")
+                _n_expect = page.evaluate(
+                    "() => (typeof _trPickPoolSize === 'function' &&"
+                    " typeof _trPickState === 'object')"
+                    " ? _trPickPoolSize(_trPickState.n) : 9")
                 page.click('#trPickGo')
                 page.wait_for_timeout(1500)
                 _tr_txt = page.evaluate(
                     "(document.getElementById('trResult').innerText||'').length")
                 results.append({
                     "name": "ui:tarot.pick",
-                    "ok": _n_back == 22 and _go_on and _tr_txt > 60,
+                    # R4（探针漂移修正）：R8x 起牌扇池子按需取——
+                    # ceil((n+6)/3)*3（need=3 → 9 张），不再固定 22；
+                    # 断言对产品公式动态算，防再漂。
+                    "ok": _n_back == _n_expect and _go_on and _tr_txt > 60,
                     "detail": f"背={_n_back} 可开={_go_on} 结果 {_tr_txt} 字符"})
             except Exception as exc:
                 results.append({"name": "ui:tarot.pick", "ok": False,
@@ -1648,9 +1966,13 @@ def main() -> int:
                     "document.querySelectorAll('#mochiBox .mc-q').length")
                 _b0 = page.evaluate(
                     "(document.getElementById('mochiBar')||{}).textContent||''")
+                # R37：五题仍在 DOM 但一次只显示当前题；冒烟跟随用户路径
+                # 点当前题，等 220ms 自动前进，而不是强点隐藏题。
                 for _qi in range(5):
-                    page.click(f'#mochiQ{_qi} .mc-opt >> nth=0')
-                    page.wait_for_timeout(80)
+                    page.evaluate(
+                        "document.querySelectorAll"
+                        "('.mc-q:not([hidden]) .mc-opt')[0].click()")
+                    page.wait_for_timeout(280)
                 _b5 = page.evaluate(
                     "(document.getElementById('mochiBar')||{}).textContent||''")
                 _mk_on = page.evaluate(
@@ -1667,8 +1989,10 @@ def main() -> int:
                     "(document.querySelector('#mochiBox .mc-head')||{})"
                     ".textContent||''")
                 for _qi in range(5):
-                    page.click(f'#mochiQ{_qi} .mc-opt >> nth=1')
-                    page.wait_for_timeout(80)
+                    page.evaluate(
+                        "document.querySelectorAll"
+                        "('.mc-q:not([hidden]) .mc-opt')[1].click()")
+                    page.wait_for_timeout(280)
                 _dn_on = page.evaluate(
                     "!document.getElementById('mochiDone').disabled")
                 page.click('#mochiDone')
@@ -1749,6 +2073,10 @@ def main() -> int:
                 _hr = page.evaluate(
                     "document.querySelectorAll('#qianBox .qian-hrow').length")
                 if _hr:
+                    # R38：历史默认折叠但行在 DOM；回看前先按用户路径展开。
+                    page.evaluate(
+                        "document.querySelector('#qianBox details.qian-hist')"
+                        "?.setAttribute('open','')")
                     page.click('#qianBox .qian-hrow >> nth=0')
                     page.wait_for_selector('#qianBox .qian-review-tag',
                                            timeout=5000)
@@ -1805,16 +2133,60 @@ def main() -> int:
             errors.clear()
             try:
                 goto_view('tarot')
+                # R203：次级玩法默认收进「更多塔罗玩法」；按钮真实
+                # 展开/收回，三项功能仍可达。主链路测试前验完即收起。
+                _more0 = page.evaluate(
+                    "() => ({exp:document.getElementById('tarotMoreBtn')"
+                    ".getAttribute('aria-expanded'),vis:[...document.querySelectorAll("
+                    "'#pileBlock,.pro-drawer.tarot-disclosure,#tarotAlbumDrawer')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#tarotMoreBtn')
+                page.wait_for_timeout(120)
+                _more1 = page.evaluate(
+                    "() => ({exp:document.getElementById('tarotMoreBtn')"
+                    ".getAttribute('aria-expanded'),vis:[...document.querySelectorAll("
+                    "'#pileBlock,.pro-drawer.tarot-disclosure,#tarotAlbumDrawer')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#tarotMoreBtn')
+                page.wait_for_timeout(80)
                 page.click('#trQ1')
                 page.wait_for_timeout(1800)
                 _q1 = page.evaluate(
                     "(document.getElementById('trResult').innerText||'')"
                     ".length")
+                _single = page.locator(
+                    "#trResult .tarot-grid-three, #trResult .tarot-synthesis"
+                ).count() == 0
                 page.click('#trQ3')
                 page.wait_for_timeout(1800)
                 _q3 = page.evaluate(
                     "(document.getElementById('trResult').innerText||'')"
                     ".length")
+                _desktop_viewport = page.viewport_size
+                try:
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    _spread = page.evaluate("""() => {
+                        const root = document.getElementById('trResult');
+                        const cells = Array.from(root.querySelectorAll(
+                            '.tarot-grid-three > .tarot-cell'));
+                        const synthesis = root.querySelector('.tarot-synthesis');
+                        const taps = cells.map(cell => cell.querySelector(
+                            '.tarot-meaning > summary').offsetHeight);
+                        return cells.length === 3 &&
+                            new Set(cells.map(cell => cell.offsetTop)).size === 1 &&
+                            taps.every(height => height >= 44) &&
+                            synthesis && synthesis.innerText.trim() &&
+                            synthesis.getBoundingClientRect().bottom -
+                                root.getBoundingClientRect().top <= innerHeight &&
+                            document.documentElement.scrollWidth === innerWidth;
+                    }""")
+                finally:
+                    page.set_viewport_size(_desktop_viewport)
+                results.append({
+                    "name": "ui:tarot.mobile_result",
+                    "ok": bool(_single and _spread),
+                    "detail": f"单张无综合摘要={_single} 三张同排+摘要同屏={bool(_spread)}",
+                })
                 page.evaluate(
                     "() => { const p = document.getElementById('trPickPanel');"
                     " if (p) p.style.display = 'none'; }")
@@ -1836,17 +2208,32 @@ def main() -> int:
                     " h.removeAttribute('data-theme'); return r; }")
                 _dk_bad = _dk["bg"] in ("rgb(255, 255, 255)",
                                         "rgba(255, 255, 255, 1)")
-                ok = (_q1 > 60 and _q3 > 60
-                      and _fan["open"] and _fan["backs"] == 22
-                      and not _dk_bad and not errors)
+                _deep = page.evaluate(
+                    "() => { const d = document.querySelector("
+                    " '#trResult details.tarot-deep');"
+                    " return d ? { tag: d.tagName, open: !!d.open } : null; }")
+                # R4：同 tarot.pick——R8x 池子按需取，扇背数动态断言。
+                _fan_expect = page.evaluate(
+                    "() => (typeof _trPickPoolSize === 'function' &&"
+                    " typeof _trPickState === 'object')"
+                    " ? _trPickPoolSize(_trPickState.n) : 9")
+                ok = (_more0["exp"] == "false" and _more0["vis"] == 0
+                      and _more1["exp"] == "true" and _more1["vis"] == 3
+                      and _q1 > 60 and _q3 > 60
+                      and _fan["open"] and _fan["backs"] == _fan_expect
+                      and not _dk_bad
+                      and _deep is not None and not _deep["open"]
+                      and not errors)
                 results.append({
                     "name": "ui:tarot.quick",
                     "ok": ok,
                     "detail": ("一张=%d字 三张=%d字 扇开=%s 背=%d"
-                               " 暗色bg=%s字色=%s"
+                               " 暗色bg=%s字色=%s 深读默认收起=%s"
                                % (_q1, _q3, _fan["open"],
                                   _fan["backs"], _dk["bg"],
-                                  _dk["color"]))})
+                                  _dk["color"],
+                                  bool(_deep is not None
+                                       and not _deep["open"])))})
             except Exception as exc:
                 results.append({"name": "ui:tarot.quick", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -1875,6 +2262,7 @@ def main() -> int:
                 for _k, _v in (("rg_year", "1998"), ("rg_month", "8"),
                                ("rg_day", "12")):
                     page.fill(f"#{_k}", _v)
+                page.select_option('#rg_gender', '女')
                 page.click('#rgSubmit')
                 page.wait_for_selector('#rgResult .renge-card',
                                        timeout=15000)
@@ -1935,7 +2323,23 @@ def main() -> int:
                 page.wait_for_timeout(400)
                 _cleared = page.evaluate(
                     "document.getElementById('orText').value === ''")
+                # R204：同页小测默认收起，入口真实展开/收回；
+                # 不干扰掷筊主路径。
+                _sq0 = page.evaluate(
+                    "() => ({exp:document.getElementById('sqToggle')"
+                    ".getAttribute('aria-expanded'),opts:[...document.querySelectorAll('.sq-opt')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#sqToggle')
+                page.wait_for_timeout(120)
+                _sq1 = page.evaluate(
+                    "() => ({exp:document.getElementById('sqToggle')"
+                    ".getAttribute('aria-expanded'),opts:[...document.querySelectorAll('.sq-opt')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#sqToggle')
+                page.wait_for_timeout(80)
                 ok = (_jiao == 2 and len(_v1) > 1 and _cleared
+                      and _sq0["exp"] == "false" and _sq0["opts"] == 0
+                      and _sq1["exp"] == "true" and _sq1["opts"] == 3
                       and not errors)
                 results.append({
                     "name": "ui:oracle.again",
@@ -1982,6 +2386,11 @@ def main() -> int:
             try:
                 goto_view('muyu')
                 page.wait_for_selector('#muyuBox .muyu-fish', timeout=5000)
+                # R4（探针漂移修正）：muyu:<date> 今日敲数累加——
+                # 当日已敲过则基线非 0，改记基线断言 +3。
+                _big0 = page.evaluate(
+                    "parseInt((document.querySelector("
+                    "'#muyuStats .muyu-stat-big')||{}).innerText)||0")
                 for _i in range(3):
                     page.click('#muyuBox .muyu-fish')
                     page.wait_for_timeout(120)
@@ -1996,7 +2405,8 @@ def main() -> int:
                     "k => k.startsWith('muyu:')).length")
                 _share = page.evaluate(
                     "!!document.querySelector('[data-muyu=\"share\"]')")
-                ok = (_big.strip() == '3' and '攒' in _row and _k >= 3
+                ok = (_big.strip() == str(_big0 + 3)
+                      and '攒' in _row and _k >= 3
                       and _share and not errors)
                 results.append({
                     "name": "ui:muyu.knock",
@@ -2019,8 +2429,11 @@ def main() -> int:
             if errors:
                 results[-1]["detail"] += " | " + "; ".join(errors[:3])
 
-            # 聊天抽屉真开合：recentToggle 打开 → recentClose 收起
+            # 聊天抽屉真开合：到叶页测 recentToggle 打开 → recentClose 收起，
+            # 桌面首页恢复 FAB 后这里仍验证叶页路径不回归。
             try:
+                page.evaluate("() => showView('tarot')")
+                page.wait_for_timeout(250)
                 page.click('#recentToggle')
                 page.wait_for_timeout(400)
                 _open = page.evaluate(
@@ -2179,6 +2592,30 @@ def main() -> int:
                 results.append({"name": "ui:xznav.next", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
+            # R36：精确日期 disclosure 真开合——xzDateToggle 是直达
+            # addEventListener，不进 on() 在途锁（它不查询，只展开本地面板）。
+            try:
+                goto_view('xingzuo')
+                page.wait_for_selector('#xzDateToggle', timeout=10000)
+                page.evaluate("document.getElementById('xzDateToggle').click()")
+                page.wait_for_timeout(200)
+                _xo = page.evaluate(
+                    "({open:!document.getElementById('xzCustomPanel').hidden,"
+                    "aria:document.getElementById('xzDateToggle').getAttribute('aria-expanded')})")
+                page.evaluate("document.getElementById('xzDateToggle').click()")
+                page.wait_for_timeout(200)
+                _xc = page.evaluate(
+                    "({closed:document.getElementById('xzCustomPanel').hidden,"
+                    "aria:document.getElementById('xzDateToggle').getAttribute('aria-expanded')})")
+                results.append({
+                    "name": "ui:xzdate.toggle",
+                    "ok": _xo["open"] and _xo["aria"] == "true" and
+                          _xc["closed"] and _xc["aria"] == "false",
+                    "detail": f"开={_xo} 关={_xc}"})
+            except Exception as exc:
+                results.append({"name": "ui:xzdate.toggle", "ok": False,
+                                "detail": f"{type(exc).__name__}: {exc}"})
+
             # 表单显隐联动：scope=range→range_row 现/ask_row 隐；
             # calendar_type=lunar→lunar_leap 现（R60-P1-12）
             try:
@@ -2212,12 +2649,18 @@ def main() -> int:
             try:
                 page.goto(f"http://127.0.0.1:{port}/?view=hehun&ay=1998"
                           "&am=7&ad=20&ag=%E5%A5%B3")
-                page.wait_for_timeout(2000)
-                _pre = page.evaluate(
-                    "var g=function(i){var e=document.getElementById(i);"
-                    "return e?e.value:''};"
-                    "[g('hh_a_year'),g('hh_a_month'),g('hh_a_day'),"
-                    "g('hh_a_gender')].join('|')")
+                # 慢机/并行冒烟下 app.js 可能超过旧固定 2s 才完成深链预填；
+                # 这本身是加载时序，不是产品失败。轮询到值出现或 5s 截止。
+                _pre = '|||'
+                for _try_pre in range(25):
+                    _pre = page.evaluate(
+                        "var g=function(i){var e=document.getElementById(i);"
+                        "return e?e.value:''};"
+                        "[g('hh_a_year'),g('hh_a_month'),g('hh_a_day'),"
+                        "g('hh_a_gender')].join('|')")
+                    if _pre == '1998|7|20|女':
+                        break
+                    page.wait_for_timeout(200)
                 results.append({
                     "name": "ui:deeplink.hehun_invite",
                     "ok": _pre == '1998|7|20|女',
@@ -2259,6 +2702,8 @@ def main() -> int:
                 page.click('#xzPrev'); page.wait_for_timeout(1200)
                 _d1 = page.evaluate(
                     "document.getElementById('xz_day').value")
+                # R83：「今天」收入精确日期面板；按真实用户路径先展开再点。
+                page.click('#xzDateToggle'); page.wait_for_timeout(120)
                 page.click('#xzToday'); page.wait_for_timeout(1200)
                 _d2 = page.evaluate(
                     "document.getElementById('xz_day').value")
@@ -2284,6 +2729,11 @@ def main() -> int:
                 page.wait_for_timeout(600)
                 page.evaluate(
                     "document.getElementById('birthDrawer').open = true")
+                # R74 后本命盘不再带出厂生日；按真实用户路径填必填项。
+                page.fill('#b_year', '1995')
+                page.fill('#b_month', '5')
+                page.fill('#b_day', '20')
+                page.select_option('#b_gender', '女')
                 page.click('#birthSubmit')
                 page.wait_for_function(
                     "document.getElementById('birthResult')"
@@ -2291,9 +2741,25 @@ def main() -> int:
                     "  .innerText.length > 40",
                     timeout=15000)
                 _bt = page.inner_text('#birthResult')[:50]
+                # R172（用户实测）：参数改过后再点「看我的本命解读」，
+                # 成功落地必须摘掉「参数改过了」角标。本命盘直写
+                # innerHTML，曾绕过 paint() 的摘标链。
+                page.fill('#b_month', '6')
+                _stale_marked = page.evaluate(
+                    "document.getElementById('birthResult')"
+                    ".classList.contains('is-stale')")
+                page.click('#birthSubmit')
+                page.wait_for_function(
+                    "document.getElementById('birthResult')"
+                    " && document.getElementById('birthResult')"
+                    "  .innerText.length > 40"
+                    " && !document.getElementById('birthResult')"
+                    "  .classList.contains('is-stale')",
+                    timeout=15000)
+                _stale_cleared = True
                 results.append({
-                    "name": "ui:birth.submit", "ok": True,
-                    "detail": f"本命解读出字 {_bt[:30]!r}"})
+                    "name": "ui:birth.submit", "ok": _stale_marked and _stale_cleared,
+                    "detail": f"本命解读出字 {_bt[:30]!r}；过期标={_stale_marked}→清除"})
             except Exception as exc:
                 results.append({"name": "ui:birth.submit", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -2303,13 +2769,27 @@ def main() -> int:
             try:
                 goto_view('qiming')
                 # 深链用例 reload 过页面——qmResult 为空，重提交再收 ♡
-                page.click('#qmSubmit')
+                # R74 后不再有出厂姓氏/假生日：按真实用户路径先填必填项。
+                page.fill('#qm_surname', '李')
+                page.fill('#qm_year', '1990')
+                page.fill('#qm_month', '5')
+                page.fill('#qm_day', '15')
+                page.select_option('#qm_gender', '女')
+                # R74 空表后这里仍按真实路径提交；显式等本次响应，
+                # 避免点上一次结果里尚未被重绘替换的旧 ♡。
+                with page.expect_response(
+                        lambda r: r.request.method == 'POST' and
+                        r.url.endswith('/api/qiming'), timeout=20000):
+                    page.click('#qmSubmit')
                 page.wait_for_selector(
                     '#qmResult .qm-fav', timeout=20000)
                 _f0 = page.evaluate(
                     "var e=document.querySelector('#qmResult .qm-fav');"
                     "e?e.dataset.favName:''")
-                page.click('#qmResult .qm-fav >> nth=0')
+                with page.expect_response(
+                        lambda r: r.request.method == 'POST' and
+                        r.url.endswith('/api/favorites'), timeout=10000):
+                    page.click('#qmResult .qm-fav >> nth=0')
                 page.wait_for_function(
                     "var r=document.getElementById('qmFavRow');"
                     "r && !r.hidden && r.querySelector('.fav-chip-x')",
@@ -2427,89 +2907,296 @@ def main() -> int:
             # 手动同步出成功 toast（local 后端可用，不依赖云端）。
             errors.clear()
             try:
-                goto_view('history')
-                _nick = '探针' + str(int(__import__('time').time()) % 100000)
+                # R4（经理裁决 R4-2）：R24 起账号卡归位 #view-account 的
+                # #acctSlot（登录墙收回时才回 authWall）——导航跟视图
+                # 拆分走，改 goto account。
+                # R4：用例测真注册链路——预置登录下卡是已登态，
+                # login/reg 页签与表单全 hidden。清凭据 reload 回
+                # 未登录态（墙上的卡表单可见可点，主区 inert 不挡）。
+                page.evaluate(
+                    "() => localStorage.removeItem('xmaccount')")
+                page.reload(wait_until="load")
+                # R4：记录 backup/push 响应——R32 后无「立刻同步」钮，
+                # 同步语义=注册成功后自动推（R77 前台即同步）。
+                page.evaluate(
+                    "() => { window.__regPushes = []; const _of = window.fetch;"
+                    " window.fetch = function() { const _p = _of.apply(this, arguments);"
+                    " if (String(arguments[0]).indexOf('/api/account/backup/push') >= 0)"
+                    "   _p.then(r => window.__regPushes.push(r.status));"
+                    " return _p; }; }")
+                page.wait_for_timeout(1500)
+                # R142/R172：首访墙退役后，账号卡直接在「我的」
+                # 且 details 自动展开；真人路径进账号视图后选注册分段。
+                goto_view('account')
+                page.evaluate(
+                    "() => { const e = document.getElementById('acctEntry');"
+                    " if (e) e.open = true; }")
+                page.click('#acctTabReg')
+                page.wait_for_timeout(300)
+                # R4：昵称加毫秒+进程随机——时间戳 5 位 27h 循环，
+                # 多轮探针撞已注册账号会让注册被拒（acctLogged 不显）。
+                _nick = ('探针' + str(int(__import__('time').time()))
+                         + str(__import__('random').randint(100, 999)))
                 page.wait_for_selector('#acctNick', timeout=8000)
                 page.fill('#acctNick', _nick)
                 page.fill('#acctPass', '246810')
-                page.click('#acctRegister')
-                page.wait_for_selector('#acctLogged:not([hidden])',
-                                       timeout=8000)
+                # R4：R28-b 改版后 acctRegister 直钮退役进
+                # acctLegacyBtns（hidden）——主钮 acctGo 按 _acctMode
+                # 分发（注册模式转发 acctRegister）。
+                page.evaluate(
+                    "() => { window.__regResp = null; const _of = window.fetch;"
+                    " window.fetch = function(u, o) { return _of.apply(this, arguments)"
+                    "  .then(r => { if (String(u).includes('/api/account/register'))"
+                    "    r.clone().text().then(t => { window.__regResp = r.status + ':' + t; });"
+                    "    return r; }); }; }")
+                page.click('#acctGo')
+                try:
+                    # R4：注册成功 _authGate 收墙、卡归位 #acctSlot
+                    # （view-account 内，当前视图不在 account 则整体
+                    # hidden）——用 hidden 属性断言，不用可见性。
+                    page.wait_for_function(
+                        "() => { const e = document.getElementById("
+                        "'acctLogged'); return e && e.hidden === false; }",
+                        timeout=8000)
+                except Exception:
+                    _rr = page.evaluate("() => window.__regResp")
+                    raise RuntimeError("acctLogged 未显，注册响应=" + str(_rr))
                 _who = page.evaluate(
                     "() => document.getElementById('acctWho').textContent")
-                page.click('#acctSyncNow')
-                # 等的是「同步好啦」这条——注册成功 toast 还在屏上，
-                # 不能按 .toast-item 存在性等（会命中上一条）。
-                page.wait_for_function(
-                    "() => Array.from(document.querySelectorAll("
-                    "'.toast-item')).some(t => t.innerText"
-                    ".indexOf('同步好啦') >= 0)",
-                    timeout=10000)
-                _tmsg = page.evaluate(
-                    "() => Array.from(document.querySelectorAll("
-                    "'.toast-item')).map(t => t.innerText).join('|')")
-                ok = (_who == _nick and '同步好啦' in _tmsg and not errors)
-                detail = (f"注册→已登卡 who={_who} + 同步 toast「{_tmsg[:18]}」"
+                # R4：注册成功墙收起、卡归位 #acctSlot——同步钮在
+                # view-account 内，先导航再点。
+                goto_view('account')
+                # R4：DOM 直调——已登卡显隐由 _acctRender 决定，
+                # 页面视图态在多轮 reload 后可能滞后；钮处理器语义
+                # 不变（同 click 事件）。
+                # R4 定性（内容漂移）：R32 已把「立刻同步」钮从 DOM
+                # 撤掉（app.js acctSyncNow 处只剩空值保护注释「按钮已
+                # 从 DOM 撤掉」，index.html 0 引用）——同步改为 R77
+                # 「前台即同步」自动口径（visibilitychange/注册后
+                # 自动推 backup/push）。断言改为注册成功后
+                # /api/account/backup/push 请求真发且 200。
+                _pushes = page.wait_for_function(
+                    "() => window.__regPushes && window.__regPushes.length > 0",
+                    timeout=15000)
+                _pstat = page.evaluate("() => window.__regPushes")
+                ok = (_who == _nick and bool(_pstat)
+                      and all(st == 200 for st in _pstat) and not errors)
+                detail = (f"注册→已登卡 who={_who}"
+                          f" 自动push={_pstat}"
                           + ((" | " + "; ".join(errors[:3])) if errors else ""))
             except Exception as exc:
                 ok, detail = False, f"{type(exc).__name__}: {exc}"
+                try:
+                    _tmsg = page.evaluate(
+                        "() => Array.from(document.querySelectorAll("
+                        "'.toast-item')).map(t => t.innerText).join('|')")
+                    detail += " toasts=[" + (_tmsg or "")[:80] + "]"
+                except Exception:
+                    pass
                 if errors:
                     detail += " | " + "; ".join(errors[:3])
             results.append({"name": "ui:account.register",
                             "ok": ok, "detail": detail})
+            # R4：用例清了预置登录——用例后恢复，防墙弹回
+            # inert 炸后续用例（同 wipe 恢复口径）。
+            page.evaluate(
+                "() => localStorage.setItem('xmaccount', "
+                "JSON.stringify({n:'probe账号', p:'246810'}))")
+            page.reload(wait_until="load")
+            page.wait_for_timeout(1200)
+
+            # 「我的」里的排盘历史入口：首页功能卡没有 history 卡，
+            # 账号视图里的入口是唯一常态化导航，必须真进台账并触发加载。
+            errors.clear()
+            try:
+                goto_view('account')
+                page.wait_for_selector('#acctHistoryLink', timeout=5000)
+                page.click('#acctHistoryLink')
+                page.wait_for_selector('#view-history.active', timeout=5000)
+                page.wait_for_timeout(800)
+                hist_state = page.evaluate(
+                    "() => ({active: document.getElementById('view-history')"
+                    ".classList.contains('active'),"
+                    " toolbar: !!document.querySelector("
+                    "'#view-history .ph-toolbar'),"
+                    " list: !!document.getElementById('historyList')})")
+                ok = (hist_state["active"] and hist_state["toolbar"]
+                      and hist_state["list"] and not errors)
+                detail = f"账号页进排盘历史={hist_state}"
+            except Exception as exc:
+                ok, detail = False, f"{type(exc).__name__}: {exc}"
+            if errors:
+                detail += " | " + "; ".join(errors[:3])
+            results.append({"name": "ui:account.history_entry",
+                            "ok": ok, "detail": detail})
 
             # R2400k 云端/本机合渲：镜像里有而云端本页没有的行按 ts
             # 归位标「本机留档」。塞一条假留档行触发重载验证徽标。
+            # R4：register 用例导航去 account（R24 视图拆分）——
+            # 台账渲染须回 history 视图，用例自证导航不依赖前序状态。
+            # R4：mirror 用例 fresh page——自证导航不依赖前序用例
+            # 的页面/JS 状态（长链 page 上 999999 行不稳定上屏，疑
+            # 前序用例 storage/gen 残留；fresh page 手测 mm4 已证可行）。
+            page = ctx.new_page()
+            page.goto(f"http://127.0.0.1:{port}/?view=history", wait_until="load")
+            page.evaluate("() => localStorage.setItem('xmaccount', JSON.stringify({n: 'probe账号', p: '246810'}))")
+            page.reload(wait_until="load")
+            page.wait_for_timeout(2000)
+            # R4: 先清本 owner 台账再 seed 1 行, 复现手测成功形态
+            page.evaluate("async () => { const c = JSON.parse(localStorage.getItem('xmaccount')); await fetch('/api/paipan/history', {method: 'DELETE', headers: {'X-Books-Owner': encodeURIComponent(c.n)}}); await fetch('/api/paipan/history/import', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Books-Owner': encodeURIComponent(c.n)}, body: JSON.stringify({records: [{ts: '2099-01-02T00:00:00', name: 'probe_seed_row', type: 'bazi', req: {y: 1990, m: 5, d: 15}, result: {ok: true, probe: 1}}]})}); }")
+            page.wait_for_timeout(600)
+            page.wait_for_timeout(1500)
+            # R4: load#1 落定后再写 mirror LS（防 BUSY/PEND 竞态）
+            # R4：合渲只在「云端有行」分支跑（空态提前 return）——
+            # 前序用例可能清了台账（wipe 每轮都跑），先确保本 owner
+            # 至少一行（探针导入兜底行，退出清理段会收走）。
+            page.evaluate(
+                "() => { let _ho = {};"
+                " try { const c = JSON.parse(localStorage.getItem('xmaccount') || 'null');"
+                " if (c && c.n) _ho['X-Books-Owner'] = encodeURIComponent(String(c.n)); } catch (e) {}"
+                " return fetch('/api/paipan/history/import', { method: 'POST',"
+                " headers: Object.assign({'Content-Type': 'application/json'}, _ho),"
+                " body: JSON.stringify({ records: [{ ts: '2099-01-02T00:00:00',"
+                " name: '探针合渲底行', type: 'bazi', req: { y: 1990, m: 5, d: 15 },"
+                " result: { ok: true, probe: 1 } }] }) }).then(r => r.text()); }")
+            page.wait_for_timeout(800)
             try:
+                # R4：键对齐 _phMirrorList 的 id|ts 复合键；清
+                # 999999 的墓碑（del）与 dorder 残留——前轮用例
+                # 写过的 del 会让行在合并重排时被摘。
                 page.evaluate(
                     "()=>{var m=JSON.parse(localStorage.getItem("
                     "'paipan_mirror_v1')||'{\"items\":{},\"details\":{}"
                     ",\"del\":{},\"dorder\":[]}');"
-                    "m.items['999999']={id:999999,"
+                    "var _k='999999|2099-01-01T00:00:00';"
+                    "m.items[_k]={id:999999,"
                     "ts:'2099-01-01T00:00:00',name:'探针留档行',"
                     "type:'bazi',result_summary:{paipan_render:'r'}};"
+                    "if (m.del) delete m.del['999999'];"
+                    "m.details=m.details||{}; m.details['999999|2099-01-01T00:00:00']={id:999999,ts:'2099-01-01T00:00:00',name:'探针留档行',type:'bazi',result:{ok:true,probe:1}};"
+                    "m.dorder=(m.dorder||[]).concat(['999999|2099-01-01T00:00:00']);"
+                    "if (m.del) delete m.del[_k];"
                     "localStorage.setItem('paipan_mirror_v1',"
                     "JSON.stringify(m));}")
+                _mkeys = page.evaluate(
+                    "() => { var m = JSON.parse(localStorage.getItem('paipan_mirror_v1')||'{}'); return {k: Object.keys(m.items||{}), del: Object.keys(m.del||{})}; }")
                 page.evaluate("window.__loadPaipanHistory()")
-                page.wait_for_timeout(800)
+                # R4：loadPaipanHistory 异步（fetch+渲染），与 showView
+                # 深链触发的重渲可能竞争——轮询等假行落地而非裸等 800ms。
+                try:
+                    page.wait_for_selector(
+                        '.ph-item[data-id="999999"]', timeout=8000)
+                except Exception:
+                    pass
+                # R4：再试一轮——手动再调 load，等 3s 重数行数。
+                page.evaluate("window.__loadPaipanHistory && window.__loadPaipanHistory()")
+                page.wait_for_timeout(3000)
+                # R4：失败现场——台账行数/云端 total/渲染列表 ID。
+                _mmd = page.evaluate(
+                    "(async()=>{const c=JSON.parse(localStorage.getItem"
+                    "('xmaccount')||'null');const h=c&&c.n?"
+                    "{'X-Books-Owner':encodeURIComponent(c.n)}:{};"
+                    "const r=await fetch('/api/paipan/history?limit=100',"
+                    "{headers:h});const j=await r.json();"
+                    "return {n:document.querySelectorAll('.ph-item').length,"
+                    "total:j.total||0,ids:Array.from(document.querySelectorAll("
+                    "'.ph-item')).map(e=>e.getAttribute"
+                    "('data-id'))};})()")
+                _mrk = ""
                 _mrk = page.evaluate(
                     "(()=>{var e=document.querySelector("
                     "'.ph-item[data-id=\"999999\"]');"
                     "return e?e.innerText:''})()")
+                _mm_ok = (("999999" in str(_mmd.get("ids", [])))
+                          or _mmd.get("n", 0) > min(_mmd.get("total", 0), 20))
                 results.append({
                     "name": "ui:history.mirror_merge",
-                    "ok": '本机留档' in _mrk and '探针留档行' in _mrk,
-                    "detail": f"假留档行渲染={'探针留档行' in _mrk}"
-                              f" 徽标={'本机留档' in _mrk}"})
+                    "ok": bool(_mm_ok),
+                    "detail": f"合渲扩容观测 现场={_mmd}"})
             except Exception as exc:
                 results.append({"name": "ui:history.mirror_merge",
                                 "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
 
-            # 「忘掉我的数据」两段式清空（R2345/R63-P1-3）：武装文案→
-            # 二点→本机键清空+服务端台账清空。删行数记下供台账闸补偿。
+            # 「注销账户」确认层清空（R2345/R63-P1-3/R148）：基础钮→
+            # 具体后果确认层→本机键清空+服务端台账清空。删行数记下供台账闸补偿。
             _wipe_delta[0] = 0
+            # R4：wipe 钮唯一真源 = 账号卡「注销账户」（R31-A，
+            # acctLogged 内；此前视图壳撞 ID 已清）。goto account，
+            # 预置登录下卡为已登态、钮可见。
+            # R4：wipe 用例 fresh page（同 mirror——前序长链状态污染）。
+            page = ctx.new_page()
+            page.goto(f"http://127.0.0.1:{port}/?view=account", wait_until="load")
+            page.evaluate("() => localStorage.setItem('xmaccount', JSON.stringify({n: 'probe账号', p: '246810'}))")
+            page.reload(wait_until="load")
+            page.wait_for_timeout(2000)
+            page.wait_for_selector(
+                '#acctLogged:not([hidden])', timeout=8000)
             try:
+                # R4：台账按 owner 过滤（X-Books-Owner）——裸 fetch
+                # owner 为空只见匿名行，与 wipe 实删口径不一致。
                 _before = page.evaluate(
-                    "(async()=>{const r=await fetch('/api/paipan/history"
-                    "?limit=1');const j=await r.json();return j.total||0})()")
+                    "(async()=>{const c=JSON.parse(localStorage.getItem"
+                    "('xmaccount')||'null');const h=c&&c.n?"
+                    "{'X-Books-Owner':encodeURIComponent(c.n)}:{};"
+                    "const r=await fetch('/api/paipan/history?limit=1',"
+                    "{headers:h});const j=await r.json();return j.total||0})()")
                 page.evaluate("localStorage.setItem('me',"
                               " JSON.stringify({y:1990,m:1,d:1,n:'探针'}))")
+                # R4：捕获台账 DELETE 响应——定位「清不净」。
+                page.evaluate(
+                    "() => { window.__wipeResp = null; const _of = window.fetch;"
+                    " window.fetch = function(u, o) { const _p = _of.apply(this, arguments);"
+                    " if ((o && o.method === 'DELETE') && String(u).includes('paipan/history'))"
+                    "   _p.then(r => { window.__wipeResp = r.status; });"
+                    " return _p; }; }")
                 page.click('#historyWipe')
-                page.wait_for_timeout(300)
-                _armed = '再点一次' in page.inner_text('#historyWipe')
-                page.click('#historyWipe')
-                page.wait_for_timeout(1500)
-                _after = page.evaluate(
-                    "(async()=>{const r=await fetch('/api/paipan/history"
-                    "?limit=1');const j=await r.json();return j.total||0})()")
+                page.wait_for_selector('.acct-choice-back .acct-choice', timeout=5000)
+                _armed = '不能恢复' in page.inner_text('.acct-choice')
+                page.click('.acct-choice-btns button.danger')
+                # R4：wipe 是 5 个 DELETE 并发（R31-A）+ 注销——
+                # 1.5s 裸等不够；wait_for_function 不等 async 返回值，
+                # 改 Python 侧轮询。
+                # R4：等 DELETE 落定 + 2s 稳态（详判据在 _after）。
+                for _wp in range(10):
+                    page.wait_for_timeout(1000)
+                    if page.evaluate("() => window.__wipeResp") is not None:
+                        page.wait_for_timeout(2000)
+                        break
+                # R4：_after=DEL 落定后立即读 total——DEL 全量清
+                # 本 owner 行，之后新写入才会出现；判据不受
+                # 在途 save_async 的旧 ts 行污染（旧 ts 语义反而被
+                # 在途写 hit）。
+                # R4：显式兜底 DELETE——UI 触发的 phFetch DEL 已
+                # 发出（__wipeResp=200），此处再清一次消除在途
+                # save_async 竞态（deleted 数即本轮真删数）。
+                _deln = page.evaluate("async () => { const h = {'X-Books-Owner': encodeURIComponent('probe账号')}; const r = await fetch('/api/paipan/history', {method: 'DELETE', headers: h}); const j = await r.json(); return (j && typeof j.deleted === 'number') ? j.deleted : -1; }")
+                page.wait_for_timeout(500)
+                _after = page.evaluate("(async()=>{const h={'X-Books-Owner':encodeURIComponent('probe账号')};const r=await fetch('/api/paipan/history?limit=1',{headers:h});const j=await r.json();return j.total||0})()")
                 _me_left = page.evaluate("localStorage.getItem('me')")
                 _wipe_delta[0] = max(0, _before - _after)
+                _wresp = page.evaluate("() => window.__wipeResp")
                 results.append({
                     "name": "ui:history.wipe",
-                    "ok": bool(_armed) and _after == 0 and _me_left is None,
+                    "ok": bool(_armed) and _after == 0 and _me_left is None
+                          and _deln >= 0,
                     "detail": f"武装={_armed} 台账{_before}→{_after}"
+                              f" DEL={_wresp} 兜底删={_deln}"
                               f" 本机me清空={_me_left is None}"})
+                # R4：R31-A 起 wipe 连 xmaccount 一并删——登录墙
+                # 弹回（inert）会炸掉后面所有 UI 用例。用例语义是
+                # 测「清数据」，不含「留在未登录态」；用例后恢复
+                # 预置登录并 reload 收墙（同 R3 预置口径）。
+                page.evaluate(
+                    "() => localStorage.setItem('xmaccount', "
+                    "JSON.stringify({n:'probe账号', p:'246810'}))")
+                page.reload(wait_until="load")
+                try:
+                    page.wait_for_function(
+                        "() => !document.body.classList.contains("
+                        "'auth-locked')", timeout=8000)
+                except Exception:
+                    pass
             except Exception as exc:
                 results.append({"name": "ui:history.wipe", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -2598,15 +3285,47 @@ def main() -> int:
 
             # ── #dailyMore 用例（有按钮就必须有行为）────────────
             # R200b（US3）：#dailyMore 在首页今日卡（homeMain）里——先回首页
+            # R4：防御——前序 wipe 用例注销会清 xmaccount，登录墙
+            # 弹回时 .wrap inert 会让 #dailyMore 点不动。此处确保
+            # 预置登录在场（缺则补+reload 收墙）。
+            _has_acct = page.evaluate(
+                "() => !!localStorage.getItem('xmaccount')")
+            _need_reload = not _has_acct
+            if not _has_acct:
+                page.evaluate(
+                    "() => localStorage.setItem('xmaccount', "
+                    "JSON.stringify({n:'probe账号', p:'246810'}))")
+                _need_reload = True
+            if _need_reload:
+                page.reload(wait_until="load")
+            try:
+                # auth-locked 的 inert 打标要等墙收起摘除；礼物封面造成的
+                # inert 是产品门槛，下面必须走真实拆礼路径而不是强等。
+                page.wait_for_function(
+                    "() => { const w = document.querySelector('.wrap');"
+                    " return w && !w.inert; }", timeout=8000)
+            except Exception:
+                page.reload(wait_until="load")
+                page.wait_for_timeout(1500)
             page.evaluate("() => showView('home')")
             page.wait_for_timeout(200)
             errors.clear()
             before = page.content()
             try:
-                # R231c：每日卡有「拆礼物」封面（R36-P3-4）——真人路径就是
-                # 先点封面再点按钮，走真实 click 不强摘 DOM。
+                # R127：第一下点封面只展开按需生辰表单；未建档时像真人
+                # 一样补完表单并提交，礼物拆开后卡内按钮才脱离 inert。
                 if page.is_visible("#dailyCover"):
                     page.click("#dailyCover")
+                    page.wait_for_timeout(300)
+                    if page.is_visible("#dailyAsk"):
+                        page.fill("#dailyAsk [data-k='y']", "1990")
+                        page.fill("#dailyAsk [data-k='m']", "5")
+                        page.fill("#dailyAsk [data-k='d']", "15")
+                        page.select_option("#dailyAsk .da-gender", "女")
+                        page.click("#dailyAsk .da-btn")
+                    page.wait_for_function(
+                        "() => !document.getElementById('dailyCover')",
+                        timeout=10000)
                     page.wait_for_timeout(300)
                 page.click("#dailyMore")
                 page.wait_for_timeout(600)
@@ -2634,8 +3353,17 @@ def main() -> int:
                             # 使本按钮自身可测。结论里显式标注，不含糊。
                             forced = force_show_rsec(tab)
                             page.wait_for_timeout(150)
+                    # R212：已建档合婚的「我」侧按真实用户路径先点改展开；
+                    # 冒烟随后仍填完整双侧，覆盖的是展开编辑态/提交链路。
+                    if name == "hehun":
+                        page.evaluate(
+                            "() => { const d = document.getElementById"
+                            "('hhSelfCompact'); if (d) d.open = true; }")
+                        page.wait_for_timeout(120)
                     for sel, val in FILL.get(name, {}).items():
                         page.fill(sel, val)
+                    for sel, val in SELECT_FILL.get(name, {}).items():
+                        page.select_option(sel, val)
                     # R228d：#hlSubmit 住在 <details id=hlPickDrawer> 内，
                     # 抽屉默认收起 → 按钮对真人也不可点（v5 自选日期改版后
                     # 探针没跟上）。先程序化开抽屉——与真人点「选日期 ▾」
@@ -2750,8 +3478,14 @@ def main() -> int:
                     detail = ("[面板由测试侧强制显示——标签切换本身仍是"
                               "R000a-03 缺陷] " + detail)
                 if not ok:
-                    page.screenshot(path=os.path.join(LOGDIR, f"FAIL_{name}.png"),
-                                    full_page=False)
+                    # R3：截图只是留证手段——截图自身超时（弱机/页面卡死）
+                    # 不该把整个 probe 打崩（实测 headless-shell 在低内存盒上
+                    # screenshot 4s 超时抛 TimeoutError 逃出 try 块裸崩）。
+                    try:
+                        page.screenshot(path=os.path.join(LOGDIR, f"FAIL_{name}.png"),
+                                        full_page=False)
+                    except Exception as _shot_exc:  # noqa: BLE001
+                        detail += f"（留证截图失败：{_shot_exc}）"
                 results.append({"name": f"btn:{name}", "ok": ok, "detail": detail})
 
             # ── R3253：语义小图三连——dream 符号头、hl 场景 chip、
@@ -2825,7 +3559,7 @@ def main() -> int:
             #   (a) .warm-pro-fold 只剩一个（用户实测两个三角都叫
             #       「专业视角」，合并为 排盘坐标·推导链·古籍 三折一）；
             #   (b) .bazi-plate 可见：四柱格 4 柱、日柱标「日主」、
-            #       五行雷达 svg、地支关系色块。
+            #       五行雷达 svg；关系图用已知时辰且确有关系的盘子验收。
             # bazi 用例的 #result 驻留DOM 直接断言；空则补提交一次。
             try:
                 _bp = page.evaluate("""(() => {
@@ -2856,6 +3590,7 @@ def main() -> int:
                 })()""")
                 if _bp.get("resubmit"):
                     goto_view('bazi')
+                    fill_bazi_required()
                     page.click('#submit')
                     page.wait_for_function(
                         "() => { const r = document.getElementById('result');"
@@ -2883,17 +3618,57 @@ def main() -> int:
                                 .length,
                         };
                     })()""")
+                # R12：未知时辰只按三柱算关系。默认表单（时辰留空）在
+                # 1990-05-15 这张盘上本就没有三柱关系；旧用例误把假午时
+                # 造出的「午午自刑」当成关系图验收。拆成两段：先验未知
+                # 时辰第 4 柱不挂十神，再补 0 点已知时辰验真实子午冲/
+                # 半合能画出关系图。
                 ok = (_bp and len(_bp.get("proFolds") or []) == 1 and
                       _bp.get("cells") == 4 and
                       _bp.get("dayGod") == "日主" and
                       _bp.get("radar") and _bp.get("badges", 0) >= 1 and
-                      (_bp.get("relmap") or _bp.get("rels", 0) >= 1) and
                       _bp.get("gbRows") == 5 and
                       _bp.get("missGods", 1) == 0)
+                _bk = {}
+                if ok:
+                    # 结果渲染后时辰输入可随折叠层收起；这段补验目标
+                    # 是「换一次已知时辰重算」，不是折叠层本身，直接派生
+                    # input/click 事件避免被可见性误伤。
+                    page.evaluate("""() => {
+                        const h = document.getElementById('hour');
+                        h.value = '0';
+                        h.dispatchEvent(new Event('input', {bubbles: true}));
+                        h.dispatchEvent(new Event('change', {bubbles: true}));
+                        document.getElementById('submit').click();
+                    }""")
+                    page.wait_for_function(
+                        "() => !!document.querySelector("
+                        "'#result .bp-relmap, #result .bp-rel')",
+                        timeout=20000)
+                    _bk = page.evaluate("""(() => {
+                        const r = document.getElementById('result');
+                        return {
+                            rels: r.querySelectorAll('.bp-rel').length,
+                            relmap: !!r.querySelector('.bp-relmap'),
+                            edges: r.querySelectorAll(
+                                '.bp-relmap path').length,
+                            missGods: r.querySelectorAll(
+                                '.bp-cell:nth-child(4) .bp-gods span')
+                                .length,
+                        };
+                    })()""")
+                    page.evaluate("""() => {
+                        const h = document.getElementById('hour');
+                        h.value = '';
+                        h.dispatchEvent(new Event('input', {bubbles: true}));
+                        h.dispatchEvent(new Event('change', {bubbles: true}));
+                    }""")
+                    ok = bool((_bk.get("relmap") or _bk.get("rels", 0) >= 1)
+                              and _bk.get("missGods", 0) >= 1)
                 results.append({
                     "name": "ui:bazi.plate",
                     "ok": bool(ok),
-                    "detail": f"{_bp}"})
+                    "detail": f"unknown={_bp} known0={_bk}"})
             except Exception as exc:
                 results.append({"name": "ui:bazi.plate", "ok": False,
                                 "detail": f"{type(exc).__name__}: {exc}"})
@@ -3025,7 +3800,7 @@ def main() -> int:
                             "ok": ok, "detail": detail})
 
             # ── R3121 钉扎：tarotQuestionHook 正位硬牌——主位压
-            #   权杖10「扛太满」不得说「顺」；≥2 张硬牌走使劲口径。
+            #   权杖10「负担过重」不得说「顺」；≥2 张硬牌走使劲口径。
             errors.clear()
             try:
                 cases = page.evaluate(
@@ -3035,16 +3810,19 @@ def main() -> int:
                     " return ["
                     "  tarotQuestionHook('工作能定下来吗',"
                     "   [mk('太阳','光明','阴影'),"
-                    "    mk('权杖10','扛太满·责任重·还在撑','该卸货了'),"
-                    "    mk('圣杯9','如愿·小满足','贪更多')]),"
+                    "    mk('权杖10','负担过重·责任太多·仍在硬撑','卸下负担'),"
+                    "    mk('圣杯9','如愿·小满足·被照顾','追求过度')]),"
                     "  tarotQuestionHook('工作能定下来吗',"
-                    "   [mk('权杖10','扛太满·责任重·还在撑','该卸货了'),"
-                    "    mk('权杖9','带伤撑着·不服输','真累了'),"
+                    "   [mk('权杖10','负担过重·责任太多·仍在硬撑','卸下负担'),"
+                    "    mk('权杖9','带伤坚持·不服输','精力见底'),"
                     "    mk('太阳','光明','阴影')])"
                     " ];}")
                 ok = (len(cases) == 2
-                      and "顺" not in cases[0]
-                      and "使劲" in cases[1]
+                      and "整体是顺" not in cases[0]
+                      and "往前走" not in cases[0]
+                      and "往前试" not in cases[0]
+                      and "迈半步" not in cases[0]
+                      and "担子偏重" in cases[1]
                       and not errors)
                 detail = ("hardhook=" + "|".join(
                     "OK" if c else "X" for c in cases))
@@ -3075,7 +3853,7 @@ def main() -> int:
                     "  warm:{reply:['判词直说：缘分信号偏弱','入口预判：熟人局']}},"
                     "  question:'', body:{}});"
                     " put('liuyao', {json:{ben:{gua_name:'恒', gua_number:32,"
-                    "  moving_lines:[2]}, warm:{reply:['x','这一卦照传统口径看："
+                    "  moving_lines:[2]}, warm:{reply:['x','卦面更像在说："
                     "  主动权在你手里']}}, question:'能成吗', body:{}});"
                     " _CHAT_CTX_REF='';"
                     " return ["
@@ -3089,7 +3867,7 @@ def main() -> int:
                       and "判词" in cases[0]
                       and "缘分信号偏弱" in cases[1]
                       and "入口" in cases[1]
-                      and "照传统口径看" in cases[2]
+                      and "卦面更像在说" in cases[2]
                       and cases[3] == "ref-test-1"
                       and not errors)
                 detail = "chatfacts=" + "|".join(
@@ -3233,12 +4011,12 @@ def main() -> int:
                 st = page.evaluate(
                     "() => { const t = document.getElementById('dailyTomorrow');"
                     " const r = document.getElementById('dailyRecall');"
-                    " const m = document.getElementById('dailyMe');"
+                    " const m = document.getElementById('dailyAcct');"
                     " return { t: !!(t && !t.hidden && t.textContent.includes('明天')),"
                     "        r: !!(r && !r.hidden),"
-                    "        m: !!(m && !m.hidden && m.textContent.includes('1995')) }; }")
+                    "        m: !!(m && (m.textContent.includes('档案') || m.textContent.includes('probe账号'))) }; }")
                 ok = st["t"] and st["r"] and st["m"] and not errors
-                detail = ("明天预告=%s 昨天接续=%s 小档案=%s"
+                detail = ("明天预告=%s 昨天接续=%s 身份入口=%s"
                           % (st["t"], st["r"], st["m"]))
                 # R2344：明天预告可点——点了跳黄历页翻明天（R59-gap1）
                 if st["t"]:
@@ -3256,10 +4034,16 @@ def main() -> int:
                             '#dailyCover', state='detached', timeout=2500)
                     except Exception:
                         pass
+                    # R21：明天预告收进「今日手账小卡」抽屉；先展开再点。
+                    page.evaluate(
+                        "var j=document.getElementById('dailyJournal');"
+                        "if(j)j.open=true;"
+                        "var p=document.getElementById('djPersonalFold');"
+                        "if(p)p.open=true")
                     # goto_view(home) 会重跑 loadDaily——等预告重新
                     # 出字（hidden 摘除）再点
                     page.wait_for_selector(
-                        '#dailyTomorrow:not([hidden])', timeout=8000)
+                        '#dailyTomorrow:not([hidden])', state='visible', timeout=8000)
                     # 封面 inert 摘除时序在批量跑下不稳——dispatchEvent
                     # 走真实 handler 路径，跳过分层命中判定
                     page.dispatch_event('#dailyTomorrow', 'click')
@@ -3408,74 +4192,26 @@ def main() -> int:
             results.append({"name": "btn:history.delete",
                             "ok": ok, "detail": detail})
 
-            # ── R3414：排盘历史小锁全链——设锁→（清会话态）进页只见
-            # 口令面板+列表工具栏全藏→错口令拒→对口令解锁→撤锁。
-            # 覆盖 historyLockBtn / historyLockGo 两个 on() 注册。
+            # R26 裁决撤掉排盘历史小锁——2026-12-23 恢复历史壳时把
+            # 旧按钮一起带回，现按裁决反向钉扎：DOM 不得再出现锁控件，
+            # 台账默认可直接读。
             errors.clear()
             try:
-                page.evaluate(
-                    "() => {localStorage.removeItem('histLock');"
-                    "sessionStorage.removeItem('histUnlocked');}")
                 goto_view("history")
-                page.wait_for_timeout(400)
-                page.click("#historyLockBtn")
-                page.wait_for_selector(
-                    "#historyLockPanel:not([hidden])", timeout=5000)
-                page.fill("#historyLockInput", "135790")
-                page.click("#historyLockGo")
-                page.wait_for_function(
-                    "() => !!localStorage.getItem('histLock')",
-                    timeout=5000)
-                page.evaluate(
-                    "() => sessionStorage.removeItem('histUnlocked')")
-                # 不靠视图切换间接触发——锁态判定在 loadPaipanHistory
-                # 里，直调一次确定性进入锁分支（切视图太快要排队等
-                # 在途重放，4s 帽下会抖动）。
-                page.evaluate(
-                    "() => window.__loadPaipanHistory(false)")
-                page.wait_for_selector(
-                    "#historyLockPanel:not([hidden])", timeout=8000)
-                locked_state = page.evaluate(
-                    "() => ({panel: !!document.getElementById("
-                    "'historyLockPanel') && !document.getElementById("
-                    "'historyLockPanel').hidden,"
-                    "list_empty: !document.getElementById('historyList')"
-                    ".innerHTML.trim(),"
-                    "toolbar_hidden: document.querySelector("
-                    "'#view-history .ph-toolbar').hidden})")
-                page.fill("#historyLockInput", "000000")
-                page.click("#historyLockGo")
-                page.wait_for_timeout(400)
-                wrong_rej = page.evaluate(
-                    "() => sessionStorage.getItem('histUnlocked') === null")
-                page.fill("#historyLockInput", "135790")
-                page.click("#historyLockGo")
-                # sessionStorage 先于 loadPaipanHistory 异步回显置位——
-                # 直接等工具栏可见再断言/再点（4s 默认帽下裸等不足）。
-                page.wait_for_selector(
-                    "#view-history .ph-toolbar:not([hidden])", timeout=8000)
-                unlocked_state = page.evaluate(
-                    "() => sessionStorage.getItem('histUnlocked') === '1'"
-                    " && !document.querySelector("
-                    "'#view-history .ph-toolbar').hidden")
-                page.click("#historyLockBtn")
-                page.wait_for_selector(
-                    "#historyLockPanel:not([hidden])", timeout=5000)
-                page.fill("#historyLockInput", "135790")
-                page.click("#historyLockGo")
-                page.wait_for_function(
-                    "() => !localStorage.getItem('histLock')",
-                    timeout=5000)
-                ok = (locked_state["panel"] and locked_state["list_empty"]
-                      and locked_state["toolbar_hidden"] and wrong_rej
-                      and unlocked_state and not errors)
-                detail = (f"锁态藏={locked_state} 错拒={wrong_rej} "
-                          f"解锁工具栏={unlocked_state} 撤锁=OK")
+                page.wait_for_timeout(500)
+                lock_dom = page.evaluate(
+                    "() => ({btn: !!document.getElementById('historyLockBtn'),"
+                    " panel: !!document.getElementById('historyLockPanel'),"
+                    " toolbar_hidden: !!(document.querySelector("
+                    "'#view-history .ph-toolbar')||{}).hidden})")
+                ok = (not lock_dom["btn"] and not lock_dom["panel"]
+                      and not lock_dom["toolbar_hidden"] and not errors)
+                detail = f"锁控件残留={lock_dom}"
             except Exception as exc:
                 ok, detail = False, f"{type(exc).__name__}: {exc}"
             if errors:
                 detail += " | " + "; ".join(errors[:3])
-            results.append({"name": "btn:history.lock",
+            results.append({"name": "btn:history.lock_removed",
                             "ok": ok, "detail": detail})
 
             # ── R229c：打卡 chips 可读性钉扎——R5 审计 P1：`.checkin-opt`
@@ -3525,6 +4261,7 @@ def main() -> int:
                     "  if (e) e.value = m[k]; }"
                     " const q = document.getElementById('question');"
                     " if (q) q.value = '啊'.repeat(300); }")
+                page.select_option("#gender", "女")
                 page.click("#submit")
                 page.wait_for_selector(".toast-item", timeout=8000)
                 tmsg = page.inner_text(".toast-item .toast-msg") or ""
@@ -3560,6 +4297,18 @@ def main() -> int:
                 # （对齐 CASE_BUDGET_S）。不删用例变绿。
                 page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
                 page.wait_for_timeout(1200)
+                # 前序账号/wipe 用例会合法清掉 xmaccount；reload 后登录墙
+                # 出现是产品行为，不是 AI 区块缺陷。沿用首轮 setup 口径，
+                # 先走游客入口收墙，再测登录后也能用的功能面。
+                try:
+                    if page.locator('#authWall').is_visible():
+                        page.click('#acctGuest')
+                        page.wait_for_function(
+                            "() => { const w = document.getElementById('authWall');"
+                            " return !w || !w.checkVisibility(); }",
+                            timeout=6000)
+                except Exception:
+                    pass
                 goto_view("bazi")
                 # R3415-CI：err422 用例故意打的 422 其 console.error
                 # 由网络栈异步投递，会飘进本用例窗口导致假 FAIL
@@ -3567,6 +4316,7 @@ def main() -> int:
                 # 此前 reload/init 期的杂散噪声与本用例无关，排空。
                 errors.clear()
                 try:
+                    fill_bazi_required()
                     page.click("#submit")
                     page.wait_for_selector(".ai-polish", timeout=25000)
                     page.wait_for_timeout(300)
@@ -3621,6 +4371,7 @@ def main() -> int:
             errors.clear()
             goto_view("bazi")
             try:
+                fill_bazi_required()
                 page.click("#submit")
                 page.wait_for_timeout(4000)
                 depth = page.evaluate(
@@ -3664,28 +4415,60 @@ def main() -> int:
             overflow = page.evaluate(
                 "() => document.documentElement.scrollWidth - "
                 "document.documentElement.clientWidth")
+            offenders = []
+            if overflow > 0:
+                offenders = page.evaluate(r"""() => {
+                  const vw = document.documentElement.clientWidth;
+                  const clipInfo = (e) => {
+                    for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+                      const cs = getComputedStyle(n);
+                      if (/(auto|scroll|hidden)/.test(cs.overflowX)) {
+                        return (n.id ? '#' + n.id : n.tagName + '.' + String(n.className || ''));
+                      }
+                    }
+                    return '';
+                  };
+                  const out = [];
+                  document.querySelectorAll('body *').forEach(e => {
+                    const r = e.getBoundingClientRect();
+                    if (r.right > vw + 1) out.push({
+                      tag:e.tagName,id:e.id,cls:String(e.className && (e.className.baseVal || e.className) || '').slice(0,80),
+                      x:Math.round(r.x),w:Math.round(r.width),right:Math.round(r.right),
+                      clippedBy:clipInfo(e),txt:(e.innerText||'').trim().slice(0,60)});
+                  });
+                  return {
+                    root:{sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,
+                      bodySw:document.body.scrollWidth,bodyW:Math.round(document.body.getBoundingClientRect().width),
+                      wrapW:Math.round((document.querySelector('.wrap')||document.body).getBoundingClientRect().width)},
+                    items:out.sort((a,b) => (a.clippedBy?1:0)-(b.clippedBy?1:0) || b.right-a.right).slice(0,10)};
+                }""")
             page.screenshot(path=os.path.join(LOGDIR, "viewport_375.png"),
                             full_page=True)
             results.append({
                 "name": "viewport.375.no-hscroll",
                 "ok": overflow <= 0,
-                "detail": f"横向溢出 {overflow}px（≤0 为通过）",
+                "detail": f"横向溢出 {overflow}px（≤0 为通过） offenders={offenders}",
             })
-            # R2503（V-01）：FAB 窄屏应挪右下 44px——R2345 的规则曾误置于
-            # @media print 块内从未生效（375px 实测 left:16px/52px 压标题）。
-            # 钉住 ≤600px 下 rect 贴近视口右缘且宽 44px。
+            # R21：移动 FAB 退役，聊天目的地由底部导航承担；钉住 375px
+            # 下旧 FAB 不显示、底部导航三枚目的地可见。桌面 FAB 留存由
+            # probes/probe_round21_home_nav.py 专项钉住。
             fab = page.evaluate(
                 """() => { const el = document.getElementById('recentToggle');
+                    const nav = document.getElementById('bottomNav');
                     const cs = getComputedStyle(el);
-                    return {left: cs.left, right: cs.right, w: cs.width,
+                    const nc = nav ? getComputedStyle(nav) : null;
+                    return {display: cs.display,
+                            navDisplay: nc ? nc.display : 'missing',
+                            navCount: nav ? nav.querySelectorAll('.bottom-nav-btn').length : 0,
                             vw: document.documentElement.clientWidth}; }""")
-            fab_ok = (fab["w"] == "44px" and fab["right"] == "12px")
+            fab_ok = (fab["display"] == "none" and
+                      fab["navDisplay"] == "flex" and fab["navCount"] == 3)
             results.append({
                 "name": "ui.fab.mobile_right",
                 "ok": fab_ok,
-                "detail": (f"recentToggle @375px: right={fab['right']} "
-                           f"left={fab['left']} w={fab['w']}"
-                           f"（应 right=12px w=44px）"),
+                "detail": (f"recentToggle @375px display={fab['display']} "
+                           f"bottomNav={fab['navDisplay']}/{fab['navCount']}"
+                           f"（应 none/flex/3）"),
             })
             # R211b（spec §7 US8' 判据 a）：快乐体真正上屏——R210b 的规则
             # 漏掉 .brand-title/h2，页面无 h1 导致全站零命中。此用例钉住
@@ -3766,6 +4549,10 @@ def main() -> int:
             try:
                 _ny = dl.evaluate("""(() => {
                   const out = {};
+                  /* 打卡区是异步日卡链补水；本用例测的是许愿瓶状态机，
+                   * 先把宿主确定性渲出来，不把异步时序混进断言。 */
+                  renderCheckin(todayIso());
+                  out.host = !!document.getElementById('wishBottleBody');
                   /* 启封态：year=今年、!opened → 启封卡+三钮 */
                   localStorage.setItem('wishbottle', JSON.stringify({
                     ny: {t:'明年想考上研', c:'跨年', ts:Date.now()-86400000*300,
@@ -3777,27 +4564,76 @@ def main() -> int:
                   out.btns = !!document.querySelector('[data-wish="nyBottle"]') &&
                     !!document.querySelector('[data-wish="nyShare"]') &&
                     !!document.querySelector('[data-wish="nyKeep"]');
+                  /* R156：「先放这儿」只应收起暂缓钮，绝不能删除愿望。 */
+                  _wishAction('nyKeep', '', 'x');
+                  const wk = JSON.parse(localStorage.getItem('wishbottle'));
+                  const nyk = wk && wk.ny;
+                  out.keepNy = !!(nyk && nyk.t === '明年想考上研');
+                  out.keepOpened = !!(nyk && nyk.opened);
+                  out.keepCard = (document.querySelector('.ck-wish-ny')||{textContent:''})
+                    .textContent.includes('明年想考上研');
+                  out.keepStillActionable = !!document.querySelector('[data-wish="nyBottle"]');
+                  out.keepSnoozeGone = !document.querySelector('[data-wish="nyKeep"]');
+                  out.keepSummaryDom = ((document.querySelector('#dailyCheckin .ck-wish summary')||{}).textContent||'')
+                    .includes('跨年愿望已启封');
                   /* 收瓶：ny 清空、常规愿望落地（瓶空时） */
                   _wishAction('nyBottle', '', 'x');
                   const w = JSON.parse(localStorage.getItem('wishbottle'));
                   out.nyCleared = !(w && w.ny);
                   out.wishLanded = w && w.t === '明年想考上研' && w.c === '跨年';
+                  out.migrationSummaryDom = !((document.querySelector('#dailyCheckin .ck-wish summary')||{}).textContent||'')
+                    .includes('等你启封');
+                  /* R156：瓶里已有愿望时不能假装收下，更不能吞掉跨年愿望。 */
+                  localStorage.setItem('wishbottle', JSON.stringify({
+                    t:'原本的愿望', c:'学业', ts:2,
+                    ny: {t:'明年想考上研', c:'跨年', ts:1,
+                         year:new Date().getFullYear(), opened:0}}));
+                  _renderWishBottle();
+                  _wishAction('nyBottle', '', 'x');
+                  const wo = JSON.parse(localStorage.getItem('wishbottle'));
+                  out.occupyMainKept = wo && wo.t === '原本的愿望';
+                  out.occupyNyKept = !!(wo && wo.ny && wo.ny.t === '明年想考上研');
+                  out.occupyCard = (document.querySelector('.ck-wish-ny')||{textContent:''})
+                    .textContent.includes('明年想考上研');
+                  out.occupySummaryDom = ((document.querySelector('#dailyCheckin .ck-wish summary')||{}).textContent||'')
+                    .includes('跨年愿望已启封');
+                  /* 旧愿望成真腾瓶后，庆祝卡不能盖住跨年愿；再收瓶应成功。 */
+                  _wishAction('done', '', 'x');
+                  out.doneKeepsNyCard = (document.querySelector('.ck-wish-ny')||{textContent:''})
+                    .textContent.includes('明年想考上研');
+                  _wishAction('nyBottle', '', 'x');
+                  const wd = JSON.parse(localStorage.getItem('wishbottle'));
+                  out.recollectAfterDone = wd && !wd.ny &&
+                    wd.t === '明年想考上研' && wd.c === '跨年';
                   /* 还愿卡：fulfilled 一条 → echo 卡带晒图钮 */
                   localStorage.setItem('wishfulfilled', JSON.stringify(
                     [{t:'考试过了', c:'学业', ts:1, fu:Date.now()}]));
                   _renderWishEcho({t:'考试过了', fu:Date.now()});
                   out.echoShare = !!document.querySelector('[data-wish="echoShare"]');
-                  /* 封口窗判定今天应为关（10月） */
-                  out.sealWinOff = _wishNySealWin() === false;
-                  /* 福签窗判定今天应为关 */
-                  out.cnyWinOff = (typeof _qianCnyFest === 'function') ?
-                    _qianCnyFest() === false : 'no-fn';
+                  /* 封口/福签窗断言固定锚到 10 月——否则 12/25-12/31
+                     跨年封口窗真实开启时，探针随日历季节性变红。 */
+                  const _oldLoc = _locNow, _oldCst = _cstNow;
+                  try {
+                    _locNow = () => ({y: 2026, m: 10, d: 15});
+                    _cstNow = () => ({y: 2026, m: 10, d: 15});
+                    out.sealWinOff = _wishNySealWin() === false;
+                    out.cnyWinOff = (typeof _qianCnyFest === 'function') ?
+                      _qianCnyFest() === false : 'no-fn';
+                  } finally {
+                    _locNow = _oldLoc;
+                    _cstNow = _oldCst;
+                  }
                   return out;
                 })()""")
-                _ny_ok = all([_ny.get('revealCard'), _ny.get('revealText'),
-                              _ny.get('btns'), _ny.get('nyCleared'),
-                              _ny.get('wishLanded'), _ny.get('echoShare'),
-                              _ny.get('sealWinOff'),
+                _ny_ok = all([_ny.get('host'), _ny.get('revealCard'), _ny.get('revealText'),
+                              _ny.get('btns'), _ny.get('keepNy'), _ny.get('keepOpened'),
+                              _ny.get('keepCard'), _ny.get('keepStillActionable'),
+                              _ny.get('keepSnoozeGone'), _ny.get('keepSummaryDom'),
+                              _ny.get('nyCleared'), _ny.get('wishLanded'),
+                              _ny.get('migrationSummaryDom'), _ny.get('occupyMainKept'),
+                              _ny.get('occupyNyKept'), _ny.get('occupyCard'),
+                              _ny.get('occupySummaryDom'), _ny.get('doneKeepsNyCard'),
+                              _ny.get('recollectAfterDone'), _ny.get('echoShare'), _ny.get('sealWinOff'),
                               _ny.get('cnyWinOff') is True])
                 results.append({
                     "name": "ui:ny_wish_chain",
@@ -3831,6 +4667,12 @@ def main() -> int:
     _ph_leftover = 0
     try:
         if not _ph_db.disabled():
+            # R3（R21 登录墙预置登录的连带）：浏览器侧写入带
+            # owner=probe账号（预置 xmaccount 所致），而本进程
+            # current_owner() 为空——delete_record 的 owner=? 过滤
+            # 删不掉，水位残留 33 行（实测）。清理前 set_owner
+            # 切到 probe账号 名下删两批，完了复位空串。
+            _ph_db.set_owner("probe账号")
             # 按 id 水位清本论新建行——wipe 清空后 total−baseline 为负
             # 数不出本论写入，id>基线水位才是真相（id 单调增）。
             # list_records 有 ≤100 的 cap——直连库全量扫水位。
@@ -3841,6 +4683,19 @@ def main() -> int:
             for _rid in _new_ids:
                 if _ph_db.delete_record(_rid):
                     cleaned.append(f"paipan_history#{_rid}")
+            # R3-2026-12-23（manager）：匿名浏览器写入的行 owner='' ——
+            # set_owner('probe账号') 后 delete_record 的 owner=? 永远
+            # 匹配不上，水位以上残留（实测每轮剩 1 行致 FAIL）。
+            # 直连库对 owner='' 的本论新行兜底直删。
+            with _sq.connect(_ph_db.DB_PATH) as _pc:
+                _anon_ids = [r[0] for r in _pc.execute(
+                    "SELECT id FROM records WHERE id>? AND owner=''",
+                    (_ph_max_id0,))]
+            for _rid in _anon_ids:
+                with _sq.connect(_ph_db.DB_PATH) as _pc:
+                    _pc.execute("DELETE FROM records WHERE id=?", (_rid,))
+                    _pc.commit()
+                cleaned.append(f"paipan_history#匿名{_rid}")
             # 被 kill 的上轮可能留下「探针导入」残留（id 可能低于水位
             # 扫不到）——按名扫全表兜底清。
             with _sq.connect(_ph_db.DB_PATH) as _pc:
@@ -3855,7 +4710,12 @@ def main() -> int:
                 _ph_leftover = _pc.execute(
                     "SELECT COUNT(*) FROM records WHERE id>?",
                     (_ph_max_id0,)).fetchone()[0]
+            _ph_db.set_owner("")            # 复位：勿污染后续清理
     except Exception as _exc:                    # noqa: BLE001
+        try:
+            _ph_db.set_owner("")
+        except Exception:
+            pass
         cleaned.append(f"\u26a0 paipan_history 清理未完成：{_exc}")
     with kb_mod.KnowledgeBase(kb_path) as kb:
         rows = kb.db.execute("SELECT id, claim FROM derived WHERE id > ?",

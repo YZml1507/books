@@ -278,7 +278,7 @@ def main() -> int:
                 try:
                     page.click(".func-card[data-view='tarot']")
                     page.wait_for_timeout(400)
-                    page.click("#trSubmit")
+                    page.click("#trQ3")
                     page.wait_for_timeout(2500)
                 except Exception:
                     pass

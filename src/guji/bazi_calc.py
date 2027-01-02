@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from .bazi import Bazi, day_ganzhi, hour_ganzhi, GAN, ZHI, compute
+from .bazi import Bazi, day_ganzhi, hour_ganzhi, GAN, ZHI, compute, term_time_cst
 
 # --------------------------------------------------------------------------------------
 # 基础规则表（写死、可核对）
@@ -126,21 +126,28 @@ def _god_basis(day_master: str, gan: str) -> str:
 # --------------------------------------------------------------------------------------
 # 五行统计
 # --------------------------------------------------------------------------------------
-def five_element_counts(b: Bazi) -> dict[str, float]:
-    """四柱五行权重：天干各 1.0 + 地支藏干按权重（本气 .6/.7 中气 .3 余气 .1）。"""
+def _natal_pillars(b: Bazi, hour_known: bool = True) -> tuple[str, ...]:
+    """参与本命统计的柱。R12：时辰未知时只算年/月/日三柱——
+    `b.hour` 只是为确定节气边界临时补的占位柱，不能进五行/十神/地支关系。"""
+    return ((b.year, b.month, b.day, b.hour) if hour_known
+            else (b.year, b.month, b.day))
+
+
+def five_element_counts(b: Bazi, hour_known: bool = True) -> dict[str, float]:
+    """四柱/三柱五行权重：天干各 1.0 + 地支藏干按权重（本气 .6/.7 中气 .3 余气 .1）。"""
     counts = {e: 0.0 for e in ("木", "火", "土", "金", "水")}
-    for pillar in (b.year, b.month, b.day, b.hour):
+    for pillar in _natal_pillars(b, hour_known):
         counts[GAN_ELEM[pillar[0]]] += 1.0          # 天干
         for gan, w in ZHI_HIDDEN[pillar[1]]:
             counts[GAN_ELEM[gan]] += w              # 藏干
     return {e: round(v, 2) for e, v in counts.items()}
 
 
-def _five_elements_block(b: Bazi) -> dict:
+def _five_elements_block(b: Bazi, hour_known: bool = True) -> dict:
     """五行分布块（counts/missing/strong/strong_tied）——盘本体属性，
     day/range/life 三 scope 共用。R2350b（R98-P0-2）：calc_life 此前
     不带它，warm 层落「五行挺匀」兜底与当日判词自相矛盾。"""
-    counts = five_element_counts(b)
+    counts = five_element_counts(b, hour_known=hour_known)
     missing = [e for e, v in counts.items() if v <= 0.001]
     mx = max(counts.values())
     # R230a-7（R13-P1-1）：并列最高 = 均势不是独旺——此前木火金水同分时
@@ -203,14 +210,14 @@ def _zi_xing(zhis: list[str]) -> list[dict]:
 # --------------------------------------------------------------------------------------
 # 主入口
 # --------------------------------------------------------------------------------------
-def _natal_blocks(b: Bazi) -> tuple[list, list, list]:
+def _natal_blocks(b: Bazi, hour_known: bool = True) -> tuple[list, list, list]:
     """命局本体层（出厂设置）：四柱天干十神 + 支藏干主气 + 地支关系。
 
     R2530：calc()/calc_life() 共用——生平模式同样需要这一层做
     「原盘→大运→流年」因果骨架的第一层。
     返回 (ten_gods, zhis, relations)。
     """
-    pillars = [b.year, b.month, b.day, b.hour]
+    pillars = list(_natal_pillars(b, hour_known))
     day_master = b.day_master
 
     # --- 十神：四柱天干 + 四支藏干主气 ---
@@ -236,8 +243,8 @@ def _natal_blocks(b: Bazi) -> tuple[list, list, list]:
     # --- 地支关系：命局内两两 + 三合/自刑 ---
     zhis = [p[1] for p in pillars]
     relations = []
-    for i in range(4):
-        for j in range(i + 1, 4):
+    for i in range(len(zhis)):
+        for j in range(i + 1, len(zhis)):
             r = _rel_pair(zhis[i], zhis[j])
             if r:
                 relations.append({
@@ -246,15 +253,16 @@ def _natal_blocks(b: Bazi) -> tuple[list, list, list]:
                     "b": f"{POS_NAMES[j]}支{zhis[j]}",
                     "note": r[1],
                 })
+    _pos_label = "四柱" if hour_known else "三柱"
     for r in _san_he(zhis):
-        relations.append({"type": r["type"], "a": "四柱", "b": "地支", "note": r["note"]})
+        relations.append({"type": r["type"], "a": _pos_label, "b": "地支", "note": r["note"]})
     for r in _zi_xing(zhis):
-        relations.append({"type": r["type"], "a": "四柱", "b": "地支", "note": r["note"]})
+        relations.append({"type": r["type"], "a": _pos_label, "b": "地支", "note": r["note"]})
     return ten_gods, zhis, relations
 
 
 def calc(b: Bazi, ask_date: str | None = None,
-         ask_hour: int | None = None) -> dict:
+         ask_hour: int | None = None, hour_known: bool = True) -> dict:
     """排盘坐标 -> 结构化运算事实。
 
     ask_date: "YYYY-MM-DD"，缺省为今天（本地日期）；流日/流时与命局比对。
@@ -264,10 +272,10 @@ def calc(b: Bazi, ask_date: str | None = None,
       ten_gods / five_elements / relations / day_luck / summary
     """
     day_master = b.day_master
-    ten_gods, zhis, relations = _natal_blocks(b)
+    ten_gods, zhis, relations = _natal_blocks(b, hour_known=hour_known)
 
     # --- 五行统计 ---
-    five_elements = _five_elements_block(b)
+    five_elements = _five_elements_block(b, hour_known=hour_known)
     counts = five_elements["counts"]
     missing = five_elements["missing"]
     strong = five_elements["strong"]
@@ -311,7 +319,9 @@ def calc(b: Bazi, ask_date: str | None = None,
         })
 
     # --- summary：模板拼接（可核验，非 LLM 文本）---
-    parts = [f"日主{day_master}（{GAN_ELEM[day_master]}），四柱：{b.year} {b.month} {b.day} {b.hour}"]
+    _pillar_line = (f"四柱：{b.year} {b.month} {b.day} {b.hour}" if hour_known
+                    else f"三柱：{b.year} {b.month} {b.day}（时辰未知）")
+    parts = [f"日主{day_master}（{GAN_ELEM[day_master]}），{_pillar_line}"]
     dist = "、".join(f"{e}{v:g}" for e, v in counts.items())
     parts.append(f"五行分布：{dist}")
     if missing:
@@ -348,7 +358,7 @@ def calc(b: Bazi, ask_date: str | None = None,
 
 
 def calc_range(b: Bazi, start_date: str, end_date: str,
-               ask_hour: int | None = None) -> dict:
+               ask_hour: int | None = None, hour_known: bool = True) -> dict:
     """日期范围：逐日流日/流时与命局的冲合刑害关系（纯坐标，可核验）。
 
     start_date / end_date: "YYYY-MM-DD"，闭区间，跨度 ≤ 31 天（防爆）。
@@ -365,7 +375,7 @@ def calc_range(b: Bazi, start_date: str, end_date: str,
     # （旧 >31 让 31 天差的闭区间吐出 32 条，与文案不符）。
     if span >= 31:
         raise ValueError("一次最多看 31 天，分几段查更清楚")
-    pillars = [b.year, b.month, b.day, b.hour]
+    pillars = list(_natal_pillars(b, hour_known))
     zhis = [p[1] for p in pillars]
     day_master = b.day_master
     days = []
@@ -407,16 +417,25 @@ def calc_range(b: Bazi, start_date: str, end_date: str,
     return {"start": start_date, "end": end_date, "days": days, "summary": summary}
 
 
-def _yearly_block(b: "Bazi") -> dict | None:
-    """R3141/R3151：年度追踪块——本年干支对日主十神 + 12 流月干支
+def _yearly_block(b: "Bazi", now: datetime | None = None) -> dict | None:
+    """R3141/R3151：年度追踪块——流年干支对日主十神 + 12 流月干支
     逐月十神（各取月中 15 号，必落该月节气窗内）。全是确定性历法
-    计算，不做吉凶分档——分档归 warm 层的口径。单日/生平共用。"""
+    计算，不做吉凶分档——分档归 warm 层的口径。单日/生平共用。
+
+    R12：流年干支按八字立春界，不按公历 1 月 1 日；立春前仍属上一年。
+    `now` 仅供测试注入，生产缺省取东八区当前时刻。
+    """
     day_master = b.day_master
     try:
         # R3396-P2-6：裸 date.today() 跟服务器本地时区走——UTC 部署
         # 下北京跨年 8h「今年」会错一柱，与全站 _now_cn 同口径。
-        _cy = datetime.now(timezone(timedelta(hours=8))).year
-        _cidx = (_cy - 4) % 60
+        _now = now or datetime.now(timezone(timedelta(hours=8)))
+        if _now.tzinfo is not None:
+            _now = _now.astimezone(timezone(timedelta(hours=8))).replace(tzinfo=None)
+        _cy = _now.year
+        _lichun = term_time_cst(_cy, "立春")
+        _flow_year = _cy - 1 if _now < _lichun else _cy
+        _cidx = (_flow_year - 4) % 60
         _cgz = GAN[_cidx % 10] + ZHI[_cidx % 12]
         months = []
         for _m in range(1, 13):
@@ -436,7 +455,9 @@ def _yearly_block(b: "Bazi") -> dict | None:
                 if m.get("gan_rel") and m["gan_rel"] not in _EASY][:6]
         return {
             "year": _cy,
+            "liunian_year": _flow_year,
             "ganzhi": _cgz,
+            "note": (f"立春前仍属{_cgz}年" if _flow_year != _cy else ""),
             "gan_rel": ten_god(day_master, _cgz[0]),
             "months": months,
             "easy": easy,
@@ -446,7 +467,7 @@ def _yearly_block(b: "Bazi") -> dict | None:
         return None
 
 
-def calc_life(b: Bazi, birth_year: int) -> dict:
+def calc_life(b: Bazi, birth_year: int, hour_known: bool = True) -> dict:
     """生平模式：大运表（起运岁数 + 每运 10 年干支 + 与日主十神）+ 流年概览。
 
     birth_year: 出生公历年份（用于把大运段换算成约略公历年份段）。
@@ -455,20 +476,27 @@ def calc_life(b: Bazi, birth_year: int) -> dict:
     """
     day_master = b.day_master
     qi = b.meta.get("qi_yun_age")
-    pillars = b.meta.get("dayun_pillars") or []
+    pillars_all = b.meta.get("dayun_pillars") or []
+    # R12：bazi.meta 预生成 10 步供 0~89 岁 K 线使用；对外生平卡仍保持
+    # 既有 8 步契约。
+    pillars = pillars_all[:8]
+    _qi_date = str(b.meta.get("qi_yun_date") or "")
+    _qi_year = int(_qi_date[:4]) if len(_qi_date) >= 4 and _qi_date[:4].isdigit() else None
     dayun = []
     for k, p in enumerate(pillars):
         start_age = (qi or 0) + 10 * k
         end_age = start_age + 10
+        # R12：优先用换算后的真实起运公历年；旧缓存/手造 Bazi 没有该字段时
+        # 保留原四舍五入口径兜底。
+        _ys = ((_qi_year + 10 * k) if _qi_year is not None
+               else birth_year + int(round(start_age)))
         dayun.append({
             "index": k + 1,
             "start_age": round(start_age, 1),
             "end_age": round(end_age, 1),
             "pillar": p,
             "gan_rel": ten_god(day_master, p[0]),
-            # R230h（R20-F10）：int() 截断与 start_age 的 round(1) 展示错位
-            # ——「4.9岁起运→1994」读着像 1995；按四舍五入进位贴展示口径。
-            "year_start": birth_year + int(round(start_age)),  # 约略公历年份段起点
+            "year_start": _ys,  # 约略公历年份段起点
         })
     parts = [f"日主{day_master}，大运{'顺' if b.dayun_dir == '顺' else '逆'}排，"
              f"约 {round(qi, 1) if qi is not None else '?'} 岁起运"]
@@ -476,11 +504,14 @@ def calc_life(b: Bazi, birth_year: int) -> dict:
                            for d in dayun))
     # R2530（调研-因果层）：生平解读需要「出厂设置」层——十神与地支
     # 关系是原盘属性，没有它们 life scope 的「针对」段只能报「未现」。
-    ten_gods, _zhis, relations = _natal_blocks(b)
+    ten_gods, _zhis, relations = _natal_blocks(b, hour_known=hour_known)
     # R3141（specs/014-L3）：年度追踪块——见 _yearly_block。
     yearly = _yearly_block(b)
     return {
         "qi_yun_age": round(qi, 1) if qi is not None else None,
+        # R12：精确起运公历日期（约）——只作 additive 透出；year_start 已按它换算。
+        # 时辰未知时不把占位正午换算出的具体日子装作精确。
+        "qi_yun_date": (_qi_date or None) if hour_known else None,
         "dayun": dayun,
         "yearly": yearly,
         "ten_gods": ten_gods,
@@ -488,7 +519,7 @@ def calc_life(b: Bazi, birth_year: int) -> dict:
         # R2350b（R98-P0-2）：五行是盘本体属性，不分 scope——
         # warm 层（one_liner/energy_card）依赖它，缺了会落「五行挺匀」
         # 兜底与同一盘当日判词自相矛盾。
-        "five_elements": _five_elements_block(b),
+        "five_elements": _five_elements_block(b, hour_known=hour_known),
         "summary": "。".join(parts) + "。",
     }
 

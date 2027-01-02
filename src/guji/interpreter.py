@@ -35,10 +35,10 @@ from datetime import datetime, timedelta, timezone
 # R3070（巡#487）：危机自伤问法——「我不想活了」crisis=True 而
 # sensitive=False，此前落空吐「没找到对应位置」黑话；与 voice 三处
 # 暖层同口径补危机转介行（含 12356 热线——比敏感行多一层）。
-_CRISIS_LINE = ("这个话题盘面真接不了，也不该靠它拿主意。"
+_CRISIS_LINE = ("这个话题不能靠盘面回答，也不该靠它拿主意。"
                 "真的很难受，全国心理援助热线 12356（24 小时，免费）"
                 "随时能打通，找信得过的人聊聊才是正路。")
-_SENSITIVE_LINE = ("这个话题盘面真答不了，也不该靠它拿主意。"
+_SENSITIVE_LINE = ("这个话题不能靠盘面回答，也不该靠它拿主意。"
                    "身体或心里难受的话，找医生、找信得过的人聊聊才是正路，"
                    "小满陪你说点别的也行。")
 
@@ -613,7 +613,8 @@ def interpret_tarot(cards: list[dict], question: str | None = None) -> dict:
         kw = c.get("upright_kw") if up else c.get("reversed_kw")
         lines = [f"{'正位' if up else '逆位'}：{kw or ''}"]
         if c.get("meaning"):
-            lines.append(f"象征：{c['meaning']}")
+            # R153：标签用「牌意」，避免「象征：象征……」重复。
+            lines.append(f"牌意：{c['meaning']}")
         title = c.get("name") or "牌"
         if c.get("position"):
             title = f"{c['position']} · {title}"
@@ -628,8 +629,7 @@ def interpret_tarot(cards: list[dict], question: str | None = None) -> dict:
     q = (question or "").strip()
     if q:
         sections.append({"title": f"针对「{q}」", "lines": [
-            "以上为牌面象征关键词的转述；如何对应所问由你自己判断，"
-            "系统不代为断事"]})
+            "这些牌意只帮你整理线索；怎么回应现实，仍由你自己决定。"]})
 
     return {
         "ok": bool(sections),

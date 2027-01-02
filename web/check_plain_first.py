@@ -226,14 +226,30 @@ class Server:
 
 def _submit(page, port: int, payload: dict):
     page.goto(f"http://127.0.0.1:{port}/", wait_until="load")
+    # 登录墙是产品行为；本闸门测登录后的排盘首屏。预置与
+    # probe_ui_smoke 同格式的 xmaccount，避免 authWall 拦截点击。
+    page.evaluate(
+        "() => localStorage.setItem('xmaccount', "
+        "JSON.stringify({n:'probe账号', p:'246810'}))")
+    page.reload(wait_until="load")
     page.wait_for_timeout(1200)
+    # R210：无档案首访宫格按需展开；本闸门测排盘内容，走真实两步路径。
+    if page.locator('#funcFirstMore').is_visible():
+        page.click('#funcFirstMore')
     page.click(".func-card[data-view='bazi']")
     page.wait_for_selector("#view-bazi.active", timeout=5000)
+    page.evaluate(
+        "() => { const d = document.querySelector('#baziAdvanced');"
+        " if (d && !d.open) d.open = true; }")
     for k in ("year", "month", "day", "hour"):
         page.fill(f"#{k}", str(payload[k]))
     page.select_option("#gender", payload["gender"])
     if payload.get("question"):
         page.fill("#question", payload["question"])
+    else:
+        # R9：question 已进入本机草稿；五个用例共用同一浏览器 context，
+        # 无提问基线必须显式清空，否则上一用例的问句会借草稿恢复串场。
+        page.fill("#question", "")
     # R211b：钉住 ask_date——流日段行数随当日干支与四柱的冲合刑害变化
     # （2026-08-23 己巳日 2 行 3,039px → 08-24 庚午日 3 行 3,114px，
     # c6_career 余量 134px<200 假 FAIL）。固定问事日期让判据 2 可复现。

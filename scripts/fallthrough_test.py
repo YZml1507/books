@@ -12,7 +12,6 @@ import os
 import subprocess
 
 from fontTools.ttLib import TTFont
-from fontTools.pens.boundsPen import BoundsPen
 
 D = "/workspace/downloads/r12-font/ft"
 os.makedirs(D, exist_ok=True)

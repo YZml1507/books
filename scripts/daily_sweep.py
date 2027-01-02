@@ -8,7 +8,6 @@
 输出 /tmp/r12_daily_chars.txt（十六进制码点，逗号分隔）。
 """
 import io
-import json
 import re
 import sys
 import datetime as dt

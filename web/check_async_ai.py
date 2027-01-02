@@ -41,13 +41,15 @@ except Exception:
 
 P95_LIMIT_S = 2.0            # 判据 9 门柱：specs/006 §4 判据 9
 STUB_DELAY_S = 0.5           # 打桩 LLM 延迟（判据 10）
-STUB_TEXT = "这是打桩的 AI 文本，温柔且不超过九十个字，用于离线验收轮询链路。"
+STUB_TEXT = "贴着四柱、五行、桃花和相冲这些坐标，先记住最实的一步，温柔收尾。"
 
 BAZI = {"year": 1998, "month": 7, "day": 20, "hour": 14, "gender": "女",
         "question": "感情运怎么样？", "ask_date": "2026-08-20"}
 TAOHUA = {"year": 1998, "month": 7, "day": 20, "hour": 14, "gender": "女"}
 HEHUN = {"a_year": 1998, "a_month": 7, "a_day": 20, "a_hour": 14,
-         "b_year": 1996, "b_month": 3, "b_day": 5, "b_hour": 9}
+         "a_gender": "女",
+         "b_year": 1996, "b_month": 3, "b_day": 5, "b_hour": 9,
+         "b_gender": "男"}
 QIMING = {"surname": "林", "year": 1998, "month": 7, "day": 20, "hour": 14,
           "gender": "女"}
 ENDPOINTS = [("/api/bazi", BAZI), ("/api/taohua", TAOHUA),

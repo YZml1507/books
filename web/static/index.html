@@ -34,7 +34,7 @@
      提成并行 link（顺序保持原 import 语义：这两份先加载）。 -->
 <link rel="stylesheet" href="/static/animotion/web-lite.css">
 <!-- R233d（R42-#8）：品牌字 zcool 是首屏字体，preload 去掉 swap 闪烁 -->
-<link rel="preload" href="/static/fonts/zcool-kuaile-subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/zcool-kuaile-display-r130.woff2" as="font" type="font/woff2" crossorigin>
 <!-- R2364（R122-P1-3）：拆礼物的熊是首屏 LCP 图——preload 省 ~0.4s slow4G -->
 <link rel="preload" href="/static/cream/daily-gift-bear.png" as="image" fetchpriority="high">
 <!-- R2349u（R90-P0-1）：LXGW ~976KB 分片 render-blocking 压过日卡——
@@ -47,7 +47,51 @@
      注入，字节真正推迟到 load+800ms；SW SHELL 已收，离线照样有。 -->
 <!-- 2026-11-19：加版本号——styles.css 此前无缓存戳，塔罗 opacity 修复
      对老客永不生效（max-age 缓存挡在前面）。改样式记得一起 bump。 -->
-<link rel="stylesheet" href="/static/styles.css?v=r119b">
+<link rel="stylesheet" href="/static/styles.css">
+<!-- R197：1MB app.js 是首屏交互关键路径，不再是 269KB 小脚本。
+     defer 放在 head：下载随文档开始并行，执行仍在解析完成后，
+     不阻塞 HTML/CSS，也不改变相对 inline click-ahead 的执行顺序。 -->
+<script src="/static/app.js" defer></script>
+<script>
+/* R139：deep-link 启动壳。静态 HTML 无法按 URL 预渲染目标视图；
+ * 但继续露出 home 会把错误目的地摆到用户眼前（Round138 只能事后
+ * 挡它的点击）。目标表单在 hydration 前同样不可交互，因此有效
+ * leaf 深链先收进诚实 loading 壳；普通首页/首页别名/坏链不加。 */
+try {
+  (function () {
+    var _v = '';
+    try { _v = new URLSearchParams(location.search).get('view') || ''; } catch (eQ) {}
+    if (!_v) {
+      var _seg = location.pathname.replace(/^\/+|\/+$/g, '');
+      if (_seg && _seg.indexOf('/') < 0) _v = _seg;
+    }
+    if (!_v) {
+      try {
+        if (/^#(mc|mcr)=/i.test(location.hash || '')) _v = 'mochi';
+      } catch (eH) {}
+    }
+    if (!_v) {
+      try {
+        var _sq = new URLSearchParams(location.search);
+        if (_sq.get('stext') || _sq.get('surl') || _sq.get('stitle')) _v = 'huangli';
+      } catch (eS) {}
+    }
+    _v = String(_v || '').trim().toLowerCase();
+    var _alias = {
+      research: 'read', books: 'read', library: 'read',
+      birth: 'xingzuo', xzm: 'xingzuo',
+      'bazi-yearly': 'bazi', cpdaily: 'hehun'
+    };
+    if (_alias[_v]) _v = _alias[_v];
+    var _ok = (' account ansb bazi dream hehun history huangli liuyao mantra ' +
+      'mochi moodweek muyu oracle qian qiming read renge taohua tarot xingzuo ')
+      .indexOf(' ' + _v + ' ') >= 0;
+    if (!_ok) return;
+    document.documentElement.classList.add('deep-boot');
+    document.documentElement.setAttribute('data-deep-view', _v);
+  })();
+} catch (eDB) {}
+</script>
 <link rel="icon" type="image/png" href="/static/cream/favicon-cream-64.png">
 <link rel="manifest" href="/static/manifest.json">
 <link rel="apple-touch-icon" href="/static/cream/icon-180.png">
@@ -207,9 +251,32 @@ try {
    R3338（审-高）：daily 落地即翻仍太早——26 个 woff2 分片（~1.4MB）与
    app.js（~1MB）争带，弱网实测 DCL 被拖到 32.5s。改为等 window load
    事件（首屏全部关键资源到位）后再延迟放行；8s 绝对兜底防 load 挂起。
-   font-display:swap 让系统字体兜首屏，LXGW 到齐自然换上。 */
+   font-display:swap 让系统字体兜首屏，LXGW 到齐自然换上。
+   R198：字体是装饰增强，不该让省流量/慢网用户在首次互动窗口付
+   ~385KB。Network Information API 的 effectiveType 对 slow4G
+   仍可能报 4g，所以同时看 downlink/rtt；同一组判断暴露给
+   app.js，海报预热与字体不会各算各的。 */
 try {
   (function () {
+    var _conn = navigator.connection || navigator.mozConnection ||
+                navigator.webkitConnection;
+    var _et = (_conn && _conn.effectiveType) || '';
+    var _down = (_conn && typeof _conn.downlink === 'number') ? _conn.downlink : 0;
+    var _rtt = (_conn && typeof _conn.rtt === 'number') ? _conn.rtt : 0;
+    var _save = !!(_conn && _conn.saveData);
+    var _verySlow = _save || _et === 'slow-2g' || _et === '2g' ||
+                    (_down > 0 && _down < 0.8) || _rtt >= 500;
+    var _constrained = _verySlow || _et === '3g' ||
+                       (_down > 0 && _down < 2) || _rtt >= 250;
+    window.__xmNet = {
+      saveData: _save,
+      verySlow: _verySlow,
+      constrained: _constrained,
+      effectiveType: _et,
+      downlink: _down,
+      rtt: _rtt
+    };
+    if (_verySlow) return;
     var _done = false;
     var _go = function () {
       if (_done) return; _done = true;
@@ -225,24 +292,131 @@ try {
       }
       l.media = 'all';
     };
+    var _delay = _constrained ? 4000 : 800;
     try {
       if (document.readyState === 'complete') {
-        setTimeout(_go, 800);
+        setTimeout(_go, _delay);
       } else {
-        window.addEventListener('load', function () { setTimeout(_go, 800); });
+        window.addEventListener('load', function () { setTimeout(_go, _delay); });
       }
       setTimeout(_go, 8000);
     } catch (eF) { _go(); }
   })();
 } catch (eFF) {}
 </script>
+<script>
+/* R109：click-ahead——首屏壳比 app.js 先可见，slow4G 下「拆开」/宫格/
+ * 底部导航/登录墙按钮会有数秒死点击窗口。这里只捕获这些静态主动作，
+ * 给即时 queued 反馈并记最后一次；真正动作仍等 app.js 的既有绑定
+ * 就绪后重放。 */
+try {
+  (function () {
+    var _deep109 = function () {
+      try {
+        /* R139：share_target 与默契 hash 也会被识别成 deep-boot 深链；
+         * click-ahead 的全局 chrome 放行口径必须与启动壳一致。 */
+        var _q = new URLSearchParams(location.search);
+        return location.pathname !== '/' || /[?&]view=/.test(location.search) ||
+          !!(_q.get('stext') || _q.get('surl') || _q.get('stitle')) ||
+          /^#(mc|mcr)=/i.test(location.hash || '');
+      } catch (e) { return false; }
+    };
+    var _pick109 = function (t) {
+      if (!t || !t.closest) return null;
+      /* R137（用户直报「和小满聊聊有时候点了没反应」）：桌面小熊 FAB
+       * 静态壳里可见，却不在原 click-ahead 白名单；慢网初始化前点了
+       * 会被永久丢掉。移动底部导航已有 bnav 重放，这里补桌面入口。 */
+      var cf = t.closest('#recentToggle');
+      if (cf) return { kind: 'chatfab', key: 'recentToggle', node: cf };
+      /* R138：R137 不是孤例。壳先可见、app.js 后初始化时，
+       * 场景快捷条/更多玩法/顶部账号/主题切换同样是死点击。
+       * 这里仍只记节点与键，业务动作留给真实处理器重放。 */
+      var th = t.closest('#themeToggle');
+      if (th) return { kind: 'theme', key: 'themeToggle', node: th };
+      var ae = t.closest('#dailyAcct');
+      if (ae) return { kind: 'acctentry', key: 'dailyAcct', node: ae };
+      var fm = t.closest('#funcMoreBtn');
+      if (fm) return { kind: 'more', key: 'funcMoreBtn', node: fm };
+      var sc = t.closest('.scene-chip[data-scene]');
+      if (sc) {
+        return { kind: 'scene', key: sc.getAttribute('data-scene') || '', node: sc };
+      }
+      var bp = t.closest('#dailyBirthOpen');
+      /* R172：生日旁路与封面主路径已经是两个不同动作；慢网预绑定点击
+       * 不能只记“封面”，否则想填生日的人会被重放成通用签。 */
+      if (bp) return { kind: 'birthpath', key: 'dailyBirthOpen', node: bp };
+      var cov = t.closest('#dailyCover');
+      if (cov) return { kind: 'cover', key: 'cover', node: cov };
+      var au = t.closest('#acctTabLogin,#acctTabReg,#acctGo,#acctGuest,#acctGF,#acctGM');
+      if (au) return { kind: 'auth', key: au.id || '', node: au };
+      var fn = t.closest('.func-card[data-view]');
+      if (fn) {
+        return { kind: 'view', key: fn.getAttribute('data-view') || '', node: fn };
+      }
+      var bn = t.closest('.bottom-nav-btn[data-bnav]');
+      if (bn) {
+        return { kind: 'bnav', key: bn.getAttribute('data-bnav') || '', node: bn };
+      }
+      return null;
+    };
+    var _ready109 = function (q) {
+      if (!q) return true;
+      if (q.kind === 'cover' || q.kind === 'birthpath') return !!window.__dailyCoverReady;
+      if (q.kind === 'auth') return !!window.__acctReady;
+      if (q.kind === 'view') return !!window.__funcCardsReady;
+      if (q.kind === 'bnav') return !!window.__bottomNavReady;
+      if (q.kind === 'chatfab') return !!window.__setRecentSidebar;
+      if (q.kind === 'scene' || q.kind === 'more') return !!window.__funcCardsReady;
+      if (q.kind === 'theme') return !!window.__themeToggleReady;
+      if (q.kind === 'acctentry') return !!window.__dailyAcctReady;
+      return true;
+    };
+    var _queue109 = function (e, keyboard) {
+      var q = _pick109(e.target);
+      /* R137/R138/R139：聊天 FAB、底部导航、主题切换是全局 chrome；
+       * 首访登录墙也不是首页误露——deep link 下「先进铺逛逛」/登录
+       * 是进入目标页前的合法动作，慢加载点击同样该重放。首页场景/
+       * 宫格/账号入口仍只在首页壳接管。 */
+      var _global109 = q && (q.kind === 'chatfab' || q.kind === 'bnav' ||
+        q.kind === 'theme' || q.kind === 'auth');
+      if (_deep109() && (!q || !_global109)) return;
+      if (!q || !q.key || _ready109(q)) return;
+      window.__earlyTap = { kind: q.kind, key: q.key, ts: Date.now() };
+      try {
+        Array.prototype.forEach.call(
+          document.querySelectorAll('.early-tap'),
+          function (n) { n.classList.remove('early-tap'); });
+      } catch (eC) {}
+      q.node.classList.add('early-tap');
+      if (keyboard) e.preventDefault();
+    };
+    var _click109 = function (e) { _queue109(e, false); };
+    var _key109 = function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var t = e.target && e.target.closest
+        ? e.target.closest('#dailyCover,.func-card[data-view]') : null;
+      if (t) _queue109(e, true);
+    };
+    document.addEventListener('click', _click109, true);
+    document.addEventListener('keydown', _key109, true);
+    /* 捕获器只服务绑定前窗口；init 末尾摘下，不给后续每次点击
+     * 增加常驻 closest 检查成本。 */
+    window.__earlyTapOff = function () {
+      document.removeEventListener('click', _click109, true);
+      document.removeEventListener('keydown', _key109, true);
+      window.__earlyTapOff = null;
+    };
+  })();
+} catch (eET) {}
+</script>
 </head>
 <body>
-<!-- R21（用户直报）：全站登录墙——「必须要登录才可以进入到网站里面，
-     然后才有他的个人信息」。默认可见，只有 JS 确认已登录才隐藏
-     （fail-closed：脚本挂了用户看到的也是登录面板，不是裸站）。
-     登录成功后 #accountCard 归位回排盘历史的 #acctSlot。 -->
-<div class="auth-wall" id="authWall">
+<script>document.body.dataset.view = 'home';</script>
+<!-- R21/R172/R197：账号卡初始宿主。R172 起首访默认游客进店，
+     所以墙初始即 hidden；否则浏览器会先为这块马上收起的墙下载
+     auth-wall 背景/小熊图，白抢首屏带宽。登录/注册改由右上角和
+     「我的」按需进入；app.js 仍会把 #accountCard 归位到 #acctSlot。 -->
+<div class="auth-wall" id="authWall" hidden>
       <!-- R8x：登录墙专属背景店招——图片背景（cream/auth-wall-bg.jpg，
            agnes-image-2.5-flash 生图）由 styles.css 的 .auth-wall 负责；
            这里只放「小满的解忧铺」七个字（快乐体，aria-hidden 纯装饰，
@@ -253,11 +427,27 @@ try {
         <span class="auth-wall-sub">☾ 推门进来，坐吧</span>
       </div>
       <div class="acct-card" id="accountCard">
+        <div class="auth-hello">
+          <img class="auth-hello-bear" src="/static/cream/gate-bear.jpg" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="this.remove()">
+          <div>
+            <div class="auth-hello-title">欢迎来到小满</div>
+            <div class="auth-hello-sub">先逛逛也可以，灯给你留着</div>
+          </div>
+        </div>
         <div class="acct-head">
-          <span aria-hidden="true">⚙️</span> 小满账号
-          <span class="acct-sub" id="acctStatus">查一下云端…</span>
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 小满账号
+          <span class="acct-sub" id="acctStatus">未登录</span>
         </div>
         <div class="acct-form" id="acctForm">
+          <!-- R126：首次进店不该先过账号理解题。游客本来就是正式入口，
+               提到账号表单之前；想跨设备留住手账的人再往下看登录/注册。 -->
+          <button id="acctGuest" type="button" class="acct-guest">先进铺逛逛</button>
+          <div class="acct-choice-note">想换手机后还能找回手账，就来登录或注册</div>
+          <!-- R142：首访墙先给选择再亮表单。details 原生可键盘/读屏操作；
+               账号卡离开墙进「我的」后 app.js 会置 open，不影响真想登录的人。 -->
+          <details class="acct-entry" id="acctEntry">
+          <summary>登录或注册，找回手账</summary>
+          <div class="acct-entry-body">
           <!-- R28-b（用户直报「登录和注册应该点击不同的按钮显示要填的东西
                应该不一样才对呀，你这个怎么一样」）：改成显式分段控件——
                登录只要昵称+口令码，注册才收生辰和性别。原先两套字段
@@ -278,30 +468,29 @@ try {
                登录则从云端备份带回（_DATA_RE 含 me$），老账号云端没档时
                按这里填的补。想改随时能改：日卡「你的小档案 · 改」。 -->
           <div class="acct-birth" id="acctBirthBox" hidden>
-            <span class="acct-birth-lab">生辰（礼物照这个包，随时能改）</span>
+            <span class="acct-birth-lab">生辰 · 不知道时辰可以空着</span>
             <div class="acct-birth-row">
-              <input id="acctY" type="number" inputmode="numeric" min="1900"
-                     max="2100" autocomplete="bday-year" placeholder="年">
-              <input id="acctM" type="number" inputmode="numeric" min="1"
-                     max="12" autocomplete="bday-month" placeholder="月">
-              <input id="acctD" type="number" inputmode="numeric" min="1"
-                     max="31" autocomplete="bday-day" placeholder="日">
+              <input id="acctY" type="text" inputmode="numeric" autocomplete="bday-year" placeholder="年" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next">
+              <input id="acctM" type="text" inputmode="numeric" autocomplete="bday-month" placeholder="月" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next">
+              <input id="acctD" type="text" inputmode="numeric" autocomplete="bday-day" placeholder="日" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done">
               <input id="acctH" type="number" inputmode="numeric" min="0"
-                     max="23" placeholder="时辰·选填">
+                     max="23" placeholder="时辰">
             </div>
           </div>
           <div class="acct-gender" id="acctGenderBox" hidden>
             <span class="acct-birth-lab">你是</span>
             <div class="acct-gender-row" role="group" aria-label="性别">
-              <button type="button" class="acct-gender-btn is-on" id="acctGF" data-g="f" aria-pressed="true">女生</button>
+              <button type="button" class="acct-gender-btn" id="acctGF" data-g="f" aria-pressed="false">女生</button>
               <button type="button" class="acct-gender-btn" id="acctGM" data-g="m" aria-pressed="false">男生</button>
             </div>
-            <span class="acct-gender-note">小满会按这个给你分一张头像，随机不重样</span>
+            <span class="acct-gender-note">排盘会用到</span>
           </div>
           <!-- 主操作唯一化：原先「注册」「登录」两颗并排，用户每次都要先
                猜哪颗是干什么的。现在一颗，文案跟着模式走。 -->
           <button id="acctGo" type="button" class="acct-go">登录</button>
-          <div class="acct-tip" id="acctTip">口令码记个牢的就好。同名账号换设备登录，生辰和数据都给你拉回来。</div>
+          <div class="acct-tip" id="acctTip">口令码至少 6 位，记牢它。</div>
+          </div>
+          </details>
           <!-- 原两颗按钮保留在 DOM 里（隐藏）——app.js 的既有绑定不动，
                #acctGo 只负责按当前模式去点对应那颗。 -->
           <div id="acctLegacyBtns" hidden>
@@ -311,23 +500,79 @@ try {
         </div>
         <!-- R32：登录后只剩两个动作——退出 / 注销。数据通路全自动：
              登录即 _pull()（R29），离页即 _push()。原先的「立刻同步」
-             「从云端拉回」「导出数据」「导入备份」是自动通路的手动重复面，
+             「从云端拉回」「导出数据」「从备份恢复」是自动通路的手动重复面，
              留着会让人以为数据不会自己回来、得手动搬——已全部撤掉。 -->
         <div class="acct-logged" id="acctLogged" hidden>
-          <div class="acct-line"><span class="acct-dot" aria-hidden="true"></span><span class="visually-hidden">已登录，</span><b id="acctWho"></b> · <span id="acctLastSync">还没同步过</span></div>
+          <div class="acct-line"><span class="acct-dot" aria-hidden="true"></span><span class="visually-hidden">已登录，</span><b id="acctWho"></b> · <span id="acctLastSync">—</span></div>
           <!-- R74（用户直报「云端备份/数据跟着账号走那些解释不需要」）：
                原来这里挂一整段数据通路说明——能力用户用得上自然知道，
                内部机制（自动存云端/免导入导出）是工程口径，撤掉。 -->
+          <div class="acct-conflict" id="acctConflict" hidden>
+            <div class="acct-conflict-txt"><b>两边都改过手账</b><span>选一份继续，另一份会被覆盖</span></div>
+            <div class="acct-conflict-btns">
+              <button id="acctUseCloud" type="button" class="ghost">用账号里这份</button>
+              <button id="acctUseLocal" type="button" class="ghost">保留这台设备上的</button>
+            </div>
+          </div>
           <div class="btn-group">
-            <div class="btn-group-lab">⚙️ 账号</div>
             <div class="acct-btns">
-              <button id="acctLogout" type="button" class="ghost">退出登录<small>只登出，数据不动</small></button>
-              <button id="historyWipe" type="button" class="ghost">注销账户<small>档案/记录一起删，救不回</small></button>
+              <button id="acctLogout" type="button" class="ghost">退出登录</button>
+              <button id="historyWipe" type="button" class="ghost">注销账户</button>
             </div>
           </div>
         </div>
       </div>
 </div>
+<script>
+/* R109：老客/游客的进入资格本来就由 localStorage 决定，不该等 1MB
+ * app.js 下载执行完才收墙；否则 slow4G 回访用户会先对着全屏登录墙
+ * 空白数秒。资格判断与 _authGate 同键同形；未登录/无游客态时墙保持。 */
+try {
+  (function () {
+    /* R210：首访聚焦必须在 1MB 主包下载前就成立，否则 slow4G 会先
+     * 闪出整副功能宫格再收掉。这里只做“无闪烁预置”；精确状态仍由
+     * app.js 的 _syncHomeFirstFocus 接管（拆礼物/点开目录后恢复）。 */
+    try {
+      var _d210 = new Date();
+      var _iso210 = _d210.getFullYear() + '-' +
+        String(_d210.getMonth() + 1).padStart(2, '0') + '-' +
+        String(_d210.getDate()).padStart(2, '0');
+      var _me210 = null;
+      try { _me210 = JSON.parse(localStorage.getItem('me') || 'null'); } catch (eM210) {}
+      var _hasMe210 = !!(_me210 && _me210.y && _me210.m && _me210.d);
+      var _vis210 = String(localStorage.getItem('visits') || '').split(',').filter(Boolean);
+      /* 第二天回访在 _visitCount 补今天前仍只有昨天 1 条；只看数量
+       * 会误当首访。首访必须是空集或唯一日期就是今天。 */
+      var _first210 = _vis210.length <= 1 && (!_vis210.length || _vis210[0] === _iso210);
+      var _rv210 = !!localStorage.getItem('dailyRevealed:' + _iso210);
+      if (window.matchMedia && window.matchMedia('(max-width:720px)').matches &&
+          _first210 && !_hasMe210 && !_rv210 && document.body) {
+        document.body.classList.add('home-first-focus');
+      }
+    } catch (eFF210) {}
+    var ok = false;
+    try {
+      var cj = JSON.parse(localStorage.getItem('xmaccount') || 'null');
+      ok = !!(cj && cj.n && cj.p);
+    } catch (eC) {}
+    try {
+      /* R172：首访不再先过账号墙。没登录也没明确游客标记时，直接按
+       * 游客进店；账号仍留在右上角/「我的」，不再用一整屏换登录理解成本。 */
+      if (!ok && localStorage.getItem('xmguest') !== '1') {
+        localStorage.setItem('xmguest', '1');
+        window.__xmAutoGuest = true;
+      }
+    } catch (eG) {}
+    /* 存储被隐私模式禁用也不该反退回整屏账号墙：账号本来就是
+     * 可选增强，首访仍按游客进店。 */
+    ok = true;
+    if (ok) {
+      var w = document.getElementById('authWall');
+      if (w) w.hidden = true;
+    }
+  })();
+} catch (eAW) {}
+</script>
 
   <!-- R2348（R67-P1）：新人条静态进 DOM（原 JS DOMContentLoaded 才插，
        把整页下压成 CLS 0.075）。文案默认版；?from=share 变体由 app.js 改。 -->
@@ -335,11 +580,94 @@ try {
        应是跳转链接而非 ×（WCAG 2.4.1）。 -->
 <!-- R231f（R38-P2-4）：skip-link——键盘首站直达功能区 -->
 <a class="skip-link" href="#funcGrid">跳到功能区 ↓</a>
+<!-- R20（第二十轮）：首屏/关键控件轻量 SVG 图标层——功能含义不再依赖
+     用户系统 emoji 字体；内容文案里的装饰性 emoji 不在本层处理。 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 11.2 12 4.8l7.5 6.4v8.3h-5.2v-5.2H9.7v5.2H4.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6.5 19.5c.7-3.3 2.7-5 5.5-5s4.8 1.7 5.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bear" viewBox="0 0 24 24"><circle cx="7.2" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16.8" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12.8" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9.3" cy="11.4" r=".9" fill="currentColor"/><circle cx="14.7" cy="11.4" r=".9" fill="currentColor"/><path d="M10.4 14.5c.9.8 2.3.8 3.2 0M12 13.2v1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v12M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 8c-1.8 0-4-.8-4-2.5C8 3.9 9.9 3.5 11 4.7c.6.7 1 2 1 3.3Zm0 0c1.8 0 4-.8 4-2.5 0-1.6-1.9-2-3-.8-.6.7-1 2-1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5.5h14v10H9.5L5 19.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="5" y="5" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13" y="5" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="5" y="13" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13" y="13" width="6" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.7 8.7 19 10.5l-5.3 1.8L12 17.5l-1.7-5.2L5 10.5l5.3-1.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18.5 16.5v4M16.5 18.5h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 4 2.2 4.8 5.2.6-3.9 3.6 1.1 5.1L12 15.4l-4.6 2.7 1.1-5.1-3.9-3.6 5.2-.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-money" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 8 3.5 4 3.5-4M12 12v5M9.5 14.5h5M9.5 17h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 8V6.5A2.5 2.5 0 0 1 11.5 4h1A2.5 2.5 0 0 1 15 6.5V8M4 12.5h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 3.5 6.5 13h4.7l-1 7.5L17.5 10h-4.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 1 0 9.5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-9.2-9C1.7 8 3.6 5 6.7 5c1.9 0 3.4 1 4.2 2.4L12 8.8l1.1-1.4C13.9 6 15.4 5 17.3 5c3.1 0 5 3 3.9 6-1.7 4.4-9.2 9-9.2 9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.2 5.2l1.7 1.7M17.1 17.1l1.7 1.7M18.8 5.2l-1.7 1.7M6.9 17.1l-1.7 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.3 15.3 4.7 4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8.2 12.2 2.6 2.6 5-5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 21 19.5H3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v4.5M12 16.8v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m9 9 6 6M15 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><path d="M5 8.5h14v11H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 8.5v-3h8v3M9.5 12.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-thought" viewBox="0 0 24 24"><path d="M8 15.5a4 4 0 0 1-.7-7.9 5.2 5.2 0 0 1 10 1.4 3.6 3.6 0 0 1-.8 6.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 19.5h.2M13 21h.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-footsteps" viewBox="0 0 24 24"><ellipse cx="9" cy="7.5" rx="3" ry="4.2" transform="rotate(-16 9 7.5)" fill="none" stroke="currentColor" stroke-width="1.7"/><ellipse cx="15" cy="16" rx="3" ry="4.2" transform="rotate(-16 15 16)" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 12.2c1.5-.4 3-.2 4.2.4M13 20.7c1.5-.4 3-.2 4.2.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 5.5h11a2 2 0 0 1 2 2v11H9a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 5.5a2 2 0 0 0-2 2v2h4M17 18.5h3M9.5 10h7M9.5 13.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m5.5 7.8 6.5 5 6.5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4.5 5v14.5H20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m7 15 3.2-4 3 2.5 4.3-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-jar" viewBox="0 0 24 24"><path d="M9 4.5h6M10 4.5v3.2c-2.2 1.1-3.5 3-3.5 5.3v3.7c0 2 1.6 3.3 5.5 3.3s5.5-1.3 5.5-3.3v-3.7c0-2.3-1.3-4.2-3.5-5.3V4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.6" cy="14" r="1.2" fill="currentColor"/><circle cx="13" cy="16.3" r="1.2" fill="currentColor"/><circle cx="14.7" cy="12.7" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-mood-tired" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.2 10.2c.7-.5 1.5-.5 2.2 0M13.6 10.2c.7-.5 1.5-.5 2.2 0M9 15.4c1.7-1.2 4.3-1.2 6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M17.8 6.2c.8 1 1.4 1.8 1.4 2.6a1.5 1.5 0 0 1-3 0c0-.8.6-1.6 1.6-2.6Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mood-meh" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10.3" r="1" fill="currentColor"/><circle cx="15" cy="10.3" r="1" fill="currentColor"/><path d="M9 14.8h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-mood-good" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10.2" r="1" fill="currentColor"/><circle cx="15" cy="10.2" r="1" fill="currentColor"/><path d="M8.8 13.6c1.7 2 4.7 2 6.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-mood-great" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.9 10.2c.6-.8 1.5-.8 2.1 0M14 10.2c.6-.8 1.5-.8 2.1 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8.4 13.2c.8 2.3 2 3.4 3.6 3.4s2.8-1.1 3.6-3.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 7.5h14M5 16.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="7.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="14.5" cy="16.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 5v14M7 19h10M6.5 8h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m7 8-2.5 5c1.2 1.2 3.8 1.2 5 0L7 8Zm10 0-2.5 5c1.2 1.2 3.8 1.2 5 0L17 8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 0 1-12.2 4.7M5 12a7 7 0 0 1 12.2-4.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17 3.8v3.9h-3.9M7 20.2v-3.9h3.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4.5M7.5 8.5 12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v4.5h14V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5V15M7.5 10.5 12 15l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v4.5h14V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 5h12l2 2v12H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 5v5h7V5M8 19v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.3 10.2a5.7 5.7 0 0 1 11.4 0c0 3.2 1.3 4.7 2.2 5.7H4.1c.9-1 2.2-2.5 2.2-5.7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.8 18.8a2.3 2.3 0 0 0 4.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-oracle" viewBox="0 0 24 24"><circle cx="12" cy="10.3" r="6.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.8 9.1c.5-1.4 1.6-2.4 3-2.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="m12 7.2.7 1.6 1.7.6-1.7.7-.7 1.6-.7-1.6-1.7-.7 1.7-.6Z" fill="currentColor"/><path d="M7.2 17.4h9.6M9.2 20.5h5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m15.6 8.4-2.2 4.9-5 2.3 2.2-4.9 5-2.3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19C5 10.5 10.2 5.5 19 5c0 8.8-5.5 14-14 14Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5 19c4.5-5.2 8-8.2 11.5-10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3.8c1.5 3.2 5.2 5.2 5.2 9.1a5.2 5.2 0 0 1-10.4 0c0-2.2 1.1-3.8 2.4-5.2.3 1.2.9 2.1 1.9 2.7-.3-2.4.1-4.7 1-6.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mountain" viewBox="0 0 24 24"><path d="m4 18 5.3-9.2 3.1 5.1 2-2.8L20 18H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9.3 8.8 1.6 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M7 5h10l3 5-8 10L4 10l3-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 10h16M9.5 10 12 20l2.5-10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.8c3 4 5.8 7 5.8 10.3a5.8 5.8 0 1 1-11.6 0C6.2 10.8 9 7.8 12 3.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><path d="M8 8.5h9l-1.2 11H9.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.5 8.5h10M12 8.5l2.4-4.7M15 3.8h2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="10.7" cy="16.5" r="1" fill="currentColor"/><circle cx="13.8" cy="16.8" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m5 19 1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L9 18.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m14.5 6 3 3M6.5 15.5l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .4l2.4-2.4a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-6-.4L5.6 12a4 4 0 0 0 5.7 5.7l1.2-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4.5h8v5a4 4 0 0 1-8 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 6H4.8a3.2 3.2 0 0 0 3.4 4.5M16 6h3.2a3.2 3.2 0 0 1-3.4 4.5M12 13.5v3M8.5 19.5h7M10 16.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.2C10.4 4.9 8.1 4.5 5 4.8v13.6c3.1-.3 5.4.1 7 1.4 1.6-1.3 3.9-1.7 7-1.4V4.8c-3.1-.3-5.4.1-7 1.4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6.2v13.6M8 8.5h1.8M8 11.5h1.8M14.2 8.5H16M14.2 11.5H16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-beads" viewBox="0 0 24 24"><rect x="6" y="4.5" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4.5v15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M14.6 4.5v3.9l1.3-1 1.3 1V4.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M13.5 15.4s-1.9-1.1-1.9-2.3c0-.7.5-1.2 1.1-1.2.3 0 .5.1.8.4.3-.3.5-.4.8-.4.6 0 1.1.5 1.1 1.2 0 1.2-1.9 2.3-1.9 2.3Z" fill="currentColor"/></symbol>
+  <symbol id="i-knock" viewBox="0 0 24 24"><path d="M6 12.2c0-4 2.7-6.7 6.6-6.7 3.6 0 6 2.2 6 5.5 0 3.1-2.2 5.3-6 5.3H6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M6 12.2v3.8c0 1.5 2.5 2.7 6 2.7 4.2 0 6.8-1.7 6.8-4.2M15.5 8.5l4.7-2.4M18.5 5.2l2 1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14.2" cy="5.8" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="10" r="1.5" fill="currentColor"/><path d="m5.5 17 4.2-4.5 3 3.2 2.4-2.5 3.4 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M7.5 7.5 9 5h6l1.5 2.5H19v11H5v-11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12.8" r="3.4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="17" cy="10" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-hanger" viewBox="0 0 24 24"><path d="M8.3 5.5 4.8 8.1l2 2.7 1.5-1.1v9.8h7.4V9.7l1.5 1.1 2-2.7-3.5-2.6a3.7 3.7 0 0 1-7.4 0Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.3 5.5a3.7 3.7 0 0 0 7.4 0M10 17h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-shred" viewBox="0 0 24 24"><path d="M6.5 8.2h11l-1 11.3h-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5.5 5.8h13M9.2 5.8V4h5.6v1.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.3 11v5.8M12 11l-1 2 2 1.4-1.2 2.3M14.7 11v5.8" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+  <!-- R54（用户直评图标割裂）：首页功能入口统一为同一圆角描边 SVG 族。
+       只服务入口辨识，不替代标题文字；大插画仍留在空态/海报等叙事位。 -->
+  <symbol id="i-feat-elements" viewBox="0 0 24 24"><circle cx="12" cy="9.2" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M6.7 19.5c.8-3.7 2.7-5.5 5.3-5.5s4.5 1.8 5.3 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="6.8" cy="4.5" r=".8" fill="currentColor"/><circle cx="9.4" cy="4" r=".8" fill="currentColor"/><circle cx="12" cy="3.8" r=".8" fill="currentColor"/><circle cx="14.6" cy="4" r=".8" fill="currentColor"/><circle cx="17.2" cy="4.5" r=".8" fill="currentColor"/></symbol>
+  <symbol id="i-feat-tarot" viewBox="0 0 24 24"><rect x="7" y="3.6" width="10" height="16.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="m12 6.4.8 1.8 1.9.7-1.9.7-.8 1.8-.8-1.8-1.9-.7 1.9-.7Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M14.2 14.7a2.9 2.9 0 1 1-3.4-3.8 2.3 2.3 0 1 0 3.4 3.8Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><circle cx="14.8" cy="12.2" r=".75" fill="currentColor"/></symbol>
+  <symbol id="i-feat-bazi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="12" cy="12" r="2.9" fill="none" stroke="currentColor" stroke-width="1.55"/><path d="M12 3.8v3M12 17.2v3M3.8 12h3M17.2 12h3M6.2 6.2l2.1 2.1M15.7 15.7l2.1 2.1M17.8 6.2l-2.1 2.1M8.3 15.7l-2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></symbol>
+  <symbol id="i-feat-blossom" viewBox="0 0 24 24"><path d="M12 10.7c-1.4 1.7-3.9 1.1-4.2-.7-.3-1.6 1.3-2.7 2.7-2.1-.3-1.7.9-3.3 2.2-3 1.3.3 2 2 1.3 3.4 1.5-.8 3.1-.1 3.4 1.3.3 1.5-1.4 2.6-2.9 2 .3 1.7-.8 3.1-2.2 3.1-1.4 0-2.3-1.5-1.9-3" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/><circle cx="12.2" cy="10.7" r="1.15" fill="currentColor"/><path d="M11.8 14.5v4.7M11.8 17.3c-1.7-.3-2.8-1.2-3.4-2.6M11.8 18.3c1.5-.1 2.6-.8 3.3-2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></symbol>
+  <symbol id="i-feat-rings" viewBox="0 0 24 24"><circle cx="9.4" cy="13.4" r="5.1" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="14.6" cy="13.4" r="5.1" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="m12 3.4.7 1.5 1.6.6-1.6.7-.7 1.5-.7-1.5-1.6-.7 1.6-.6Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></symbol>
+  <symbol id="i-feat-huangli" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="m8.7 14.8 2.2 2.3 4.4-4.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-feat-zodiac" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.4" fill="none" stroke="currentColor" stroke-width="1.65"/><ellipse cx="12" cy="12" rx="9.8" ry="3.8" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="m12 9.1.7 1.6 1.7.6-1.7.7-.7 1.6-.7-1.6-1.7-.7 1.7-.6Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><circle cx="17.6" cy="7.7" r="1.25" fill="currentColor"/></symbol>
+  <symbol id="i-feat-dream" viewBox="0 0 24 24"><path d="M19.2 14.2A7.2 7.2 0 1 1 9.8 4.2a5.7 5.7 0 1 0 9.4 10Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="m17.4 5.2.55 1.25 1.35.45-1.35.5-.55 1.25-.55-1.25-1.35-.5 1.35-.45Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="15.2" cy="9" r=".75" fill="currentColor"/></symbol>
+  <symbol id="i-feat-nametag" viewBox="0 0 24 24"><path d="M4.5 6.5h9.7l5.3 5.5-5.3 5.5H4.5Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="8" cy="10" r="1" fill="currentColor"/><path d="M10.8 10h4.2M8 14h5.5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></symbol>
+  <symbol id="i-feat-yao" viewBox="0 0 24 24"><path d="M7 4.8h10M7 7.7h3.6M13.4 7.7H17M7 10.6h10M7 13.5h3.6M13.4 13.5H17M7 16.4h10M7 19.3h3.6M13.4 19.3H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-feat-jiao" viewBox="0 0 24 24"><path d="M9.6 4.9c-3 .9-4.8 3.2-4.6 6.2.2 3 2.3 5 5.2 5.3-1.5-1.3-2.3-3-2.2-5.1.1-2.2.7-4.2 1.6-6.4Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M14.4 4.9c3 .9 4.8 3.2 4.6 6.2-.2 3-2.3 5-5.2 5.3 1.5-1.3 2.3-3 2.2-5.1-.1-2.2-.7-4.2-1.6-6.4Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/></symbol>
+  <symbol id="i-feat-mochi" viewBox="0 0 24 24"><path d="M4.5 5.2h12v8H9.2l-4.7 3.6Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M19.5 10.2v7.6h-4.7l-3.8 3v-3h-2.8" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M14.8 15.5s-1.8-1.1-2.2-2.2c-.2-.7.2-1.4.9-1.4.4 0 .8.2 1.1.6.3-.4.7-.6 1.1-.6.7 0 1.1.7.9 1.4-.4 1.1-1.8 2.2-1.8 2.2Z" fill="currentColor"/></symbol>
+  <symbol id="i-feat-qian" viewBox="0 0 24 24"><path d="M9.2 9.2V4.5M12 9.2V3.5M14.8 9.2V5" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M7.2 10h9.6l-1 10H8.2Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M7.2 10c0-1.4 2.1-2.5 4.8-2.5s4.8 1.1 4.8 2.5-2.1 2.5-4.8 2.5-4.8-1.1-4.8-2.5Z" fill="none" stroke="currentColor" stroke-width="1.55"/></symbol>
+  <symbol id="i-feat-answer-book" viewBox="0 0 24 24"><path d="M12 6.2C10.4 4.9 8.1 4.5 5 4.8v13.6c3.1-.3 5.4.1 7 1.4 1.6-1.3 3.9-1.7 7-1.4V4.8c-3.1-.3-5.4.1-7 1.4Z" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M12 6.2v13.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="M10.5 10c.2-1 1.1-1.6 2-1.4 1 .2 1.6 1.1 1.3 2.1-.3 1-1.5 1.2-1.7 2.1v.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="12.1" cy="15.6" r=".75" fill="currentColor"/></symbol>
+  <symbol id="i-feat-muyu" viewBox="0 0 24 24"><path d="M5.2 13.6c0-4.3 3.2-7.1 7.4-7.1 3.8 0 6.3 2.1 6.3 5.4 0 4-3.1 6.6-7.2 6.6H5.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M5.2 13.6c1.8 1 3.7 1 5.6 0M8.2 15.9c1.6.8 3.5.8 5.3 0" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="15.3" cy="10.5" r=".85" fill="currentColor"/><path d="M15.6 7.2 20 4.2M19 3.2l1.8 1.1" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></symbol>
+  <symbol id="i-feat-mood" viewBox="0 0 24 24"><rect x="4.5" y="5.5" width="15" height="14.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.8v3.5M16 3.8v3.5M4.5 9.8h15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 16.9s-2.4-1.4-2.4-2.9c0-.8.6-1.4 1.3-1.4.4 0 .8.2 1.1.6.3-.4.7-.6 1.1-.6.7 0 1.3.6 1.3 1.4 0 1.5-2.4 2.9-2.4 2.9Z" fill="currentColor"/></symbol>
+  <!-- R85：咒语册入口的同族功能 glyph——小册页 + 念珠点，仍只用 currentColor。 -->
+  <symbol id="i-feat-mantra" viewBox="0 0 24 24"><rect x="6" y="4.5" width="12" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 4.5v15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M14.6 4.5v3.9l1.3-1 1.3 1V4.5" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><circle cx="13.7" cy="12" r=".9" fill="currentColor"/><circle cx="13.7" cy="14.6" r=".9" fill="currentColor"/><circle cx="13.7" cy="17.2" r=".9" fill="currentColor"/></symbol>
+</svg>
   <!-- R6（周期二·首页 IA）：新人条撤销。NN/g 移动端 onboarding结论——“能通过使用学会的界面不该有教学引导”；场景条+功能卡已自解释，新人条从引导退化为与场景条重复的第三套寻航。论证见 D-906；probe_ui_smoke 同名用例已翻转为反向钉扎。 -->
   <!-- R3264（R40）：久归深拥——≥3 天没来时的温暖横幅 -->
   <div id="returnBanner" class="return-banner" role="note" hidden>
-    <span>🌾 你不在的日子小满也在，今天想测什么？</span>
-    <button type="button" class="ghost" id="returnChat" data-chat-entry data-chat-bare>和小满聊聊</button>
+    <span><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>小满一直在，今天测什么？</span></span>
+    <button type="button" class="ghost return-chat" id="returnChat" data-chat-entry data-chat-bare>聊聊</button>
     <button type="button" class="welcome-close" id="returnDismiss" aria-label="知道了">×</button>
   </div>
   <!-- R210b（US7/US9）：页面装饰光斑层（纯装饰，不遮内容不挡点击） -->
@@ -349,54 +677,64 @@ try {
 <main id="main">
   <!-- R228n：全页无 h1/landmark——补语义骨架（视觉零变化） -->
   <h1 class="visually-hidden">小满的解忧铺，黄历、八字、塔罗、起名</h1>
+  <!-- R139：deep-link 初始化前的诚实加载壳。默认 CSS 隐藏；只有
+       head 识别到有效 leaf 深链才显示。目标表单不提前伪装可交互，
+       回首页保留为无 JS 也能走的真实链接。 -->
+  <div class="deep-boot-panel" id="deepBootPanel" role="status" aria-live="polite">
+    <div class="deep-boot-title">正在打开这一页…</div>
+    <div class="deep-boot-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+    <a class="deep-boot-home" href="/">回首页</a>
+  </div>
   <!-- R233h（R43-#14）：读屏播报专用区——结果落盘时只播一句短提示，
        不再把整个结果容器标 aria-live（长结果整篇重读是灾难）。 -->
   <div id="srLive" class="visually-hidden" aria-live="polite" role="status"></div>
   <!-- R200b（US3）：44px 顶层返回条——功能视图时显示（003 判据：返回条
        固定高度，引文区高度与书数无关）。首页时 hidden。 -->
-  <button class="view-back" id="viewBack" type="button" aria-label="返回首页" hidden>← 返回</button>
-  <!-- R2350a（R94-P2-11）：主题钮原本住在 homeMain 的 brand 行里——
-       功能页 homeMain 整个 hidden，换肤入口随之消失。挪到顶层做
-       fixed 浮钮，全站可达。 -->
+  <button class="view-back" id="viewBack" type="button" aria-label="返回上一页" hidden><svg class="ui-icon" aria-hidden="true"><use href="#i-back"/></svg><span>返回</span></button>
+  <!-- R7：长叶页条件回顶——默认隐藏，JS 只在 >4 屏且用户有上滚意图时亮出。 -->
+  <button class="back-top" id="backTop" type="button" aria-label="回到本页顶部" hidden>↑ 回顶部</button>
   <button class="theme-toggle" id="themeToggle" type="button"
-    aria-label="切换深色模式" title="换个眼睛友好的色调">🌙</button>
+    aria-label="切换深色模式" title="换个眼睛友好的色调">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path class="theme-moon" d="M20.9 13.4A9 9 0 0 1 10.6 3.1 9 9 0 1 0 20.9 13.4Z"/>
+      <g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      <g class="theme-system"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></g>
+    </svg>
+  </button>
   <div class="home-main" id="homeMain">
 
-  <!-- 水墨 hero 横幅（改版新增，加载失败整块隐藏） -->
-  <!-- S6：外层 wrap 供每日文案层定位——熊居左源图不动，右侧留白
-       从「空奶油底」变成每日一句（矮屏/手机 CSS 自动退场）。 -->
-  <div class="ink-hero-wrap">
-    <div class="ink-hero" aria-hidden="true">
-      <img src="/static/cream/cream-hero-v2.jpg" alt="" fetchpriority="low"
-        onerror="this.closest('.ink-hero').classList.add('is-missing')">
+  <!-- 品牌 -->
+  <div class="brand">
+    <div class="ink-hero-wrap" aria-hidden="true">
+      <div class="ink-hero">
+        <img src="/static/cream/cream-hero-v2.jpg" alt=""
+          onerror="this.closest('.ink-hero').classList.add('is-missing')">
+      </div>
+    </div>
+    <img class="brand-mark-img" src="/static/cream/avatar-xiaoman-cream.jpg" alt="知命" width="52" height="52" onerror="this.classList.add('is-missing')">
+    <div class="brand-text">
+      <div class="brand-title">小满的解忧铺</div>
+      <div class="brand-tagline">今天也要好好生活呀 ✨</div>
     </div>
     <div class="hero-line" id="heroLine">
       <div class="hero-line-date" id="heroLineDate"></div>
       <div class="hero-line-text" id="heroLineText"></div>
-    </div>
-  </div>
-
-
-  <!-- 品牌 -->
-  <div class="brand">
-    <img class="brand-mark-img" src="/static/cream/cream-icon-tarot.jpg" alt="知命" width="52" height="52" onerror="this.classList.add('is-missing')">
-    <div class="brand-text">
-      <div class="brand-title">小满的解忧铺</div>
-      <div class="brand-tagline">今天也要好好生活呀 ✨</div>
     </div>
     <!-- R20（用户直报）：账号入口前置到品牌行——原先只埋在「排盘历史」
          视图里。放在日卡之外是硬要求：日卡封面没拆时整张卡被 inert +
          封面层物理遮挡，放里面新用户反而点不到（实测 click 报
          "element is inert" / "intercepts pointer events"）。 -->
     <button type="button" class="daily-acct" id="dailyAcct"
-            title="登录 / 注册——填好生辰，礼物直接拆">🔐 账号</button>
+            title="登录或注册"><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>账号</span></button>
   </div>
 
   <!-- 每日运势 -->
-  <div class="daily-card" id="dailyCard">
+  <div class="home-gift">
+  <div class="daily-card" id="dailyCard" tabindex="-1">
     <!-- R230x（V-1）：礼盒收进顶行 flex 流，不再绝对定位压日期 -->
     <div class="daily-top">
-      <span class="daily-label" id="dailyGreet">🌟 今日玄学搭子</span>
+      <span class="daily-label" id="dailyGreet"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>今日玄学搭子</span></span>
       <span class="daily-date" id="dailyDate">加载中…</span>
       <!-- R20（用户直报）：账号入口前置——登录/注册原先只埋在「排盘历史」
            视图里，用户进店第一眼看不到。这枚钮常驻日卡顶行（首页第一屏、
@@ -409,145 +747,175 @@ try {
          打卡块移到判词下面。 -->
     <div class="daily-main">
       <div class="daily-level" id="dailyLevel">—</div>
-      <div>
+      <div class="daily-copy">
         <!-- R3334（CLS）：能量/咒语/今日牌三个槽位预占位——此前数据
              到了才插 DOM，整卡拔高顶下方内容（桌面首载 CLS≈0.1）。
-             空壳 CSS :empty 给 min-height 预占位，填充后自然高。 -->
-        <div class="daily-score" id="dailyScore"></div>
-        <div class="daily-dims" id="dailyDims"></div>
-        <div class="daily-mantra" id="dailyMantra" role="button" tabindex="0"
-          title="点一下复制这句咒语"></div><!--
-        R3350：咒语册——咒语行尾 ❤️ 收藏钮（收进 mantraFav 本机册）。
-        独立 sibling 元素而非嵌进咒语行：咒语行自身是 role=button
-        （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
-        <button class="mantra-fav" id="mantraFav" type="button" hidden
-          title="收下这句咒语" aria-label="收藏今日咒语"
-          aria-pressed="false">🤍</button>
-        <div class="daily-card-line" id="dailyTarot"></div>
-        <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
-        <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
+             空壳 CSS :empty 给 min-height 预占位，填充后自然高。
+             R29/R176：hero/answer 是主答案分组；移动端用来把
+             小熊插图与能量主读数并排。三维/咒语/今日牌等 flow 次要读数
+             已后置到抽签仪式后，避免把第一次 quick win 推出首屏。 -->
+        <div class="daily-hero-lines">
+          <div class="daily-score" id="dailyScore"></div>
+        </div>
         <!-- R3259（UX-STRATEGY-NEXT N1）：判词=「小满今天给你留的话」——
-             同一数据换叙述者，系统播报变成有人惦念（Finch 式在场感）。 -->
+             同一数据换叙述者，系统播报变成有人惦念（Finch 式在场感）。
+             R176：它是主答案，必须在移动端排在互动仪式前。 -->
         <div class="xm-say"><img class="xm-say-ava" src="/static/cream/avatar-xiaoman-cream.jpg"
           alt="" width="48" height="48" loading="lazy" decoding="async" onerror="this.remove()"><div class="xm-say-b"><span class="xm-say-tag">小满留言</span><div class="daily-summary" id="dailySummary">小满正在看今天的盘…</div></div></div>
       </div>
+      <!-- R214b/R176：今日玄学搭子打卡互动（纯前端）。DOM 顺序与
+           视觉/键盘顺序一致：主答案 → 抽签 quick win → 次要读数；
+           桌面仍以整行落在主答案下方。 -->
+      <div class="daily-checkin" id="dailyCheckin"></div>
+      <div class="daily-flow-lines">
+        <div class="daily-dims" id="dailyDims"></div>
+        <!-- R209：三维小分是签力 buff 的即时旁证，继续直出；
+             咒语/今日牌/星运是次级读数，收进原生 details。功能、id、
+             事件都不删，用户点开后仍在原位使用。 -->
+        <details class="daily-extras dj-fold" id="dailyExtras">
+          <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span class="daily-extras-title">今日咒语与今日牌</span><span class="dj-fold-sub">星运、牌意和收藏</span></summary>
+          <div class="daily-extras-body" id="dailyExtrasBody">
+            <div class="daily-mantra" id="dailyMantra" role="button" tabindex="0"
+              title="点一下复制这句咒语"></div><!--
+            R3350：咒语册——咒语行尾 ❤️ 收藏钮（收进 mantraFav 本机册）。
+            独立 sibling 元素而非嵌进咒语行：咒语行自身是 role=button
+            （点按复制），嵌套互动控件会按键冒泡双触发+读屏嵌套混乱。 -->
+            <button class="mantra-fav" id="mantraFav" type="button" hidden
+              title="收下这句咒语" aria-label="收藏今日咒语"
+              aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg></button>
+            <div class="daily-card-line" id="dailyTarot"></div>
+            <!-- R229z续23（R10-#16）：星符本身是图形，语义走 aria-label -->
+            <div class="daily-stars" id="dailyStars" role="img" aria-label="今日运势">—</div>
+          </div>
+        </details>
+      </div>
     </div>
-    <!-- R214b：今日玄学搭子打卡互动（纯前端） -->
-    <div class="daily-checkin" id="dailyCheckin"></div>
-    <!-- R233f（R43-P3-17）：窄屏横滚区需可键盘聚焦，否则 Tab 进不去 -->
-    <div class="daily-meta" tabindex="0" role="region" aria-label="今日提示">
-      <!-- R216b 续3（U-010）：术语跟一句人话短注，首页自己先说人话。 -->
-      <!-- R2363（R117-P0-3）：贵人+合拍并一粒，高共鸣钩子位置前移。 -->
-      <!-- R2349g（R68-P0-2）：天乙贵人按日干只有 ~5 组值，叠日支六合
-           「合拍生肖」做第二层，日签天天有新鲜组合。 -->
-      <div class="daily-meta-item" data-group="yiji" title="天乙贵人，传统里最帮你的方位/时段 · 今天最合得来的属相">🍀 今日贵人 <strong id="dailyNoble">—</strong> · 💞 合拍 <strong id="dailyPal">—</strong></div>
-      <!-- R230h（R20-F4）：这两条来自「小满碎碎念」彩蛋文案池，不是
-           老黄历宜忌——标签措辞与黄历卡的「宜/忌」正交，免得两视图同名
-           打架（daily 宜「约个饭」撞上黄历忌出行的名义冲突）。 -->
-      <div class="daily-meta-item" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌">✅ 宜试试 <strong id="dailyDo">—</strong> · 🚫 先缓缓 <strong id="dailyDont">—</strong></div>
-    </div>
-    <!-- R76（用户裁决·#15）：锁屏壁纸不再是 ghost 行里一枚要猜的小胶囊。
-         9:16 成品此前只有「🖼 开运图」一个入口，好图全藏在按钮后面——
-         用户原话「人本来就是视觉动物」。改成通栏横幅：真图满铺、文字坐
-         磨砂pill不压画、右上角「换一张」在底图池里挑（R8x：24 张日轮换
-         +限定主题图，选中的那张同时决定点横幅后生成的成品。
-         R8x（用户反馈）：白 pill 换图钮在淡彩画面上太抢戏、把画衬糊了——
-         改暗色磨砂小圆钮只留图标（aria-label 保留，无障碍不掉）。
-         点横幅=生成（与 ghost 行同一条管线，弹层里选存壁纸 9:16 /
-         存头像 1:1），换图只换预览不生成，两个都是 button、不嵌套。 -->
-    <div class="wap-banner" id="wapBanner">
-      <img class="wap-banner-img" id="wapBannerImg" src="" alt="今日开运图底图"
-           decoding="async">
-      <span class="wap-banner-scrim" aria-hidden="true"></span>
-      <span class="wap-banner-tag" aria-hidden="true">9:16 锁屏尺寸</span>
-      <button class="wap-banner-swap" id="wapSwap" type="button"
-              title="换一张底图" aria-label="换一张底图">🔄</button>
-      <button class="wap-banner-go" id="wapBannerGo" type="button"
-              aria-label="打开今日开运图，可存成锁屏或头像">
-        <span class="wap-banner-lb">🖼 今日开运图</span>
-        <span class="wap-banner-sub">小满今天给你画了张，存锁屏刚刚好</span>
-      </button>
-    </div>
-    <!-- R229z续23（R11-每日免责缺口）：首页卡面此前无免责 -->
-    <div style="font-size:11px;color:var(--muted);margin-top:6px;">仅供娱乐，新的一天照常过 ✨</div>
-    <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
-    <div class="daily-xingzuo" id="dailyXingzuo" hidden>
-      <span class="dx-label" id="dxLabel">—</span>
-      <span class="dx-note" id="dxNote">—</span>
-    </div>
-    <div class="daily-ghost-grid">
-    <!-- R198b（US5）：今日运势分享图入口 -->
-    <button class="ghost" type="button" id="shareDaily"
-            title="生成分享图" aria-label="把今日运势存成分享图">📸 分享图</button>
-    <!-- R3415（用户裁决）：朗读钮拆除——浏览器 TTS 对中文长文
-         只读两三个字就断，体验残废不如没有。 -->
-    <!-- R3264（R29）：今日护身符——晒今日开运色/幸运数/财神方位 -->
-    <button class="ghost" type="button" id="shareLucky"
-            title="生成今日护身符" aria-label="生成今日护身符分享图">🧿 护身符</button>
-    <!-- R3325-B（R76 用户裁决·合并入口）：开运头像不再是独立钮。
-         它与壁纸本就是同一张源图的两种裁剪（app_wallpaper.js 的 _sq
-         分支只决定裁不裁方），两个按钮会让人以为是两张图——用户原话
-         「他们其实是同一张图然后再以不同的裁剪方式展示出来而已」。
-         调研（BulkPicTools 中文平台尺寸速查）确认两个比例都有真实用途：
-         微信头像必须 1:1、手机壁纸 9:16，删哪个都是砍分享出口；而
-         ReelWand 又警告「生成时就该设好比例，别事后裁」。所以合并不删：
-         一个「开运图」入口，比例改到海报弹层里选（存壁纸 9:16 / 存头像 1:1）。
-         R76 同时撤掉日历提醒——.ics 要用户手动导入、手机上至少 4 步，
-         做不到真系统集成的半成品比没有更让人失望。 -->
-    <!-- R3317（调研-A）：每日开运图——底图按日轮换+判词/开运色叠字，
-         可直接存成锁屏（小红书 29 元/张的需求面，我们免费每天发）。 -->
-    <!-- R3322-P3：去掉静态 disabled——弱网首帧灰钮看着像坏了；
-         handler 自带「运势还没出来」toast 引导，点了有回应。 -->
-    <button class="ghost" type="button" id="dailyWap"
-            title="生成今日开运图，可存壁纸或头像" aria-label="生成今日开运图，可存壁纸或头像">🖼 开运图</button>
-    </div>
+    <!-- R21：拆开后先给今日结论与抽卡仪式；心情、贵人、明日预告、
+         开运图和分享钮全部收成一层手账抽屉，不再垂成信息瀑布。 -->
+    <details class="daily-journal" id="dailyJournal">
+      <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-book"/></svg><span>今日手账小卡<span class="daily-journal-sub" id="dailyJournalSub">先看今天，再看明天</span></span></summary>
+      <div class="daily-journal-body" id="dailyJournalBody">
+        <!-- R25：抽屉内部也给 mini-IA——今天状态 / 专属提醒 / 开运分享，
+             不再把十二个异构块平铺成一屏多的杂物瀑布。 -->
+        <section class="dj-section" aria-labelledby="djTodayTitle">
+          <div class="dj-section-title" id="djTodayTitle">今天心情与宜忌</div>
+          <div class="dj-section-body" id="djTodayBody">
+            <!-- R233f（R43-P3-17）：窄屏横滚区需可键盘聚焦，否则 Tab 进不去 -->
+            <div class="daily-meta" tabindex="0" role="region" aria-label="今日提示">
+              <div class="daily-meta-item dm-pair" data-group="yiji" title="天乙贵人按今天的天干推成属相；合拍是今天最合得来的属相"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>今日贵人</span><strong id="dailyNoble">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>合拍</span><strong id="dailyPal">—</strong></span></div>
+              <div class="daily-meta-item dm-yiji" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>宜试试</span><strong id="dailyDo">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span>先缓缓</span><strong id="dailyDont">—</strong></span></div>
+            </div>
+          </div>
+        </section>
+        <!-- R202：手账首层只留“记心情/看今天/看明天”。线索、专属提醒、
+             铺子动态和开运分享不删，统一收进一个明确的二级入口；
+             不再三四张同权重小卡同时抢注意力。 -->
+        <details class="dj-section dj-fold dj-more-fold" id="djMoreFold" aria-labelledby="djMoreTitle">
+          <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-book"/></svg><span class="dj-section-title" id="djMoreTitle">更多手账</span><span class="dj-fold-sub">周记、线索、开运和分享</span></summary>
+          <div class="dj-section-body" id="djMoreBody">
+              <!-- R170：卦签、值宫和情绪接应是今日线索，不该和心情/宜忌
+                 同时抢首层；标题直接说明内容，不用空泛“更多”。 -->
+              <details class="dj-today-more dj-fold" id="djTodayMore">
+                <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="dj-inline-title">今日线索</span><span class="dj-fold-sub">卦签、值宫和聊聊</span></summary>
+                <div class="dj-today-more-body" id="djTodayMoreBody">
+                    <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
+                  <div class="daily-xingzuo" id="dailyXingzuo" hidden>
+                    <span class="dx-label" id="dxLabel">—</span>
+                    <span class="dx-note" id="dxNote">—</span>
+                  </div>
+                </div>
+              </details>
+        <details class="dj-section dj-fold" id="djPersonalFold" aria-labelledby="djPersonalTitle">
+          <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="dj-section-title" id="djPersonalTitle">给你的专属提醒</span><span class="dj-fold-sub">能量、明天和铺子动态</span></summary>
+          <div class="dj-section-body" id="djPersonalBody">
+            <div class="dj-personal-main" id="djPersonalMain"></div>
+            <details class="dj-shop-fold dj-fold" id="djShopFold">
+              <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-jar"/></svg><span class="dj-inline-title">铺子动态与收集</span><span class="dj-fold-sub">月相、罐子、咒语册和铺子足迹</span></summary>
+              <div class="dj-shop-body" id="djShopBody"></div>
+            </details>
+          </div>
+        </details>
+        <details class="dj-section dj-fold" id="djLuckyFold" aria-labelledby="djLuckyTitle">
+          <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-gem"/></svg><span class="dj-section-title" id="djLuckyTitle">开运小物与分享</span><span class="dj-fold-sub">壁纸、穿搭和分享图</span></summary>
+          <div class="dj-section-body" id="djLuckyBody">
+            <!-- R76+R25：横幅本身就是唯一「开运图」入口；dailyWap 保留
+                 既有 id/事件契约并移进横幅，wapBannerGo 这枚重复按钮退役。 -->
+            <div class="wap-banner" id="wapBanner">
+              <img class="wap-banner-img" id="wapBannerImg" src="" alt="今日开运图底图"
+                   decoding="async">
+              <span class="wap-banner-scrim" aria-hidden="true"></span>
+              <span class="wap-banner-tag" aria-hidden="true">9:16 锁屏尺寸</span>
+              <button class="wap-banner-swap" id="wapSwap" type="button"
+                      title="换一张底图" aria-label="换一张底图"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>换一张</span></button>
+              <button class="wap-banner-go" id="dailyWap" type="button"
+                      title="生成今日开运图，可存壁纸或头像"
+                      aria-label="生成今日开运图，可存成锁屏或头像">
+                <span class="wap-banner-lb"><svg class="ui-icon" aria-hidden="true"><use href="#i-image"/></svg><span>今日开运图</span></span>
+                <span class="wap-banner-sub">小满今天给你画了张，存锁屏刚刚好</span>
+              </button>
+            </div>
+            <div class="daily-ghost-grid">
+              <!-- R198b（US5）：今日运势分享图入口 -->
+              <button class="ghost" type="button" id="shareDaily"
+                      title="生成分享图" aria-label="把今日运势存成分享图"><svg class="ui-icon" aria-hidden="true"><use href="#i-camera"/></svg><span>分享图</span></button>
+              <!-- R3264（R29）：今日护身符——晒今日开运色/幸运数/财神方位 -->
+              <button class="ghost" type="button" id="shareLucky"
+                      title="生成今日护身符" aria-label="生成今日护身符分享图"><svg class="ui-icon" aria-hidden="true"><use href="#i-gem"/></svg><span>护身符</span></button>
+            </div>
+          </div>
+        </details>
+          </div>
+        </details>
+        <!-- R229z续23（R11-每日免责缺口）：首页卡面此前无免责；R25 置底，做整张手账卡的底注。 -->
+        <div class="daily-disclaimer">仅供娱乐，新的一天照常过</div>
+      </div>
+    </details>
     <!-- R228c：aria-expanded 由 loadDailyDetail 随展开/收起同步 -->
     <button class="daily-more" id="dailyMore" type="button"
-      aria-expanded="false" aria-controls="dailyDetail">🔍 查看完整解读 →</button>
+      aria-expanded="false" aria-controls="dailyDetail"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg><span>查看完整解读 →</span></button>
     <!-- #dailyMore 的落点：原来只有按钮没有处理器也没有容器（R000a-03） -->
     <!-- R229z续23（R10-#22）：异步装入的解读正文要能被朗读 -->
     <div class="daily-detail" id="dailyDetail" hidden></div>
-    <!-- R231c（R36-P3-4）：每日卡「拆礼物」仪式——封面只挡视线不改数据，
-         点开即拆；每天一张新封（localStorage 记当日已拆）。 -->
-    <div class="daily-cover" id="dailyCover" role="button" tabindex="0"
-         aria-label="点开查看今日运势">
+    <!-- R231c/R172：每日卡「拆礼物」仪式——封面只挡视线不改数据；
+         未建档也能先拆通用小签，生日是旁边按需增强路径。 -->
+    <div class="daily-cover" id="dailyCover" role="group"
+         aria-label="今日礼物入口">
       <!-- R2350g（R105-P1-3）：窄屏弱网下这张封套图是真 LCP 元素
            （实测 4.78s）——提优先级 + 去掉 lazy（视口内本来也立刻拉）。 -->
       <img src="/static/cream/daily-gift-bear.png" alt=""
            fetchpriority="high" onerror="this.parentNode.remove()">
-      <p class="daily-cover-txt">🎀 点开看看，今天你的玄学搭子运</p>
-      <p class="daily-cover-sub">每天的礼物都不一样</p>
+      <button class="daily-cover-txt" id="dailyGenericReveal" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span class="daily-cover-label">先看今天的通用小签</span></button>
+      <span class="daily-cover-cta" aria-hidden="true">拆开</span>
+      <p class="daily-cover-sub"><span class="daily-cover-subtxt">不用生日也能先看 ·</span><button class="daily-cover-birth" id="dailyBirthOpen" type="button">填生日，拆更准的</button></p>
     </div>
   </div>
 
   <!-- R3243（用户实测·重构）：礼物表单从封套内挪出——封套内一直
        跟各档视口高度搏斗（按钮沉卡外/排版挤），改为日卡下方独立
-       副卡，任何设备永远完整可见。JS 判档：me 有生日整块隐藏；
-       填一半点封面会被拦下提示补完（手误点开不再直接出通版）。 -->
+       副卡。R127 起它按需展开：未建档游客先能逛首页，点封面表达
+       拆礼物意图后才出现；me 有生日整块隐藏。 -->
   <div class="daily-ask" id="dailyAsk" hidden>
-    <div class="da-title">🎁 填个生日，拆开照着你的盘包的专属礼物</div>
+    <div class="da-title"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>写下生日，小满照你的盘包</span></div>
     <div class="da-row">
-      <input class="da-in" data-k="y" type="number" inputmode="numeric"
-             min="1900" max="2100" placeholder="1995" aria-label="出生年">
-      <input class="da-in" data-k="m" type="number" inputmode="numeric"
-             min="1" max="12" placeholder="3" aria-label="出生月">
-      <input class="da-in" data-k="d" type="number" inputmode="numeric"
-             min="1" max="31" placeholder="8" aria-label="出生日">
-      <input class="da-in" data-k="h" type="number" inputmode="numeric"
-             min="0" max="23" placeholder="晚7点=19；可空" aria-label="出生时辰（可留空）"
-             title="出生时辰，不知道可留空">
+      <label class="da-cell da-cell-y"><span>年</span><input class="da-in date-part" data-k="y" type="text" inputmode="numeric" placeholder="4位年" aria-label="出生年" aria-required="true" required pattern="[0-9]*" maxlength="4" enterkeyhint="next"></label>
+      <label class="da-cell"><span>月</span><input class="da-in date-part" data-k="m" type="text" inputmode="numeric" placeholder="1-12" aria-label="出生月" aria-required="true" required pattern="[0-9]*" maxlength="2" enterkeyhint="next"></label>
+      <label class="da-cell"><span>日</span><input class="da-in date-part" data-k="d" type="text" inputmode="numeric" placeholder="1-31" aria-label="出生日" aria-required="true" required pattern="[0-9]*" maxlength="2" enterkeyhint="done"></label>
+      <label class="da-cell da-cell-h"><span>时辰</span><input class="da-in" data-k="h" type="number" inputmode="numeric"
+             min="0" max="23" placeholder="0-23时" aria-label="出生时辰（可留空）"
+             title="出生时辰，不知道可留空"></label>
       <!-- R3237：性别随档案落档——感情类解读/合婚回填都用得到，
            不缺省一次。类名单独立（.da-cal 是历法定位锚）。 -->
-      <select class="da-gender" data-k="g" aria-label="性别">
-        <option value="女">女</option><option value="男">男</option>
+      <select class="da-gender" data-k="g" aria-label="性别（必填，用于大运顺逆）" aria-required="true" required title="性别必填，会影响大运顺逆">
+        <option value="" disabled selected>性别</option><option value="女">女</option><option value="男">男</option>
       </select>
       <select class="da-cal" aria-label="历法">
         <option value="solar">公历</option><option value="lunar">农历</option>
       </select>
       <label class="da-leapw" hidden><input class="da-leap" type="checkbox"> 闰月</label>
-      <button class="da-btn" type="button">包好我的礼物 🎁</button>
+      <button class="da-btn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-gift"/></svg><span>包好我的礼物</span></button>
     </div>
-    <div class="da-note">填完年月日（时辰可空），点按钮或点封面——礼物会拆开变成照着你的盘包的专属运势</div>
+    <div class="da-note"><span class="da-note-text"><span class="da-note-part">年月日和性别必填；</span><span class="da-note-part">时辰可空；</span><span class="da-note-part">生日只用于排盘；</span><span class="da-note-part">性别决定大运顺逆</span></span><button class="da-collapse" type="button">先看通用小签</button></div>
+  </div>
   </div>
 
   <!-- 功能卡片（R206b US2 二剪：首页只留小满刚需五卡——
@@ -555,119 +923,169 @@ try {
        路由/API/探针契约不变：.func-card[data-view=X] 点击 → #view-X.active。
        桃花/合婚从 view-bazi 相关功能区提回首页（specs/009 §2 裁决）。 -->
   <div class="ia-group" data-group="ask">
-    <div class="ia-label">✨ 今天想看点什么</div>
+    <!-- R87：移动端久归问候降为标题行右端的被动小注；
+         不再用 53px 顶部横幅重复首屏聊天入口。 -->
+    <!-- R208：心事直达是轻量快捷层，功能宫格是完整目录。回访移动态
+         只把这块快捷层前移到礼物卡前；宫格留在礼物后，避免两层导航
+         一起把第一签压出首屏。 -->
+    <div class="home-quick" id="homeQuick">
+    <div class="ia-label"><span>今天想看点什么</span><span class="ia-return-note" id="iaReturnNote" hidden><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>小满一直在</span></span></div>
     <!-- R3249g（UX-AUDIT B4 · 用户实测「功能看不懂是哪个」）：
          场景快捷条——按「我现在的状态」而不是按术数门类分流。
          九宫格保留在下（学科分类仍有用），这层是给「带着心事来」
          的人的一键直达。 -->
     <div class="scene-bar" role="group" aria-label="按你现在想的直达">
-      <button type="button" class="scene-chip" data-scene="chat" data-chat-entry data-chat-bare>
-        <b>💭 心里有事</b><i>和小满说说</i></button>
-      <button type="button" class="scene-chip" data-scene="money">
-        <b>💰 搞钱顺不顺</b><i>事业财运</i></button>
-      <button type="button" class="scene-chip" data-scene="dream">
-        <b>🌙 昨晚做梦</b><i>帮你翻翻</i></button>
-      <button type="button" class="scene-chip" data-scene="hehun">
-        <b>💞 我俩行不行</b><i>看缘分</i></button>
-      <button type="button" class="scene-chip" data-scene="huangli">
-        <b>📅 挑个日子</b><i>宜忌速查</i></button>
+      <button type="button" class="scene-chip" data-scene="chat" aria-label="心里有事，和小满说说" data-chat-entry data-chat-bare>
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg>心里有事</b><i>和小满说说</i></button>
+      <button type="button" class="scene-chip" data-scene="money" aria-label="财运顺不顺，看事业财运">
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-money"/></svg>财运顺不顺</b><i>事业财运</i></button>
+      <button type="button" class="scene-chip" data-scene="dream" aria-label="昨晚做梦，帮你翻翻">
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg>昨晚做梦</b><i>帮你翻翻</i></button>
+      <button type="button" class="scene-chip" data-scene="hehun" aria-label="我俩行不行，看缘分">
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg>我俩行不行</b><i>看缘分</i></button>
+      <button type="button" class="scene-chip" data-scene="huangli" aria-label="挑个日子，宜忌速查">
+        <b><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>挑个日子</b><i>宜忌速查</i></button>
     </div>
+    </div>
+    <!-- R210：首访还没拆第一件礼物时，完整宫格不抢先平铺；
+         这个入口只出现在手机首访聚焦态，点开后原宫格原地回来。 -->
+    <button type="button" class="func-first-more" id="funcFirstMore" hidden
+      aria-expanded="false" aria-controls="funcGrid">
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-grid"/></svg>
+      <span class="ffm-main">先看看铺子里的玩法</span>
+      <span class="ffm-sub">塔罗、命盘、星座等</span>
+    </button>
+<script>
+/* R210：宫格预置隐藏后，入口也不能等 1MB 主包才出现/可点。
+ * 这段只恢复入口显隐和一次展开；完整状态同步仍在 app.js。 */
+try {
+  (function () {
+    var b = document.getElementById('funcFirstMore');
+    if (!b) return;
+    if (document.body && document.body.classList.contains('home-first-focus')) b.hidden = false;
+    b.addEventListener('click', function () {
+      window.__ff210Opened = true;
+      if (document.body) document.body.classList.remove('home-first-focus');
+      b.hidden = true;
+      b.setAttribute('aria-expanded', 'true');
+      var g = document.getElementById('funcGrid');
+      if (g && g.focus) { try { g.focus({ preventScroll: true }); } catch (eF210) {} }
+    });
+  })();
+} catch (eFF210B) {}
+</script>
     <nav class="func-grid" id="funcGrid" tabindex="-1" aria-label="功能入口">
     <!-- R3249i（UX-AUDIT D·轻测试前门）：五行人格——最低门槛的
          「点进去就出结果」入口，对标题测测 MBTI/幸运地图那类
          轻测试获客位。引擎就是命盘内核的人话小卡层。 -->
     <div class="func-card func-entry" data-view="renge" role="button" tabindex="0" aria-label="五行人格">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="renge" src="/static/cream/icon-renge.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">五行人格</div><div class="func-desc">填个生日 · 看你是哪一型</div>
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-elements"/></svg></span><div class="func-name">五行人格</div><div class="func-desc"><span class="fd-full">填个生日 · 看你是哪一型</span><span class="fd-short">看你是哪型</span></div>
     </div>
     <div class="func-card func-entry" data-view="tarot" role="button" tabindex="0" aria-label="塔罗占卜">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="tarot" src="/static/cream/cream-icon-tarot.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">塔罗占卜</div><div class="func-desc">抽一张，看看指引</div>
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-tarot"/></svg></span><div class="func-name">塔罗占卜</div><div class="func-desc"><span class="fd-full">抽一张，看看指引</span><span class="fd-short">抽一张看看</span></div>
     </div>
     <div class="func-card func-entry" data-view="bazi" role="button" tabindex="0" aria-label="今日命盘">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="bazi" src="/static/cream/cream-icon-bazi.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">今日命盘</div><div class="func-desc">生日一填 · 大白话解读</div>
-    </div>
-    <div class="func-card func-entry func-more" data-view="taohua" role="button" tabindex="0" aria-label="桃花运">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="taohua" src="/static/cream/cream-icon-taohua.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">桃花运</div><div class="func-desc">最近的桃花信号</div>
-    </div>
-    <div class="func-card func-entry func-more" data-view="hehun" role="button" tabindex="0" aria-label="八字合婚">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="hehun" src="/static/cream/cream-icon-hehun.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">八字合婚</div><div class="func-desc">和 TA 配不配 · 看缘分</div>
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-bazi"/></svg></span><div class="func-name">今日命盘</div><div class="func-desc"><span class="fd-full">生日一填 · 大白话解读</span><span class="fd-short">大白话解读</span></div>
     </div>
     <div class="func-card func-entry" data-view="huangli" role="button" tabindex="0" aria-label="今天适合">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="huangli" src="/static/cream/cream-icon-huangli.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">今天适合</div><div class="func-desc">宜忌一览 · 轻决策</div>
-    </div>
-    <div class="func-card func-entry func-more" data-view="xingzuo" role="button" tabindex="0" aria-label="星座">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="xingzuo" src="/static/cream/cream-icon-xingzuo.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">星座</div><div class="func-desc">十二宫 · 今日运势</div>
-    </div>
-    <div class="func-card func-entry func-more" data-view="dream" role="button" tabindex="0" aria-label="解梦">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="dream" src="/static/shared/icon-set-moon-cat.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">解梦</div><div class="func-desc">说说昨晚的梦 · 帮你翻翻</div>
-    </div>
-    <!-- R3210（用户决策项）：起名上提主格——受众给 CP/游戏角色/圈名
-         起名是高频玩法，抽屉埋太深；六爻留进阶抽屉（术语门槛高、
-         问事低频，与塔罗入口重叠）。 -->
-    <div class="func-card func-entry func-more" data-view="qiming" role="button" tabindex="0" aria-label="五行起名">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="qiming" src="/static/cream/cream-icon-qiming.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">五行起名</div><div class="func-desc">给 TA/圈名起个好名字</div>
-    </div>
-    <!-- R3255（用户裁决）：六爻从「进阶玩法」抽屉提上主格——
-         进阶栏整体撤除，它和其他功能平级，不该藏深一层。 -->
-    <div class="func-card func-entry func-more" data-view="liuyao" role="button" tabindex="0" aria-label="六爻占卜">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="liuyao" src="/static/cream/cream-icon-liuyao.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">六爻占卜</div><div class="func-desc">摇卦问事 · 传统问法</div>
-    </div>
-    <!-- R24（用户要求）：账号/个人信息独立入口——不再埋在排盘历史里 -->
-    <div class="func-card func-entry func-more" data-view="account" role="button" tabindex="0" aria-label="我的">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="account" src="/static/avatars/avatar-f3.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">我的</div><div class="func-desc">档案 · 小满记得的 · 备份</div>
-    </div>
-    <!-- R3336（调研定调·决策神谕）：CyberLuck 验证的轻仪式——
-         要不要/去不去的纠结掷筊出圣筊/笑筊/阴筊三态，同事同日同筊。 -->
-    <div class="func-card func-entry func-more" data-view="oracle" role="button" tabindex="0" aria-label="替你决定">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="oracle" src="/static/cream/cream-icon-oracle.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">替你决定</div><div class="func-desc">掷筊问事 · 一念之间</div>
-    </div>
-    <!-- R3381（调研·裂变引擎）：默契挑战——我答 5 题出邀请链，
-         朋友答题对分、可晒可回敬。全程走 URL hash，不上服务器。 -->
-    <div class="func-card func-entry func-more" data-view="mochi" role="button" tabindex="0" aria-label="默契挑战">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="mochi" src="/static/cream/cream-icon-mochi.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">默契挑战</div><div class="func-desc">答 5 题 · 闺蜜/对象/自写三题包</div>
-    </div>
-    <!-- R3388（调研·签小签验证链）：每日一签——观音灵签百签真本，
-         同日同签 + 连下签暖心调节 + 晒签海报 + 近签回顾。 -->
-    <div class="func-card func-entry func-more" data-view="qian" role="button" tabindex="0" aria-label="每日一签">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="qian" src="/static/cream/cream-icon-qian.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">每日一签</div><div class="func-desc">观音灵签 · 今天一支</div>
-    </div>
-    <!-- R3394（调研·答案之书爆款复刻）：答案之书——默念问题翻一页，
-         一句答案+一句提示+一个小动作，轻仪式感裂变件。 -->
-    <div class="func-card func-entry func-more" data-view="ansb" role="button" tabindex="0" aria-label="答案之书">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="ansb" src="/static/cream/cream-icon-ansb.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">答案之书</div><div class="func-desc">默念问题 · 翻一页</div>
-    </div>
-    <!-- R3424：敲敲木鱼——解压敲击件（音画即时反馈+攒心安计数）。 -->
-    <div class="func-card func-entry func-more" data-view="muyu" role="button" tabindex="0" aria-label="敲敲木鱼">
-      <img class="func-icon-img" loading="lazy" decoding="async" data-view="muyu" src="/static/cream/cream-icon-muyu.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">敲敲木鱼</div><div class="func-desc">敲一下 · 烦心事轻一点</div>
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-huangli"/></svg></span><div class="func-name">今天适合</div><div class="func-desc"><span class="fd-full">宜忌一览 · 轻决策</span><span class="fd-short">宜忌速查</span></div>
     </div>
     <!-- R2362（用户直报）：「和小满聊聊」无直达入口——悬浮钮太隐形。
          data-view="chat" 是伪视图：initViews 对它改走 chatOpen() 开侧栏，
          不切视图。 -->
     <div class="func-card func-entry func-chat" data-view="chat" data-chat-entry data-chat-bare role="button" tabindex="0" aria-label="和小满聊聊">
-      <img class="func-icon-img" loading="lazy" decoding="async" src="/static/cream/avatar-xiaoman-cream.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">和小满聊聊</div><div class="func-desc">有心事随时来说</div>
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-chat"/></svg></span><div class="func-name">和小满聊聊</div><div class="func-desc"><span class="fd-full">有心事随时来说</span><span class="fd-short">有心事来说</span></div>
     </div>
-    <!-- R4939（外部评测+用户拍板）：首屏减负——12 个次级玩法收进
-         「更多玩法」一次点开，主格只留 5 个常用入口。func-card 类
-         不给（避开 initViews 的视图委托），自有 class+id 绑事件。 -->
-    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid">
-      <span class="func-name">更多玩法 🎐</span>
-      <span class="func-desc">还有 12 个 · 点开看看</span>
+
+    <!-- R59：渐进披露保留，但进入二级功能的门必须一眼能看懂；
+         DOM/键盘/读屏顺序统一为常用 5 入口 → 更多玩法开关 → 次级入口。
+         R169 补：次级入口按用户意图分组，重复的「我的」回归底部导航。 -->
+    <button type="button" class="func-more-btn" id="funcMoreBtn" aria-expanded="false" aria-controls="funcGrid" aria-label="更多玩法，还有 13 个，点开看看">
+      <span class="func-icon-badge fmb-icon" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-grid"/></svg></span>
+      <span class="func-name">更多玩法</span>
+      <span class="func-desc">还有13个玩法</span>
+      <span class="fmb-chev" aria-hidden="true"><svg><use href="#i-chevron-right"/></svg></span>
     </button>
+    <div class="func-group-label" role="heading" aria-level="3">感情与人际</div>
+    <div class="func-card func-entry func-more" data-view="taohua" role="button" tabindex="0" aria-label="桃花运">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-blossom"/></svg></span><div class="func-name">桃花运</div><div class="func-desc">最近的桃花信号</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="hehun" role="button" tabindex="0" aria-label="八字合婚">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-rings"/></svg></span><div class="func-name">八字合婚</div><div class="func-desc">和 TA 配不配 · 看缘分</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="mochi" role="button" tabindex="0" aria-label="默契挑战">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-mochi"/></svg></span><div class="func-name">默契挑战</div><div class="func-desc">答 5 题 · 闺蜜/对象/自写三题包</div>
+    </div>
+    <div class="func-group-label" role="heading" aria-level="3">看懂自己</div>
+    <div class="func-card func-entry func-more" data-view="xingzuo" role="button" tabindex="0" aria-label="星座">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-zodiac"/></svg></span><div class="func-name">星座</div><div class="func-desc">十二宫 · 今日运势</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="dream" role="button" tabindex="0" aria-label="解梦">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-dream"/></svg></span><div class="func-name">解梦</div><div class="func-desc">说说昨晚的梦 · 帮你翻翻</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="moodweek" role="button" tabindex="0" aria-label="心情周记">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-mood"/></svg></span><div class="func-name">心情周记</div><div class="func-desc">7天心情点 · 看懂这周的你</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="mantra" role="button" tabindex="0" aria-label="咒语册">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-mantra"/></svg></span><div class="func-name">咒语册</div><div class="func-desc">收来的好句子 · 每天念一遍</div>
+    </div>
+    <div class="func-group-label" role="heading" aria-level="3">问事求签</div>
+    <div class="func-card func-entry func-more" data-view="qian" role="button" tabindex="0" aria-label="每日一签">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-qian"/></svg></span><div class="func-name">每日一签</div><div class="func-desc">观音灵签 · 今天一支</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="ansb" role="button" tabindex="0" aria-label="答案之书">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-answer-book"/></svg></span><div class="func-name">答案之书</div><div class="func-desc">默念问题 · 翻一页</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="oracle" role="button" tabindex="0" aria-label="替你决定">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-jiao"/></svg></span><div class="func-name">替你决定</div><div class="func-desc">掷筊问事 · 一念之间</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="liuyao" role="button" tabindex="0" aria-label="六爻占卜">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-yao"/></svg></span><div class="func-name">六爻占卜</div><div class="func-desc">摇卦问事 · 传统问法</div>
+    </div>
+    <div class="func-group-label" role="heading" aria-level="3">解压与工具</div>
+    <div class="func-card func-entry func-more" data-view="muyu" role="button" tabindex="0" aria-label="敲敲木鱼">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-muyu"/></svg></span><div class="func-name">敲敲木鱼</div><div class="func-desc">敲一下 · 烦心事轻一点</div>
+    </div>
+    <div class="func-card func-entry func-more" data-view="qiming" role="button" tabindex="0" aria-label="五行起名">
+      <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-nametag"/></svg></span><div class="func-name">五行起名</div><div class="func-desc">给 TA/圈名起个好名字</div>
+    </div>
     </nav>
+    <!-- R128：回访能力不进首访主决策，也不因回访长日卡被埋。
+         放进功能组尾部收成一行折叠区；用户想要桌面/日历时再展开。 -->
+    <details class="retention-drawer" id="retentionDrawer">
+      <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="retention-title">把铺子留在手边</span><span class="retention-sub">桌面 / 提醒</span></summary>
+      <div class="retention-body">
+        <!-- R3264（R28）：显式 PWA 安装按钮。R3415（用户裁决）：常驻
+             可用——能弹安装就弹，不能弹（iOS/国产浏览器阉割了 prompt）
+             给手动步骤指引。已装过自动隐藏（standalone 检测在 JS 侧）。 -->
+        <div class="install-pwa-row" id="installPwaWrap">
+          <button type="button" class="ghost" id="installPwa">装到桌面</button>
+        </div>
+        <!-- R3264（R38）→R3420→R125→R200：提醒分清两条路——打开提醒只在本机
+             回到铺子时弹；日历提醒交给系统日历，用户先选时间再下载 .ics。
+             名称必须说清机制，不能用旧昵称让人误以为铺子没开也能
+             主动系统通知。 -->
+        <div class="notify-soft-row" id="notifySoftRow" hidden>
+          <div class="notify-soft-actions">
+            <button type="button" class="ghost" id="notifySoftAsk" aria-pressed="false">打开铺子时提醒我</button>
+            <button type="button" class="ghost" id="dailyIcs"
+                    title="生成日历提醒，按提示加进日历"
+                    aria-label="生成日历提醒文件">存进日历 · 21:00</button>
+          </div>
+          <div class="notify-time-row" role="group" aria-label="选日历提醒时间">
+            <span>日历时间</span>
+            <button type="button" class="notify-time-opt" data-t="08:30" aria-pressed="false">早 8:30</button>
+            <button type="button" class="notify-time-opt" data-t="12:30" aria-pressed="false">午 12:30</button>
+            <button type="button" class="notify-time-opt" data-t="21:00" aria-pressed="true">晚 21:00</button>
+          </div>
+          <p>打开提醒只在这台设备、你回到铺子时弹出；铺子没打开时不能发系统通知。想按钟点提醒，就把日历提醒加进系统日历：明天起每天一次、共 30 天；不想听就在日历里删掉，也不用通知权限</p>
+        </div>
+      </div>
+    </details>
   </div>
 
   <!-- R3255（用户裁决）：「进阶玩法」抽屉整体撤除——六爻上提主格，
        研究类关键词在首页首屏的暴露规约不变（判据 a 照旧生效）。 -->
-  <!-- R3264（R28）：显式 PWA 安装按钮。R3415（用户裁决）：常驻
-       显示——能弹安装就弹，不能弹（iOS/国产浏览器阉割了 prompt）
-       给手动步骤指引。已装过自动隐藏（standalone 检测在 JS 侧）。 -->
-  <div class="install-pwa-row" id="installPwaWrap">
-    <button type="button" class="ghost" id="installPwa">📲 装到桌面（点开当 app 用）</button>
-  </div>
-  <!-- R3264（R38）→R3420：提醒是纯 in-app toast，未布防时常显 -->
-  <div class="notify-soft-row" id="notifySoftRow" hidden>
-    <button type="button" class="ghost" id="notifySoftAsk">🔔 让小满轻轻叫我</button>
-    <p>每天你打开铺子时喊你领今日签，只本机，可关</p>
-  </div>
   </div><!-- /home-main -->
 
   <!-- 最近解读（R205b 用户反馈①：改右侧可收缩侧边栏）+ 收藏（留在文档流） -->
@@ -682,7 +1100,7 @@ try {
 
   <div class="view" id="view-bazi">
     <div class="card">
-      <h2><span aria-hidden="true">🔮</span> 八字排盘 <span class="card-sub">看看你的五行底色</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg> 八字排盘 <span class="card-sub">看看你的五行底色</span></h2>
       <!-- R229c（R5 审计 P2）：novalidate 关掉浏览器原生英文气泡
            （年=1800 → "Value must be ≥1900"），让站内统一中文校验
            （后端「年份需在 1900-2100」）接管——两条校验路径口径一致。 -->
@@ -690,35 +1108,62 @@ try {
         <!-- R206b（specs/009 US3 表单减负）：小满只填生日+性别即可提交。
              历法默认公历、范围默认单日、时辰默认 12——全部有确定默认值，
              高级字段（农历/推算范围/问事日期地点）收进「更多设置」折叠。 -->
-        <div class="row">
+        <div class="row compact-birth compact-birth-4">
           <div class="field" id="f_year"><label for="year">出生年份</label>
-            <input id="year" type="number" inputmode="numeric" min="1900" max="2100" value="1990" required autocomplete="bday-year"></div>
+            <input id="year" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
           <div class="field" id="f_month"><label for="month">月</label>
-            <input id="month" type="number" inputmode="numeric" min="1" max="12" value="5" required autocomplete="bday-month"></div>
+            <input id="month" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-month" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
           <div class="field" id="f_day"><label for="day">日</label>
-            <input id="day" type="number" inputmode="numeric" min="1" max="31" value="15" required autocomplete="bday-day"></div>
+            <input id="day" type="text" inputmode="numeric" required aria-required="true" autocomplete="bday-day" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
           <div class="field"><label for="gender">性别</label>
-            <select id="gender"><option>女</option><option>男</option></select></div>
+            <select id="gender" required aria-required="true" title="性别决定大运顺逆" aria-label="性别，决定大运顺逆"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
         </div>
-        <!-- 时辰可选：不知道就留空（后端 hour 必填 → baziBody 里空则给默认 12，
-             并附 not_hour_known 提示语义；契约零改动）。 -->
-        <div class="row">
-          <div class="field"><label for="hour">出生时辰（可留空）</label>
-            <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19；子时填23"></div>
-          <!-- R230f（R18-P1-1）：节气当小时内出生会被整点截到节前一侧——
-               可选分钟字段只在需要时填（不填按 :00）。 -->
-          <div class="field"><label for="minute">分钟（可选）</label>
-            <input id="minute" type="number" inputmode="numeric" min="0" max="59" placeholder="如 30"></div>
-          <div class="field"><label for="question">想问什么？（可选）</label>
-            <input id="question" type="text" maxlength="200" placeholder="例如：最近感情怎么样？"></div>
-          <!-- R4939（外部评测）：出生地从「更多设置·问事组」挪进主表单——
-               排盘记录里它就是出生地，藏抽屉里没人填。目前仅随盘记录
-               展示，不参与真太阳时校正（后端没这功能，不装）。 -->
-          <div class="field"><label for="location" title="随盘记录展示，暂不参与真太阳时校正">出生地（可选）</label>
-            <input id="location" type="text" maxlength="100" placeholder="例如：北京"></div>
+        <p class="birth-req-note">年月日和性别必填；其余可空。性别决定大运顺逆。</p>
+        <!-- R4939（外部评测）：出生地留在主表单——排盘记录里它就是出生地，
+             藏抽屉里没人填。R16 起候选地名可参与真太阳时校正。R65 起时辰/问句
+             这两个可选项进下方选填抽屉，不再把主按钮压出窄屏首屏。 -->
+        <div class="row compact-mixed">
+          <div class="field"><label for="location" title="填了出生地，会帮你细算时辰">出生地（可选）</label>
+            <input id="location" type="text" maxlength="100" placeholder="例如：成都" list="placeOptions" autocomplete="off">
+            <datalist id="placeOptions"></datalist>
+            <small class="field-hint" id="locationHint">填了出生地，会帮你细算时辰。</small></div>
         </div>
         <details class="pro-drawer" id="baziAdvanced">
-          <summary><span aria-hidden="true">⚙️</span> 更多设置（历法 · 看多久 · 问事时间）</summary>
+          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/问题 · 更多设置</summary>
+          <!-- R65：时辰/问句同为可选项，放在选填抽屉最前；ID/草稿键/提交字段不变。
+               时辰对照表由 _hourCheatAttach 跟随 hour 所在的 .row 自动挂载。 -->
+          <div class="row bazi-optional-row" style="margin-top:8px;">
+            <div class="field"><label for="hour">出生时辰（可留空）</label>
+              <input id="hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
+            <div class="field"><label for="question">想问什么？（可选）</label>
+              <input id="question" type="text" maxlength="200" placeholder="例如：最近感情怎么样？"></div>
+          </div>
+          <!-- R9（第九轮表单）：分钟是少数准校时场景才需要的精度信息，
+               主表单先压低频控件；出生地按 R4939 外部评测继续留在主表单。ID 不变。 -->
+          <div class="row" style="margin-top:8px;">
+            <div class="field"><label for="minute">分钟（可选）</label>
+              <input id="minute" type="number" inputmode="numeric" min="0" max="59" placeholder="如 30"></div>
+            <div class="field"><label for="custom_lon">自定义经度（可选）</label>
+              <input id="custom_lon" type="number" inputmode="decimal" min="-180" max="180" step="0.01" placeholder="东经为正，如 104.07"></div>
+            <div class="field"><label for="tz_offset_hours">当时 UTC 偏移（自定义/海外）</label>
+              <select id="tz_offset_hours">
+                <option value="480" selected>UTC+8（中国/新加坡）</option>
+                <option value="360">UTC+6（新疆民间时间）</option>
+                <option value="540">UTC+9（日本/韩国）</option>
+                <option value="0">UTC+0（英国冬令）</option>
+                <option value="-300">UTC-5（纽约冬令）</option>
+                <option value="-480">UTC-8（洛杉矶冬令）</option>
+                <option value="600">UTC+10（悉尼冬令）</option>
+              </select></div>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <div class="field check-field"><label for="true_solar_mode" class="check-label">
+              <input id="true_solar_mode" type="checkbox" checked> 按出生地细算时辰</label>
+              <small class="field-hint">结果里会附换算明细。</small></div>
+            <div class="field check-field"><label for="dst_adjust" class="check-label">
+              <input id="dst_adjust" type="checkbox"> 出生时间是当年夏令时钟面，先回拨 1 小时</label>
+              <small class="field-hint">只在 1986–1991 大陆夏令时或你确认当地夏令时的时候勾。</small></div>
+          </div>
           <div class="row" style="margin-top:8px;">
             <div class="field"><label for="calendar_type">历法</label>
               <select id="calendar_type"><option value="solar">公历（阳历）</option><option value="lunar">农历（阴历）</option></select></div>
@@ -744,28 +1189,28 @@ try {
         </details>
         <!-- R178b：原此处有 use_llm 复选框（"✨ LLM 博主解读（需服务端已配置）"）。
              LLM 层已整体移除，解读改为无条件的确定性规则输出，开关不再存在。 -->
-        <button id="submit" type="submit">看看我的盘 ✨</button>
+        <button id="submit" type="submit"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>看看我的盘</span></button>
         <!-- R229z续23（R10-#18）：#error/#status 是死 DOM（错误实际走
              #result + toast）——删掉；字段级错误提示仍走统一 fail 路径。 -->
       </form>
 
-      <div class="result" id="result"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「看看我的盘」也能看，换成你的更准～</div></div>
+      <div class="result" id="result"><div class="ph-empty bazi-form-note"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span>填好生日和性别，点「看看我的盘」</span></div></div>
       <!-- R229z续23（R11-#24）：法条式长注 → 人话版 -->
-      <p class="footnote">盘面按命理规则计算、引文标出处、解读是写死的规则转述，不是算命先生在替你拿主意，仅供娱乐。</p>
+      <p class="footnote">传统命理图个参考；大事仍由你自己决定。</p>
 
       <!-- R200b（US3 方案①）：八字系「相关功能」——起名/桃花/合婚与排盘
            同源四柱，收在排盘视图底部作二级入口；首页不再平铺。 -->
       <div class="related-funcs">
-        <div class="ia-label">✨ 相关功能（同一张盘）</div>
+        <div class="ia-label">相关功能（同一张盘）</div>
         <div class="func-grid">
           <div class="func-card" data-view="qiming" role="button" tabindex="0" aria-label="五行起名">
-            <img class="func-icon-img" loading="lazy" decoding="async" src="/static/cream/cream-icon-qiming.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">五行起名</div><div class="func-desc">按五行补缺起名</div>
+            <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-nametag"/></svg></span><div class="func-name">五行起名</div><div class="func-desc">按五行补缺起名</div>
           </div>
           <div class="func-card" data-view="taohua" role="button" tabindex="0" aria-label="桃花运">
-            <img class="func-icon-img" loading="lazy" decoding="async" src="/static/cream/cream-icon-taohua.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">桃花运</div><div class="func-desc">近期桃花走势</div>
+            <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-blossom"/></svg></span><div class="func-name">桃花运</div><div class="func-desc">近期桃花走势</div>
           </div>
           <div class="func-card" data-view="hehun" role="button" tabindex="0" aria-label="八字合婚">
-            <img class="func-icon-img" loading="lazy" decoding="async" src="/static/cream/cream-icon-hehun.jpg" alt="" width="56" height="56" onerror="this.classList.add('is-missing')"><div class="func-name">八字合婚</div><div class="func-desc">两人八字 · 看缘分深浅</div>
+            <span class="func-icon-badge" aria-hidden="true"><svg class="func-icon-svg"><use href="#i-feat-rings"/></svg></span><div class="func-name">八字合婚</div><div class="func-desc">两人八字 · 看缘分深浅</div>
           </div>
         </div>
       </div>
@@ -780,43 +1225,48 @@ try {
   <!-- 古籍读书视图 -->
   <div class="view" id="view-read">
     <div class="card">
-      <h2><span aria-hidden="true">📜</span> 古籍读书 <span class="card-sub">知往圣 · 绝学</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg> 古籍读书 <span class="card-sub">知往圣 · 绝学</span></h2>
       <!-- R2400（R125-P2）：常驻语境说明——这块是给查证用的工具，
            原文多为繁体，免得误入的朋友一脸懵。 -->
       <p style="font-size:12px;color:var(--secondary);margin:4px 0 10px;">
         这里放的是原文查证工具，古籍多为繁体，找句子、对版本、看引用用。</p>
-      <div class="rtabs">
-        <button class="rtab active" data-rsec="rsec-search" type="button" aria-pressed="true">检索</button>
-        <button class="rtab" data-rsec="rsec-research" type="button" aria-pressed="false">深度研究</button>
-        <button class="rtab" data-rsec="rsec-addr" type="button" aria-pressed="false">定位</button>
-        <button class="rtab" data-rsec="rsec-compare" type="button" aria-pressed="false">比对</button>
-        <button class="rtab" data-rsec="rsec-works" type="button" aria-pressed="false">书目</button>
-        <button class="rtab" data-rsec="rsec-threads" type="button" aria-pressed="false">研究线程</button>
-        <button class="rtab" data-rsec="rsec-bookstudy" type="button" aria-pressed="false">读书</button>
-        <button class="rtab" data-rsec="rsec-cw" type="button" aria-pressed="false">两书对照</button>
-        <button class="rtab" data-rsec="rsec-concept" type="button" aria-pressed="false">概念研究</button>
+      <div class="rtabs read-main-tabs" role="tablist" aria-label="古籍研究工具">
+        <button class="rtab active" id="rtab-search" data-rsec="rsec-search" type="button" role="tab" aria-selected="true" aria-controls="rsec-search" aria-label="全文检索">检索</button>
+        <button class="rtab" id="rtab-research" data-rsec="rsec-research" type="button" role="tab" aria-selected="false" aria-controls="rsec-research" tabindex="-1" aria-label="深度研究">研究</button>
+        <button class="rtab" id="rtab-addr" data-rsec="rsec-addr" type="button" role="tab" aria-selected="false" aria-controls="rsec-addr" tabindex="-1" aria-label="地址定位">定位</button>
+        <button class="rtab" id="rtab-compare" data-rsec="rsec-compare" type="button" role="tab" aria-selected="false" aria-controls="rsec-compare" tabindex="-1" aria-label="同址比对">比对</button>
+        <button class="rtab" id="rtab-works" data-rsec="rsec-works" type="button" role="tab" aria-selected="false" aria-controls="rsec-works" tabindex="-1" aria-label="书目">书目</button>
+        <button class="rtab" id="rtab-threads" data-rsec="rsec-threads" type="button" role="tab" aria-selected="false" aria-controls="rsec-threads" tabindex="-1" aria-label="研究线程">线程</button>
+        <button class="rtab" id="rtab-bookstudy" data-rsec="rsec-bookstudy" type="button" role="tab" aria-selected="false" aria-controls="rsec-bookstudy" tabindex="-1" aria-label="读书">读书</button>
+        <button class="rtab" id="rtab-cw" data-rsec="rsec-cw" type="button" role="tab" aria-selected="false" aria-controls="rsec-cw" tabindex="-1" aria-label="两书对照">对照</button>
+        <button class="rtab" id="rtab-concept" data-rsec="rsec-concept" type="button" role="tab" aria-selected="false" aria-controls="rsec-concept" tabindex="-1" aria-label="概念研究">概念</button>
       </div>
 
       <!-- 检索 -->
-      <section class="rsec active" id="rsec-search">
+      <section class="rsec active" id="rsec-search" role="tabpanel" aria-labelledby="rtab-search" tabindex="0">
         <h3>全文检索</h3>
-        <div class="row">
-          <div class="field" style="flex:3;"><label for="rq">查询词</label>
+        <div class="row read-query-row">
+          <div class="field"><label for="rq">查询词</label>
             <input id="rq" type="text" maxlength="200" placeholder="如：君子終日乾乾 / 亢龍有悔"></div>
-          <div class="field"><label for="rlayer">层过滤</label>
-            <!-- R2400（R125-P1-1）：层选项换实测分布——旧表 11 选 9 个
-                 必 400（傳/疏/箋/緒/衍/演/評/纂/misc 库里根本没有），
-                 占 80% 的「正文」反而没得选。 -->
-            <select id="rlayer"><option value="">全部</option><option value="正文">正文</option><option value="注">注</option><option value="經">經</option><option value="林辭">林辭</option><option value="十翼">十翼</option><option value="圖">圖</option><option value="標題">標題</option></select></div>
-          <div class="field"><label for="rwork">限定某本书</label>
-            <input id="rwork" type="text" maxlength="32" placeholder="可不填：书目页点一本自动填"></div>
+          <button id="searchBtn" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg> 搜一下</button>
         </div>
-        <button id="searchBtn" type="button">搜一下</button>
+        <details class="read-advanced">
+          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>限定层或某本书（可不开）</span></summary>
+          <div class="row read-filter-row">
+            <div class="field"><label for="rlayer">层过滤</label>
+              <!-- R2400（R125-P1-1）：层选项换实测分布——旧表 11 选 9 个
+                   必 400（傳/疏/箋/緒/衍/演/評/纂/misc 库里根本没有），
+                   占 80% 的「正文」反而没得选。 -->
+              <select id="rlayer"><option value="">全部</option><option value="正文">正文</option><option value="注">注</option><option value="經">經</option><option value="林辭">林辭</option><option value="十翼">十翼</option><option value="圖">圖</option><option value="標題">標題</option></select></div>
+            <div class="field"><label for="rwork">限定某本书</label>
+              <input id="rwork" type="text" maxlength="32" placeholder="可不填：书目编号"></div>
+          </div>
+        </details>
         <div id="searchResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>写个词，比如「无为」，搜全库古籍～</div></div>
       </section>
 
       <!-- 深度研究 -->
-      <section class="rsec" id="rsec-research">
+      <section class="rsec" id="rsec-research" role="tabpanel" aria-labelledby="rtab-research" tabindex="0">
         <h3>深度研究</h3>
         <div class="row">
           <div class="field" style="flex:3;"><label for="rq2">查询词</label>
@@ -829,7 +1279,7 @@ try {
       </section>
 
       <!-- 定位 -->
-      <section class="rsec" id="rsec-addr">
+      <section class="rsec" id="rsec-addr" role="tabpanel" aria-labelledby="rtab-addr" tabindex="0">
         <h3>地址定位</h3>
         <div class="row">
           <div class="field"><label for="ascheme">编址方式</label>
@@ -857,27 +1307,27 @@ try {
       </section>
 
       <!-- 比对 -->
-      <section class="rsec" id="rsec-compare">
+      <section class="rsec" id="rsec-compare" role="tabpanel" aria-labelledby="rtab-compare" tabindex="0">
         <h3>同址比对</h3>
         <div class="row">
           <div class="field"><label for="cgua">卦（1–64）</label>
-            <input id="cgua" type="number" inputmode="numeric" min="1" max="64" value="28"></div>
+            <input id="cgua" type="number" inputmode="numeric" min="1" max="64" placeholder="1–64"></div>
           <div class="field"><label for="cyao">爻位</label>
-            <input id="cyao" type="text" maxlength="16" value="九二"></div>
+            <input id="cyao" type="text" maxlength="16" placeholder="如：九二"></div>
         </div>
         <button id="compareBtn" type="button">比一比</button>
         <div id="compareResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>写个词，看不同书里怎么讲它～</div></div>
       </section>
 
       <!-- 书目 -->
-      <section class="rsec" id="rsec-works">
+      <section class="rsec" id="rsec-works" role="tabpanel" aria-labelledby="rtab-works" tabindex="0">
         <h3>书目</h3>
         <button id="worksBtn" type="button">列一下</button>
         <div id="worksResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>点「列一下」，看看库里都有什么书～</div></div>
       </section>
 
       <!-- 研究线程 -->
-      <section class="rsec" id="rsec-threads">
+      <section class="rsec" id="rsec-threads" role="tabpanel" aria-labelledby="rtab-threads" tabindex="0">
         <h3>研究线程</h3>
         <div class="row">
           <div class="field" style="flex:3;"><label for="tq">新建线程主题</label>
@@ -888,7 +1338,7 @@ try {
       </section>
 
       <!-- 读书 -->
-      <section class="rsec" id="rsec-bookstudy">
+      <section class="rsec" id="rsec-bookstudy" role="tabpanel" aria-labelledby="rtab-bookstudy" tabindex="0">
         <h3>读书（结构/章节/摘要）</h3>
         <div class="row">
           <div class="field"><label for="bswork">哪本书</label>
@@ -919,20 +1369,20 @@ try {
              改这三个值等于改验收契约（R179b 一度改成驼峰，实测把对方
              probe 打成 3 个 TimeoutError）。面板 id 与它的映射在 app.js
              的 BSSEC_PANELS 里。 -->
-        <div class="rtabs" style="margin-top:12px;">
-          <button class="rtab active" data-rsec2="bs-structure" type="button" aria-pressed="true">结构</button>
-          <button class="rtab" data-rsec2="bs-chapter" type="button" aria-pressed="false">章节</button>
-          <button class="rtab" data-rsec2="bs-summary" type="button" aria-pressed="false">摘要</button>
+        <div class="rtabs read-sub-tabs" style="margin-top:12px;" role="tablist" aria-label="读书子页">
+          <button class="rtab active" id="rtab-bs-structure" data-rsec2="bs-structure" type="button" role="tab" aria-selected="true" aria-controls="bsStructure">结构</button>
+          <button class="rtab" id="rtab-bs-chapter" data-rsec2="bs-chapter" type="button" role="tab" aria-selected="false" aria-controls="bsChapter" tabindex="-1">章节</button>
+          <button class="rtab" id="rtab-bs-summary" data-rsec2="bs-summary" type="button" role="tab" aria-selected="false" aria-controls="bsSummary" tabindex="-1">摘要</button>
         </div>
         <!-- 三个面板加 .bssec 类由 JS 互斥切换（原来三个 div 永远同时显示，
              且三个子标签完全没有事件绑定 —— R000a-03）。 -->
-        <div class="bssec active" id="bsStructure" style="margin-top:12px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，看它的目录～</div></div>
-        <div class="bssec" id="bsChapter" style="margin-top:12px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>在结构页点一节，读它的原文～</div></div>
-        <div class="bssec" id="bsSummary" style="margin-top:12px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，听小满讲讲它～</div></div>
+        <div class="bssec active" id="bsStructure" style="margin-top:12px;" role="tabpanel" aria-labelledby="rtab-bs-structure" tabindex="0"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，看它的目录～</div></div>
+        <div class="bssec" id="bsChapter" style="margin-top:12px;" role="tabpanel" aria-labelledby="rtab-bs-chapter" tabindex="0"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>在结构页点一节，读它的原文～</div></div>
+        <div class="bssec" id="bsSummary" style="margin-top:12px;" role="tabpanel" aria-labelledby="rtab-bs-summary" tabindex="0"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>从「书目」页点一本书，听小满讲讲它～</div></div>
       </section>
 
       <!-- 两书对照 -->
-      <section class="rsec" id="rsec-cw">
+      <section class="rsec" id="rsec-cw" role="tabpanel" aria-labelledby="rtab-cw" tabindex="0">
         <h3>两书对照</h3>
         <div class="row">
           <div class="field"><label for="cwa">书 A</label>
@@ -940,14 +1390,14 @@ try {
           <div class="field"><label for="cwb">书 B</label>
             <input id="cwb" type="text" maxlength="32" placeholder="书目页点一本自动填"></div>
           <div class="field"><label for="cwq">查询词</label>
-            <input id="cwq" type="text" maxlength="200" value="無爲" placeholder="如：無爲"></div>
+            <input id="cwq" type="text" maxlength="200" placeholder="如：無爲"></div>
         </div>
         <button id="cwBtn" type="button">对着看</button>
         <div id="cwResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑两本书，对照同一处内容～</div></div>
       </section>
 
       <!-- 概念研究 -->
-      <section class="rsec" id="rsec-concept">
+      <section class="rsec" id="rsec-concept" role="tabpanel" aria-labelledby="rtab-concept" tabindex="0">
         <h3>概念研究</h3>
         <div class="row">
           <div class="field" style="flex:3;"><label for="cq">概念</label>
@@ -962,8 +1412,8 @@ try {
   <!-- 六爻 -->
   <div class="view" id="view-liuyao">
     <div class="card">
-      <h2><span aria-hidden="true">🪙</span> 六爻占卜 <span class="card-sub">摇卦问事</span></h2>
-      <div class="row">
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg> 六爻占卜 <span class="card-sub">摇卦问事</span></h2>
+      <div class="row ly-main-row">
         <div class="field"><label for="ly_method">起卦方式</label>
           <!-- 实测后端只认 coins|time；原 option value="dice" 必得 400 -->
           <select id="ly_method"><option value="coins">铜钱起卦</option><option value="time">时间起卦</option></select></div>
@@ -971,13 +1421,13 @@ try {
           <!-- R2350b（R98-P0-1）：写死 value="1990/5/15/10" 使
                syncLiuyaoToday 的「空才填」恒败——时间起卦默起
                1990-05-15 的卦。改 placeholder：留空=以现在起卦。 -->
-          <input id="ly_year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="留空=今年"></div>
+          <input id="ly_year" type="text" inputmode="numeric" placeholder="今年" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
         <div class="field"><label for="ly_month">月</label>
-          <input id="ly_month" type="number" inputmode="numeric" min="1" max="12" placeholder="留空=本月"></div>
+          <input id="ly_month" type="text" inputmode="numeric" placeholder="本月" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
         <div class="field"><label for="ly_day">日</label>
-          <input id="ly_day" type="number" inputmode="numeric" min="1" max="31" placeholder="留空=今天"></div>
+          <input id="ly_day" type="text" inputmode="numeric" placeholder="今天" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
         <div class="field"><label for="ly_hour">时辰</label>
-          <input id="ly_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="留空=此时"></div>
+          <input id="ly_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="此时"></div>
       </div>
       <!-- R216b 续（U-006）：同塔罗——Seed 收进高级折叠。 -->
       <div class="row" style="margin-top:6px;">
@@ -985,14 +1435,14 @@ try {
           <input id="ly_question" type="text" maxlength="200" placeholder="可选"></div>
       </div>
       <details class="pro-drawer" id="lySeedDrawer" style="margin-top:6px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">高级设置（铜钱起卦的固定编号）</summary>
+        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);"><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 高级：固定编号</summary>
         <div class="row" style="margin-top:8px;">
           <div class="field"><label for="ly_seed">固定编号</label>
-            <input id="ly_seed" type="number" inputmode="numeric" placeholder="不知道就留空，自动来"></div>
+            <input id="ly_seed" type="number" inputmode="numeric" placeholder="留空则随机"></div>
         </div>
       </details>
       <button id="lySubmit" type="button">摇一卦</button>
-      <div id="lyResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>想好要问的事，点「摇一卦」～</div></div>
+      <div id="lyResult" style="margin-top:16px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">想好要问的事，点「摇一卦」～</span></div></div>
     </div>
   </div>
 
@@ -1000,28 +1450,33 @@ try {
   <div class="view" id="view-huangli">
     <div class="card">
       <!-- R229z续23（R11-#13）：功能名与首页卡「今天适合」对齐 -->
-      <h2><span aria-hidden="true">🌙</span> 黄历 · <span id="hlTitleDay">今天</span>宜忌 <span class="card-sub">好日子，一目了然</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg> 黄历 · <span id="hlTitleDay">今天</span>宜忌 <span class="card-sub">好日子，一目了然</span></h2>
       <!-- v3（P7）：日期快选 chip，原生输入收进折叠（兼容保留） -->
       <div class="hl-chips" id="hlChips">
         <button type="button" class="hl-chip active" data-hloffset="0" aria-pressed="true">今天</button>
         <button type="button" class="hl-chip" data-hloffset="1" aria-pressed="false">明天</button>
         <button type="button" class="hl-chip" data-hloffset="2" aria-pressed="false">后天</button>
-        <button type="button" class="hl-chip" data-hloffset="-1" aria-pressed="false">昨天</button>
-        <button type="button" class="hl-chip hl-chip-pick" id="hlPickBtn" aria-expanded="false" aria-controls="hlPickDrawer">选日期 ▾</button>
+        <button type="button" class="hl-chip hl-chip-pick" id="hlPickBtn" aria-expanded="false" aria-controls="hlPickDrawer">选日期</button>
+        <!-- R206：7天是唯一仍需要长滚动才能发现的目的地，并入日期行；
+             「查事吉凶」在 R205 后已直接进首屏，不再重复放电梯。 -->
+        <button type="button" class="hl-chip page-toc-chip hl-chip-week" data-toc-target="hlWeek" aria-label="跳到7天速览"><svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg><span>7天速览</span></button>
       </div>
-      <details class="pro-drawer" id="hlPickDrawer" style="margin:8px 0;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">自选日期（年 · 月 · 日）</summary>
-        <div class="row" style="margin-top:8px;">
+      <details class="hl-pick-drawer" id="hlPickDrawer">
+        <summary hidden>自选日期（年 · 月 · 日）</summary>
+        <div class="row">
           <div class="field"><label for="hl_year">年</label>
-            <input id="hl_year" type="number" inputmode="numeric" min="1900" max="2100"></div>
+            <input id="hl_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
           <div class="field"><label for="hl_month">月</label>
-            <input id="hl_month" type="number" inputmode="numeric" min="1" max="12"></div>
+            <input id="hl_month" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
           <div class="field"><label for="hl_day">日</label>
-            <input id="hl_day" type="number" inputmode="numeric" min="1" max="31"></div>
+            <input id="hl_day" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
         </div>
-        <button id="hlSubmit" type="button" style="margin-top:8px;">看这一天</button>
+        <button id="hlSubmit" type="button">看这一天</button>
       </details>
-      <div id="hlResult" style="margin-top:14px;"><div class="ph-empty" data-ph="1"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>选个日子看看宜忌吧</div></div>
+      <!-- R206：独立「快速直达」条退役。R205 已把查事场景/问一嘴
+           前移进首屏，再为可见内容放同名跳转只会增加噪声；7天速览
+           作为唯一深层目的地并入上方日期 chip 行。 -->
+      <div id="hlResult"><div class="ph-empty" data-ph="1"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>选个日子看看宜忌吧</div></div>
       <!-- R231d：未来 7 天宜忌速览——一周计划型查看路径，点格直接翻日 -->
       <div class="hl-week" id="hlWeek" hidden></div>
     </div>
@@ -1030,76 +1485,86 @@ try {
   <!-- 起名 -->
   <div class="view" id="view-qiming">
     <div class="card">
-      <h2><span aria-hidden="true">🌸</span> 五行起名 <span class="card-sub">补五行 · 起好名</span></h2>
-      <div class="row">
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg> 五行起名 <span class="card-sub">补五行 · 起好名</span></h2>
+      <div class="row compact-birth">
         <div class="field"><label for="qm_surname">姓氏</label>
           <!-- R230t（R33-P3-13）：后端恰好单字，前端 maxlength=8 放行复姓
              撞 400——对齐到 1。 -->
           <!-- R2350e（R101-P1-1）：后端已支持 1-2 字复姓，前端 maxlength=1 把欧阳拦死 -->
-          <input id="qm_surname" type="text" maxlength="2" value="李" autocomplete="family-name"></div>
+          <input id="qm_surname" type="text" maxlength="2" required aria-required="true" autocomplete="family-name"></div>
         <div class="field"><label for="qm_year">年</label>
-          <input id="qm_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
+          <input id="qm_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
         <div class="field"><label for="qm_month">月</label>
-          <input id="qm_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
+          <input id="qm_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
         <div class="field"><label for="qm_day">日</label>
-          <input id="qm_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-        <div class="field"><label for="qm_hour">时辰</label>
-          <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
+          <input id="qm_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
         <div class="field"><label for="qm_gender">性别</label>
-            <select id="qm_gender"><option>女</option><option>男</option></select></div>
+            <select id="qm_gender" required aria-required="true" title="性别影响排盘和名字风格" aria-label="性别，影响排盘和名字风格"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
-      <!-- R3232：与桃花/合婚/本命盘同拆——姓氏+生辰本体一行，
-           历法补充一行。 -->
-      <div class="row" style="margin-top:2px;">
-        <!-- R3206：农历生日——只记得农历的人也能起名 -->
-        <div class="field"><label for="qm_cal">历法</label>
-          <select id="qm_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
-        <div class="field" id="f_qm_leap" hidden><label for="qm_leap">闰月</label>
-          <input id="qm_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
-        <!-- R3340（审-P3）：排除字输入——家里钦定不要的字直接不进候选 -->
-        <div class="field"><label for="qm_avoid">不想用的字</label>
-          <input id="qm_avoid" type="text" maxlength="20" placeholder="选填：避开的字，如 春草"></div>
-      </div>
-      <!-- R230z（R36-P2-3）：心水名单——♡ 过的名字固定在这，换一批不丢 -->
-      <div id="qmFavRow" class="fav-row" hidden></div>
+      <p class="birth-req-note">姓氏、年月日和性别必填；性别影响排盘和名字风格。</p>
+      <!-- R66：时辰/历法/避讳字都是可选项，收进明确命名的抽屉；
+           主表单先让姓氏、性别、年月日和「起一个名」完整进窄屏首屏。
+           ID、回填键与提交 payload 不变。 -->
+      <details class="pro-drawer" id="qmMore">
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/历法/避讳字</summary>
+        <div class="row qm-optional-row" style="margin-top:8px;">
+          <div class="field"><label for="qm_hour">时辰（可留空）</label>
+            <input id="qm_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
+          <!-- R3206：农历生日——只记得农历的人也能起名 -->
+          <div class="field"><label for="qm_cal">历法</label>
+            <select id="qm_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
+          <div class="field" id="f_qm_leap" hidden><label for="qm_leap">闰月</label>
+            <input id="qm_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
+          <!-- R3340（审-P3）：排除字输入——家里钦定不要的字直接不进候选 -->
+          <div class="field"><label for="qm_avoid">不想用的字</label>
+            <input id="qm_avoid" type="text" maxlength="20" placeholder="如：春、草"></div>
+        </div>
+      </details>
+      <!-- R66：主行动先于心水名单；♡ 过的名字仍在提交按钮下方固定，换一批不丢。 -->
       <button id="qmSubmit" type="button">起一个名</button>
-      <div id="qmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「起一个名」也能看，换成你的更准～</div></div>
+      <div id="qmFavRow" class="fav-row" hidden></div>
+      <div id="qmResult" style="margin-top:16px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">填好姓氏、生日和性别，点「起一个名」</span></div></div>
     </div>
   </div>
 
   <!-- 桃花 -->
   <div class="view" id="view-taohua">
     <div class="card">
-      <h2><span aria-hidden="true">🌺</span> 桃花运 <span class="card-sub">看桃花 · 知缘分</span></h2>
-      <div class="row">
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg> 桃花运 <span class="card-sub">看桃花 · 知缘分</span></h2>
+      <div class="row compact-birth compact-birth-4 th-main-row">
         <div class="field"><label for="th_year">年</label>
-          <input id="th_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
+          <input id="th_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
         <div class="field"><label for="th_month">月</label>
-          <input id="th_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
+          <input id="th_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
         <div class="field"><label for="th_day">日</label>
-          <input id="th_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-        <div class="field"><label for="th_hour">时辰</label>
-          <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
-      </div>
-      <!-- R3232：与合婚/本命盘同拆——生辰本体一行，补充项一行。 -->
-      <div class="row" style="margin-top:2px;">
+          <input id="th_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
         <div class="field"><label for="th_gender">性别</label>
-            <select id="th_gender"><option>女</option><option>男</option></select></div>
-        <!-- R3206：农历生日 -->
-        <div class="field"><label for="th_cal">历法</label>
-          <select id="th_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
-        <div class="field" id="f_th_leap" hidden><label for="th_leap">闰月</label>
-          <input id="th_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
+            <select id="th_gender" required aria-required="true" title="性别影响排盘和桃花走势" aria-label="性别，影响排盘和桃花走势"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
+      <p class="birth-req-note">年月日和性别必填；性别影响排盘和桃花走势。</p>
+      <!-- R69：时辰/历法是可增强项，不再把「测测桃花」压出 320px 首屏；
+           ID、草稿键、payload 与算法不变。 -->
+      <details class="pro-drawer" id="thMore">
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sliders"/></svg> 选填：时辰/历法</summary>
+        <div class="row th-optional-row" style="margin-top:8px;">
+          <div class="field"><label for="th_hour">时辰（可留空）</label>
+            <input id="th_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
+          <!-- R3206：农历生日 -->
+          <div class="field"><label for="th_cal">历法</label>
+            <select id="th_cal"><option value="solar">公历</option><option value="lunar">农历</option></select></div>
+          <div class="field" id="f_th_leap" hidden><label for="th_leap">闰月</label>
+            <input id="th_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
+        </div>
+      </details>
       <button id="thSubmit" type="button">测测桃花</button>
-      <div id="thResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「测测桃花」也能看，换成你的更准～</div></div>
+      <div id="thResult" style="margin-top:16px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">填好生日和性别，点「测测桃花」</span></div></div>
     </div>
   </div>
 
   <!-- 解梦（R3178）：写死象征词库——老话/回声/微行动，不判吉凶 -->
   <div class="view" id="view-dream">
     <div class="card">
-      <h2><span aria-hidden="true">🌙</span> 解梦 <span class="card-sub">说说昨晚的梦 · 帮你翻翻</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg> 解梦 <span class="card-sub">说说昨晚的梦</span></h2>
       <!-- R3243（用户实测）：输入区重做「梦境面板」——裸 textarea
            观感简陋；底图沿用解梦海报水彩云（本地模板资产），
            月亮猫头像作陪伴角标。 -->
@@ -1109,33 +1574,40 @@ try {
              onerror="this.remove()">
         <label class="dm-panel-head" for="dm_text">
           <b>把还记得的画面写给我</b>
-          <small>越细越好翻——梦里的人、地方、感觉都算</small>
+          <small>梦里的人、地方、感觉都算</small>
         </label>
-        <textarea id="dm_text" class="dm-text" rows="4" maxlength="400"
-          placeholder="比如：梦见牙齿掉了 / 被人追着跑 / 回到考场卷子不会写…"></textarea>
-        <!-- R3214：字数条——400 上限此前静默截尾；高频梦 chip 点选即填 -->
+        <textarea id="dm_text" class="dm-text" rows="2" maxlength="400"
+          placeholder="比如：梦见牙齿掉了 / 被人追着跑…"></textarea>
+        <!-- R3214：字数条——400 上限此前静默截尾；高频梦 chip 点选即填。
+             R46：示例梦是次级辅助，收进默认关闭折叠，不再把提交钮挤出首屏。 -->
         <div class="dm-meta"><span id="dmCount" class="dm-count">0/400</span></div>
-        <div class="dm-chips" role="group" aria-label="常做的梦">
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见被人追着跑，跑不动">被追</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见牙齿掉了">掉牙</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见回到考场，卷子不会写">考试</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见前任来找我复合">前任</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见他出轨了">出轨</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见蛇缠着我">蛇</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见发大水">大水</button>
-          <button type="button" class="chat-chip dm-chip" data-dm="梦见鬼压床，动不了喊不出">鬼压床</button>
-        </div>
-        <button id="dmSubmit" type="button">帮我解一解 🌙</button>
+        <details class="dm-chip-fold">
+          <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>没头绪？看看常做的梦</span></summary>
+          <div class="dm-chips" role="group" aria-label="常做的梦">
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见被人追着跑，跑不动">被追</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见牙齿掉了">掉牙</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见回到考场，卷子不会写">考试</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见前任来找我复合">前任</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见他出轨了">出轨</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见蛇缠着我">蛇</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见发大水">大水</button>
+            <button type="button" class="chat-chip dm-chip" data-dm="梦见鬼压床，动不了喊不出">鬼压床</button>
+          </div>
+        </details>
+        <button id="dmSubmit" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-moon"/></svg><span>帮我解一解</span></button>
       </div>
-      <div id="dmResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>梦是情绪的回声，不是预言书：说说看？</div></div>
+      <div id="dmResult"><div class="ph-empty dm-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="dm-empty-copy">梦是情绪的回声，不是预言书。</span></div></div>
     </div>
   </div>
 
   <!-- R3336：替你决定——掷筊。两片筊杯出圣筊（一凸一凹）/笑筊（两凸）/
        阴筊（两凹）三态，种子=问题+当天，同事同日同筊。 -->
   <div class="view" id="view-oracle">
+    <!-- R211：第204轮收起小测后，这页已经不是长页。原 R61 页内目录
+         只会重复眼前两张卡，反而把小测入口挤下去；按 NN/g “先缩短内容，
+         短页不需要 jump links” 的结论有意退役，不再恢复。 -->
     <div class="card">
-      <h2><span aria-hidden="true">✋</span> 替你决定 <span class="card-sub">掷筊 · 一件事一天只问一次</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg> 替你决定 <span class="card-sub">掷筊 · 一天一问</span></h2>
       <div class="or-panel">
         <img class="or-icon" src="/static/cream/cream-icon-oracle.jpg" alt=""
              width="72" height="72" loading="lazy" decoding="async"
@@ -1144,7 +1616,7 @@ try {
           <b>纠结的事一句话说给我</b>
           <small>要不要、去不去、说不说——问完了心里有数</small>
         </label>
-        <textarea id="orText" class="or-text" rows="3" maxlength="60"
+        <textarea id="orText" class="or-text" rows="2" maxlength="60"
           aria-label="写下纠结的事"
           placeholder="比如：要不要这周提离职 / 要不要主动找他 / 要不要报这个班…"></textarea>
         <div class="or-chips" role="group" aria-label="常纠结的事">
@@ -1153,37 +1625,84 @@ try {
           <button type="button" class="chat-chip or-chip" data-or="要不要报这个课">报课</button>
           <button type="button" class="chat-chip or-chip" data-or="要不要搬家">搬家</button>
         </div>
-        <button id="orSubmit" type="button">掷筊问一问 ✋</button>
+        <button id="orSubmit" type="button"><svg class="ui-icon" aria-hidden="true"><use href="#i-oracle"/></svg><span>掷筊问一问</span></button>
       </div>
-      <div id="orResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>心里其实有偏向的——筊杯只是帮你承认它。</div></div>
+      <div id="orResult" style="margin-top:16px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">拿不定的时候，掷一次筊杯，听听另一种回答。</span></div></div>
     </div>
     <!-- R3492：灵魂原型小测——8 题轻问答出原型，不用生辰，
          受邀者点开即玩（裂变漏斗顶端的低门槛件）。 -->
-    <div class="card" id="sqCard">
-      <h2><span aria-hidden="true">🧭</span> 灵魂原型小测 <span class="card-sub">8 题 · 不用生辰 · 喊 TA 也能玩</span></h2>
-      <div id="sqPanel"></div>
-      <div id="sqResult" style="margin-top:14px;"></div>
+    <div class="card" id="sqCard" tabindex="-1">
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-compass"/></svg> 灵魂原型小测 <span class="card-sub">8 题 · 不用生辰 · 喊 TA 也能玩</span></h2>
+      <!-- R204：小测是这张「替你决定」页的第二种玩法，不该在用户
+           还没选择它之前就把第一题/选项/上一题下一题摊开。入口仍明示，
+           内容原地展开；受邀深链会自动打开。 -->
+      <button type="button" class="sq-toggle" id="sqToggle"
+              aria-expanded="false" aria-controls="sqBody">
+        <span class="sq-toggle-copy"><b>开始8题小测</b><i>约1分钟 · 凭第一反应选</i></span>
+        <svg class="ui-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </button>
+      <div class="sq-body" id="sqBody" hidden>
+        <div id="sqPanel"></div>
+        <div id="sqResult" style="margin-top:14px;"></div>
+      </div>
     </div>
   </div>
 
   <!-- 塔罗 -->
   <div class="view" id="view-tarot">
     <div class="card">
-      <h2><span aria-hidden="true">✨</span> 塔罗占卜 <span class="card-sub">抽牌 · 看指引</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg> 塔罗占卜 <span class="card-sub">抽牌 · 看指引</span></h2>
       <!-- R216b 续（UX 队列 U-006）：Seed 是复验用的技术参数，收进默认
-           折叠的高级设置——普通用户不该第一眼看到调试字段。id 保持不变，
+           折叠的自定义牌阵——普通用户不该第一眼看到调试字段。id 保持不变，
            不填时前端自动生成。 -->
       <!-- R3249e（UX-AUDIT C·塔罗）：8 种牌阵+张数+编号对新客是
            控制台。先给三档零思考入口（各带一句「什么时候用它」），
-           牌阵/张数/编号全部收进「懂牌阵」折叠——老用户路径不变。 -->
-      <!-- R3325：大众占卜——凭直觉选一堆（事业/感情/财运），
+           牌阵/张数/编号全部收进「自定义牌阵」折叠——老用户路径不变。 -->
+      <!-- R3866：窗前预告——限定开窗前 1-5 天挂行（JS 填句）。 -->
+      <div class="tr-tease" id="trTease" hidden></div>
+      <div class="row tarot-question">
+        <div class="field"><label for="tr_question">想问的事（可空）</label>
+          <input id="tr_question" type="text" maxlength="200" placeholder="比如：这段感情怎么走？"></div>
+      </div>
+      <div class="tr-quick" role="group" aria-label="快速抽牌">
+        <button type="button" class="tr-quick-btn tr-quick-primary" id="trQ1">
+          <b>抽一张</b><i>今日一句指引</i></button>
+        <button type="button" class="tr-quick-btn tr-quick-secondary" id="trQ3">
+          <b>抽三张</b><i>过去·现在·未来</i></button>
+        <button type="button" class="tr-quick-btn tr-quick-secondary" id="trQPick">
+          <b>自己抽</b><i>点牌背，亲手选</i></button>
+        <!-- R3368：万圣夜限定（10.29–11.1 JS 里解藏）——问那件
+             不敢问的事，限定条 + 预填问句。 -->
+        <button type="button" class="tr-quick-btn tr-hfest" id="trQH" hidden>
+          <b>万圣夜限定</b><i>问那件你一直不敢问的事</i></button>
+        <!-- R3435：圣诞心愿限定（12.20–12.25 JS 里解藏）——默念
+             心愿翻一张，限定条 + 预填问句。 -->
+        <button type="button" class="tr-quick-btn tr-xfest" id="trQX" hidden>
+          <b>圣诞心愿限定</b><i>默念心愿，翻一张看它会怎么来</i></button>
+      </div>
+      <div id="trPickPanel" style="display:none;margin-top:10px;">
+        <div class="tr-pick-hint" id="trPickHint"></div>
+        <div class="tr-fan" id="trPickFan" role="group" aria-label="牌背，点选出你要的牌"></div>
+        <button id="trPickGo" type="button" disabled>就开这几张</button>
+      </div>
+      <!-- R203：大众占卜/自定义牌阵/牌册仍是真实功能，但不是
+           第一次抽牌前必须理解的选项。收进一个明确按钮，避免三条
+           同样式抽屉和三种抽法一起制造六重选择。 -->
+      <div class="tarot-more" id="tarotMore">
+        <button type="button" class="tarot-more-btn" id="tarotMoreBtn"
+                aria-expanded="false" aria-controls="tarotMoreBody">
+          <span class="tarot-more-copy"><b>更多塔罗玩法</b><i>大众占卜、自定义牌阵和牌册</i></span>
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+        <div class="tarot-more-body" id="tarotMoreBody" hidden>
+      <!-- R3325：大众占卜——凭直觉选一叠（事业/感情/财运），
            同日同堆同牌可晒同款。每张牌 seed=日期+主题+堆位，确定性。 -->
-      <details class="pile-block" id="pileBlock">
-        <summary>🔮 大众占卜 · 凭直觉选一堆<span class="pile-sub">事业 · 感情 · 财运</span></summary>
+      <details class="pile-block tarot-disclosure" id="pileBlock">
+        <summary>大众占卜<span class="pile-sub">凭直觉选一叠</span></summary>
         <div class="pile-topics" role="group" aria-label="选一个主题">
-          <button type="button" class="pile-topic" data-ptopic="career">💼 事业</button>
-          <button type="button" class="pile-topic" data-ptopic="love">💗 感情</button>
-          <button type="button" class="pile-topic" data-ptopic="money">🧧 财运</button>
+          <button type="button" class="pile-topic" data-ptopic="career">事业</button>
+          <button type="button" class="pile-topic" data-ptopic="love">感情</button>
+          <button type="button" class="pile-topic" data-ptopic="money">财运</button>
         </div>
         <div class="pile-row" id="pileRow" hidden>
           <button type="button" class="pile-card" data-pile="0" aria-label="第一堆">
@@ -1196,34 +1715,11 @@ try {
         <p class="pile-hint" id="pileHint" hidden>凭直觉点一堆，点完就定——同主题每天只能选一堆</p>
         <div class="pile-result" id="pileResult" hidden></div>
       </details>
-
-      <!-- R3866：窗前预告——限定开窗前 1-5 天挂行（JS 填句）。 -->
-      <div class="tr-tease" id="trTease" hidden></div>
-      <div class="tr-quick" role="group" aria-label="快速抽牌">
-        <button type="button" class="tr-quick-btn" id="trQ1">
-          <b>🃏 抽一张</b><i>今日一句指引</i></button>
-        <button type="button" class="tr-quick-btn" id="trQ3">
-          <b>🕰 抽三张</b><i>过去 · 现在 · 未来</i></button>
-        <button type="button" class="tr-quick-btn" id="trQPick">
-          <b>✋ 自己抽</b><i>点牌背，仪式感拉满</i></button>
-        <!-- R3368：万圣夜限定（10.29–11.1 JS 里解藏）——问那件
-             不敢问的事，限定条 + 预填问句。 -->
-        <button type="button" class="tr-quick-btn tr-hfest" id="trQH" hidden>
-          <b>🎃 万圣夜限定</b><i>问那件你一直不敢问的事</i></button>
-        <!-- R3435：圣诞心愿限定（12.20–12.25 JS 里解藏）——默念
-             心愿翻一张，限定条 + 预填问句。 -->
-        <button type="button" class="tr-quick-btn tr-xfest" id="trQX" hidden>
-          <b>🎄 圣诞心愿限定</b><i>默念心愿，翻一张看它会怎么来</i></button>
-      </div>
-      <div class="row" style="margin-top:10px;">
-        <div class="field"><label for="tr_question">想问的事（可空）</label>
-          <input id="tr_question" type="text" maxlength="200" placeholder="比如：这段感情怎么走？"></div>
-      </div>
-      <details class="pro-drawer" style="margin-bottom:10px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">懂牌阵？展开自己选（含高级设置）</summary>
+      <details class="pro-drawer tarot-disclosure">
+        <summary>自定义牌阵<span class="pile-sub">牌阵、张数、编号</span></summary>
       <div class="row">
         <div class="field"><label for="tr_seed">固定编号</label>
-          <input id="tr_seed" type="number" inputmode="numeric" placeholder="不知道就留空，自动来"></div>
+          <input id="tr_seed" type="number" inputmode="numeric" placeholder="留空则随机"></div>
       </div>
       <div class="row">
         <div class="field"><label for="tr_spread">牌阵</label>
@@ -1243,25 +1739,22 @@ try {
         <div class="field" id="tr_n_field"><label for="tr_n">张数（1–10）</label>
           <input id="tr_n" type="number" inputmode="numeric" min="1" max="10" value="3"></div>
       </div>
-      </details>
-      <button id="trSubmit" type="button">抽一张</button>
-      <!-- R2350k：自己抽——背面牌扇点选，点满张数成局，仪式感比
-           「按一下就出结果」强一档。R8x（用户反馈）：一字长蛇排的 22 张
-           40px 小牌又小又丑——改 3 列网格，池子按张数取（默认 3×3），
-           选中上浮倾斜+顺序徽章（点选顺序=牌局顺序）。 -->
-      <button id="trPickBtn" type="button" class="ghost" style="margin-top:8px;">🃏 自己抽一把</button>
-      <div id="trPickPanel" style="display:none;margin-top:10px;">
-        <div class="tr-pick-hint" id="trPickHint"></div>
-        <div class="tr-fan" id="trPickFan" role="group" aria-label="牌背，点选出你要的牌"></div>
-        <button id="trPickGo" type="button" disabled>就开这几张</button>
+      <!-- R20：快捷三格是新客主入口；自定义提交只在懂牌阵展开后出现，
+           不再与「抽一张/抽三张/自己抽」同级重复。自点牌扇统一走上方
+           「自己抽」快捷格。 -->
+      <div class="tarot-actions tarot-actions-advanced">
+        <button id="trSubmit" type="button">按这套牌阵抽</button>
       </div>
+      </details>
       <!-- R2349l（R73-P1-12）：我的牌册——抽过的牌进收集图鉴，
            78 格灰显未收，长线回访钩子。 -->
-      <details class="pro-drawer" id="tarotAlbumDrawer" style="margin-top:12px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">🃏 我的牌册（抽过的牌都收在这里）</summary>
+      <details class="pro-drawer tarot-disclosure" id="tarotAlbumDrawer">
+        <summary>我的牌册<span class="pile-sub">查看已收集的牌</span></summary>
         <div id="tarotAlbum" style="margin-top:10px;"><div class="ph-empty" style="padding:12px;">展开看看收集进度～</div></div>
       </details>
-      <div id="trResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>想好要问的事，点「抽一张」～</div></div>
+        </div>
+      </div>
+      <div id="trResult"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><div class="ph-empty-copy">想好要问的事，点「抽一张」就开始了。</div></div></div>
     </div>
   </div>
 
@@ -1270,52 +1763,69 @@ try {
        专业全表留给「看完整命盘」。 -->
   <div class="view" id="view-renge">
     <div class="card">
-      <h2><span aria-hidden="true">✨</span> 五行人格 <span class="card-sub">填个生日 · 看你是哪一型</span></h2>
-      <div class="row">
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg> 五行人格 <span class="card-sub">填个生日 · 看你是哪一型</span></h2>
+      <div class="row compact-birth compact-birth-4">
         <div class="field"><label for="rg_year">出生年</label>
-          <input id="rg_year" type="number" inputmode="numeric" min="1900" max="2100" value="2000" autocomplete="bday-year"></div>
+          <input id="rg_year" type="text" inputmode="numeric" autocomplete="bday-year" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
         <div class="field"><label for="rg_month">月</label>
-          <input id="rg_month" type="number" inputmode="numeric" min="1" max="12" value="6" autocomplete="bday-month"></div>
+          <input id="rg_month" type="text" inputmode="numeric" autocomplete="bday-month" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
         <div class="field"><label for="rg_day">日</label>
-          <input id="rg_day" type="number" inputmode="numeric" min="1" max="31" value="15" autocomplete="bday-day"></div>
+          <input id="rg_day" type="text" inputmode="numeric" autocomplete="bday-day" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+        <div class="field"><label for="rg_gender">性别</label>
+          <select id="rg_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
       </div>
-      <button id="rgSubmit" type="button" style="margin-top:10px;">看我是哪型 ✨</button>
-      <div id="rgResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>填完生日点一下——一分钟看清你是哪一型～</div></div>
+      <button id="rgSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>看我是哪型</span></button>
+      <div id="rgResult" style="margin-top:16px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">填完生日点一下——一分钟看清你是哪一型～</span></div></div>
     </div>
   </div>
 
   <!-- 合婚 -->
   <div class="view" id="view-hehun">
     <div class="card">
-      <h2><span aria-hidden="true">💕</span> 八字合婚 <span class="card-sub">两人八字 · 缘分深浅</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg> 八字合婚 <span class="card-sub">两人八字 · 缘分深浅</span></h2>
       <!-- R3249h（UX-AUDIT C·合婚 · 用户实测「表单像体检表」）：
-           14 字段吓退人——必填只留「我俩的年月日」6 个；时辰/性别/
-           昵称/历法全收「填全更准」折叠，打开一次就懂，不填照测。
-           所有字段 id 不变，提交/回填逻辑零改动。 -->
-      <div class="row">
-        <div class="field"><label for="hh_a_year">我的出生年</label>
-          <input id="hh_a_year" type="number" inputmode="numeric" min="1900" max="2100" value="1990"></div>
-        <div class="field"><label for="hh_a_month">月</label>
-          <input id="hh_a_month" type="number" inputmode="numeric" min="1" max="12" value="5"></div>
-        <div class="field"><label for="hh_a_day">日</label>
-          <input id="hh_a_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
-      </div>
-      <div class="row">
-        <div class="field"><label for="hh_b_year">TA 的出生年</label>
-          <input id="hh_b_year" type="number" inputmode="numeric" min="1900" max="2100" value="1992"></div>
-        <div class="field"><label for="hh_b_month">月</label>
-          <input id="hh_b_month" type="number" inputmode="numeric" min="1" max="12" value="8"></div>
-        <div class="field"><label for="hh_b_day">日</label>
-          <input id="hh_b_day" type="number" inputmode="numeric" min="1" max="31" value="20"></div>
-      </div>
-      <details class="pro-drawer" style="margin-top:8px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">填全更准（时辰 · 性别 · 昵称 · 农历，都可空）</summary>
-      <div class="row" style="margin-top:10px;">
-        <div class="field"><label for="hh_a_hour">我的时辰</label>
-          <input id="hh_a_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
-        <div class="field"><label for="hh_a_gender">我的性别</label>
-            <!-- R231d（R37-F12）：甲侧=我，默认女——与主受众一致 -->
-            <select id="hh_a_gender"><option>女</option><option>男</option></select></div>
+           14 字段吓退人——必填只留「我俩的年月日+性别」8 个；时辰/
+           昵称/历法收「填全更准」折叠，可空。性别 R11 起显式必填：
+           它决定大运顺逆，不能再替用户猜。所有字段 id 不变。 -->
+      <!-- R62：两个 fieldset 把「谁的一组」说清楚；label 只留出生年/性别，
+           不再在 320px 窄格里重复「我的/TA」把控件挤坏。 -->
+      <fieldset class="hh-person">
+        <legend>我</legend>
+        <div class="row compact-birth compact-birth-4">
+          <div class="field"><label for="hh_a_year">出生年</label>
+            <input id="hh_a_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+          <div class="field"><label for="hh_a_month">月</label>
+            <input id="hh_a_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+          <div class="field"><label for="hh_a_day">日</label>
+            <input id="hh_a_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+          <div class="field"><label for="hh_a_gender">性别</label>
+            <select id="hh_a_gender" required aria-required="true" title="性别决定大运顺逆" aria-label="我的性别，决定大运顺逆"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset class="hh-person">
+        <legend>TA</legend>
+        <div class="row compact-birth compact-birth-4">
+          <div class="field"><label for="hh_b_year">出生年</label>
+            <input id="hh_b_year" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
+          <div class="field"><label for="hh_b_month">月</label>
+            <input id="hh_b_month" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
+          <div class="field"><label for="hh_b_day">日</label>
+            <input id="hh_b_day" type="text" inputmode="numeric" required aria-required="true" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
+          <div class="field"><label for="hh_b_gender">性别</label>
+            <select id="hh_b_gender" required aria-required="true" title="性别决定大运顺逆" aria-label="TA 的性别，决定大运顺逆"><option value="" disabled selected>性别</option><option>男</option><option>女</option></select></div>
+        </div>
+      </fieldset>
+      <p class="birth-req-note">两人年月日和性别必填；性别决定大运顺逆。</p>
+      <!-- R63：问句/时辰/昵称/农历同为选填。320px 首屏先保证必填生辰
+           可读和「合一下」可达；打开抽屉后问句仍排在最前。 -->
+      <details class="pro-drawer hh-more" style="margin-top:8px;">
+        <summary style="cursor:pointer;font-size:13px;color:var(--secondary);">选填：问题/时辰/昵称</summary>
+      <!-- R3152：可空问句——「能结婚吗/为什么老吵架」让判词对着问的说 -->
+      <div class="field hh-question" style="margin-top:4px;"><label for="hh_question">最想问的事（可空）</label>
+        <input id="hh_question" type="text" maxlength="200" placeholder="比如：我们能结婚吗 / 为什么老吵架"></div>
+      <div class="row" style="margin-top:4px;">
+        <div class="field"><label for="hh_a_hour">我的时辰（可留空）</label>
+          <input id="hh_a_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <!-- R230z（R36-P1-2）：昵称可空——填了结果/海报/存档都叫名字 -->
         <div class="field"><label for="hh_a_name">我的昵称</label>
           <input id="hh_a_name" type="text" maxlength="16" placeholder="可空，如：小鱼"></div>
@@ -1326,11 +1836,8 @@ try {
           <input id="hh_a_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
       </div>
       <div class="row" style="margin-top:6px;">
-        <div class="field"><label for="hh_b_hour">TA 的时辰</label>
-          <input id="hh_b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19"></div>
-        <div class="field"><label for="hh_b_gender">TA 的性别</label>
-          <!-- R231d（R37-F12）：乙侧=TA，默认男 -->
-          <select id="hh_b_gender"><option>男</option><option>女</option></select></div>
+        <div class="field"><label for="hh_b_hour">TA 的时辰（可留空）</label>
+          <input id="hh_b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19"></div>
         <div class="field"><label for="hh_b_name">TA 的昵称</label>
           <input id="hh_b_name" type="text" maxlength="16" placeholder="可空，如：阿哲"></div>
         <!-- R3206：农历生日 -->
@@ -1340,22 +1847,17 @@ try {
           <input id="hh_b_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
       </div>
       </details>
-      <!-- R230z（R36-P1-2）：测过的 CP——存过的配对一键回填 -->
-      <div id="hhFavRow" class="fav-row" hidden></div>
-      <!-- R3425：今日合拍指数——已存 CP 的日更留存钩（纯坐标日变分） -->
-      <div id="hhDailyBox" class="hh-daily" hidden></div>
-      <!-- R3152：可空问句——「能结婚吗/为什么老吵架」让判词对着问的说 -->
-      <div class="field" style="margin-top:10px;"><label for="hh_question">最想问的事（可空）</label>
-        <input id="hh_question" type="text" maxlength="200" placeholder="比如：我们能结婚吗 / 为什么老吵架"></div>
       <button id="hhSubmit" type="button">合一下</button>
       <!-- R3160：TA 档案免测入口——想聊感情不用先跑合婚，纯本地写
            me:partner，小满聊天就能对上 TA 的盘。 -->
-      <button id="hhSavePartner" type="button" class="ghost" style="margin-top:8px;"
-        title="只给你一个人看，不提交、不测">先存下 TA 的生日（不测）</button>
+      <button id="hhSavePartner" type="button" class="ghost"
+        title="只在本地记下 TA 生日：只给你一个人看，不提交、不测">只存 TA 生日</button>
+      <!-- R39：测过的 CP/今日合拍是低频留存件——保留在原渲染位但不
+           再压在「最想问的事/合一下」前，主任务先完成。 -->
       <!-- R3247：明星合盘——挑个偶像把 TA 侧填成公开生日，走原有「合一下」
            链路出盘。生日全部来自公开资料（公历），时辰按未知处理。 -->
       <details class="pro-drawer" id="celebDrawer" style="margin-top:10px;">
-        <summary style="cursor:pointer;font-size:13px;color:var(--primary-ink);">✨ 和明星合盘：挑个偶像，看你们的八字合不合</summary>
+        <summary style="cursor:pointer;font-size:13px;color:var(--primary-ink);"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>和明星合盘：挑个偶像，看你们的八字合不合</span></summary>
         <div style="margin-top:8px;">
           <input id="celebSearch" type="search" inputmode="search" autocomplete="off"
             placeholder="搜名字，比如 杨幂 / 周深" aria-label="搜索明星"
@@ -1365,35 +1867,77 @@ try {
         </div>
       </details>
       <div id="celebPicked" class="celeb-picked" hidden></div>
-      <div id="hhResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>表单里是示例生日，直接点「合一下」也能看，换成你们俩的更准～</div></div>
+      <div id="hhFavRow" class="fav-row" hidden></div>
+      <div id="hhDailyBox" class="hh-daily" hidden></div>
+      <div id="hhResult" style="margin-top:16px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">填好两个人的生日和性别，点「合一下」</span></div></div>
     </div>
   </div>
 
   <!-- D-005：星座 -->
   <div class="view" id="view-xingzuo">
     <div class="card">
-      <h2><span aria-hidden="true">⭐</span> 星座 <span class="card-sub">十二宫 · 今日运势</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-star"/></svg> 星座 <span class="card-sub">十二宫 · 今日运势</span></h2>
+      <!-- R61：日运结果常常占满第一屏，本命盘/速配抽屉被推到屏外。
+           长页仍需要跳链；R211 去掉重复指向眼前结果的「今日运势」，
+           只留下明确向下的两个后方入口，避免被误读成切换 tab。 -->
+      <nav class="page-toc page-toc-in-card" aria-label="跳到日运后面的玩法">
+        <span class="page-toc-label">日运后面还有</span>
+        <button type="button" class="page-toc-chip" data-toc-target="birthDrawer" data-toc-open="birthDrawer" aria-label="跳到本命盘">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="toc-jump-arrow" aria-hidden="true">↓</span><span>本命盘</span>
+        </button>
+        <button type="button" class="page-toc-chip" data-toc-target="xzMatchDrawer" data-toc-open="xzMatchDrawer" aria-label="跳到星座速配">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="toc-jump-arrow" aria-hidden="true">↓</span><span>星座速配</span>
+        </button>
+      </nav>
       <!-- R220b（P1-1）：原生 type="date" 在 390px 移动端要唤起系统日历、
-           点选层级深。改成「前一天／后一天 + 年月日三 select」——进页面默认
-           今天，一次点击就能翻天，不必打开任何弹层。 -->
+           点选层级深。改成「前一天／后一天 + 年月日三 select」；R36 起
+           三 select 收进日期按钮，翻一天/今天/明天仍不必打开任何弹层。 -->
+      <!-- R36：日期导航主线收窄——翻一天/今天/明天是高频，年月日精确
+           select 保留但收进 disclosure，不再让低频控件把日运挤出首屏。 -->
+      <div class="xz-datebar">
+        <button id="xzPrev" type="button" class="xz-nav" aria-label="前一天">‹</button>
+        <button id="xzDateToggle" type="button" class="xz-date-toggle" aria-expanded="false" aria-controls="xzCustomPanel">
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+          <span class="visually-hidden">改具体日期，当前</span><span id="xzDateLabel">今天</span>
+          <span class="xz-date-chev" aria-hidden="true">›</span>
+        </button>
+        <button id="xzNext" type="button" class="xz-nav" aria-label="后一天">›</button>
+      </div>
+      <div class="xz-custom" id="xzCustomPanel" hidden>
+        <div class="xz-selects">
+          <select id="xz_year" aria-label="年"></select>
+          <select id="xz_month" aria-label="月"></select>
+          <select id="xz_day" aria-label="日"></select>
+        </div>
+        <!-- R83：今天/明天/查一查都是日期次级控制。默认首屏已经自动
+             带今日运，左右箭头也会直接翻日查询；它们留在精确日期面板里，
+             不再把日运正文压出 320px 首屏。ID/事件/查询语义不变。 -->
+        <div class="xz-quick xz-actions">
+          <button id="xzToday" type="button" class="xz-chip">今天</button>
+          <button id="xzTomorrow" type="button" class="xz-chip">明天</button>
+          <button id="xzSubmit" type="button">查一查</button>
+        </div>
+      </div>
+      <div id="xzResult" style="margin-top:10px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑个日子，看今天哪个星座当班～</div></div>
+
       <!-- v2 新增：我的本命盘（生日→太阳星座+四柱+五行+日主解读） -->
       <details class="pro-drawer" id="birthDrawer" style="margin-bottom:12px;">
-        <summary style="cursor:pointer;font-size:14px;color:var(--primary-ink);">💖 查我的本命盘（输入生日，看专属于你的星座×八字解读）</summary>
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span class="xz-drawer-main">查我的本命盘</span><small>生日 × 八字解读</small></summary>
         <!-- R3232（用户实测）：8 字段塞一排称呼框被挤烂——拆两行：
              上行生辰本体，下行性别/称呼/历法补充。 -->
         <div class="row" style="margin-top:10px;" id="birthForm">
           <div class="field"><label for="b_year">出生年</label>
-            <input id="b_year" type="number" inputmode="numeric" min="1900" max="2100" value="2000"></div>
+            <input id="b_year" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="4" enterkeyhint="next"></div>
           <div class="field"><label for="b_month">月</label>
-            <input id="b_month" type="number" inputmode="numeric" min="1" max="12" value="6"></div>
+            <input id="b_month" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="next"></div>
           <div class="field"><label for="b_day">日</label>
-            <input id="b_day" type="number" inputmode="numeric" min="1" max="31" value="15"></div>
+            <input id="b_day" type="text" inputmode="numeric" class="date-part" pattern="[0-9]*" maxlength="2" enterkeyhint="done"></div>
           <div class="field"><label for="b_hour">时辰（可留空）</label>
-            <input id="b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="填几点，比如晚7点=19；留空按中午算"></div>
+            <input id="b_hour" type="number" inputmode="numeric" min="0" max="23" placeholder="如 19，可空"></div>
         </div>
         <div class="row" style="margin-top:2px;">
           <div class="field"><label for="b_gender">性别</label>
-            <select id="b_gender"><option>女</option><option>男</option></select></div>
+            <select id="b_gender"><option value="" disabled selected>性别</option><option>女</option><option>男</option></select></div>
           <div class="field"><label for="b_nick">怎么称呼你（选填）</label>
             <input id="b_nick" type="text" maxlength="12" placeholder="比如 小鱼" autocomplete="nickname"></div>
           <!-- R3206：农历生日 -->
@@ -1402,13 +1946,13 @@ try {
           <div class="field" id="f_b_leap" hidden><label for="b_leap">闰月</label>
             <input id="b_leap" type="checkbox" title="农历那年多了一个月才勾"></div>
         </div>
-        <button id="birthSubmit" type="button" style="margin-top:10px;">看我的本命解读 ✨</button>
-        <div id="birthResult" style="margin-top:14px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑完生日，看你的本命小卡～</div></div>
+        <button id="birthSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-sparkle"/></svg><span>看我的本命解读</span></button>
+        <div id="birthResult" style="margin-top:14px;"><div class="ph-empty form-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><span class="form-empty-copy">挑完生日，看你的本命小卡～</span></div></div>
       </details>
       <!-- R2349l（R73-P1-7）：星座速配——两个星座 → 四象兼容一句判，
            比合婚门槛低（不用填生辰时辰），结果页再导流合婚。 -->
       <details class="pro-drawer" id="xzMatchDrawer" style="margin-bottom:12px;">
-        <summary style="cursor:pointer;font-size:14px;color:var(--primary-ink);">💞 星座速配（挑两个星座，看看合不合）</summary>
+        <summary><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span class="xz-drawer-main">星座速配</span><small>两个星座 · 看看合不合</small></summary>
         <div class="row" style="margin-top:10px;">
           <div class="field"><label for="xzm_a">你</label>
             <select id="xzm_a"></select></div>
@@ -1422,25 +1966,10 @@ try {
               <option value="同事">同事</option>
             </select></div>
         </div>
-        <button id="xzmSubmit" type="button" style="margin-top:10px;">测测合拍度 💗</button>
+        <button id="xzmSubmit" type="button" style="margin-top:10px;"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>测测合拍度</span></button>
         <!-- R2400（R124-P2）：结果区补空态，不再是一片空白 -->
         <div id="xzmResult" style="margin-top:12px;"><div class="ph-empty" style="padding:12px;">选你们的星座，点「测测合拍度」～</div></div>
       </details>
-      <div class="xz-datebar">
-        <button id="xzPrev" type="button" class="xz-nav" aria-label="前一天">‹</button>
-        <div class="xz-selects">
-          <select id="xz_year" aria-label="年"></select>
-          <select id="xz_month" aria-label="月"></select>
-          <select id="xz_day" aria-label="日"></select>
-        </div>
-        <button id="xzNext" type="button" class="xz-nav" aria-label="后一天">›</button>
-      </div>
-      <div class="xz-quick">
-        <button id="xzToday" type="button" class="xz-chip">今天</button>
-        <button id="xzTomorrow" type="button" class="xz-chip">明天</button>
-      </div>
-      <button id="xzSubmit" type="button">查一查</button>
-      <div id="xzResult" style="margin-top:16px;"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>挑个日子，看今天哪个星座当班～</div></div>
     </div>
   </div>
 
@@ -1449,40 +1978,67 @@ try {
        历史整块保留（用户明确说不删），只把账号面提出来。 -->
   <div class="view" id="view-account">
     <div class="card">
-      <h2><span aria-hidden="true">🧸</span> 我的 <span class="card-sub">身份 · 小满记得的 · 备份</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg> 我的</h2>
       <div id="acctSlot"></div>
       <p class="acct-empty" id="acctEmpty">还没登录——回首页登录后，你的档案和头像就摆在这儿。</p>
-      <!-- R32：#myTools（备份我的数据/导入备份/忘掉我的数据）整块撤掉——
+      <!-- R32：#myTools（保存一份备份/从备份恢复/忘掉我的数据）整块撤掉——
            导出导入是账号通路的重复面；「忘掉」已并入账号卡的「注销账户」
            （连账号带云端备份一起删，见 R31-A）。 -->
       <div class="mem-card" id="memoryCard">
         <div class="acct-head">
-          <span aria-hidden="true">🧠</span> 小满记得的
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-memory"/></svg> 小满记得的
         </div>
         <div class="mem-body" id="memBody"></div>
+      </div>
+      <div class="acct-history-entry">
+        <button id="acctHistoryLink" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span>排盘历史</span></button>
       </div>
     </div>
   </div>
 
+
+  <!-- R4-2026-12-23：排盘台账视图壳恢复——R24 后某轮误删（app.js 的
+       phBind/loadPaipanHistory/导出导入链路完好且引用这些 ID，
+       ?view=history 深链也在，壳却不在 = 真回归）。按 app.js 引用
+       ID 清单重建；账号卡在 #view-account 的 #acctSlot（R24）。
+       小锁按 R26 裁决不随壳恢复。 -->
+  <div class="view" id="view-history">
+    <div class="card">
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 排盘历史</h2>
+      <div class="ph-toolbar" id="phToolbar">
+        <div id="historyFilter" class="ph-filter" role="group" aria-label="类型筛选"></div>
+        <button id="historyRefresh" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新</button>
+        <button id="historyExport" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-download"/></svg> 下载表格</button>
+        <button id="historyExportJson" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-save"/></svg> 保存一份备份</button>
+        <button id="historyImportBtn" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-upload"/></svg> 从备份恢复</button>
+        <input type="file" id="historyImportFile" accept="application/json,.json" hidden>
+        <!-- R4：historyWipe 唯一真源在账号卡（R31-A 注销账户，acctLogged 内）——
+             本壳不重复放同 ID 钮（此前撞 ID 致 getElementById 绑错对象）。
+             R26 已裁决撤掉小锁；老锁值由 app.js 一次性清理。 -->
+      </div>
+      <div id="historyList" class="ph-list" aria-live="polite"></div>
+      <div id="historyDetail" class="ph-detail" hidden></div>
+    </div>
+  </div>
   <!-- 心情周记：近 7 天心情点阵 + 主情绪 + 连记 + 可保存小卡。
-       数据全本机（mood:<date>），无入口卡——打卡区「看看这周的你」
-       小链/深链 ?view=moodweek 进。 -->
+       数据全本机（mood:<date>）。R81 已登记进首页「更多玩法」；
+       打卡区「看看这周的你」小链/深链 ?view=moodweek 也保留。 -->
   <div class="view" id="view-moodweek">
     <div class="card">
-      <h2><span aria-hidden="true">📒</span> 这周的你 <span class="card-sub">心情周记 · 只给你一个人看</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg> 这周的你 <span class="card-sub"><span class="mw-sub-kind">心情周记 ·</span> 只给你一个人看</span></h2>
       <div id="moodWeekBody" class="mw-body"></div>
       <div class="mw-actions">
-        <button id="moodWeekShare" type="button" class="ghost">🖼️ 生成周记卡</button>
+        <button id="moodWeekShare" type="button" class="ghost"><svg class="ui-icon" aria-hidden="true"><use href="#i-download"/></svg> 生成周记卡</button>
       </div>
     </div>
   </div>
 
   <!-- R3350：我的咒语册——今日咒语点 ❤️ 收进来的句子格页。
-       数据全本机（mantraFav），无入口卡——日卡 meta「咒语册」小链
-       /深链 ?view=mantra 进，与 view-moodweek 同模式。 -->
+       数据全本机（mantraFav）。R85 已登记进首页「更多玩法」；
+       日卡 meta「咒语册」小链/深链 ?view=mantra 也保留。 -->
   <div class="view" id="view-mantra">
     <div class="card">
-      <h2><span aria-hidden="true">📖</span> 我的咒语册 <span class="card-sub">收来的好句子 · 只给你一个人看</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-beads"/></svg> 我的咒语册 <span class="card-sub">收来的好句子 · 只给你一个人看</span></h2>
       <div id="mantraBookBody" class="mb-body"></div>
     </div>
   </div>
@@ -1491,7 +2047,7 @@ try {
        _renderMochi 画。答案走 location.hash（不进服务器日志）。 -->
   <div class="view" id="view-mochi">
     <div class="card">
-      <h2><span aria-hidden="true">🥤</span> 默契挑战 <span class="card-sub">答 5 题 · 看谁最懂你</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-cup"/></svg> 默契挑战 <span class="card-sub">答 5 题 · 看谁最懂你</span></h2>
       <div id="mochiBox" class="mc-box"></div>
     </div>
   </div>
@@ -1500,13 +2056,13 @@ try {
        _renderQian 画；语料懒载 qian_data.js。 -->
   <div class="view" id="view-qian">
     <div class="card">
-      <h2><span aria-hidden="true">🎋</span> 每日一签 <span class="card-sub">观音灵签 · 百签真本</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg> 每日一签 <span class="card-sub">观音灵签 · 百签真本</span></h2>
       <div id="qianBox" class="qian-box"></div>
     </div>
   </div>
   <div class="view" id="view-ansb">
     <div class="card">
-      <h2><span aria-hidden="true">📖</span> 答案之书 <span class="card-sub">把犹豫放进这一页</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg> 答案之书 <span class="card-sub">把犹豫放进这一页</span></h2>
       <div id="ansbBox" class="ansb-box"></div>
     </div>
   </div>
@@ -1515,7 +2071,7 @@ try {
        _renderMuyu 画；敲击音效走 WebAudio（无音频资产）。 -->
   <div class="view" id="view-muyu">
     <div class="card">
-      <h2><span aria-hidden="true">🪵</span> 敲敲木鱼 <span class="card-sub">敲一下 · 烦心事轻一点</span></h2>
+      <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-knock"/></svg> 敲敲木鱼 <span class="card-sub">敲一下 · 烦心事轻一点</span></h2>
       <div id="muyuBox" class="muyu-box"></div>
     </div>
   </div>
@@ -1526,10 +2082,12 @@ try {
   <!-- R229z续23（R10-#1 P0）：三个覆盖层移出 .wrap——它们在 wrap 内时，
        chatOpen/_setRecent 给 wrap 打 inert 会沿 DOM 传染到侧栏自身，
        聊天面板鼠标+键盘全灭、移动端无 Esc 只能刷新。fixed 定位不依赖
-       祖先，移出后 inert 只锁主区。 -->
+       祖先，移出后 inert 只锁主区。R197：mascot 补 loading=lazy——
+       移动端 FAB 被底部导航替代而 display:none，不该仍抢首访带宽；
+       桌面它在视口内，lazy 会照常立即加载。 -->
   <button class="recent-toggle" id="recentToggle" type="button"
     aria-expanded="false" aria-controls="recentSidebar" title="和小满聊聊"
-    aria-label="打开小满聊天"><span class="recent-toggle-txt">💬<br>聊</span><span class="recent-toggle-tip" aria-hidden="true">和小满聊聊</span></button>
+    aria-label="打开小满聊天"><span class="recent-toggle-txt"><img class="recent-toggle-bear" src="/static/cream/xiaoman-mascot-wave.webp" alt="" width="60" height="80" loading="lazy" decoding="async"><span class="recent-toggle-label">聊聊</span></span><span class="recent-toggle-tip" aria-hidden="true">和小满聊聊</span></button>
   <!-- R218a-01：点侧栏外关闭抽屉的半透遮罩——z-index 在侧栏之下，主区之上 -->
   <div class="recent-backdrop" id="recentBackdrop" aria-hidden="true"></div>
   <!-- R209b：左侧统一栏重构——聊天（头像+消息流+输入框常驻）、
@@ -1559,19 +2117,24 @@ try {
       <div class="chat-empty" id="chatEmpty">
         <img class="chat-empty-avatar" loading="lazy" decoding="async" src="/static/cream/avatar-xiaoman-cream.jpg"
           alt="" width="56" height="56">
-        <p class="chat-empty-hi">我是小满 ✨</p>
+        <p class="chat-empty-hi">我是小满 <svg class="ui-icon chat-empty-sparkle" aria-hidden="true"><use href="#i-sparkle"/></svg></p>
         <p class="chat-empty-sub">想聊什么都可以，或者从下面挑一个开始</p>
         <p class="chat-empty-shop" id="chatShopLine"></p>
         <div class="chat-empty-chips">
-          <button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势怎么样</button>
-          <button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运怎么样</button>
-          <button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">最近感情有进展吗</button>
-          <button type="button" class="chat-chip" data-ask="帮我看看我的八字">帮我看看我的八字</button>
+          <button type="button" class="chat-chip" data-ask="今天运势怎么样？">今天运势</button>
+          <button type="button" class="chat-chip" data-ask="我最近工作和财运怎么样？">工作财运</button>
+          <button type="button" class="chat-chip" data-ask="我最近的感情会有进展吗？">感情进展</button>
+          <button type="button" class="chat-chip" data-ask="帮我看看我的八字">看八字</button>
         </div>
       </div>
       <!-- R229z续23（R10-#2）：role=log+polite——小满气泡送达即播报，
            读屏用户不再「发完消息等不到声音」。 -->
       <div class="chat-flow side-chat-flow" id="chatFlow" role="log" aria-live="polite" aria-label="与小满的对话"></div>
+      <div class="chat-context-line" id="chatContextLine" hidden></div>
+      <!-- R8（第八轮）：结果语境有效时的轻量追问条——独立于 chatEmpty，
+           自动发首句后 chips 不再随空态一起消失。 -->
+      <div class="chat-followup-bar" id="chatFollowupBar" hidden></div>
+      <button class="chat-jump" id="chatJump" type="button" aria-label="回到底部" hidden>↓ 回到底部</button>
       <div class="chat-input-row">
               <input id="chatInput" type="text" maxlength="500"
                 placeholder="说说你的心情…" aria-label="对小满说点什么">
@@ -1581,10 +2144,29 @@ try {
     </div>
   </aside>
 
+  <!-- R95：默契挑战 5/5 完成桥。必须挂在 body 级：功能卡入场
+       transform 会把 fixed 后代困在卡片坐标里；显隐仍由答题状态控制。 -->
+  <div class="mc-complete-dock" id="mochiCompleteDock" hidden>
+    <span class="mc-complete-text" role="status">5 题都答完啦</span>
+    <button type="button" class="mc-complete-go" id="mochiCompleteGo">去写名字</button>
+  </div>
+
+  <!-- R21（第二十一轮）：移动端三目的地底部导航——首页/小满/我的。
+       桌面仍由右下 FAB 与首页功能卡承担；导航本身是 body 级覆盖层，
+       聊天侧栏打开时由 _mainInert 统一隔离。 -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="主要导航">
+    <button type="button" class="bottom-nav-btn" data-bnav="home" aria-current="page">
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-home"/></svg><span>首页</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="chat" data-chat-entry data-chat-bare>
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg><span>小满</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-bnav="account">
+      <svg class="ui-icon" aria-hidden="true"><use href="#i-user"/></svg><span>我的</span>
+    </button>
+  </nav>
+
   <!-- R209b：聊天并入左侧统一栏（chat-panel 抽屉退役）。 -->
 
-<!-- R8 P3：defer 让 269KB 的 app.js 与 HTML 解析并行，不再阻塞
-     DOMContentLoaded（defer 仍在 DOMContentLoaded 前执行，初始化语义不变）。 -->
-<script src="/static/app.js?v=r119b" defer></script>
 </body>
 </html>

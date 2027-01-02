@@ -12,20 +12,26 @@
   * 纯标准库（datetime/math），零新依赖——排盘是坐标换算，不产生任何"新文本"。
   * 月柱以十二"节"（立春/惊蛰/清明/立夏/芒种/小暑/立秋/白露/寒露/立冬/大雪/小寒）
     为界，年柱以立春为界——这是子平法的通行口径，不是按公历月。
-  * 节气时刻用低精度太阳黄经（Meeus《Astronomical Algorithms》简化式）二分求解，
-    精度约 ±15 分钟；出生时刻落在节前后 30 分钟内时置 warn（边界出生需人工核对，
-    不假装精确）。日柱用儒略日数 mod 60。
+  * 1900–2100 节气时刻用 NASA JPL DE440s 离线生成的秒级压缩表；1972 年起
+    采用 UTC+8 口径，1972 年前按 GB/T 33661-2017 农历编算采用 UT1+8
+    （不把现代原子时 UTC 向前投影）。域外才回落到 Meeus 低精度太阳黄经二分。
+    出生时刻落在节前后 30 分钟内时置 warn（边界出生需人工核对，
+    不假装出生记录本身精确）。日柱用儒略日数 mod 60。
   * 时柱按"五鼠遁"（日干推子时干）；月干按"五虎遁"（年干推寅月干）。
-  * 晚子时口径（R228p 补记）：23:00-24:00 出生**不换日柱**（按当日日干推
-    子时，不采用「夜子时日柱归次日」一派）。两派在命理上并存，本项目
-    取不换日一派并在 warn 里提示——用户若按晚子时派自查，会差一个日柱。
+  * 晚子时口径（R228p 补记/R12 修正）：23:00-24:00 出生**不换日柱**，
+    但时柱按次日日干起五鼠遁，保持六十甲子时序连续（丁亥→戊子→己丑）。
+    不采用「夜子时日柱归次日」一派；两派在命理上并存，本项目取不换日
+    一派并在 warn 里提示——用户若按子初换日派自查，会差一个日柱。
 """
 from __future__ import annotations
 
+import calendar
 import functools
 import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+
+from .solar_time import correct_birth_time, shichen_name
 
 GAN = "甲乙丙丁戊己庚辛壬癸"
 ZHI = "子丑寅卯辰巳午未申酉戌亥"
@@ -142,69 +148,13 @@ def jde_from_dt(dt: datetime) -> float:
     return jd + (dt.hour + dt.minute / 60 + dt.second / 3600) / 24.0
 
 
-# R2351（R108-§3.2 全量对账修正）：_sun_longitude 是 ±13min 近似，
-# 当真实交节时刻距午夜 < ~8min 时误差会把节气推出/推入错日期。
-# 全量对账（sxtwl/lunar_python 参照，1900-2100）实测出全部 12 个
-# 翻日——秒级修正表覆盖整个宣称区间，值为「应加到我方时刻的分钟数」。
-# R3366（审-P2）：不翻日的年份也有系统性偏差（最大 ±12.1min，会把
-# 临界时刻出生的人排错月柱/星座）——2024-2030 全量残差一并写入
-# （对 sxtwl-2.0.7 逐节气秒级回归，<1min 的不收）。
-_TERM_MIN_FIX: dict[tuple[int, str], float] = {
-    (1912, "寒露"): +6.9, (1917, "大雪"): +5.5, (1923, "雨水"): -4.3,
-    (1950, "谷雨"): -2.3, (1951, "冬至"): +5.9, (2014, "惊蛰"): +3.8,
-    (2016, "小暑"): +7.3, (2045, "小暑"): +8.2, (2047, "惊蛰"): +4.7,
-    (2051, "春分"): -3.6, (2082, "大寒"): +8.4, (2097, "立夏"): +8.4,
-    (2024, "冬至"): +5.9, (2024, "处暑"): +3.8, (2024, "夏至"): +1.3,
-    (2024, "大暑"): +1.8, (2024, "大雪"): +1.6, (2024, "寒露"): +2.4,
-    (2024, "小寒"): +4.8, (2024, "小满"): +1.7, (2024, "小雪"): +7.0,
-    (2024, "惊蛰"): +6.3, (2024, "春分"): +1.9, (2024, "清明"): +6.5,
-    (2024, "白露"): +1.2, (2024, "秋分"): +6.2, (2024, "立冬"): +2.6,
-    (2024, "立夏"): +5.6, (2024, "立春"): +5.5, (2024, "芒种"): +3.4,
-    (2024, "谷雨"): +2.1, (2024, "雨水"): +1.1, (2024, "霜降"): +7.3,
-    (2025, "冬至"): +1.1, (2025, "处暑"): -3.1, (2025, "夏至"): +7.0,
-    (2025, "大寒"): +5.7, (2025, "大暑"): +1.3, (2025, "大雪"): +2.0,
-    (2025, "寒露"): -2.7, (2025, "小满"): +11.0, (2025, "小雪"): -1.0,
-    (2025, "惊蛰"): +3.9, (2025, "春分"): +10.2, (2025, "清明"): +6.3,
-    (2025, "白露"): -4.1, (2025, "秋分"): -4.3, (2025, "立夏"): +6.7,
-    (2025, "立春"): +1.5, (2025, "立秋"): -3.1, (2025, "芒种"): +4.4,
-    (2025, "谷雨"): +12.1, (2025, "雨水"): +7.3, (2025, "霜降"): -3.2,
-    (2026, "处暑"): -4.1, (2026, "夏至"): +3.6, (2026, "大寒"): +3.2,
-    (2026, "大雪"): +2.5, (2026, "寒露"): -1.2, (2026, "小寒"): +3.9,
-    (2026, "小暑"): +6.8, (2026, "小满"): +7.2, (2026, "惊蛰"): +8.6,
-    (2026, "春分"): +7.9, (2026, "清明"): +11.2, (2026, "秋分"): -4.8,
-    (2026, "立夏"): +12.1, (2026, "立春"): +5.9, (2026, "立秋"): +2.3,
-    (2026, "芒种"): +10.4, (2026, "谷雨"): +8.9, (2026, "雨水"): +5.5,
-    (2026, "霜降"): -3.0, (2027, "冬至"): +4.7, (2027, "处暑"): +5.1,
-    (2027, "夏至"): +3.9, (2027, "大暑"): +4.8, (2027, "小寒"): +3.0,
-    (2027, "小满"): +2.5, (2027, "小雪"): +4.7, (2027, "惊蛰"): +1.9,
-    (2027, "清明"): +1.8, (2027, "秋分"): +4.9, (2027, "立夏"): +2.1,
-    (2027, "立春"): +2.5, (2027, "芒种"): +1.8, (2027, "霜降"): +4.7,
-    (2028, "冬至"): -6.5, (2028, "处暑"): +4.8, (2028, "夏至"): +8.4,
-    (2028, "大寒"): +4.5, (2028, "大暑"): +7.4, (2028, "大雪"): -1.8,
-    (2028, "寒露"): +3.4, (2028, "小暑"): +7.5, (2028, "小满"): +7.3,
-    (2028, "小雪"): -5.5, (2028, "春分"): +4.5, (2028, "白露"): +6.3,
-    (2028, "秋分"): +1.2, (2028, "立夏"): +2.1, (2028, "立秋"): +7.9,
-    (2028, "芒种"): +5.3, (2028, "谷雨"): +5.5, (2028, "雨水"): +4.3,
-    (2028, "霜降"): -2.7, (2029, "冬至"): -1.4, (2029, "处暑"): +7.9,
-    (2029, "夏至"): +7.4, (2029, "大寒"): -5.3, (2029, "大暑"): +8.2,
-    (2029, "大雪"): -1.9, (2029, "寒露"): +4.6, (2029, "小寒"): -1.8,
-    (2029, "小暑"): +12.3, (2029, "小满"): +5.8, (2029, "惊蛰"): +3.8,
-    (2029, "春分"): +1.0, (2029, "清明"): +7.2, (2029, "白露"): +8.2,
-    (2029, "秋分"): +6.3, (2029, "立夏"): +10.0, (2029, "立秋"): +10.9,
-    (2029, "芒种"): +11.8, (2029, "谷雨"): +3.8, (2029, "雨水"): -2.4,
-    (2029, "霜降"): +3.4, (2030, "冬至"): +4.0, (2030, "处暑"): +4.2,
-    (2030, "夏至"): +2.2, (2030, "大寒"): -1.2, (2030, "大暑"): +2.8,
-    (2030, "大雪"): +1.9, (2030, "寒露"): +2.6, (2030, "小寒"): -2.5,
-    (2030, "小暑"): -2.8, (2030, "小满"): +2.7, (2030, "小雪"): +5.8,
-    (2030, "春分"): +2.1, (2030, "清明"): +1.0, (2030, "秋分"): +5.7,
-    (2030, "立冬"): +3.2, (2030, "立春"): -1.4, (2030, "立秋"): -1.8,
-    (2030, "芒种"): -1.9, (2030, "谷雨"): +3.0, (2030, "霜降"): +6.5,
-}
-
-
 @functools.lru_cache(maxsize=512)
 def term_time(year: int, name: str) -> datetime:
-    """该公历年内某节气的 UTC 时刻（二分求解黄经交点）。
+    """该公历年内某节气的 naive 民用历参考时刻。
+
+    1900–2100 使用 DE440s 离线生成的秒级表：1972 年起为 UTC，1972 年前
+    为 UT1（现代农历编算口径）；域外保留 Meeus 二分回退。调用方不应把它
+    当物理 POSIX 时间戳，只应与同日历体系下的民用时刻做加减比较。
 
     R228b：返回值为纯函数结果（同年同名节气时刻恒定），且
     shensha→_month_zhi_index 每查一天要调它 8 次×36 候选——此前无缓存，
@@ -214,6 +164,9 @@ def term_time(year: int, name: str) -> datetime:
     太阳黄经一年单调经过每个目标角度一次，所以单峰二分即可；为稳妥在
     [year-01-01, year+1-01-01) 内求解，返回命中年份的那次。
     """
+    if 1900 <= year <= 2100:
+        from .solar_terms_data import civil_datetime as _term_civil_datetime
+        return _term_civil_datetime(year, name)
     target = TERM_LONGITUDE[name]
     lo = datetime(year, 1, 1, 0, 0, 0)
     hi = datetime(year + 1, 1, 1, 0, 0, 0)
@@ -247,6 +200,7 @@ def term_time(year: int, name: str) -> datetime:
             return lo
         # 选 score 最小的穿越点作为二分区间（真穿越点，绕行跳变 score≈356）
         prev, cur, lo_g, _, _ = min(candidates, key=lambda c: c[4])
+        lo = prev
         hi = cur
         hi_g = gap(hi)
     for _ in range(60):
@@ -256,14 +210,17 @@ def term_time(year: int, name: str) -> datetime:
             hi, hi_g = mid, mg
         else:
             lo, lo_g = mid, mg
-    _hit = lo + (hi - lo) / 2
-    _fix = _TERM_MIN_FIX.get((year, name))
-    return _hit + timedelta(minutes=_fix) if _fix else _hit
+    return lo + (hi - lo) / 2
+
+
+def term_time_cst(year: int, name: str) -> datetime:
+    """该公历年内某节气的东八区民用时刻（1972 年前为 UT1+8）。"""
+    return term_time(year, name) + timedelta(hours=8)
 
 
 def _is_before(dt: datetime, year: int, name: str) -> bool:
     """dt 是否早于该年该节气时刻（时区按东八区近似处理，见 module 说明）。"""
-    t = term_time(year, name) + timedelta(hours=8)   # UTC -> CST
+    t = term_time_cst(year, name)
     return dt < t
 
 
@@ -280,10 +237,19 @@ def day_ganzhi(dt: datetime) -> tuple[str, int]:
     return GAN[idx % 10] + ZHI[idx % 12], idx
 
 
-def hour_ganzhi(day_gan: str, hour: int) -> str:
-    """时柱：五鼠遁。时支 = (hour+1)//2 % 12（23-1 点子时）。"""
+def hour_ganzhi(day_gan: str, hour: int,
+                late_zi_next_day: bool = True) -> str:
+    """时柱：五鼠遁。时支 = (hour+1)//2 % 12（23-1 点子时）。
+
+    R12：晚子时不换日柱，但 23 点的时干仍按次日日干起算；否则 23 点
+    会倒回当日早子时，六十甲子时序断档。`late_zi_next_day=False` 只用于
+    夏令时回拨等已经显式换算出「前一晚 23 点属于哪次日」的对照场景。
+    """
     zhi = (hour + 1) // 2 % 12
-    gan = (WUSHU[day_gan] + zhi) % 10
+    eff_gan = day_gan
+    if hour == 23 and late_zi_next_day:
+        eff_gan = GAN[(GAN.index(day_gan) + 1) % 10]
+    gan = (WUSHU[eff_gan] + zhi) % 10
     return GAN[gan] + ZHI[zhi]
 
 
@@ -307,7 +273,7 @@ def _jie_before(dt: datetime, year: int) -> tuple[str, int] | None:
     cands = []
     for y in (year - 1, year, year + 1):
         for name, zhi in jies:
-            cands.append((term_time(y, name) + timedelta(hours=8), name, zhi))
+            cands.append((term_time_cst(y, name), name, zhi))
     cands.sort()
     for i in range(len(cands)):
         if cands[i][0] > dt:
@@ -328,7 +294,7 @@ def _jie_time(dt: datetime, year: int, after: bool) -> datetime | None:
     cands = []
     for y in (year - 1, year, year + 1):
         for name in jies:
-            cands.append(term_time(y, name) + timedelta(hours=8))
+            cands.append(term_time_cst(y, name))
     cands.sort()
     if after:
         for t in cands:
@@ -337,14 +303,16 @@ def _jie_time(dt: datetime, year: int, after: bool) -> datetime | None:
         return None
     prev = None
     for t in cands:
-        if t < dt:
+        # R12：出生恰好落在交节时刻时，月柱已经切入新节；逆排取「上一个节」
+        # 也必须把这个节视为边界本身（0 岁起运），否则错跳回上一个节差 10 岁。
+        if t <= dt:
             prev = t
         else:
             break
     return prev
 
 
-def _dayun_pillars(month_pillar: str, direction: str, count: int = 8) -> list[str]:
+def _dayun_pillars(month_pillar: str, direction: str, count: int = 10) -> list[str]:
     """大运干支序列：月柱起，顺排 +1 / 逆排 -1（六十甲子），每运 10 年。
 
     例：月柱 丁丑 顺排 → 戊寅 己卯 庚辰…；逆排 → 丙子 乙亥 甲戌…
@@ -358,26 +326,78 @@ def _dayun_pillars(month_pillar: str, direction: str, count: int = 8) -> list[st
 
 
 def compute(year: int, month: int, day: int, hour: int,
-            gender: str = "男", minute: int = 0) -> Bazi:
+            gender: str = "男", minute: int | None = None,
+            time_known: bool = True,
+            longitude: float | None = None,
+            tz_offset_min: int = 480,
+            solar_time_mode: str = "none",
+            dst_adjust: bool = False,
+            mainland_cn: bool = True,
+            place_label: str | None = None) -> Bazi:
     """主入口：公历生日（hour 为 0..23 整数，minute 可选 0..59）-> Bazi。
 
     R230f（R18-P1-1）：minute 让节气当小时内的出生不再被截到节前一侧
     （此前 dt 恒为 xx:00——立春 17:07 时 17:30 出生取错年柱/月柱）。
     minute 只影响边界判定与起运岁数，时柱仍按整时推（hour_ganzhi 口径不变）。
+    time_known=False 只过滤依赖具体时刻的警示；占位时辰仍用于内部排盘。
     """
-    dt = datetime(year, month, day, hour, minute, 0)
+    minute_input = minute
+    minute_val = 0 if minute is None else minute
+    dt_input = datetime(year, month, day, hour, minute_val, 0)
+    dt = dt_input
+    dt_tst = dt_input
+    _solar_meta = None
+    _corr = None
+    if solar_time_mode not in ("none", "true_solar", "mean_solar"):
+        raise ValueError("真太阳时模式需为 none/true_solar/mean_solar")
+    if solar_time_mode != "none":
+        if longitude is None:
+            raise ValueError("真太阳时校正需要出生地经度")
+        if not time_known:
+            solar_time_mode = "none"
+        else:
+            _corr = correct_birth_time(dt_input, longitude,
+                                       tz_offset_min=tz_offset_min,
+                                       dst_adjust=dst_adjust)
+            # 轴 A：全球同一物理时刻（换算到 UTC+8 民用读数），管节气/起运。
+            dt = _corr["cst"]
+            # 轴 B：地方太阳时，管日柱/时柱/晚子时。
+            dt_tst = (_corr["true_solar"] if solar_time_mode == "true_solar"
+                      else _corr["mean_solar"])
+            _solar_meta = {
+                "mode": solar_time_mode,
+                "place_label": place_label or "",
+                "input": dt_input.strftime("%Y-%m-%d %H:%M"),
+                "cst": dt.strftime("%Y-%m-%d %H:%M"),
+                "work": dt_tst.strftime("%Y-%m-%d %H:%M"),
+                "longitude": longitude,
+                "tz_offset_min": tz_offset_min,
+                "dst_adjust_minutes": _corr["dst_adjust_minutes"],
+                "eot_minutes": round(_corr["eot_minutes"], 2),
+                "longitude_minutes": round(_corr["longitude_minutes"], 2),
+                "total_minutes": round((_corr["true_total_minutes"]
+                                        if solar_time_mode == "true_solar"
+                                        else _corr["mean_total_minutes"]), 2),
+                "crossed_midnight": dt_tst.date() != dt_input.date(),
+                "changed_shichen": shichen_name(dt_input.hour) != shichen_name(dt_tst.hour),
+                "work_year": dt_tst.year, "work_month": dt_tst.month,
+                "work_day": dt_tst.day, "work_hour": dt_tst.hour,
+                "cst_year": dt.year, "cst_month": dt.month,
+                "cst_day": dt.day, "cst_hour": dt.hour,
+                "cst_minute": dt.minute,
+            }
 
     # 年柱：立春为界。立春前仍属上一干支年。
     # 干支纪年：公历 (y-4) % 10 / (y-4) % 12（甲子=0 对应公历 4 的倍数年）。
-    lichun = term_time(year, "立春") + timedelta(hours=8)
+    lichun = term_time_cst(dt.year, "立春")
     if dt < lichun:
-        y_idx = ((year - 1 - 4) % 10, (year - 1 - 4) % 12)
+        y_idx = ((dt.year - 1 - 4) % 10, (dt.year - 1 - 4) % 12)
     else:
-        y_idx = ((year - 4) % 10, (year - 4) % 12)
+        y_idx = ((dt.year - 4) % 10, (dt.year - 4) % 12)
     year_pillar = GAN[y_idx[0]] + ZHI[y_idx[1]]
 
     # 月柱：找 dt 之前最近的"节"
-    jie = _jie_before(dt, year)
+    jie = _jie_before(dt, dt.year)
     if jie is None:
         month_pillar = "??"
         warn0 = "无法确定月柱（数据范围外）"
@@ -386,8 +406,8 @@ def compute(year: int, month: int, day: int, hour: int,
         warn0 = None
 
     # 日柱 / 时柱
-    day_pillar, day_idx = day_ganzhi(dt)
-    hour_pillar = hour_ganzhi(day_pillar[0], hour)
+    day_pillar, day_idx = day_ganzhi(dt_tst)
+    hour_pillar = hour_ganzhi(day_pillar[0], dt_tst.hour)
 
     # 纳音
     def nayin_of(gz: str) -> str:
@@ -404,12 +424,27 @@ def compute(year: int, month: int, day: int, hour: int,
     # 起运岁数：出生到最近"节"的天数 ÷ 3 = 岁（3 天起 1 岁）。
     # 顺排取出生后最近节，逆排取出生前最近节（通行规则）。
     if dayun_dir == "顺":
-        ref_jie = _jie_time(dt, year, after=True)
+        ref_jie = _jie_time(dt, dt.year, after=True)
     else:
-        ref_jie = _jie_time(dt, year, after=False)
+        ref_jie = _jie_time(dt, dt.year, after=False)
     qi_yun_age = None
+    qi_yun_date = None
     if ref_jie is not None:
         qi_yun_age = abs((ref_jie - dt).total_seconds()) / 86400 / 3.0  # 岁
+        # R12：起运年份不能按「出生年+四舍五入岁数」粗算。传统口径按
+        # 三天折一年、一天折四月、一时辰折十天（360 日象征年）换算后，
+        # 加回真实出生日期；否则 1 月出生 0.5 岁起运会错报到下一年。
+        _units = qi_yun_age * 360.0
+        _whole = int(_units)
+        _qy, _rem = divmod(_whole, 360)
+        _qm, _qd = divmod(_rem, 30)
+        _frac_days = _units - _whole + _qd
+        _tm = (dt.month - 1) + _qm + _qy * 12
+        _yy = dt.year + _tm // 12
+        _mm = _tm % 12 + 1
+        _dd = min(dt.day, calendar.monthrange(_yy, _mm)[1])
+        qi_yun_date = (datetime(_yy, _mm, _dd, dt.hour, dt.minute, dt.second)
+                       + timedelta(days=_frac_days)).date().isoformat()
     # 大运干支：月柱起逐运 ±1，每运 10 年（从起运岁开始）
     dayun_pillars = _dayun_pillars(month_pillar, dayun_dir)
 
@@ -423,29 +458,32 @@ def compute(year: int, month: int, day: int, hour: int,
     # R230f：minute 给了精确时刻后，左界告警照旧（±30min 真邻近仍提示），
     # 右界窗口在用户已给分钟时可收窄到 ±30min（不再需要整桶告警）。
     near = None
-    _right = 1800 if minute else 5400
-    for y in (year - 1, year, year + 1):
-        for name in TERM_LONGITUDE:
-            t = term_time(y, name) + timedelta(hours=8)
+    _right = 1800 if minute_input is not None else 5400
+    for y in (dt.year - 1, dt.year, dt.year + 1):
+        # R12：只有十二「节」会切换月柱（立春还切年柱）；春分等十二中气
+        # 不改变年月柱，不应对用户报「月柱/年柱边界」。
+        for name in JIE_TO_ZHI:
+            t = term_time_cst(y, name)
             _d = (t - dt).total_seconds()
             if -1800 <= _d <= _right:
-                near = f"{t:%Y-%m-%d %H:%M} {name}"
+                near = (f"{t:%Y-%m-%d %H:%M} {name}", name)
     if near:
-        # R3308（审-低6）：term_time 走 Meeus 低精度式约 ±15min——warn
-        # 里把「交节时刻本身有十来分钟不确定」也写明，边界出生的人工
-        # 核对范围用户心里有数。
-        warns.append(f"出生时刻邻近节气（{near}，交节时刻本身约±15分钟精度），"
-                     "月柱/年柱边界需人工核对")
+        # R13：1900–2100 交节时刻已是 DE440s 秒级表；真正的不确定性
+        # 来自用户出生记录只到小时/分钟、钟表误差或口述误差。
+        _near_txt, _near_name = near
+        _pillars = "年柱/月柱" if _near_name == "立春" else "月柱"
+        warns.append(f"出生时刻邻近节气（{_near_txt}），若出生时间只精确到"
+                     f"小时/分钟或存在钟表误差，{_pillars}边界需人工核对")
     # R3308（审-中2）：1986-1991 中国实行夏令时——期间时钟拨快 1 小时，
     # 户口本/记忆里的「10 点」实为标准时 9 点，时柱可能差一个时辰。
     # 命中窗口即告警：对照柱不同才点名（同柱则夏令时无影响）。
     _DST_WINDOWS = {
         1986: ((5, 4), (9, 14)), 1987: ((4, 12), (9, 13)),
-        1988: ((4, 10), (9, 11)), 1989: ((4, 16), (9, 17)),
+        1988: ((4, 17), (9, 11)), 1989: ((4, 16), (9, 17)),
         1990: ((4, 15), (9, 16)), 1991: ((4, 14), (9, 15)),
     }
-    if year in _DST_WINDOWS:
-        (_dsm, _dsd), (_dem, _ded) = _DST_WINDOWS[year]
+    if mainland_cn and dt.year in _DST_WINDOWS and not dst_adjust:
+        (_dsm, _dsd), (_dem, _ded) = _DST_WINDOWS[dt.year]
         if (_dsm, _dsd) <= (dt.month, dt.day) <= (_dem, _ded):
             # R3330（审-低）：过渡日时点豁免——起止当天 02:00 切换，
             # 开始日 0-1 点（尚标准时）与结束日 2 点后（已回标准时）
@@ -455,43 +493,123 @@ def compute(year: int, month: int, day: int, hour: int,
                 _dst_active = False
             if (dt.month, dt.day) == (_dem, _ded) and hour >= 2:
                 _dst_active = False
-            _alt_hp = hour_ganzhi(day_pillar[0], (hour - 1) % 24)
-            # R3344（审-中）：hour==0 时 _alt_hp 同为子时（0/23 同档），
-            # 仅比时柱的闸会把 0 点特例警示整段掐死——放宽放行。
-            if _dst_active and (_alt_hp != hour_pillar or hour == 0):
-                _dst_msg = (
-                    f"{year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
-                    f"当时钟面时间，时柱也可能是 {_alt_hp}")
-                # R3340（审-P2）：0 点特例——窗口期钟面 0 点 = 标准时
-                # 前一日 23 点，不只差时柱，日柱也可能差一天。
-                if hour == 0:
-                    _dst_msg += "，而且日柱也可能是前一天"
-                warns.append(_dst_msg + "——拿不准就两个都看看")
-    if hour == 23:
-        warns.append("23点后属夜子时：本盘按当日排日柱（另一派会归入次日）")
-    if hour == 0:
+            _alt_hour = (dt.hour - 1) % 24
+            # 钟面 0 点回拨到前一晚 23 点时，晚子时的「次日」就是本盘当日，
+            # 所以不能再让 hour_ganzhi 默认再顺移一天。
+            _alt_hp = hour_ganzhi(day_pillar[0], _alt_hour,
+                                  late_zi_next_day=(dt.hour != 0))
+            _alt_mp = month_pillar
+            try:
+                _aj = _jie_before(dt - timedelta(hours=1), dt.year)
+                if _aj:
+                    _alt_mp = month_ganzhi(year_pillar[0], _aj[1])
+            except Exception:
+                pass
+            if _dst_active and dt.hour == 0:
+                try:
+                    _dst_prev_day, _ = day_ganzhi(dt - timedelta(days=1))
+                except Exception:
+                    _dst_prev_day = "前一天"
+                _clock0 = "0 点" if dt.minute == 0 else f"0 点{dt.minute:02d}分"
+                _std23 = "23 点" if dt.minute == 0 else f"23 点{dt.minute:02d}分"
+                warns.append(
+                    f"{dt.year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
+                    f"当时钟面 {_clock0}，标准时其实是前一晚 {_std23}——时柱同为"
+                    f"{hour_pillar}，但日柱要核对前一天 {_dst_prev_day}"
+                    + (f"；月柱也可能是 {_alt_mp}"
+                       if _alt_mp != month_pillar else ""))
+            elif _dst_active and (_alt_hp != hour_pillar
+                                  or _alt_mp != month_pillar):
+                _alt_bits = []
+                if _alt_mp != month_pillar:
+                    _alt_bits.append(f"月柱也可能是 {_alt_mp}")
+                if _alt_hp != hour_pillar:
+                    _alt_bits.append(f"时柱也可能是 {_alt_hp}")
+                warns.append(
+                    f"{dt.year}年这段实行过夏令时（时钟拨快1小时）：如果填的是"
+                    f"当时钟面时间，{'、'.join(_alt_bits)}——拿不准就两个都看看")
+    if dt_tst.hour == 23:
+        _next_day, _ = day_ganzhi(dt_tst + timedelta(days=1))
+        warns.append(
+            "23点时段属夜子时：本盘日柱按当日、时柱按次日子时连续起算"
+            f"（子初换日派会把日柱一并归入次日 {_next_day}）")
+    if dt_tst.hour == 0 and dt_tst.minute == 0 and not _corr:
         # R3330（审-低）：0 点跨日边界——记忆里的「0 点」若其实是
         # 前一晚 24 点，日柱就差一天。明示前一日柱候选供人工核对。
         try:
-            _pd, _pi = day_ganzhi(dt - timedelta(days=1))
+            _pd, _pi = day_ganzhi(dt_tst - timedelta(days=1))
             if _pd != day_pillar:
                 warns.append(
                     f"0 点整在跨日边界：如果实际是前一晚 24 点，"
                     f"日柱应取 {_pd}（本盘按 {day_pillar}）")
         except Exception:
             pass
+    if _corr and _solar_meta:
+        # 未填分钟时，小时桶两端可能跨时辰/跨日；不装作 xx:00 是精确出生。
+        if minute_input is None:
+            try:
+                _c0 = correct_birth_time(dt_input.replace(minute=0), longitude,
+                                         tz_offset_min=tz_offset_min,
+                                         dst_adjust=dst_adjust)
+                _c59 = correct_birth_time(dt_input.replace(minute=59), longitude,
+                                          tz_offset_min=tz_offset_min,
+                                          dst_adjust=dst_adjust)
+                _w0 = (_c0["true_solar"] if solar_time_mode == "true_solar" else _c0["mean_solar"])
+                _w59 = (_c59["true_solar"] if solar_time_mode == "true_solar" else _c59["mean_solar"])
+                _bits = []
+                if shichen_name(_w0.hour) != shichen_name(_w59.hour):
+                    _bits.append(f"横跨{shichen_name(_w0.hour)}与{shichen_name(_w59.hour)}")
+                if _w0.date() != _w59.date():
+                    _bits.append("甚至可能跨日")
+                if _bits:
+                    warns.append("未填出生分钟：这个小时内真太阳时" + "，".join(_bits) +
+                                 "，补上分钟后才适合定盘")
+            except Exception:
+                pass
+        # 距奇数整点（时辰交界）≤15 分钟时，记录误差足以换柱。
+        _mins = dt_tst.hour * 60 + dt_tst.minute + dt_tst.second / 60
+        _dist = min(abs(_mins - (60 + 120 * k)) for k in range(-1, 13))
+        if _dist <= 15:
+            warns.append(f"校正后的出生时间离时辰交界只有约{max(1, round(_dist))}分钟，"
+                         "出生记录若只精确到刻钟/小时，时柱要人工核对")
+        # 平太阳时与视太阳时分叉：这不是程序抖动，是流派口径差异。
+        _mean_dt = _corr["mean_solar"]
+        if (shichen_name(_mean_dt.hour) != shichen_name(dt_tst.hour)
+                or _mean_dt.date() != dt_tst.date()):
+            warns.append("均时差边界：只按经度校正与按真太阳时校正会落到不同"
+                         "时辰/日期，两派口径都建议对照着看")
+        if year <= 1949:
+            warns.append("1949年前各地标准时区与钟表基准不统一，真太阳时换算仅供参考")
+        if dt_input.date() != dt_tst.date():
+            warns.append("真太阳时已跨过午夜：日柱按校正后的日期归属，"
+                         "与只看钟表日期的排法会差一天")
+
+    if not time_known:
+        warns = [w for w in warns
+                 if not (w.startswith("出生时刻邻近节气")
+                         or "夏令时" in w
+                         or w.startswith("23点")
+                         or w.startswith("0 点整"))]
     # R228p续3：年柱双口径提示——立春前但已过正月初一（正月出生）的盘，
     # 「正月初一换年」派与本项目的立春换年派会给出不同年柱，warn 明示。
     try:
         from .lunar import solar_to_lunar
         _lx = solar_to_lunar(dt.year, dt.month, dt.day)
-        if _lx.get("month") == 1 and not _lx.get("is_leap"):
-            lichun = term_time(year, "立春") + timedelta(hours=8)
+        lichun = term_time_cst(dt.year, "立春")
+        _unknown_lichun_day = (not time_known and dt.date() == lichun.date())
+        if (_lx.get("month") == 1 and not _lx.get("is_leap")
+                and not _unknown_lichun_day):
             if dt < lichun:
                 # R230a-7（R13-P2-2）：原文案「正月初一换年派会取上一年」
                 # 恰好说反——正月初一派取的是本年（新干支），立春派才取旧年。
                 warns.append("正月出生且在立春前：本盘年柱按立春换年"
                              "（正月初一换年派会取本年干支）")
+        elif (_lx.get("month") == 12 and not _lx.get("is_leap")
+              and dt >= lichun and not _unknown_lichun_day):
+            # R12：立春早于春节时，腊月出生已被立春派切入新年干支；与生肖/
+            # 称骨的正月初一界并存，必须显式说明，否则同屏看似矛盾。
+            warns.append("腊月出生但已过立春：本盘年柱按立春换年"
+                         "（正月初一换年派仍取上一年干支）")
     except Exception:
         pass
 
@@ -505,9 +623,11 @@ def compute(year: int, month: int, day: int, hour: int,
         warn=warns,
         meta={"gindex_year": y_idx[0] * 12 + y_idx[1],
               "jie": jie[0] if jie else None,
-              "jdn": jdn(year, month, day),
+              "jdn": jdn(dt_tst.year, dt_tst.month, dt_tst.day),
               "qi_yun_age": qi_yun_age,        # 起运岁数（约，3天=1岁）
-              "dayun_pillars": dayun_pillars,  # 大运干支（每运10年）
+              "qi_yun_date": qi_yun_date,      # 起运公历日期（约）
+              "dayun_pillars": dayun_pillars,  # 大运干支（每运10年，预生成10步）
+              **({"solar_time": _solar_meta} if _solar_meta else {}),
               },
     )
 
