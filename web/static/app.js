@@ -22889,6 +22889,16 @@ function init() {
         ev.stopPropagation();
         if (_hasBirthProfile()) { _reveal(); return; }
         _setDailyAskOpen(true, true);
+        /* R220：封套里的生日增强路径也属于用户主动“带路”。只聚焦
+         * 不够——触屏没有焦点环，和拆签后的补生日提示同口径给出
+         * 落点闪烁，用户知道页面为什么换位。 */
+        try {
+          var _askB = el('dailyAsk');
+          if (_askB) {
+            _askB.scrollIntoView({ block: 'center', behavior: _rmBehavior() });
+            _flashScrollTarget(_askB, '↓ 生日填在这里');
+          }
+        } catch (eB220) {}
       });
     }
     _cov.addEventListener('click', _tryReveal);

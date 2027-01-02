@@ -204,7 +204,11 @@ def main() -> int:
               fab: getComputedStyle(document.getElementById('recentToggle')).display
             })""")
             print("塔罗落地：", landing)
-            if "今日参考牌" not in landing["text"] or "抽属于你自己的那张" not in landing["text"]:
+            # R203 首屏简化后，自抽邀请改成更短的「点上面抽一张」；
+            # 两种文案都证明邀请存在，不要把文案演进误当功能缺失。
+            if "今日参考牌" not in landing["text"] or (
+                "抽属于你自己的那张" not in landing["text"] and
+                "点上面「抽一张」" not in landing["text"]):
                 failures.append("塔罗今日牌预览/自抽邀请缺失")
             if not landing["img"]:
                 failures.append("塔罗预览缺牌背缩略图")

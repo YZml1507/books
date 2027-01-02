@@ -61,7 +61,9 @@ try:
             open_birth(page, label)
             v = page.evaluate(MEASURE)
             print(label, v)
-            if v["note"] != "年月日和性别必填；时辰可空；性别决定大运顺逆":
+            # R220：隐私用途从封套小注前移到输入区说明；320px 允许
+            # 按四个完整短语落到三行，但不许拆半个短语或横向溢出。
+            if v["note"] != "年月日和性别必填；时辰可空；生日只用于排盘；性别决定大运顺逆":
                 failures.append(f"{label} 必填说明不准：{v['note']}")
             if "填生日只用于排盘" not in v["privacy"]:
                 failures.append(f"{label} 相邻隐私用途说明缺失：{v['privacy']}")
@@ -73,11 +75,11 @@ try:
                 failures.append(f"{label} 年月日 required 语义缺失：{v['inputRequired']}")
             if "可留空" not in v["hourAria"] or v["hourRequired"]:
                 failures.append(f"{label} 时辰可空语义错误：{v}")
-            if v["ox"] != 0 or v["noteH"] > 38 or v["askH"] > 235:
+            if v["ox"] != 0 or v["noteH"] > (55 if width <= 320 else 38) or v["askH"] > 235:
                 failures.append(f"{label} 表单排版溢出/异常增高：{v}")
             if width <= 390:
                 line_count = len({round(x["y"], 1) for x in v["parts"]})
-                if len(v["parts"]) != 3 or line_count > 2 or v["noteH"] > 38:
+                if len(v["parts"]) != 4 or line_count > (3 if width <= 320 else 2) or v["noteH"] > (55 if width <= 320 else 38):
                     failures.append(f"{label} 说明未按短语清晰换行：{v['parts']}")
             if errors:
                 failures.append(f"{label} JS错误：{errors[:2]}")

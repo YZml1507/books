@@ -6244,6 +6244,20 @@ def _run_inner() -> list[str]:
     ), "R179生日表单：必填/可空/性别用途/aria 透明化缺一"
     ok.append("frontend.round179_birth_form_transparency")
 
+    # R220：首访封套里的生日增强路径必须是真触控目标，不再被说明句
+    # 挤成 32px 小链接；隐私用途前移到输入区。点击后属于用户主动“带路”，
+    # 必须复用 R201 落点闪烁，而不是只静默聚焦。
+    assert (
+        '.daily-cover:not(.open):not(.mini) .daily-cover-birth{' in _csssrc2 and
+        'min-height:44px; margin:0; padding:6px 10px;' in _csssrc2 and
+        'clip-path:inset(50%)' in _csssrc2 and
+        '.home-gift:has(> .daily-ask:not([hidden])) .daily-cover:not(.open):not(.mini) .daily-cover-subtxt{display:none;}' in _csssrc2 and
+        '生日只用于排盘；' in _idxsrc and
+        "_flashScrollTarget(_askB, '↓ 生日填在这里');" in _appsrc2 and
+        'R220：封套里的生日增强路径也属于用户主动“带路”' in _appsrc2
+    ), "R220首访生日路径：44px次级按钮/视觉减负/隐私前移/位置提示缺一"
+    ok.append("frontend.round220_daily_birth_path")
+
     # R180：抽签反馈可见性不能只量点击当下一帧。慢字体 swap/牌面
     # 异步长高会把 #checkinFx 再推到底部导航后；自动补偿必须在短窗内
     # 随真实重排复校正，同时用户手动滚动后立即停手。移动端浏览器
@@ -7081,8 +7095,8 @@ def _run_inner() -> list[str]:
         'justify-content:flex-start' in _csssrc2 and \
         'margin-top:0;\n  padding:20px 24px 14px 14px;' in _csssrc2 and \
         '图片收到约 124px 宽后仍清楚' in _csssrc2 and \
-        '.daily-cover:not(.open):not(.mini){min-height:128px; padding:12px;}' in _csssrc2 and \
-        'width:clamp(72px,20vw,128px);' in _csssrc2, \
+        '.daily-cover:not(.open):not(.mini){min-height:128px;' in _csssrc2 and \
+        'width:clamp(64px,20vw,128px);' in _csssrc2, \
         "R60首页首屏密度：网格/按钮错位/封套/档案头像压缩缺一"
     ok.append("frontend.round60_firstscreen_density")
     # R61/R211：页内目录只服务长页。oracle 在 R204 后已经是短页，

@@ -426,9 +426,29 @@ button.daily-cover-txt{display:inline-flex; align-items:center; justify-content:
 .daily-cover-txt::after{content:" →";}
 .daily-cover-sub{font-size:12px; color:var(--muted); letter-spacing:.06em;
   margin-top:-6px; text-align:center;}
+/* R220：生日增强路径是首访核心岔路，不是句中小链接。关闭态只留
+ * 一个轻量描边动作，给到完整触控面。 */
+.daily-cover:not(.open):not(.mini) .daily-cover-sub{
+  display:flex; align-items:center; justify-content:center;
+  margin:0;}
+/* 关闭态里「先看通用小签」与「填生日更准」本身已经把两条路
+ * 说清楚；解释句只保留给读屏，不再占视觉宽度。 */
+.daily-cover:not(.open):not(.mini) .daily-cover-subtxt{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%);
+  white-space:nowrap; border:0;}
+/* 表单一旦展开，隐私说明已经移到输入区；封套里的读屏小注
+ * 退役，避免同一句用途说明被读两遍。 */
+.home-gift:has(> .daily-ask:not([hidden])) .daily-cover:not(.open):not(.mini) .daily-cover-subtxt{display:none;}
 .daily-cover-birth{min-height:32px; margin:0 0 0 6px; padding:4px 8px;
   border:0; border-radius:999px; background:transparent;
   color:var(--primary-ink); font-size:12px; font-weight:700; cursor:pointer;}
+.daily-cover:not(.open):not(.mini) .daily-cover-birth{
+  min-height:44px; margin:0; padding:6px 10px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid color-mix(in srgb, var(--primary-ink) 30%, var(--line));
+  background:color-mix(in srgb, var(--card) 86%, transparent);
+  font-size:12.5px; white-space:nowrap; box-shadow:none;}
 .daily-cover-birth:hover{background:var(--accent-soft);}
 /* R172：通用签拆开后的轻量补生日提示——后置收集，不遮今日内容。 */
 .daily-personalize{display:flex; align-items:center; justify-content:space-between;
@@ -1753,8 +1773,12 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
 @media (max-width:560px){
   .ia-label{font-size:14px; margin-bottom:8px;}
   #homeMain .ia-group[data-group="ask"]{margin-top:10px;}
-  .daily-cover:not(.open):not(.mini){min-height:128px; padding:12px;}
-  .daily-cover:not(.open):not(.mini) img{width:clamp(72px,20vw,128px);}
+  /* R220：44px 生日动作增加的少量高度，用封套内边距与行间空隙
+   * 抵消；不把首访第一件礼物继续往下压。 */
+  .daily-cover:not(.open):not(.mini){min-height:128px; padding:8px 12px;
+    gap:4px clamp(8px,2.5vw,18px);}
+  .daily-cover:not(.open):not(.mini) .daily-cover-txt{padding-left:9px; padding-right:9px;}
+  .daily-cover:not(.open):not(.mini) img{width:clamp(64px,20vw,128px);}
   .daily-ask{padding:12px 14px;}
 }
 /* R228l：.section-title 死样式删除（零引用）。 */
