@@ -19562,8 +19562,9 @@ function initViews() {
       try { showView(sc); } catch (e) {}
     });
   });
-  /* R61：复合页页内目录。in-page link 的职责是“说清楚目的地并直达”；
-   * 若目的地是 details，先展开再滚动，避免用户点了却只见折叠标题。 */
+  /* R61/R211：只有长页才保留页内目录。in-page link 的职责是“说清楚
+   * 目的地并直达”；若目的地是 details，先展开再滚动，避免用户点了
+   * 却只见折叠标题。短页不再为眼前内容重复摆目录。 */
   document.querySelectorAll('.page-toc-chip[data-toc-target]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       /* R72：黄历等页的目的地由接口异步渲染。用户在网络慢时点目录，

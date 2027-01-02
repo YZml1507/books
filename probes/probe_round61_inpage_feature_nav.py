@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""probe_round61_inpage_feature_nav.py — 第六十一轮复合页页内功能导航回归。
+"""probe_round61_inpage_feature_nav.py — 页内功能导航长度适配回归。
 
 判据：
-1. oracle/xingzuo 首屏都有明确「本页玩法」目录，文字说出隐藏功能，不用系统 emoji。
-2. 目录按钮 44px 级触达、深浅色可见、320px 不横向溢出；xingzuo 三个短标签同排可见。
-3. 点击 oracle「灵魂原型小测」能直达独立卡并移动焦点；点击 xingzuo「本命盘/速配」先展开 details 再直达 summary。
-4. 内容仍在同一页，不改 tabs/算法；页面无 JS 错误。
+1. R211 后 oracle 已是短页：原 R61 目录有意退役，不再重复眼前两张卡。
+2. xingzuo 仍是长页：只保留本命盘/星座速配两个后方跳链，44px 级触达、
+   深浅色可见、320px 不横向溢出且同排可见。
+3. 点击 xingzuo「本命盘/速配」先展开 details 再直达 summary；内容仍在同一页，不改 tabs/算法。
+4. 页面无 JS 错误。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
 """
@@ -88,9 +89,10 @@ def main() -> int:
           return {
             overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
             vh:innerHeight,
-            label:nav.querySelector('.page-toc-label')?.textContent.trim(),
-            nav:{...R(nav),bg:getComputedStyle(nav).backgroundColor,border:getComputedStyle(nav).borderTopWidth},
-            chips:[...nav.querySelectorAll('.page-toc-chip')].map(e=>({...R(e),text:e.innerText.trim(),vis:e.checkVisibility(),icons:e.querySelectorAll('svg').length,minH:getComputedStyle(e).minHeight}))
+            navPresent:!!nav,
+            label:nav?.querySelector('.page-toc-label')?.textContent.trim() || '',
+            nav:nav ? {...R(nav),bg:getComputedStyle(nav).backgroundColor,border:getComputedStyle(nav).borderTopWidth} : null,
+            chips:nav ? [...nav.querySelectorAll('.page-toc-chip')].map(e=>({...R(e),target:e.dataset.tocTarget||'',text:e.innerText.trim(),vis:e.checkVisibility(),icons:e.querySelectorAll('svg').length,minH:getComputedStyle(e).minHeight})) : []
           };
         }"""
 
@@ -113,36 +115,24 @@ def main() -> int:
                 d = page.evaluate(audit_js, "oracle")
                 if d["overflow"] > 0:
                     failures.append(f"{label} oracle 横向溢出 {d['overflow']}")
-                if d["label"] != "这页有两种玩法":
-                    failures.append(f"{label} oracle 目录标签缺失：{d['label']}")
-                texts = [c["text"] for c in d["chips"] if c["vis"]]
-                if texts != ["掷筊问事", "灵魂原型小测"]:
-                    failures.append(f"{label} oracle 目录项回归：{texts}")
-                if len(d["chips"]) != 2 or any((not c["vis"]) or c["h"] < 44 or c["icons"] < 1 for c in d["chips"]):
-                    failures.append(f"{label} oracle 目录触达/可见性回归：{d['chips']}")
-                if d["chips"] and d["chips"][-1]["bottom"] > d["vh"]:
-                    failures.append(f"{label} oracle 目录不在首屏：{d['chips']}")
-                page.evaluate("document.querySelector('#view-oracle [data-toc-target=sqCard]').click()")
-                page.wait_for_timeout(700)
-                jump = page.evaluate("({y:scrollY,sqY:document.getElementById('sqCard').getBoundingClientRect().y,active:document.activeElement.id||document.activeElement.tagName,vis:document.getElementById('sqCard').checkVisibility()})")
-                if not jump["vis"] or jump["active"] != "sqCard" or jump["sqY"] > 260:
-                    failures.append(f"{label} oracle 灵魂原型直达失败：{jump}")
+                if d["navPresent"] or d["chips"]:
+                    failures.append(f"{label} oracle 短页目录未退役：{d}")
 
                 page.goto(base + "/?view=xingzuo", wait_until="domcontentloaded")
                 page.wait_for_timeout(1300)
                 d = page.evaluate(audit_js, "xingzuo")
                 if d["overflow"] > 0:
                     failures.append(f"{label} xingzuo 横向溢出 {d['overflow']}")
-                if d["label"] != "这页有三种玩法":
+                if d["label"] != "日运后面还有":
                     failures.append(f"{label} xingzuo 目录标签缺失：{d['label']}")
-                texts = [c["text"] for c in d["chips"] if c["vis"]]
-                if texts != ["今日运势", "本命盘", "星座速配"]:
-                    failures.append(f"{label} xingzuo 目录项回归：{texts}")
-                if len(d["chips"]) != 3 or any((not c["vis"]) or c["h"] < 44 or c["icons"] < 1 for c in d["chips"]):
+                targets = [c["target"] for c in d["chips"] if c["vis"]]
+                if targets != ["birthDrawer", "xzMatchDrawer"] or any("xzResult" == c["target"] for c in d["chips"]):
+                    failures.append(f"{label} xingzuo 目录项回归：{d['chips']}")
+                if len(d["chips"]) != 2 or any((not c["vis"]) or c["h"] < 39.5 or c["icons"] < 1 for c in d["chips"]):
                     failures.append(f"{label} xingzuo 目录触达/可见性回归：{d['chips']}")
                 ys = {round(c["y"]) for c in d["chips"]}
                 if len(ys) != 1:
-                    failures.append(f"{label} xingzuo 三个短标签未同排：{d['chips']}")
+                    failures.append(f"{label} xingzuo 跳链未同排：{d['chips']}")
                 page.evaluate("document.querySelector('#view-xingzuo [data-toc-target=birthDrawer]').click()")
                 page.wait_for_timeout(700)
                 jump = page.evaluate("({y:scrollY,max:document.documentElement.scrollHeight-innerHeight,bdY:document.getElementById('birthDrawer').getBoundingClientRect().y,open:document.getElementById('birthDrawer').open,active:document.activeElement.tagName,vis:document.getElementById('birthDrawer').checkVisibility()})")

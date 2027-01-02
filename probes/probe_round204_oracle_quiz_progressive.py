@@ -112,18 +112,9 @@ try:
                 if kept["prog"] != "第 2/8 题" or kept["opts"] != 3:
                     failures.append(f"小测收起再开后答题状态丢失:{kept}")
 
-                # 页内目录必须展开小测再直达。
-                page.evaluate("document.getElementById('sqToggle').click()")  # 先收起
-                page.wait_for_timeout(80)
-                page.evaluate("document.querySelector('#view-oracle [data-toc-target=sqCard]').click()")
-                page.wait_for_timeout(700)
-                jump = page.evaluate("""() => ({
-                  exp:document.getElementById('sqToggle').getAttribute('aria-expanded'),
-                  active:document.activeElement.id||document.activeElement.tagName,
-                  y:document.getElementById('sqCard').getBoundingClientRect().y,
-                  cue:document.getElementById('sqCard').getAttribute('data-scroll-cue')||''})""")
-                if jump["exp"] != "true" or jump["active"] != "sqCard" or jump["y"] > 260 or "在这里" not in jump["cue"]:
-                    failures.append(f"目录直达小测未先展开/聚焦:{jump}")
+                # R211：短页不再放页内目录；小测入口本身就是可见直达。
+                if page.locator('#view-oracle [data-toc-target=sqCard]').count():
+                    failures.append("oracle 短页仍保留重复页内目录")
 
                 # 掷筊主路径不回退。
                 page.fill("#orText", "要不要主动找他")

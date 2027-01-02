@@ -3,9 +3,9 @@
 """probe_round67_oracle_first_screen.py — 第六十七轮替你决定首屏回归。
 
 判据：
-1. 页内目录、掷筊/灵魂原型两个入口、示例 chips 和一日一问提示不消失。
+1. 掷筊/灵魂原型两个入口、示例 chips 和一日一问提示不消失；R211 后短页页内目录有意退役。
 2. 390×667 / 320×568 下「掷筊问一问」完整落在底部导航前。
-3. 320px 目录说明与两个入口同排；示例 chips 不再吃全局按钮 20px 外边距。
+3. 320px 示例 chips 尽量同排且不再吃全局按钮 20px 外边距。
 4. 输入框 rows=2 但保留 60 字上限/可写；窄屏装饰图不挤压说明文字。
 5. 示例 chip 仍回填问题，点击主按钮仍出掷筊结果。
 
@@ -107,15 +107,11 @@ def main() -> int:
                     failures.append(f"{label} oracle 首屏横向溢出：{state}")
                 if state["subtitle"] != "掷筊 · 一天一问" or state["rows"] != "2" or state["maxlen"] != "60":
                     failures.append(f"{label} oracle 标题/输入框配置回归：{state}")
-                if len(state["tocKids"]) != 3 or "掷筊问事" not in str(state["tocKids"]) or "灵魂原型小测" not in str(state["tocKids"]):
-                    failures.append(f"{label} oracle 页内目录入口缺失：{state['tocKids']}")
+                if state["toc"] or state["tocKids"]:
+                    failures.append(f"{label} oracle 短页页内目录未退役：toc={state['toc']} kids={state['tocKids']}")
                 if label in ("mobile390", "narrow320") and \
                         (not state["submit"] or state["submit"]["b"] >= state["navY"]):
                     failures.append(f"{label} 掷筊主 CTA 未完整落在底部导航前：{state}")
-                if label == "narrow320":
-                    centers = [x["y"] + x["h"] / 2 for x in state["tocKids"]]
-                    if max(centers) - min(centers) > 14:
-                        failures.append(f"{label} oracle 窄屏目录未同排：{state['tocKids']}")
                 if label in ("mobile390", "narrow320"):
                     if state["iconVis"]:
                         failures.append(f"{label} 窄屏装饰图仍挤压说明文字：{state}")

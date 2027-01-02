@@ -151,7 +151,7 @@ def main() -> int:
                     ctx.close()
 
                 # 特例：hehun/mochi 的 ID 级既有 10px 密度规则应继续优先；
-                # oracle 的页内目录与第二张卡间距不被通用首卡规则吞掉。
+                # R211 后 oracle 短页目录退役，第二张卡间距不被通用首卡规则吞掉。
                 for view, expected_y in (("hehun", 98), ("mochi", 98)):
                     ctx = browser.new_context(viewport=vp, service_workers="block")
                     ctx.add_init_script(seed(theme))
@@ -186,8 +186,11 @@ def main() -> int:
                 }""")
                 if o["ox"] > 0:
                     failures.append(f"{label}/oracle 横向溢出 {o['ox']}")
-                if not o["toc"] or not o["toc"]["vis"] or not o["first"] or not o["first"]["vis"]:
-                    failures.append(f"{label}/oracle 目录或首卡不可见：{o}")
+                if o["toc"] or not o["first"] or not o["first"]["vis"]:
+                    failures.append(f"{label}/oracle 短页目录未退役或首卡不可见：{o}")
+                _oracle_expected_y = 88 if mobile_nav else 108
+                if o["first"] and abs(o["first"]["y"] - _oracle_expected_y) > 2.5:
+                    failures.append(f"{label}/oracle 首卡未回到内容优先位置：{o['first']} expected~{_oracle_expected_y}")
                 if o["sq"] and abs(float(o["sq"]["mt"].replace('px','')) - 20) > 1:
                     failures.append(f"{label}/oracle 后续卡片间距被误清：{o['sq']}")
                 if mobile_nav and o["submit"] and o["nav"] and o["submit"]["b"] >= o["nav"]["y"]:

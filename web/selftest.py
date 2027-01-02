@@ -7085,24 +7085,28 @@ def _run_inner() -> list[str]:
         'width:clamp(72px,20vw,128px);' in _csssrc2, \
         "R60首页首屏密度：网格/按钮错位/封套/档案头像压缩缺一"
     ok.append("frontend.round60_firstscreen_density")
-    # R61：复合页页内功能导航。oracle/xingzuo 的隐藏完整功能必须在首屏
-    # 有文字目录；点击 details 目标时先展开再滚动，不用 tabs 把内容藏起来。
-    assert 'class="page-toc" aria-label="本页玩法"' in _idxsrc and \
-        '这页有两种玩法' in _idxsrc and '灵魂原型小测</span>' in _idxsrc and \
-        'class="page-toc page-toc-in-card" aria-label="本页玩法"' in _idxsrc and \
-        '这页有三种玩法' in _idxsrc and '<span>今日运势</span>' in _idxsrc and \
+    # R61/R211：页内目录只服务长页。oracle 在 R204 后已经是短页，
+    # 目录有意退役；xingzuo 仍长，只保留本命盘/速配两个明确的向下跳链，
+    # 不再重复指向眼前的「今日运势」。点击 details 目标仍先展开再滚动。
+    assert 'data-toc-target="orText"' not in _idxsrc and \
+        'data-toc-target="sqCard"' not in _idxsrc and \
+        'R211：第204轮收起小测后，这页已经不是长页' in _idxsrc and \
+        'class="page-toc page-toc-in-card" aria-label="跳到日运后面的玩法"' in _idxsrc and \
+        '日运后面还有' in _idxsrc and 'data-toc-target="xzResult"' not in _idxsrc and \
+        'aria-label="跳到本命盘"' in _idxsrc and 'aria-label="跳到星座速配"' in _idxsrc and \
         '<span>本命盘</span>' in _idxsrc and '<span>星座速配</span>' in _idxsrc and \
         'data-toc-target="birthDrawer" data-toc-open="birthDrawer"' in _idxsrc and \
         'data-toc-target="xzMatchDrawer" data-toc-open="xzMatchDrawer"' in _idxsrc and \
         '复合页页内目录' in _csssrc2 and '.page-toc-chip{' in _csssrc2 and \
         'min-height:44px; margin:0;' in _csssrc2 and \
+        '.toc-jump-arrow{' in _csssrc2 and \
         '.page-toc-label{flex:0 0 100%;}' in _csssrc2 and \
-        'R61：复合页页内目录' in _appsrc2 and \
+        'R61/R211：只有长页才保留页内目录' in _appsrc2 and \
         "querySelectorAll('.page-toc-chip[data-toc-target]')" in _appsrc2 and \
         "if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;" in _appsrc2 and \
         "target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});" in _appsrc2 and \
         "focusTarget = target.querySelector('summary');" in _appsrc2, \
-        "R61页内功能导航：目录/触达/展开直达/焦点移动缺一"
+        "R211页内目录：短页退役/长页跳链/展开直达/焦点移动缺一"
     ok.append("frontend.round61_inpage_feature_nav")
     # R62：合婚必填生辰按人分组。fieldset+legend 让“我/TA”成为语义分组；
     # 窄屏不再退回 2×2 长表，性别占位与二级存档文案都使用短词。
@@ -7197,16 +7201,15 @@ def _run_inner() -> list[str]:
     assert _ix_qm66_row < _ix_qm66_more < _ix_qm66_hour < _ix_qm66_cal < _ix_qm66_avoid < _ix_qm66_submit < _ix_qm66_fav, \
         "R66起名首填：主生辰须在抽屉前，hour/cal/avoid 须在抽屉内，心水名单不得压住主 CTA"
     ok.append("frontend.round66_qiming_first_form")
-    # R67：替你决定首屏密度。目录和示例 chips 都保留；删掉的是叠加空白、
-    # 窄屏装饰图挤压和 chip/CTA 误吃的全局 20px 上外边距。
+    # R67/R211：替你决定首屏密度。R204 后短页目录退役；保留示例 chips，
+    # 删掉的是叠加空白、窄屏装饰图挤压和 chip/CTA 误吃的全局 20px 上外边距。
     assert '掷筊 · 一天一问</span>' in _idxsrc and \
         'class="or-text" rows="2" maxlength="60"' in _idxsrc and \
-        'R67：替你决定首屏——目录与首卡之间不再叠 32px 空白' in _csssrc2 and \
+        'R67/R211：替你决定首屏' in _csssrc2 and \
         '#view-oracle .or-chip{margin:0;}' in _csssrc2 and \
-        '#view-oracle .page-toc + .card{margin-top:0;}' in _csssrc2 and \
         '#view-oracle .or-icon{display:none;}' in _csssrc2 and \
-        '#view-oracle .page-toc-label{flex:0 0 auto;}' in _csssrc2, \
-        "R67替你决定首屏：短副题/rows2/目录间距/chip外边距/窄屏装饰图缺一"
+        '#view-oracle .page-toc' not in _csssrc2, \
+        "R211替你决定首屏：短副题/rows2/目录退役/chip外边距/窄屏装饰图缺一"
     ok.append("frontend.round67_oracle_first_screen")
     # R68：六爻首填——铜钱起卦不吃年月日/时辰，时辰对照也不能留在
     # 主按钮前；切时间起卦再恢复。固定编号抽屉保持可见但轻量化。
@@ -9678,6 +9681,22 @@ def _run_inner() -> list[str]:
         '.func-first-more[hidden]{display:none;}' in _css71
     ), "R210首访聚焦：入口/同步逻辑/宫格隐藏/样式缺一"
     ok.append("frontend.round210_first_use_focus")
+
+    # R211：页内目录只服务长页。oracle 短页退役；xingzuo 长页跳链
+    # 不再重复当前内容，并用 ↓/aria-label 明说“跳到下面”而非 tab。
+    assert (
+        'data-toc-target="orText"' not in _idxsrc and
+        'data-toc-target="sqCard"' not in _idxsrc and
+        'aria-label="跳到日运后面的玩法"' in _idxsrc and
+        'data-toc-target="xzResult"' not in _idxsrc and
+        'aria-label="跳到本命盘"' in _idxsrc and
+        'aria-label="跳到星座速配"' in _idxsrc and
+        '<span class="toc-jump-arrow" aria-hidden="true">↓</span>' in _idxsrc and
+        '.toc-jump-arrow{' in _css71 and
+        '#view-oracle .or-chip{padding-left:8px;padding-right:8px;}' in _css71 and
+        'R61/R211：只有长页才保留页内目录' in _appsrc2
+    ), "R211页内目录长度适配：oracle退役/xingzuo跳链语义缺一"
+    ok.append("frontend.round211_toc_length_fit")
 
     return ok
 

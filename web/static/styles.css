@@ -4118,6 +4118,7 @@ html[data-theme="dark"] .tarot-more-btn:hover{background:rgba(255,255,255,.045);
 .page-toc-chip:hover{border-color:var(--primary-ink); color:var(--primary-ink); background:var(--card);}
 .page-toc-chip:focus-visible{outline:3px solid var(--text); outline-offset:2px;}
 .page-toc-chip .ui-icon{width:15px; height:15px; flex:0 0 auto;}
+.toc-jump-arrow{color:var(--secondary); font-size:13px; line-height:1; margin:0 -1px;}
 @media (max-width:560px){
   .page-toc-label{flex:0 0 100%;}
 }
@@ -5781,10 +5782,8 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
   font-size:16px;font-family:inherit;background:var(--card);color:var(--text);}
 .or-text:focus{outline:none;border-color:var(--hover-line);}
 .or-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
-/* R67：替你决定首屏——目录与首卡之间不再叠 32px 空白；
- * 示例 chip/主按钮不吃全局 button 的 20px 上外边距。 */
-#view-oracle .page-toc{margin-bottom:8px;}
-#view-oracle .page-toc + .card{margin-top:0;}
+/* R67/R211：替你决定首屏——R204 后页面已短，原页内目录有意退役；
+ * 保留的是示例 chip/主按钮不吃全局 button 的 20px 上外边距。 */
 #view-oracle .or-chip{margin:0;}
 #orSubmit{margin-top:8px;}
 @media (max-width:560px){
@@ -5794,8 +5793,9 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
   #view-oracle .or-chips{margin:4px 0;}
 }
 @media (max-width:360px){
-  /* 320px 下目录 chips 实际只占半行，说明不必强制独占一行。 */
-  #view-oracle .page-toc-label{flex:0 0 auto;}
+  /* R211：320px 下四个示例 chip 只因装饰字体横向内边距过大而折行；
+   * 每个仍保持 44px 高和 44px+ 宽，收成一行后小测入口能回到首屏。 */
+  #view-oracle .or-chip{padding-left:8px;padding-right:8px;}
   #view-oracle > .card{padding-top:18px; padding-left:14px; padding-right:14px;}
   #view-oracle .card > h2{margin-bottom:10px; padding-bottom:8px;}
   #view-oracle .or-panel-head{margin-bottom:8px;}

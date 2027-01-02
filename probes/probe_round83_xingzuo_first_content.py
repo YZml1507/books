@@ -5,8 +5,8 @@
 判据：
 1. 默认首屏不再出现与左右翻页重复的快捷日期行；今天/明天/查一查仍在精确日期面板内可用。
 2. 320×568 下日运正文第一组「爱情」完整落在底部导航前；值宫签语也完整可见。
-3. 移动端三枚玩法目录一排不换行且保持 44px 触控；桌面目录说明保留。
-4. 精确日期开合、查一查、翻日期回今天、本命盘目录链路不回退；无横向溢出/JS 错误。
+3. 移动端两枚后方玩法跳链一排不换行且保持 44px 触控；桌面目录说明保留。
+4. 精确日期开合、查一查、翻日期回今天、本命盘跳链链路不回退；无横向溢出/JS 错误。
 """
 import http.client
 import os
@@ -163,7 +163,7 @@ def main() -> int:
             if not exact["hidden"] or exact["label"] != "2025年2月28日" or "当日当班" not in exact["result"]:
                 failures.append(f"精确日期查询/自动收起回归：{exact}")
 
-            # 翻日后打开面板点「今天」仍能回到当日；目录本命盘仍打开目标抽屉。
+            # 翻日后打开面板点「今天」仍能回到当日；本命盘跳链仍打开目标抽屉。
             before = page.evaluate("document.getElementById('xzDateLabel').textContent")
             page.click("#xzNext")
             page.wait_for_timeout(1100)
@@ -175,7 +175,7 @@ def main() -> int:
             print("today_roundtrip", {"before": before, "shifted": shifted, "back": back})
             if shifted == before or back == shifted:
                 failures.append(f"翻日/回今天链路回归：{before}->{shifted}->{back}")
-            page.click("#view-xingzuo .page-toc-chip:nth-of-type(2)")
+            page.click("#view-xingzuo [data-toc-target='birthDrawer']")
             page.wait_for_timeout(500)
             toc = page.evaluate(r"""() => ({
               open:document.getElementById('birthDrawer').open,
