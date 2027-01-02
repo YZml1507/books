@@ -3702,6 +3702,7 @@ function _chatActFocusDailyAsk(_ask) {
   setTimeout(function () {
     try {
       _ask.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      _flashScrollTarget(_ask, '↓ 生日填在这里');
       var _first = ['y', 'm', 'd'].map(function (k) {
         return _ask.querySelector('[data-k="' + k + '"]');
       }).filter(function (f) {
@@ -3781,6 +3782,7 @@ function _chatActChip(bubble, action) {
           setTimeout(function () {
             try {
               _birthForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              _flashScrollTarget(_birthForm, '↓ 生辰在这里改');
               var _bf = ['year', 'month', 'day'].map(el).filter(function (f) {
                 return f && !String(f.value || '').trim();
               })[0] || el('year');
@@ -3838,6 +3840,7 @@ function _chatActChip(bubble, action) {
         }
         setTimeout(function () {
           _tgt.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          _flashScrollTarget(_tgt, '↓ 在这里');
           /* R151a：打卡路标的最后一寸——不替用户抽，只把焦点交到
            * 第一张还能点的签/按钮上，键盘与读屏不用重新找。 */
           if (action.anchor === 'checkin') {
@@ -7659,6 +7662,109 @@ function _rmBehavior() {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     ? 'auto' : 'smooth';
 }
+/* R201：页内“带路”必须有落点证据。手机触屏没有键盘焦点环，
+ * 只滚动会让用户不知道页面为什么换位。统一给目标一帧高对比
+ * 描边 + 小箭头「在这里」；被动布局补偿和结果重排不调它。 */
+function _flashScrollTarget(target, cue, hostSel, ensureVisible) {
+  var host = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!host || !host.nodeType || host.nodeType !== 1) return null;
+  if (hostSel && host.closest) host = host.closest(hostSel) || host;
+  if (!host.classList) return null;
+  try {
+    /* 带路目标常收在手账/签册的 details 里。只滚不展开等于把
+     * 用户送到隐形内容；沿祖先链全部展开，并补一次轻量归位。 */
+    var _openedDet = false;
+    var _det = host.tagName === 'DETAILS'
+      ? host : (host.closest ? host.closest('details') : null);
+    while (_det) {
+      if (!_det.open) { _det.open = true; _openedDet = true; }
+      _det = _det.parentElement
+        ? _det.parentElement.closest('details') : null;
+    }
+    if (_openedDet) {
+      setTimeout(function () {
+        try {
+          if (host.isConnected) {
+            host.scrollIntoView({ behavior: _rmBehavior(), block: 'nearest' });
+          }
+        } catch (eDS) {}
+      }, 40);
+    }
+    var _staticPos = false;
+    var _clipCue = false;
+    try {
+      var _csHost = getComputedStyle(host);
+      _staticPos = _csHost.position === 'static';
+      _clipCue = /hidden|clip/.test((_csHost.overflow || '') + ' ' +
+        (_csHost.overflowY || ''));
+    } catch (eP) {}
+    if (_staticPos) host.classList.add('scroll-target-pos');
+    if (_clipCue) host.classList.add('scroll-target-cue-in');
+    host.setAttribute('data-scroll-cue', cue || '↓ 在这里');
+    host.classList.remove('scroll-target-hit');
+    try { void host.offsetWidth; } catch (eR) {}
+    host.classList.add('scroll-target-hit');
+    /* 字体/卡片异步长高会把“已经滚到”的落点继续往下挤。短窗
+     * 内按目标首段（问题/标题/首批控件，最多 120px）做最小补偿；
+     * 用户滚轮/触摸/按键后立即停手，不与用户抢滚动。这个补偿只给
+     * 明确点名的高迷失率落点（如心情行），普通带路只亮位置，避免
+     * 连续操作时多个目标互相抢滚动。 */
+    if (ensureVisible) {
+    var _userMoved = false;
+    var _stopGuide = function () { _userMoved = true; };
+    try {
+      window.addEventListener('wheel', _stopGuide, { passive: true, once: true });
+      window.addEventListener('touchmove', _stopGuide, { passive: true, once: true });
+      window.addEventListener('keydown', _stopGuide, { passive: true, once: true });
+    } catch (eLG) {}
+    var _ensureGuideVisible = function () {
+      if (_userMoved || !host.isConnected) return;
+      try {
+        var _navG = document.querySelector('.bottom-nav');
+        var _navOnG = !!(_navG && getComputedStyle(_navG).display !== 'none');
+        var _limitG = _navOnG ? _navG.getBoundingClientRect().top - 10
+                              : window.innerHeight - 10;
+        var _rg = host.getBoundingClientRect();
+        if (!_rg.height) return;
+        var _needG = Math.min(_rg.height, 120);
+        var _dyG = 0;
+        if (_rg.top + _needG > _limitG) {
+          _dyG = (_rg.top + _needG) - _limitG + 6;
+        } else if (_rg.top < 8) {
+          _dyG = _rg.top - 8;
+        }
+        if (Math.abs(_dyG) > 1) {
+          window.scrollBy({ top: _dyG, behavior: 'auto' });
+        }
+      } catch (eGV) {}
+    };
+    _ensureGuideVisible();
+    try {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(_ensureGuideVisible);
+      });
+    } catch (eRAF) {}
+    setTimeout(_ensureGuideVisible, 260);
+    setTimeout(_ensureGuideVisible, 900);
+    setTimeout(_ensureGuideVisible, 1600);
+    setTimeout(function () {
+      try {
+        window.removeEventListener('wheel', _stopGuide);
+        window.removeEventListener('touchmove', _stopGuide);
+        window.removeEventListener('keydown', _stopGuide);
+      } catch (eLR) {}
+    }, 2400);
+    }
+    try { clearTimeout(host.__scrollHitT); } catch (eT0) {}
+    host.__scrollHitT = setTimeout(function () {
+      try { host.classList.remove('scroll-target-hit'); } catch (eT1) {}
+      try { host.classList.remove('scroll-target-pos'); } catch (eT2) {}
+      try { host.classList.remove('scroll-target-cue-in'); } catch (eT2b) {}
+      try { host.removeAttribute('data-scroll-cue'); } catch (eT3) {}
+    }, 1650);
+    return host;
+  } catch (e) { return null; }
+}
 function closePosterModal() {
   /* R2353（R110-P2-1）：UI 路径关弹层时把 showPosterModal 推的
    * modal 栈项一并弹掉——不然栈里留 {modal:'poster'} 陈旧项，
@@ -8778,6 +8884,7 @@ async function loadDaily() {
                   try { sc.scrollIntoView(); } catch (eS2) {}
                 }
               }
+              _flashScrollTarget(sc, '↓ 解签在这里');
             }
           }
         });
@@ -9243,6 +9350,7 @@ async function loadDaily() {
             var _an = document.querySelector(v);
             if (_an && _an.scrollIntoView) {
               _an.scrollIntoView({behavior: 'smooth', block: 'center'});
+              _flashScrollTarget(_an, '↓ 在这里');
             }
             return;
           }
@@ -9407,6 +9515,7 @@ async function loadDaily() {
           var _wish = _ck.querySelector('.ck-wish');
           if (_wish) _wish.open = true;
           _ck.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          _flashScrollTarget(_wish || _ck, '↓ 许愿瓶在这里');
         });
       }
     } else { _dailyMetaItem('dailyMoon', ''); }
@@ -13015,6 +13124,7 @@ function _moonCalShow() {
           var _w2 = _ck2.querySelector('.ck-wish');
           if (_w2) _w2.open = true;
           _ck2.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          _flashScrollTarget(_w2 || _ck2, '↓ 许愿瓶在这里');
         }
         return;
       }
@@ -13926,6 +14036,7 @@ async function doTarot(cards, _opt) {
         if (!dr) return;
         dr.open = true;
         dr.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        _flashScrollTarget(dr, '↓ 牌册在这里');
         var sm = dr.querySelector('summary');
         if (sm) sm.focus({ preventScroll: true });
       });
@@ -13995,6 +14106,7 @@ function _trPickOpen() {
   setTimeout(function () {
     try {
       panel.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });
+      _flashScrollTarget(panel, '↓ 牌在这里选');
     } catch (eS) {}
   }, 30);
 }
@@ -20467,6 +20579,7 @@ function initDivination() {
         btn.after(detail);
         detail.focus({ preventScroll: true });
         detail.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        _flashScrollTarget(detail, '↓ 注解在这里');
       };
       dr.addEventListener('toggle', function () {
         if (!dr.open) return;
@@ -21700,7 +21813,10 @@ function _rvOpen(type) {
         showToast('分享图生成失败：' + _humanizeErr(eS && eS.message), 'warn');
       }
     });
-    try { host.scrollIntoView({ behavior: _rmBehavior(), block: 'start' }); } catch (eV) {}
+    try {
+      host.scrollIntoView({ behavior: _rmBehavior(), block: 'start' });
+      _flashScrollTarget(host, '↓ 回看在这里');
+    } catch (eV) {}
     _rvRenderEntries();
   } catch (e) {
     showToast('上次那张没翻开：' + _humanizeErr(e && e.message), 'warn');
@@ -22069,7 +22185,10 @@ function init() {
         _setDailyAskOpen(true, true);
         try {
           var _ask = el('dailyAsk');
-          if (_ask) _ask.scrollIntoView({ block: 'center', behavior: _rmBehavior() });
+          if (_ask) {
+            _ask.scrollIntoView({ block: 'center', behavior: _rmBehavior() });
+            _flashScrollTarget(_ask, '↓ 生日填在这里');
+          }
         } catch (eSA) {}
       });
     }
@@ -24147,6 +24266,7 @@ if (document.readyState === 'loading') {
             var _ck2 = el('dailyCard');
             if (_ck2 && _ck2.scrollIntoView) {
               _ck2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              _flashScrollTarget(_ck2, '↓ 打卡在这里');
             }
           });
           bar.insertBefore(_wcta4, bar.querySelector('.welcome-close'));
@@ -24170,6 +24290,8 @@ if (document.readyState === 'loading') {
                 ? _ck.querySelector('.ck-wish') : null;
               if (_wf) _wf.open = true;
             }
+            _flashScrollTarget(_q3.get('wish') && _wf ? _wf : _ck,
+              _q3.get('wish') && _wf ? '↓ 许愿瓶在这里' : '↓ 打卡在这里');
           });
           bar.insertBefore(_wcta3, bar.querySelector('.welcome-close'));
         }
@@ -24443,6 +24565,7 @@ function _smOpen(j) {
     _im.onerror = function () { _j2(null); };
   });
   _smBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_smBox, '↓ 在这里');
 }
 
 /* R3456 旺你的方位：中式 astrocartography——八字喜用→方位+城市
@@ -24604,6 +24727,7 @@ function _fdOpen(j, tp) {
     return downloadPoster(Object.assign({}, j, _o), 'fortune_dir');
   });
   _fdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_fdBox, '↓ 在这里');
 }
 
 /* R3457 守护图腾：soul-animal 同构——日主+五行→灵兽原型+守护语+
@@ -24710,6 +24834,7 @@ function _gdOpen(j) {
     return downloadWallpaper(_wo, { beast: true });
   });
   _gdBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_gdBox, '↓ 在这里');
 }
 
 /* R3461 守护水晶：喜用→晶石原型+佩戴贴士+可晒海报（水晶手串
@@ -24866,6 +24991,7 @@ function _crOpen(j) {
     return downloadPoster(Object.assign({}, j, _o), 'crystal');
   });
   _crBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_crBox, '↓ 在这里');
 }
 
 /* R3462 灵魂色谱：五行权重→生成式星云艺术可晒件（Astairo
@@ -24963,6 +25089,7 @@ function _saOpen(j) {
     return downloadWallpaper(_wo, { nebula: true });
   });
   _saBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_saBox, '↓ 在这里');
 }
 
 /* ── R3464（调研）：算命 prompt 一键复制——把盘摘要写成一段
@@ -25117,6 +25244,7 @@ function _icOpen(j) {
     return downloadWallpaper(_wo, { soulicon: true });
   });
   _icBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_icBox, '↓ 在这里');
 }
 
 /* R3491 灵魂纹样（Astairo soul-tattoo 同构第七件）：日主定纹样
@@ -25337,6 +25465,7 @@ function _emOpen(j) {
     return downloadWallpaper(_wo, { emblem: true });
   });
   _emBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_emBox, '↓ 在这里');
 }
 
 /* R3494 灵魂名片（Mirror 360° blueprint 同构第九件）：六件派生
@@ -25461,6 +25590,7 @@ function _ncOpen(j) {
     return downloadPoster(Object.assign({}, j, _o), 'hype');
   });
   _ncBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  _flashScrollTarget(_ncBox, '↓ 在这里');
 }
 
 /* R3471：小惊喜卡直达键——聊天路标 sa* 锚与 ?view=bazi&sa= 深链
@@ -25482,6 +25612,9 @@ function _openSaByKey(k) {
   var _tg = el('saZoneToggle');
   if (_tg) _tg.setAttribute('aria-expanded', 'true');
   var j = _r.json;
+  var _saTargetMap = { F: 'fdCard', G: 'gdCard', C: 'crCard',
+                       S: 'saCard', R: 'icCard', E: 'emCard',
+                       N: 'ncCard', P: 'saZone' };
   if (k === 'F') _fdOpen(j); else if (k === 'G') _gdOpen(j);
   else if (k === 'C') _crOpen(j); else if (k === 'S') _saOpen(j);
   else if (k === 'R') _icOpen(j);
@@ -25493,6 +25626,16 @@ function _openSaByKey(k) {
    * 失败时 bad toast 已点名折叠区钮指路（上修）。 */
   else if (k === 'P') _promptCopy(j, _r.body || {});
   else return false;
+  /* R201：聊天路标直开小惊喜卡时，结果卡本身也要亮一下；
+   * 不然跨页+自动滚动后用户只看到一排陌生卡片。 */
+  try {
+    var _saTid = _saTargetMap[k];
+    if (_saTid) {
+      setTimeout(function () {
+        _flashScrollTarget(document.getElementById(_saTid), '↓ 在这里');
+      }, 80);
+    }
+  } catch (eSF) {}
   return true;
 }
 
@@ -29457,6 +29600,7 @@ function renderCheckin(dateKey) {
           if (_w3) {
             _w3.open = true;
             _w3.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            _flashScrollTarget(_w3, '↓ 许愿瓶在这里');
           }
         } catch (eXW) {}
       });
@@ -29866,6 +30010,7 @@ function renderCheckin(dateKey) {
                   top: _dy110, behavior: _rmBehavior()
                 });
               }
+              _flashScrollTarget(_mr110, '↓ 心情在这里', null, true);
             }
           } catch (eS110) {}
           setTimeout(function () {
@@ -34479,6 +34624,7 @@ function _shredAction(act, dateKey) {
     var _mr = document.getElementById('moodRow');
     if (_mr) {
       _mr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      _flashScrollTarget(_mr, '↓ 心情在这里', null, true);
       /* 第一颗心情钮点亮焦点，她按一下就记上了。 */
       var _mb = _mr.querySelector('.mood-b');
       if (_mb && _mb.focus) { try { _mb.focus(); } catch (eMF) {} }
@@ -34493,6 +34639,7 @@ function _shredAction(act, dateKey) {
       var wt = document.getElementById('wishText');
       if (wt) { wt.focus(); }
       w.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      _flashScrollTarget(w, '↓ 许愿瓶在这里');
     }
     return;
   }

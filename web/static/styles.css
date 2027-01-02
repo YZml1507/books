@@ -968,6 +968,38 @@ body.auth-locked{overflow:hidden;}
   0%,12%{box-shadow:0 0 0 3px var(--accent-soft);}
   100%{box-shadow:0 0 0 3px transparent;}}
 @media (prefers-reduced-motion:reduce){.acct-flash{animation:none;}}
+/* R201：页内带路落点提示。不是装饰闪烁：描边回答“被带到哪”，
+ * 小箭头回答“为什么这里变了”；1.65s 后 JS 撤掉，减少长期噪声。 */
+.scroll-target-pos{position:relative;}
+.scroll-target-hit{
+  outline:3px solid var(--accent-ink); outline-offset:3px;
+  animation:scrollTargetGlow 1.45s ease-out 1;
+}
+.scroll-target-hit::after{
+  content:attr(data-scroll-cue);
+  position:absolute; top:-31px; left:12px; z-index:80;
+  max-width:calc(100vw - 32px); white-space:nowrap;
+  padding:6px 10px; border-radius:999px;
+  background:var(--primary-bg); color:#fff;
+  font-size:12px; font-weight:700; line-height:1.2;
+  box-shadow:0 5px 16px rgba(74,63,53,.22);
+  pointer-events:none;
+  animation:scrollCuePop 1.45s ease-out 1;
+}
+/* 许多结果卡自身 overflow:hidden，负 top 的箭头会被宿主裁掉；
+ * JS 识别后把提示暂时放进卡内上缘，宁可遮一秒，也不能看不见。 */
+.scroll-target-cue-in::after{top:6px; left:10px;}
+@keyframes scrollTargetGlow{
+  0%{box-shadow:0 0 0 0 rgba(255,143,171,.42);}
+  35%{box-shadow:0 0 0 9px rgba(255,143,171,.22);}
+  100%{box-shadow:0 0 0 15px rgba(255,143,171,0);}}
+@keyframes scrollCuePop{
+  0%{opacity:0; transform:translateY(7px) scale(.96);}
+  18%,78%{opacity:1; transform:none;}
+  100%{opacity:0; transform:translateY(-3px);}}
+@media (prefers-reduced-motion:reduce){
+  .scroll-target-hit,.scroll-target-hit::after{animation:none;}
+}
 /* R72（本轮首页六审·抱怨4）：窄屏横滚+右缘渐隐 mask 取消——小屏
    标签列表的通行做法是换行（横滚+遮罩在截图里就是「粒被切一半」
    的裁切感，属空间重叠型杂乱）；可见数仍由 R2363 的 5 粒硬上限

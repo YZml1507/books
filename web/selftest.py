@@ -9470,6 +9470,32 @@ def _run_inner() -> list[str]:
     ), "R200打开提醒真实边界：名称/说明/toast因果钉扎缺一"
     ok.append("frontend.round200_open_reminder_truth")
 
+    # R201：用户主动点击的页内“带路”必须同时回答两个问题——页面为什么
+    # 换位、我被带到哪里。共用助手负责展开祖先 details、给目标短暂描边
+    # +「↓ 在这里」箭头，并在字体/卡片异步长高后做短窗最小补偿；被动
+    # 布局校正不调它，减少满屏乱闪。
+    _css201 = open("web/static/styles.css", encoding="utf-8").read()
+    assert (
+        "function _flashScrollTarget(target, cue, hostSel, ensureVisible)" in _appsrc2 and
+        "host.closest ? host.closest('details') : null" in _appsrc2 and
+        "window.addEventListener('wheel', _stopGuide" in _appsrc2 and
+        "window.addEventListener('touchmove', _stopGuide" in _appsrc2 and
+        "setTimeout(_ensureGuideVisible, 1600)" in _appsrc2 and
+        "_flashScrollTarget(_mr110, '↓ 心情在这里', null, true)" in _appsrc2 and
+        "_flashScrollTarget(_mr, '↓ 心情在这里', null, true)" in _appsrc2 and
+        "_flashScrollTarget(_ask, '↓ 生日填在这里')" in _appsrc2 and
+        "_flashScrollTarget(_tgt, '↓ 在这里')" in _appsrc2 and
+        "_flashScrollTarget(sc, '↓ 解签在这里')" in _appsrc2 and
+        "_flashScrollTarget(w, '↓ 许愿瓶在这里')" in _appsrc2 and
+        _appsrc2.count("_flashScrollTarget(") >= 13 and
+        ".scroll-target-hit" in _css201 and
+        ".scroll-target-cue-in::after" in _css201 and
+        "content:attr(data-scroll-cue)" in _css201 and
+        "@keyframes scrollTargetGlow" in _css201 and
+        "@media (prefers-reduced-motion:reduce)" in _css201
+    ), "R201页内带路落点提示：助手/展开/details/补偿/CSS/入口接线缺一"
+    ok.append("frontend.round201_scroll_target_cue")
+
     return ok
 
 
