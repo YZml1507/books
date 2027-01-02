@@ -5784,7 +5784,7 @@ h2 .card-sub{font-size:14px;color:var(--secondary);font-weight:400;word-break:ke
 .or-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
 /* R67/R211：替你决定首屏——R204 后页面已短，原页内目录有意退役；
  * 保留的是示例 chip/主按钮不吃全局 button 的 20px 上外边距。 */
-#view-oracle .or-chip{margin:0;}
+#view-oracle .or-chip{margin:0; min-width:44px;}
 #orSubmit{margin-top:8px;}
 @media (max-width:560px){
   /* 窄屏装饰图会挤占说明文字宽度；本地结构 SVG/目录图标已足够识别。 */

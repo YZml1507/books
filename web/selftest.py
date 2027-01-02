@@ -7206,7 +7206,7 @@ def _run_inner() -> list[str]:
     assert '掷筊 · 一天一问</span>' in _idxsrc and \
         'class="or-text" rows="2" maxlength="60"' in _idxsrc and \
         'R67/R211：替你决定首屏' in _csssrc2 and \
-        '#view-oracle .or-chip{margin:0;}' in _csssrc2 and \
+        '#view-oracle .or-chip{margin:0; min-width:44px;}' in _csssrc2 and \
         '#view-oracle .or-icon{display:none;}' in _csssrc2 and \
         '#view-oracle .page-toc' not in _csssrc2, \
         "R211替你决定首屏：短副题/rows2/目录退役/chip外边距/窄屏装饰图缺一"
