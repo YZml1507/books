@@ -2183,7 +2183,28 @@ html[data-theme="legacy"] .func-grid > .func-more-btn:active .fmb-icon{transform
   width:13px;height:13px;flex:none;margin-top:2px;}
 .qm-story>span,.qm-origin>span,.qm-name-note>span,.qm-disclaimer>span{flex:1;min-width:0;}
 .qm-disclaimer{font-size:12px;color:var(--muted);margin-top:10px;}
+/* R219：起名结果的主行动与塔罗/六爻/八字同模式——聊天是主按钮，
+ * 分享为次级；页内 AI 点评不借聊天胶囊外观，改成书卷式次动作。 */
+.qm-result-actions{align-items:center;justify-content:flex-start;margin:10px 0 6px;}
+.qm-result-actions .chat-entry{width:auto;flex:0 1 190px;margin:0;
+  background:var(--cta-grad);color:#fff;border:none;font-weight:600;
+  box-shadow:0 4px 14px rgba(194,90,78,.24);}
+.qm-result-actions .chat-entry:hover{background:var(--cta-grad);color:#fff;
+  box-shadow:0 5px 18px rgba(194,90,78,.28);}
+.qm-result-actions .chat-entry .ui-icon,.qm-result-actions .fav-btn .ui-icon{width:15px;height:15px;flex:none;}
+.qm-result-actions .fav-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.qm-review-btn{display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;min-height:var(--tap);margin:8px 0 2px;padding:9px 12px;
+  border:1.5px dashed color-mix(in srgb, var(--primary-ink) 32%, var(--line));
+  border-radius:12px;background:var(--card);color:var(--primary-ink);
+  box-shadow:none;font-size:14px;font-weight:600;letter-spacing:0;}
+.qm-review-btn:hover{background:var(--accent-soft);color:var(--primary-ink);transform:none;box-shadow:none;}
+html[data-theme="dark"] .qm-result-actions .chat-entry{background:var(--cta-grad);color:#fff;border:none;}
 #shareQiming .ui-icon,#nameReviewBtn .ui-icon{width:15px;height:15px;flex:none;}
+@media (max-width:560px){
+  .qm-result-actions .chat-entry{flex:1 1 122px;min-width:0;padding:9px 10px;font-size:14px;}
+  .qm-result-actions .fav-btn{flex:0 0 auto;padding-left:10px;padding-right:10px;font-size:12.5px;}
+}
 @media (prefers-reduced-motion:reduce){
   .qm-score-detail>summary::after{transition:none;}
 }

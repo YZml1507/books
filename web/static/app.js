@@ -1586,8 +1586,13 @@ function buildQimingResult(j) {
   /* R218a-巡2（N-08）：装饰图——起名卡顶部加 SVG/CSS 装饰 banner。 */
   html += renderDecoration('qiming');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
-  /* R4944：分享动作后移——先给五行/摘要/人话，再邀请分享。 */
-  var qmActionHtml = '<div class="result-actions">' +
+  /* R4944：分享动作后移——先给五行/摘要/人话，再邀请分享。
+   * R219：起名也按塔罗/六爻/八字/合婚/桃花同一读后动作模式，
+   * 聊天显式进动作排，不再由 attachChatEntry 埋到整份结果页尾。 */
+  var qmActionHtml = '<div class="result-actions qm-result-actions">' +
+    '<button class="chat-entry qm-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
     '<button class="ghost fav-btn" type="button" id="shareQiming" ' +
     'title="生成分享图">' + _uiSvg('i-download') + '<span>分享图</span></button></div>';
   /* R218a-04：换一批 + 风格切换 4 档（诗经草木 / 楚辞 / 清新灵动 / 综合） */
@@ -1745,7 +1750,9 @@ function buildQimingResult(j) {
   /* R216b 续5（U-019）：DISABLE/降级态（响应无 ai_task_id）按钮置灰+
    * 提示语，不再可反复点。 */
   var _aiOff = !j.ai_task_id;
-  html += '<button class="chat-entry" type="button" id="nameReviewBtn"' +
+  /* R219：点评是在页内生成典故卡，不是打开小满聊天；不再借
+   * .chat-entry 的大胶囊外观，避免和真正的聊天入口混成一类动作。 */
+  html += '<button class="qm-review-btn" type="button" id="nameReviewBtn"' +
     (_aiOff ? ' disabled title="小满点评这会儿休息，回头再来吧"' : '') + '>' +
     _uiSvg('i-sparkle') + '<span>让 AI 用古籍典故点评这些名字</span></button>' +
     '<div id="nameReviewOut" hidden></div>';
@@ -1765,6 +1772,10 @@ function buildQimingResult(j) {
   /* R229z续23（R11-#4）：起名卡此前全程无免责徽标 */
   html += '<div class="qm-disclaimer">' + _uiSvg('i-sparkle') +
     '<span>名字综合古籍意象与五行给的参考，仅供娱乐，孩子的名字还是家里人说了算</span></div>';
+  /* R219：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回（同 R49/R216/R218 口径），卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div></div>';
   return html;
 }
@@ -3522,8 +3533,9 @@ function attachChatEntry(container) {
    * .card，选择器找不到目标就静默 no-op，入口永远挂不上。退一步
    * 挂在容器自身（调用方传的都是结果容器）。 */
   if (!card) card = container;
-  /* R230t（R33-P1-1）：判重走 data-chat-entry 而非类名——qmRefreshBtn/
-   * nameReviewBtn 也用 .chat-entry 做样式，此前会误判「已有入口」跳过。
+  /* R230t（R33-P1-1）：判重走 data-chat-entry 而非类名——历史上
+   * qmRefreshBtn/nameReviewBtn 曾借 .chat-entry 做样式并造成误判；
+   * R219 已把点评外观分开，但入口语义仍以 data 属性为准。
    * R3258 修：判重改到 container 全域——此前只查首个 .card 子孙，
    * dailyDetail 展开后容器里新增 .card，再跑 attachChatEntry 就把
    * 第二颗「聊聊这件事」挂进内层卡（老钮还留在卡尾）。 */
@@ -21970,9 +21982,26 @@ document.addEventListener('click', function (ev) {
     qf.dataset.inflight = '1';
     postJSON('/api/favorites', { type: 'qiming', ref_id: nm.slice(0, 64), title: nm },
         { silent: true })
-      .then(function () {
+      .then(function (rj) {
         qf.innerHTML = _uiSvg('i-heart');
         qf.classList.add('on');
+        /* R219-巡检：写入响应本来就带服务端 id；先落本机镜像再拉列表，
+         * 冷启/读写交错时心水名单也保持 read-your-writes，不等下一趟
+         * 可能在写入前已经发出的 favorites 读请求。 */
+        if (rj && rj.id != null) {
+          var _qmRef = nm.slice(0, 64);
+          var _qmMirror = _favMirrorLoad().filter(function (f) {
+            return !(f && f.type === 'qiming' && String(f.ref_id || '') === _qmRef);
+          });
+          _qmMirror.unshift({
+            id: rj.id,
+            type: 'qiming',
+            ref_id: _qmRef,
+            title: nm,
+            created_at: new Date().toISOString()
+          });
+          _favMirrorSave(_qmMirror);
+        }
         _favListInvalidate();
         showToast(_dayPick(['收进心水名单啦','放进心水夹了～','这个名字归你了'], 'fav'), 'info');
         _qmFavsRender();

@@ -9827,6 +9827,21 @@ def _run_inner() -> list[str]:
     ), "R218桃花聊天主行动：显式入口/品牌补回/窄屏布局/主次样式缺一"
     ok.append("frontend.round218_taohua_chat_action")
 
+    # R219：起名结果也补上同一个读后聊天主行动；页内 AI 点评只是
+    # 生成典故卡，不能再借用聊天胶囊外观。显式入口抑制自动补挂后，
+    # 品牌水印同样必须手动补回。
+    assert (
+        'chat-entry qm-chat-primary' in _appsrc2 and
+        'class="result-actions qm-result-actions"' in _appsrc2 and
+        'R219：起名也按塔罗/六爻/八字/合婚/桃花同一读后动作模式' in _appsrc2 and
+        'class="qm-review-btn" type="button" id="nameReviewBtn"' in _appsrc2 and
+        'R219：显式聊天入口抑制了 attachChatEntry 的自动追加' in _appsrc2 and
+        '.qm-result-actions .chat-entry{' in _css71 and
+        '.qm-review-btn{' in _css71 and
+        'html[data-theme="dark"] .qm-result-actions .chat-entry{' in _css71
+    ), "R219起名聊天主行动：显式入口/点评外观/品牌补回/深色主视觉缺一"
+    ok.append("frontend.round219_qiming_chat_action")
+
     return ok
 
 
