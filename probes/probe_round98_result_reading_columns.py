@@ -159,6 +159,9 @@ def main() -> int:
                     failures.append(f"{label}/oracle 判词越出结果槽：{got_or}")
 
                 # 灵魂小测：答题栏本来就是 560px，结果卡也必须同栏。
+                # R204 后先展开明示入口，再测完整答题结果。
+                page.click("#sqToggle")
+                page.wait_for_selector("#sqStage .sq-opt", timeout=10000)
                 for _ in range(8):
                     page.evaluate("document.querySelector('.sq-opt')?.click()")
                     page.wait_for_timeout(330)

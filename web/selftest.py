@@ -9546,6 +9546,22 @@ def _run_inner() -> list[str]:
     ), "R203塔罗渐进披露：主动作/次级收纳/轻提示接线缺一"
     ok.append("frontend.round203_tarot_progressive")
 
+    # R204：替你决定页不再把第二种玩法的答题控件直接摊开。
+    # 小测仍有明示入口并原地展开；受邀/对对碰深链和页内目录自动打开。
+    assert (
+        'id="sqToggle"' in _idxsrc and 'id="sqBody" hidden' in _idxsrc and
+        '开始8题小测' in _idxsrc and
+        'function _sqSetOpen' in _asrc and
+        "on('sqToggle'" in _asrc and
+        'if (_peer) {' in _asrc and
+        'if (!sqc || window.scrollY > 40) return;' in _asrc and
+        "(btn.getAttribute('data-toc-target') || '') === 'sqCard'" in _asrc and
+        '_flashScrollTarget(_cueHost' in _asrc and
+        '.sq-toggle[aria-expanded="true"]>.ui-icon' in _css71 and
+        '.sq-body[hidden]{display:none!important;}' in _css71
+    ), "R204小测渐进披露：入口/展开接线/深链/目录/样式缺一"
+    ok.append("frontend.round204_oracle_quiz_progressive")
+
     return ok
 
 

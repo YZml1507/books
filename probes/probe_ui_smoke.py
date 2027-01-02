@@ -427,7 +427,7 @@ def main() -> int:
                  # dailyMood:ui:daily_mood；trQ1/trQ3/trQPick:
                  # ui:tarot.quick；rgSubmit/rgFull:ui:renge。
                  "dailyMood", "trQ1", "trQ3", "trQPick", "tarotMoreBtn",
-                 "rgSubmit", "rgFull",
+                 "rgSubmit", "rgFull", "sqToggle",
                  # R3336：orAgain 是掷筊出签后才存在的重掷钮——
                  # ui:oracle.again 用例覆盖。
                  "orAgain",
@@ -2317,7 +2317,23 @@ def main() -> int:
                 page.wait_for_timeout(400)
                 _cleared = page.evaluate(
                     "document.getElementById('orText').value === ''")
+                # R204：同页小测默认收起，入口真实展开/收回；
+                # 不干扰掷筊主路径。
+                _sq0 = page.evaluate(
+                    "() => ({exp:document.getElementById('sqToggle')"
+                    ".getAttribute('aria-expanded'),opts:[...document.querySelectorAll('.sq-opt')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#sqToggle')
+                page.wait_for_timeout(120)
+                _sq1 = page.evaluate(
+                    "() => ({exp:document.getElementById('sqToggle')"
+                    ".getAttribute('aria-expanded'),opts:[...document.querySelectorAll('.sq-opt')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#sqToggle')
+                page.wait_for_timeout(80)
                 ok = (_jiao == 2 and len(_v1) > 1 and _cleared
+                      and _sq0["exp"] == "false" and _sq0["opts"] == 0
+                      and _sq1["exp"] == "true" and _sq1["opts"] == 3
                       and not errors)
                 results.append({
                     "name": "ui:oracle.again",

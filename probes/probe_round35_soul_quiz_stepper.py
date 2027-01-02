@@ -78,6 +78,7 @@ def main() -> int:
                 errors: list[str] = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(f"{base}/?view=oracle", wait_until="domcontentloaded")
+                page.evaluate("() => document.getElementById('sqToggle')?.click()")
                 page.wait_for_selector("#sqStage .sq-opt", timeout=10000)
                 page.wait_for_timeout(250)
                 data = page.evaluate(r"""() => {
@@ -129,6 +130,7 @@ def main() -> int:
             ctx.add_init_script(expanded_seed())
             page = ctx.new_page()
             page.goto(f"{base}/?view=oracle", wait_until="domcontentloaded")
+            page.evaluate("() => document.getElementById('sqToggle')?.click()")
             page.wait_for_selector("#sqStage .sq-opt", timeout=10000)
             page.evaluate("() => document.querySelector('.sq-opt').focus()")
             before_key_sy = page.evaluate("() => scrollY")

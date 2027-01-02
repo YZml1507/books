@@ -7311,6 +7311,26 @@ html[data-theme="dark"] .fl-letter{background:linear-gradient(160deg,#322A2E,#2E
 .em-cv { display: block; margin: 14px auto 4px; border-radius: 50%;
   max-width: 240px; width: 60vw; height: auto; }
 /* R3492：灵魂原型小测——题卡/选项/进度/原型卡。 */
+/* R204：灵魂原型小测默认只露一个明确入口，答题内容按请求原地展开。 */
+.sq-toggle{width:100%;min-height:48px;margin:4px 0 0;padding:8px 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border:1px dashed var(--border);border-radius:12px;background:transparent;
+  color:var(--secondary);font-family:var(--font-sans);cursor:pointer;
+  box-shadow:none;text-align:left;}
+.sq-toggle-copy{display:block;min-width:0;}
+.sq-toggle-copy b{display:block;font-size:13px;color:var(--primary-ink);}
+.sq-toggle-copy i{display:block;margin-top:1px;font-size:11px;font-style:normal;
+  color:var(--muted);line-height:1.35;}
+.sq-toggle>.ui-icon{width:18px;height:18px;flex:none;transition:transform .16s ease;}
+.sq-toggle[aria-expanded="true"]>.ui-icon{transform:rotate(90deg);}
+.sq-toggle:hover{background:var(--accent-soft);color:var(--primary-ink);}
+.sq-toggle:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.sq-body{margin-top:10px;}
+.sq-body[hidden]{display:none!important;}
+#sqCard{scroll-margin-top:12px;}
+html[data-theme="dark"] .sq-toggle{border-color:#4E4348;}
+html[data-theme="dark"] .sq-toggle:hover{background:rgba(255,255,255,.045);}
+
 .sq-pair { margin: 0 0 12px; }
 /* R3494：灵魂名片——汇总卡头与行距。 */
 .nc-head { font-size: 20px; font-weight: 700; margin: 12px 8px 4px;

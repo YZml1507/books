@@ -145,8 +145,11 @@ def main() -> int:
                     failures.append(f"{label} xingzuo 三个短标签未同排：{d['chips']}")
                 page.evaluate("document.querySelector('#view-xingzuo [data-toc-target=birthDrawer]').click()")
                 page.wait_for_timeout(700)
-                jump = page.evaluate("({y:scrollY,bdY:document.getElementById('birthDrawer').getBoundingClientRect().y,open:document.getElementById('birthDrawer').open,active:document.activeElement.tagName,vis:document.getElementById('birthDrawer').checkVisibility()})")
-                if not jump["open"] or not jump["vis"] or jump["active"] != "SUMMARY" or jump["bdY"] > 20:
+                jump = page.evaluate("({y:scrollY,max:document.documentElement.scrollHeight-innerHeight,bdY:document.getElementById('birthDrawer').getBoundingClientRect().y,open:document.getElementById('birthDrawer').open,active:document.activeElement.tagName,vis:document.getElementById('birthDrawer').checkVisibility()})")
+                # 目标靠近文档末尾时浏览器无法把它顶到 y≈0（滚动量受页面
+                # 总高限制）；已到最大滚动且目标完整在首屏上部也算直达成功。
+                _bdOK = jump["bdY"] <= 20 or (jump["y"] >= jump["max"] - 2 and jump["bdY"] < 140)
+                if not jump["open"] or not jump["vis"] or jump["active"] != "SUMMARY" or not _bdOK:
                     failures.append(f"{label} xingzuo 本命盘直达失败：{jump}")
                 page.goto(base + "/?view=xingzuo", wait_until="domcontentloaded")
                 page.wait_for_timeout(900)

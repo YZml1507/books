@@ -18578,6 +18578,23 @@ function _sqRenderStep() {
       (sel === undefined ? 'disabled' : '') + '>' + (done >= total || qi === total - 1 ? '看结果' : '下一题') + '</button></div>';
   st.innerHTML = html;   // esc-reviewed：题库全静态字面量
 }
+/* R204：小测默认收成明确入口；展开/收起只控制显示，不重建题目，
+ * 已答进度留在原内存状态里。函数放在初始化闭包外，页内目录和受邀
+ * 深链都能打开。 */
+function _sqSetOpen(force) {
+  var body = el('sqBody'), btn = el('sqToggle');
+  if (!body || !btn) return false;
+  var open = (typeof force === 'boolean') ? force : !!body.hidden;
+  body.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  var bt = btn.querySelector('.sq-toggle-copy b');
+  var sub = btn.querySelector('.sq-toggle-copy i');
+  if (bt) bt.textContent = open ? '收起小测' : '开始8题小测';
+  if (sub) sub.textContent = open
+    ? '题目就在这里，凭第一反应选'
+    : '约1分钟 · 凭第一反应选';
+  return open;
+}
 function _sqInit() {
   var p = el('sqPanel');
   if (!p) return;
@@ -18615,6 +18632,24 @@ function _sqInit() {
         '<div id="sqStage" aria-live="polite"></div>';
   p.innerHTML = _h;   // esc-reviewed：题库全静态字面量
   _sqRenderStep();
+  /* R204：被朋友喊来/对对碰回流时，小测本身就是目的地，
+   * 不让受邀者再猜入口在哪里；展开后把它直接带到眼前。 */
+  if (_peer) {
+    _sqSetOpen(true);
+    setTimeout(function () {
+      var sqc = el('sqCard');
+      if (!sqc || window.scrollY > 40) return;
+      sqc.scrollIntoView({ behavior: 'auto', block: 'start' });
+      try { sqc.focus({ preventScroll: true }); } catch (eF) {}
+      /* 字体/上图晚到会把刚对齐的题卡再顶偏；只在用户尚未
+       * 自己滚动时补一次位，深链落地不跟用户抢滚动。 */
+      var _sqSy0 = window.scrollY;
+      setTimeout(function () {
+        if (!sqc.isConnected || Math.abs(window.scrollY - _sqSy0) > 4) return;
+        sqc.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }, 650);
+    }, 160);
+  }
   if (_SQ_PAIR) {
     on('sqbCopy', function () {
       var txt = '我俩的灵魂原型对对碰——你也来测一个：' +
@@ -19481,6 +19516,8 @@ function initViews() {
       /* R72：黄历等页的目的地由接口异步渲染。用户在网络慢时点目录，
        * 目标可能尚未进 DOM；短轮询等它出现，而不是让入口静默失效。 */
       function _tocJump(attempt) {
+        if ((btn.getAttribute('data-toc-target') || '') === 'sqCard' &&
+            typeof _sqSetOpen === 'function') _sqSetOpen(true);
         var openId = btn.getAttribute('data-toc-open') || '';
         if (openId) {
           var drawer = el(openId);
@@ -19494,6 +19531,12 @@ function initViews() {
           return;
         }
         target.scrollIntoView({behavior: _rmBehavior(), block: 'start'});
+        /* R204/R201：目录跳转也是用户主动“带路”。输入框不能可靠
+         * 画伪元素箭头时，落到它所属卡片；details/卡片则直接亮自己。 */
+        var _cueHost = target;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '') &&
+            target.closest) _cueHost = target.closest('.card') || target;
+        _flashScrollTarget(_cueHost, '↓ 在这里');
         var wait = (window.matchMedia &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 30 : 360;
         window.setTimeout(function () {
@@ -20207,6 +20250,7 @@ function initDivination() {
       opts[ix].click();
     }
   });
+  on('sqToggle', function () { _sqSetOpen(); });
   _sqInit();
   on('qmSubmit', doQiming);
   on('thSubmit', doTaohua);

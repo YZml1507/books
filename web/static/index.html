@@ -1586,8 +1586,18 @@ try {
          受邀者点开即玩（裂变漏斗顶端的低门槛件）。 -->
     <div class="card" id="sqCard" tabindex="-1">
       <h2><svg class="ui-icon" aria-hidden="true"><use href="#i-compass"/></svg> 灵魂原型小测 <span class="card-sub">8 题 · 不用生辰 · 喊 TA 也能玩</span></h2>
-      <div id="sqPanel"></div>
-      <div id="sqResult" style="margin-top:14px;"></div>
+      <!-- R204：小测是这张「替你决定」页的第二种玩法，不该在用户
+           还没选择它之前就把第一题/选项/上一题下一题摊开。入口仍明示，
+           内容原地展开；受邀深链会自动打开。 -->
+      <button type="button" class="sq-toggle" id="sqToggle"
+              aria-expanded="false" aria-controls="sqBody">
+        <span class="sq-toggle-copy"><b>开始8题小测</b><i>约1分钟 · 凭第一反应选</i></span>
+        <svg class="ui-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </button>
+      <div class="sq-body" id="sqBody" hidden>
+        <div id="sqPanel"></div>
+        <div id="sqResult" style="margin-top:14px;"></div>
+      </div>
     </div>
   </div>
 
