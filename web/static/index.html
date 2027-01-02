@@ -1608,11 +1608,11 @@ try {
           <input id="tr_question" type="text" maxlength="200" placeholder="比如：这段感情怎么走？"></div>
       </div>
       <div class="tr-quick" role="group" aria-label="快速抽牌">
-        <button type="button" class="tr-quick-btn" id="trQ1">
+        <button type="button" class="tr-quick-btn tr-quick-primary" id="trQ1">
           <b>抽一张</b><i>今日一句指引</i></button>
-        <button type="button" class="tr-quick-btn" id="trQ3">
+        <button type="button" class="tr-quick-btn tr-quick-secondary" id="trQ3">
           <b>抽三张</b><i>过去·现在·未来</i></button>
-        <button type="button" class="tr-quick-btn" id="trQPick">
+        <button type="button" class="tr-quick-btn tr-quick-secondary" id="trQPick">
           <b>自己抽</b><i>点牌背，亲手选</i></button>
         <!-- R3368：万圣夜限定（10.29–11.1 JS 里解藏）——问那件
              不敢问的事，限定条 + 预填问句。 -->
@@ -1623,10 +1623,23 @@ try {
         <button type="button" class="tr-quick-btn tr-xfest" id="trQX" hidden>
           <b>圣诞心愿限定</b><i>默念心愿，翻一张看它会怎么来</i></button>
       </div>
+      <div id="trPickPanel" style="display:none;margin-top:10px;">
+        <div class="tr-pick-hint" id="trPickHint"></div>
+        <div class="tr-fan" id="trPickFan" role="group" aria-label="牌背，点选出你要的牌"></div>
+        <button id="trPickGo" type="button" disabled>就开这几张</button>
+      </div>
+      <!-- R203：大众占卜/自定义牌阵/牌册仍是真实功能，但不是
+           第一次抽牌前必须理解的选项。收进一个明确按钮，避免三条
+           同样式抽屉和三种抽法一起制造六重选择。 -->
+      <div class="tarot-more" id="tarotMore">
+        <button type="button" class="tarot-more-btn" id="tarotMoreBtn"
+                aria-expanded="false" aria-controls="tarotMoreBody">
+          <span class="tarot-more-copy"><b>更多塔罗玩法</b><i>大众占卜、自定义牌阵和牌册</i></span>
+          <svg class="ui-icon" aria-hidden="true"><use href="#i-chevron-right"/></svg>
+        </button>
+        <div class="tarot-more-body" id="tarotMoreBody" hidden>
       <!-- R3325：大众占卜——凭直觉选一叠（事业/感情/财运），
            同日同堆同牌可晒同款。每张牌 seed=日期+主题+堆位，确定性。 -->
-      <!-- R71：大众占卜是次级玩法，仍保留可见入口，但不能排在
-           问题输入与快捷抽牌前抢占首轮视觉/键盘顺序。 -->
       <details class="pile-block tarot-disclosure" id="pileBlock">
         <summary>大众占卜<span class="pile-sub">凭直觉选一叠</span></summary>
         <div class="pile-topics" role="group" aria-label="选一个主题">
@@ -1645,7 +1658,6 @@ try {
         <p class="pile-hint" id="pileHint" hidden>凭直觉点一堆，点完就定——同主题每天只能选一堆</p>
         <div class="pile-result" id="pileResult" hidden></div>
       </details>
-
       <details class="pro-drawer tarot-disclosure">
         <summary>自定义牌阵<span class="pile-sub">牌阵、张数、编号</span></summary>
       <div class="row">
@@ -1677,18 +1689,15 @@ try {
         <button id="trSubmit" type="button">按这套牌阵抽</button>
       </div>
       </details>
-      <div id="trPickPanel" style="display:none;margin-top:10px;">
-        <div class="tr-pick-hint" id="trPickHint"></div>
-        <div class="tr-fan" id="trPickFan" role="group" aria-label="牌背，点选出你要的牌"></div>
-        <button id="trPickGo" type="button" disabled>就开这几张</button>
-      </div>
       <!-- R2349l（R73-P1-12）：我的牌册——抽过的牌进收集图鉴，
            78 格灰显未收，长线回访钩子。 -->
       <details class="pro-drawer tarot-disclosure" id="tarotAlbumDrawer">
         <summary>我的牌册<span class="pile-sub">查看已收集的牌</span></summary>
         <div id="tarotAlbum" style="margin-top:10px;"><div class="ph-empty" style="padding:12px;">展开看看收集进度～</div></div>
       </details>
-      <div id="trResult"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><br>想好要问的事，点「抽一张」～</div></div>
+        </div>
+      </div>
+      <div id="trResult"><div class="ph-empty"><img class="ph-empty-img" src="/static/cream/empty-xiaoman.png" alt="" width="96" height="96" loading="lazy" decoding="async" onerror="this.remove()"><div class="ph-empty-copy">想好要问的事，点「抽一张」就开始了。</div></div></div>
     </div>
   </div>
 

@@ -3,9 +3,9 @@
 """probe_round71_tarot_first_order.py — 第七十一轮塔罗首屏顺序回归。
 
 判据：
-1. DOM/视觉顺序为：问题输入 → 快捷抽牌 → 大众占卜 → 高级牌阵 → 自己抽面板 → 牌册 → 结果。
-2. 320×568 下三个快捷抽牌入口完整可见，牌册入口不被底部导航裁掉。
-3. 大众占卜、高级牌阵、牌册仍是可见可开入口，不被删除。
+1. R203 后 DOM/视觉顺序为：问题输入 → 快捷抽牌 → 自己抽面板 → 更多塔罗玩法（大众占卜/高级牌阵/牌册）→ 结果。
+2. 320×568 下三个快捷抽牌入口完整可见，「更多塔罗玩法」入口不被底部导航裁掉。
+3. 大众占卜、高级牌阵、牌册默认收起但不删除；打开「更多塔罗玩法」后仍可开。
 4. 快捷抽一张、大众占卜主题/牌堆、高级牌阵提交控件链路不回归。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -93,9 +93,9 @@ def main() -> int:
                   const nodes={
                     question:q('#tr_question'),quick:q('.tr-quick'),pile:q('#pileBlock'),
                     advanced:[...document.querySelectorAll('.tarot-disclosure')].find(x=>x!==q('#pileBlock')&&x!==q('#tarotAlbumDrawer')),
-                    pick:q('#trPickPanel'),album:q('#tarotAlbumDrawer'),result:q('#trResult')};
+                    pick:q('#trPickPanel'),more:q('#tarotMore'),album:q('#tarotAlbumDrawer'),result:q('#trResult')};
                   const keys=Object.keys(nodes);
-                  const want=['question','quick','pile','advanced','pick','album','result'];
+                  const want=['question','quick','pick','more','pile','advanced','album','result'];
                   const domOk=want.every((k,i)=>!i || (nodes[want[i-1]] && nodes[k] && (nodes[want[i-1]].compareDocumentPosition(nodes[k]) & Node.DOCUMENT_POSITION_FOLLOWING)));
                   const visualOk=want.filter(k=>nodes[k] && nodes[k].checkVisibility()).every((k,i,arr)=>!i || nodes[arr[i-1]].getBoundingClientRect().y <= nodes[k].getBoundingClientRect().y + .5);
                   return {ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
@@ -103,7 +103,7 @@ def main() -> int:
                     domOk,visualOk,
                     positiveTab:keys.some(k=>nodes[k] && Number(nodes[k].getAttribute('tabindex')||0)>0),
                     question:R(nodes.question),quickBtns:[...document.querySelectorAll('.tr-quick-btn')].filter(x=>x.checkVisibility()).map(R),
-                    pile:R(nodes.pile),advanced:R(nodes.advanced),album:R(nodes.album),navY:nav?nav.top:0,
+                    pile:R(nodes.pile),advanced:R(nodes.advanced),album:R(nodes.album),moreBtn:R(q('#tarotMoreBtn')),navY:nav?nav.top:0,
                     pileSummary:q('#pileBlock summary')?.innerText.trim()||'',
                     advSummary:nodes.advanced?.querySelector('summary')?.innerText.trim()||'',
                     albumSummary:q('#tarotAlbumDrawer summary')?.innerText.trim()||''};
@@ -114,15 +114,17 @@ def main() -> int:
                     failures.append(f"{label} 塔罗首屏存在正 tabindex 扰乱键盘序：{state}")
                 if len(state["quickBtns"]) < 3 or any(not x["vis"] or x["h"] < 43.5 for x in state["quickBtns"][:3]):
                     failures.append(f"{label} 快捷抽牌入口可见性/触控回归：{state}")
-                if not all([state["pile"]["vis"], state["advanced"]["vis"], state["album"]["vis"]]):
-                    failures.append(f"{label} 次级塔罗入口被隐藏：{state}")
+                if any([state["pile"]["vis"], state["advanced"]["vis"], state["album"]["vis"]]):
+                    failures.append(f"{label} R203 次级塔罗入口未默认收起：{state}")
+                if not state["moreBtn"] or not state["moreBtn"]["vis"]:
+                    failures.append(f"{label} 更多塔罗玩法入口不可见：{state}")
                 if "大众占卜" not in state["pileSummary"] or "自定义牌阵" not in state["advSummary"] or "我的牌册" not in state["albumSummary"]:
                     failures.append(f"{label} 塔罗次级入口命名回归：{state}")
                 if label == "narrow320":
                     if any(x["b"] >= state["navY"] for x in state["quickBtns"][:3]):
                         failures.append(f"窄屏快捷抽牌未完整落在底部导航前：{state}")
-                    if not state["album"] or state["album"]["b"] > state["navY"] + 1:
-                        failures.append(f"窄屏牌册入口被底部导航裁切：{state}")
+                    if not state["moreBtn"] or state["moreBtn"]["b"] > state["navY"] + 1:
+                        failures.append(f"窄屏更多塔罗玩法入口被底部导航裁切：{state}")
                 if state["ox"] > 0:
                     failures.append(f"{label} 塔罗首屏横向溢出：{state}")
                 if errors:
@@ -139,6 +141,8 @@ def main() -> int:
             page.wait_for_selector(".tarot-result-card .tr-answer-card", timeout=12000)
             if not page.evaluate("() => !!document.querySelector('#trResult [data-chat-entry]')"):
                 failures.append("快捷抽一张结果链路回归")
+            page.click('#tarotMoreBtn')
+            page.wait_for_timeout(120)
             page.evaluate("document.querySelector('#pileBlock').open=true")
             page.evaluate("document.querySelector('[data-ptopic=\"love\"]').click()")
             page.wait_for_timeout(160)

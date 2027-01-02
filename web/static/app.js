@@ -12881,7 +12881,7 @@ function _tarotLandingCard() {
         (d.meaning ? '<span class="tarot-preview-copy">' + esc(d.meaning) +
           '</span>' : '') +
         '</div></div>' +
-        '想好要问的事，再点「抽一张」，抽属于你自己的那张～</div>';
+        '<span class="tarot-landing-cta">想好要问的事，点上面「抽一张」就开始了。</span></div>';
     })
     .catch(function () {});
 }
@@ -13398,6 +13398,17 @@ function _trGuideRowR44(ln, idx) {
   return '<div class="tr-guide-row"><div class="tr-guide-pos">' +
     esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') +
     '</div><p>' + esc(text) + '</p></div>';
+}
+/* R203：次级塔罗玩法收进一个明确按钮。用 button+hidden 而不是
+ * details 套 details，键盘/读屏有真实 expanded 状态，也不制造
+ * 手风琴套手风琴。放在初始化闭包外：结果区重绑的「看看牌册」也要开它。 */
+function _tarotMoreOpen(force) {
+  var body = el('tarotMoreBody'), btn = el('tarotMoreBtn');
+  if (!body || !btn) return false;
+  var open = (typeof force === 'boolean') ? force : !!body.hidden;
+  body.hidden = !open;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  return open;
 }
 /* R117：牌册已有 78 格收藏面，但“获得时”没有反馈——只在确有
  * 本机首次见到的牌时点亮提醒；回看/重放不传 newNames，不伪造奖励。
@@ -14056,6 +14067,7 @@ async function doTarot(cards, _opt) {
       on('trCollectOpen', function () {
         var dr = el('tarotAlbumDrawer');
         if (!dr) return;
+        _tarotMoreOpen(true);
         dr.open = true;
         dr.scrollIntoView({ block: 'nearest', behavior: 'auto' });
         _flashScrollTarget(dr, '↓ 牌册在这里');
@@ -20214,6 +20226,7 @@ function initDivination() {
   /* R11：老客进页会自动开测一次；用户趁在途改生日再点，不能吞掉
    * 最后一次意图（否则结果停在自动盘，主动测算也不写回档案）。 */
   on('rgSubmit', function () { return doRenge(); }, true);
+  on('tarotMoreBtn', function () { _tarotMoreOpen(); });
   on('trSubmit', function () { return doTarot(); });
   /* R3249e（UX-AUDIT C·塔罗）：三档快捷钮——抽一张/三张/自己抽，
    * 新客不碰牌阵下拉。按钮仍走 doTarot/_trPickOpen 原有路径。 */

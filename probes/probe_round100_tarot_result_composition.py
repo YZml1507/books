@@ -167,6 +167,7 @@ def main() -> int:
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(base + "/?view=tarot", wait_until="domcontentloaded")
             page.wait_for_timeout(500)
+            page.evaluate("document.getElementById('tarotMoreBtn')?.click()")
             page.evaluate("document.querySelector('.pro-drawer.tarot-disclosure summary')?.click()")
             page.select_option("#tr_spread", "celtic")
             page.evaluate("document.getElementById('trSubmit')?.click()")

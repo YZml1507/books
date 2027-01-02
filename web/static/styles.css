@@ -3962,6 +3962,46 @@ html[data-theme="dark"] .tr-xfest-strip{
 .tr-quick-btn:hover{border-color:var(--hover-line); background:var(--accent-soft);
   transform:none; box-shadow:none;}
 @media (max-width:360px){.tr-quick-btn b{font-size:13px;}}
+
+/* ── R203：塔罗首层一个主动作，次级玩法按请求展开 ── */
+.tr-quick{grid-template-columns:repeat(2,minmax(0,1fr));}
+.tr-quick-btn.tr-quick-primary{grid-column:1 / -1;min-height:56px;
+  align-content:center;border-color:var(--primary-bg);
+  background:var(--primary-bg);color:#fff;
+  box-shadow:0 8px 20px rgba(122,95,184,.18);}
+.tr-quick-btn.tr-quick-primary b{font-size:16px;}
+.tr-quick-btn.tr-quick-primary i{opacity:.86;color:#fff;}
+.tr-quick-btn.tr-quick-primary:hover{background:var(--primary-ink);
+  border-color:var(--primary-ink);color:#fff;}
+.tr-quick-btn.tr-quick-secondary{min-height:52px;padding-top:8px;padding-bottom:8px;}
+.tarot-more{margin-top:10px;}
+.tarot-more-btn{width:100%;min-height:44px;margin:0;padding:6px 12px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  border:1px dashed var(--border);border-radius:12px;background:transparent;
+  color:var(--secondary);font-family:var(--font-sans);cursor:pointer;
+  box-shadow:none;text-align:left;}
+.tarot-more-copy{display:block;min-width:0;}
+.tarot-more-copy b{display:block;font-size:13px;color:var(--primary-ink);}
+.tarot-more-copy i{display:block;margin-top:1px;font-size:11px;font-style:normal;
+  color:var(--muted);line-height:1.35;}
+.tarot-more-btn>.ui-icon{width:18px;height:18px;flex:none;transition:transform .16s ease;}
+.tarot-more-btn[aria-expanded="true"]>.ui-icon{transform:rotate(90deg);}
+.tarot-more-btn:hover{background:var(--accent-soft);color:var(--primary-ink);}
+.tarot-more-btn:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.tarot-more-body{margin-top:8px;}
+.tarot-more-body[hidden]{display:none!important;}
+#tarotMoreBody #pileBlock{margin-top:0;}
+#tarotMoreBody .tarot-disclosure{margin-top:8px;}
+#tarotMoreBody .tarot-disclosure:first-child{margin-top:0;}
+.tarot-landing-cta{display:block;margin-top:6px;text-align:center;
+  color:var(--muted);font-size:12px;line-height:1.45;}
+html[data-theme="dark"] .tarot-more-btn{border-color:#4E4348;}
+html[data-theme="dark"] .tarot-more-btn:hover{background:rgba(255,255,255,.045);}
+@media (min-width:760px){
+  .tr-quick{grid-template-columns:1.4fr 1fr 1fr;}
+  .tr-quick-btn.tr-quick-primary{grid-column:auto;}
+}
+
 /* 场景快捷条：按「现在的状态」分流。 */
 .scene-bar{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
 .scene-chip{flex:0 0 auto; margin:0; padding:6px 10px; border-radius:12px;

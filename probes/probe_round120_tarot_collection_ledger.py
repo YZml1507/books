@@ -188,6 +188,7 @@ def main() -> int:
                 failures.append(f"清空镜像后收集倒退：{survived}")
 
             # 牌册真实渲染 26 个已点亮格。
+            page.click("#tarotMoreBtn")
             page.click("#tarotAlbumDrawer summary")
             page.wait_for_selector("#tarotAlbum button.tarot-cell.got", timeout=10000)
             album = page.evaluate(
@@ -217,6 +218,9 @@ def main() -> int:
                                              encoding="utf-8") as bf:
                 json.dump(backup_obj, bf, ensure_ascii=False)
                 backup_path = bf.name
+            # R199 后备份/恢复绑定在账号懒 chunk；用户进排盘历史时才加载。
+            page.evaluate("() => showView('history')")
+            page.wait_for_function("() => !!window.__acctReady", timeout=8000)
             page.set_input_files("#historyImportFile", backup_path)
             page.wait_for_timeout(700)
             merged = page.evaluate(

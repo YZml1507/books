@@ -426,7 +426,7 @@ def main() -> int:
                  # R3249（UX-AUDIT 批）：内联用例覆盖——
                  # dailyMood:ui:daily_mood；trQ1/trQ3/trQPick:
                  # ui:tarot.quick；rgSubmit/rgFull:ui:renge。
-                 "dailyMood", "trQ1", "trQ3", "trQPick",
+                 "dailyMood", "trQ1", "trQ3", "trQPick", "tarotMoreBtn",
                  "rgSubmit", "rgFull",
                  # R3336：orAgain 是掷筊出签后才存在的重掷钮——
                  # ui:oracle.again 用例覆盖。
@@ -2127,6 +2127,22 @@ def main() -> int:
             errors.clear()
             try:
                 goto_view('tarot')
+                # R203：次级玩法默认收进「更多塔罗玩法」；按钮真实
+                # 展开/收回，三项功能仍可达。主链路测试前验完即收起。
+                _more0 = page.evaluate(
+                    "() => ({exp:document.getElementById('tarotMoreBtn')"
+                    ".getAttribute('aria-expanded'),vis:[...document.querySelectorAll("
+                    "'#pileBlock,.pro-drawer.tarot-disclosure,#tarotAlbumDrawer')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#tarotMoreBtn')
+                page.wait_for_timeout(120)
+                _more1 = page.evaluate(
+                    "() => ({exp:document.getElementById('tarotMoreBtn')"
+                    ".getAttribute('aria-expanded'),vis:[...document.querySelectorAll("
+                    "'#pileBlock,.pro-drawer.tarot-disclosure,#tarotAlbumDrawer')]"
+                    ".filter(e=>e.checkVisibility()).length})")
+                page.click('#tarotMoreBtn')
+                page.wait_for_timeout(80)
                 page.click('#trQ1')
                 page.wait_for_timeout(1800)
                 _q1 = page.evaluate(
@@ -2195,7 +2211,9 @@ def main() -> int:
                     "() => (typeof _trPickPoolSize === 'function' &&"
                     " typeof _trPickState === 'object')"
                     " ? _trPickPoolSize(_trPickState.n) : 9")
-                ok = (_q1 > 60 and _q3 > 60
+                ok = (_more0["exp"] == "false" and _more0["vis"] == 0
+                      and _more1["exp"] == "true" and _more1["vis"] == 3
+                      and _q1 > 60 and _q3 > 60
                       and _fan["open"] and _fan["backs"] == _fan_expect
                       and not _dk_bad
                       and _deep is not None and not _deep["open"]
