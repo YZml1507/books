@@ -45,6 +45,9 @@ MEASURE = r"""() => {
 def submit_hehun(page, base: str) -> None:
     page.goto(base + "/?view=hehun", wait_until="domcontentloaded")
     page.wait_for_timeout(650)
+    # R212：已建档首层把我侧收进摘要；本探针测结果阅读栏，
+    # 按真实“点改”路径先展开再填完整用例。
+    page.evaluate("() => { const d = document.getElementById('hhSelfCompact'); if (d) d.open = true; }")
     for key, value in {
         "hh_a_year": "1995", "hh_a_month": "5", "hh_a_day": "20",
         "hh_b_year": "1992", "hh_b_month": "8", "hh_b_day": "15",

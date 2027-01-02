@@ -14527,6 +14527,7 @@ async function doHehun() {
       }
     }
     _meFillAll();
+    try { _hhSelfCompactSync(true); } catch (eHC2) {}
     /* R2350f（R102-P1-5）：双侧生日都回显——邀请态下 A 侧是 TA。 */
     _LAST_BIRTH.hehun = (window.__hhInviteMode ? 'TA ' : '') +
       num('hh_a_year') + '-' + num('hh_a_month') + '-' + num('hh_a_day') +
@@ -23955,6 +23956,7 @@ function init() {
       }
     }
   } catch (e) {}
+  try { _hhSelfCompactSync(false); } catch (eHCS) {}
   /* R109：click-ahead 重放。head 捕获器只记绑定前的最后一次首屏
    * 主动作；这里不复制业务语义，直接对真实节点补发一次 click，
    * 因此 cover/宫格/场景/底部导航/聊天/账号/主题仍走各自原有处理器。
@@ -31033,6 +31035,101 @@ function _meFillAll() {
     _meFill('me:partner', { y: 'hh_b_year', m: 'hh_b_month', d: 'hh_b_day', h: 'hh_b_hour', g: 'hh_b_gender', n: 'hh_b_name' });
   }
   try { _renderMeStrip(); } catch (e) {}
+  try { _hhSelfCompactSync(false); } catch (eHC) {}
+}
+/* R212：已建档用户再来合婚，自己那组年月日/性别不应再以完整
+ * 表单占一层。只在“当前值准确等于本地 me 档案”时收成原生
+ * details 摘要；点「改」展开原 fieldset，值仍然可改。首次来访、
+ * 档案不全、农历/手工口径对不上或用户已改动，都保守展开。
+ * 用 details 而不是自造 hidden 按钮：_failField 已会展开祖先
+ * details 并聚焦出错字段，读屏/键盘语义也免费。 */
+function _hhSelfCompactMatches(prefix, me, mg) {
+  return !!(me && mg &&
+    val(prefix + '_cal') !== 'lunar' &&
+    num(prefix + '_year') === +me.y &&
+    num(prefix + '_month') === +me.m &&
+    num(prefix + '_day') === +me.d &&
+    _genderCn(val(prefix + '_gender')) === mg);
+}
+function _hhSelfCompactSync(forceClose) {
+  var view = el('view-hehun');
+  if (!view || !view.querySelector) return;
+  var invite = !!window.__hhInviteMode;
+  var idx = invite ? 1 : 0;
+  var prefix = invite ? 'hh_b' : 'hh_a';
+  var people = view.querySelectorAll('.hh-person');
+  var fs = people && people[idx];
+  if (!fs || !fs.parentNode) return;
+  var me = _meGet('me');
+  var mg = me && _genderCn(me.g);
+  var matches = _hhSelfCompactMatches(prefix, me, mg);
+  var det = el('hhSelfCompact');
+  if (det && det.querySelector('.hh-person') !== fs) {
+    /* 邀请深链会把“自己”的一侧从 A 换成 B。先把早前按常态
+     * 包起来的 fieldset 原位拆回，再按当前身份包正确一侧。 */
+    var oldFs = det.querySelector('.hh-person');
+    var outer = det.parentNode;
+    if (oldFs && outer) {
+      outer.insertBefore(oldFs, det);
+      det.remove();
+      det = null;
+    }
+  }
+  if (!matches) {
+    /* 收不起来的情况绝不藏：如果此前已包过，直接打开让用户看见
+     * 当前真实值；摘要也跟着手改值走，不继续报旧档案。 */
+    if (det) {
+      var _cy = num(prefix + '_year'), _cm = num(prefix + '_month'),
+        _cd = num(prefix + '_day'), _cg = _genderCn(val(prefix + '_gender'));
+      var _cur = (_cy && _cm && _cd && _cg)
+        ? _cy + '年' + _cm + '月' + _cd + '日 · ' + _cg : '待补齐';
+      var _d0 = det.querySelector('.hh-self-data');
+      var _s0 = det.querySelector('summary');
+      if (_d0) _d0.textContent = _cur;
+      if (_s0) _s0.setAttribute('aria-label', '修改我的生日，当前 ' + _cur);
+      det.open = true;
+    }
+    return;
+  }
+  if (!det) {
+    det = document.createElement('details');
+    det.id = 'hhSelfCompact';
+    det.className = 'hh-self-compact';
+    det.innerHTML = '<summary>' +
+      '<span class="hh-self-who">我</span>' +
+      '<span class="hh-self-data"></span>' +
+      '<span class="hh-self-edit">改</span>' +
+      '</summary>';
+    fs.parentNode.insertBefore(det, fs);
+    det.appendChild(fs);
+    det.open = false;
+    [prefix + '_year', prefix + '_month', prefix + '_day', prefix + '_gender', prefix + '_cal']
+      .forEach(function (fid) {
+        var node = el(fid);
+        if (!node || node.dataset.hhSelfWatch === '1') return;
+        node.dataset.hhSelfWatch = '1';
+        var _sync = function () {
+          try { _hhSelfCompactSync(false); } catch (eHS) {}
+        };
+        node.addEventListener('input', _sync);
+        node.addEventListener('change', _sync);
+      });
+    det.addEventListener('toggle', function () {
+      if (det.open) return;
+      var _meNow = _meGet('me');
+      var _mgNow = _meNow && _genderCn(_meNow.g);
+      if (!_hhSelfCompactMatches(prefix, _meNow, _mgNow)) det.open = true;
+    });
+  }
+  var data = det.querySelector('.hh-self-data');
+  var sum = det.querySelector('summary');
+  var txt = +me.y + '年' + (+me.m) + '月' + (+me.d) + '日 · ' + mg;
+  if (data) data.textContent = txt;
+  if (sum) {
+    sum.setAttribute('aria-label', '修改我的生日，当前 ' + txt);
+    sum.title = '生日已按本地档案填好；点开展开修改';
+  }
+  if (forceClose === true) det.open = false;
 }
 /* R171：独立「我的小档案」摘要行已退役；本函数保留为档案变更后的
  * 统一刷新钩子（右上角账号 pill + 移除老会话遗留节点）。 */

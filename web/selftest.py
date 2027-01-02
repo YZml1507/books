@@ -9698,6 +9698,26 @@ def _run_inner() -> list[str]:
     ), "R211页内目录长度适配：oracle退役/xingzuo跳链语义缺一"
     ok.append("frontend.round211_toc_length_fit")
 
+    # R212：合婚已知信息自动化。只有当前“我”侧准确等于本地 me 档案时
+    # 才收成原生 details 摘要；首访/档案不全/口径不一致仍展开完整表单。
+    # details 语义让校验错误能自动展开并聚焦，邀请链可按 B 侧本人处理。
+    assert (
+        'function _hhSelfCompactSync(forceClose)' in _appsrc2 and
+        'function _hhSelfCompactMatches(prefix, me, mg)' in _appsrc2 and
+        "var invite = !!window.__hhInviteMode;" in _appsrc2 and
+        "num(prefix + '_year') === +me.y" in _appsrc2 and
+        "val(prefix + '_cal') !== 'lunar'" in _appsrc2 and
+        "prefix + '_cal'" in _appsrc2 and
+        "det.id = 'hhSelfCompact';" in _appsrc2 and
+        "det.className = 'hh-self-compact';" in _appsrc2 and
+        '修改我的生日，当前 ' in _appsrc2 and
+        '_hhSelfCompactSync(true)' in _appsrc2 and
+        '.hh-self-compact{' in _css71 and
+        '.hh-self-compact>summary{' in _css71 and
+        '.hh-self-compact .hh-person{margin:0;border:0;border-radius:0;background:transparent;}' in _css71
+    ), "R212合婚已知信息自动化：摘要/匹配/邀请侧/样式缺一"
+    ok.append("frontend.round212_hehun_known_self")
+
     return ok
 
 

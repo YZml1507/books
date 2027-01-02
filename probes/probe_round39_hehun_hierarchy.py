@@ -98,6 +98,9 @@ def main() -> int:
                 page.wait_for_selector("#hhSubmit", timeout=10000)
                 page.wait_for_timeout(1100)
                 form = page.evaluate(r"""() => {
+                  /* R212：本段量的是点改后的完整编辑态；收起态几何由
+                   * probe_round212_hehun_known_self 专门钉住。 */
+                  const sd0=document.querySelector('#hhSelfCompact'); if(sd0) sd0.open=true;
                   const q=s=>document.querySelector(s);
                   const R=n=>{if(!n)return null;const r=n.getBoundingClientRect();return {y:r.y,h:r.height,w:r.width,mt:getComputedStyle(n).marginTop,hidden:n.hidden};};
                   return {
@@ -168,6 +171,8 @@ def main() -> int:
                 page.fill('#hh_b_year', '1992')
                 page.fill('#hh_b_month', '8')
                 page.fill('#hh_b_day', '20')
+                # R212：已建档我侧收成摘要；结果层级用例按“改”路径展开。
+                page.evaluate("() => { const d = document.getElementById('hhSelfCompact'); if (d) d.open = true; }")
                 page.select_option('#hh_a_gender', '女')
                 page.select_option('#hh_b_gender', '男')
                 page.evaluate("document.querySelector('#hhSubmit').click()")

@@ -205,6 +205,8 @@ def main() -> int:
             page.fill('#hh_b_year', '1992')
             page.fill('#hh_b_month', '8')
             page.fill('#hh_b_day', '20')
+            # R212：已建档我侧收成摘要；这里按用户“改”路径展开后再选。
+            page.evaluate("() => { const d = document.getElementById('hhSelfCompact'); if (d) d.open = true; }")
             page.select_option('#hh_a_gender', '女')
             page.select_option('#hh_b_gender', '男')
             page.click("#hhSubmit")

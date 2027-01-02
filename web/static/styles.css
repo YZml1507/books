@@ -4370,6 +4370,42 @@ html[data-theme="dark"] .hh-gauge.band-low{--hh-band:#B7AA9B; --hh-band-ink:#D0C
 }
 .hh-person .compact-birth-4{gap:7px;}
 #view-hehun .compact-birth-4{grid-template-columns:1.05fr .65fr .65fr 1.2fr;}
+/* R212：「我」已按本地档案准确填好时，四个已知输入收成一行
+ * 可展开摘要；原生 details 保留键盘/读屏语义，点改后仍回原字段。 */
+.hh-self-compact{
+  position:relative; margin:8px 0 0; border:1px solid var(--surface-line); border-radius:14px;
+  background:color-mix(in srgb, var(--card) 88%, var(--accent-soft));
+  overflow:hidden;
+}
+.hh-self-compact>summary{
+  min-height:44px; box-sizing:border-box; display:flex; align-items:center;
+  gap:7px; padding:6px 10px; cursor:pointer; list-style:none;
+  font-size:13px;
+}
+.hh-self-compact>summary::-webkit-details-marker{display:none;}
+.hh-self-compact .hh-self-who{font-weight:700;color:var(--accent-ink);letter-spacing:.08em;flex:none;}
+.hh-self-compact .hh-self-data{flex:1;min-width:0;color:var(--secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hh-self-compact .hh-self-edit{
+  flex:none;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;
+  color:var(--primary-ink);border:1px solid color-mix(in srgb, var(--primary-ink) 28%, transparent);
+  background:color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.hh-self-compact>summary::after{
+  content:"";width:6px;height:6px;flex:none;margin-left:1px;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:translateY(-1px) rotate(45deg);
+}
+/* 展开编辑态不能让摘要条把整组表单再压低一行：缩成右上角的小
+ * 「改」片，叠在 fieldset 标题空白处；原生辰组仍保持 R62/R63
+ * 的 320×568 主 CTA 位置合同。 */
+.hh-self-compact[open]>summary{
+  position:absolute; z-index:2; top:1px; right:5px; width:auto; min-height:30px;
+  padding:2px 4px; border-bottom:0; gap:0;
+}
+.hh-self-compact[open] .hh-self-who,.hh-self-compact[open] .hh-self-data{display:none;}
+.hh-self-compact[open] .hh-self-edit{padding:2px 7px;font-size:11px;background:var(--card);}
+.hh-self-compact[open]>summary::after{display:none;}
+.hh-self-compact .hh-person{margin:0;border:0;border-radius:0;background:transparent;}
 /* R63：合婚标题没有右上角绝对按钮，不再给 h2 空留 92px；选填抽屉
  * 也只保留 44px summary 触控，不用容器 padding 再吃一行。 */
 #view-hehun .card h2{padding-right:0;}

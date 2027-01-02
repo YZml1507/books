@@ -70,6 +70,10 @@ def main() -> int:
 
         audit_js = r"""() => {
           const q=s=>document.querySelector(s), qa=s=>Array.from(document.querySelectorAll(s));
+          /* R212：R62/R63 量的是“点改后的完整编辑态”。已建档首层会把
+           * 我侧收成摘要；先展开再测原一行生辰/宽度合同。收起态几何由
+           * probe_round212_hehun_known_self 专门钉住。 */
+          const sd=q('#hhSelfCompact'); if(sd) sd.open=true;
           const R=e=>{if(!e)return null;const x=e.getBoundingClientRect();return{x:x.x,y:x.y,w:x.width,h:x.height,bottom:x.bottom}};
           return {
             ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,

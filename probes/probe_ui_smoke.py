@@ -3353,6 +3353,13 @@ def main() -> int:
                             # 使本按钮自身可测。结论里显式标注，不含糊。
                             forced = force_show_rsec(tab)
                             page.wait_for_timeout(150)
+                    # R212：已建档合婚的「我」侧按真实用户路径先点改展开；
+                    # 冒烟随后仍填完整双侧，覆盖的是展开编辑态/提交链路。
+                    if name == "hehun":
+                        page.evaluate(
+                            "() => { const d = document.getElementById"
+                            "('hhSelfCompact'); if (d) d.open = true; }")
+                        page.wait_for_timeout(120)
                     for sel, val in FILL.get(name, {}).items():
                         page.fill(sel, val)
                     for sel, val in SELECT_FILL.get(name, {}).items():
