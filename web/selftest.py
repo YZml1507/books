@@ -8640,17 +8640,23 @@ def _run_inner() -> list[str]:
         "R71/R203塔罗首屏顺序：主动作/更多玩法收纳/功能保留缺一"
     ok.append("frontend.round71_tarot_order")
 
-    # R72：黄历长页“电梯口”——查事吉凶/7天速览首屏显性可见；
-    # 动态目标未渲染完成时页内目录短轮询等待，不静默失效。
-    assert ('class="page-toc page-toc-in-card hl-toc"' in _hsrc and
-            'data-toc-target="hlScenes"' in _hsrc and
+    # R72/R206：黄历页内直达跟随信息层级演进。R205 已把查事场景
+    # 前移进首屏，独立「快速直达」条和查事链接继续存在只会重复；
+    # 7天速览仍是深层目的地，并入日期 chip 行且保留异步等待/聚焦。
+    # 昨天快捷chip退役，但自选日期能力保留。
+    assert ('class="page-toc page-toc-in-card hl-toc"' not in _hsrc and
+            'data-toc-target="hlScenes"' not in _hsrc and
+            'data-hloffset="-1"' not in _hsrc and
+            'class="hl-chip page-toc-chip hl-chip-week"' in _hsrc and
             'data-toc-target="hlWeek"' in _hsrc and
-            '查事吉凶' in _hsrc and '7天速览' in _hsrc and
+            '<span>7天速览</span>' in _hsrc and
+            'R206：7天速览也坐在日期行里' in _asrc and
+            "btn.hasAttribute('data-toc-target')" in _asrc and
             'R72：黄历等页的目的地由接口异步渲染' in _asrc and
-            'if (!target || target.hidden)' in _asrc and
-            'R72：黄历目录只有两枚目的地' in _css71 and
-            '.hl-toc .page-toc-label{flex:0 0 auto;}' in _css71), \
-        "R72黄历页内目录：入口/动态等待/窄屏布局缺一"
+            'if (!target || target.hidden || waitAbove)' in _asrc and
+            "(btn.getAttribute('data-toc-target') || '') === 'hlWeek'" in _asrc and
+            '.hl-toc' not in _css71), \
+        "R72/R206黄历直达：7天并入日期行/动态等待/旧电梯退役缺一"
     ok.append("frontend.round72_huangli_toc")
 
     # R73：默契挑战先答题后要昵称——mochiNick 保留同一 ID/回填/payload，
@@ -9580,6 +9586,25 @@ def _run_inner() -> list[str]:
         'flex:1 1 calc(33.333% - 6px)' in _css71
     ), "R205黄历化繁为简：任务前移/索引/白话折叠/状态保留/紧凑样式缺一"
     ok.append("frontend.round205_huangli_simplification")
+
+    # R206：黄历页头去重。独立电梯条不为已经在首屏的查事入口
+    # 重复占位；7天速览作为唯一深层目的地并入日期行。
+    assert (
+        '独立「快速直达」条退役' in _idxsrc and
+        'R206：7天是唯一仍需要长滚动才能发现的目的地' in _idxsrc and
+        'aria-label="跳到7天速览"' in _idxsrc and
+        '昨天</button>' not in _idxsrc and
+        "_flashScrollTarget(_cueHost, '↓ 在这里', null," in _asrc and
+        '无论是否原位刷新，请求期都标记 loading' in _asrc and
+        '_HL.weekJumpUntil = Date.now() + 8000;' in _asrc and
+        "var maxAttempt = targetId === 'hlWeek' ? 80 : 40;" in _asrc and
+        'var waitAbove = targetId === \'hlWeek\'' in _asrc and
+        'classList.contains(\'is-loading\')' in _asrc and
+        "c.removeAttribute('aria-pressed');" in _asrc and
+        '#hlChips .hl-chip-week{font-size:12.5px' in _css71 and
+        'hl-chip-week' in _idxsrc
+    ), "R206黄历页头去重：旧电梯/7天chip/昨天快捷/位置补偿缺一"
+    ok.append("frontend.round206_huangli_header_dedup")
 
     return ok
 

@@ -183,17 +183,12 @@ def main() -> int:
             if verdict["order"].index("hl-interactive") > verdict["order"].index("hl-yiji-detail"):
                 failures.append(f"场景刷新后任务入口顺序回退：{verdict}")
 
-            page.evaluate("document.querySelector('[data-toc-target=\"hlScenes\"]').click()")
-            page.wait_for_timeout(600)
-            jump = page.evaluate(r"""() => ({
-              active:document.activeElement===document.querySelector('#hlScenes'),
-              vis:document.querySelector('#hlScenes')?.checkVisibility(),
-              cue:document.querySelector('#hlScenes')?.classList.contains('scroll-target-hit') ||
-                  document.querySelector('#hlScenes')?.classList.contains('scroll-target-cue-in') ||
-                  document.querySelector('#hlScenes')?.hasAttribute('data-scroll-cue')
-            })""")
-            if not jump["active"] or not jump["vis"] or not jump["cue"]:
-                failures.append(f"查事吉凶目录直达/落点提示回归：{jump}")
+            # R206 起查事入口本身已在首屏，独立“查事吉凶”跳转退役；
+            # 7天合并入口由 probe_round206 专测。这里确认场景仍是首屏可读目的地。
+            visible_scene = page.evaluate("() => document.querySelector('#hlScenes')?.checkVisibility()")
+            if not visible_scene:
+                failures.append("查事场景首层可见性回归")
+
             if errors:
                 failures.append("交互链路 JS 错误：" + " | ".join(errors[:3]))
             ctx.close()

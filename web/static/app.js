@@ -16677,6 +16677,13 @@ async function _doHuangli(offset, reveal, spokenWord) {
   var _offShown = _abs ? offset :
     Math.round((new Date(y, m - 1, d) - _tp) / 864e5);
   document.querySelectorAll('#hlChips .hl-chip').forEach(function (c) {
+    /* R206：7天速览是页内直达，不是日期开关；别让翻日状态
+     * 给它补上一个语义错误的 aria-pressed。 */
+    if (c.hasAttribute('data-toc-target')) {
+      c.classList.remove('active');
+      c.removeAttribute('aria-pressed');
+      return;
+    }
     var on = _offShown != null && Number(c.dataset.hloffset) === _offShown;
     c.classList.toggle('active', on);
     c.setAttribute('aria-pressed', String(on));   /* R228d：激活态读屏可知 */
@@ -16691,6 +16698,12 @@ async function _doHuangli(offset, reveal, spokenWord) {
   var _hlYijiOpen = !!document.querySelector('#hlResult .hl-yiji-detail[open]');
   var _keepSy = null;
   var _hlBox = el('hlResult');
+  /* R206：无论是否原位刷新，请求期都标记 loading。7天直达据此
+   * 等上方结果落定；深链/显式查询的 busy 占位路径也不能漏。 */
+  if (_hlBox) {
+    _hlBox.classList.add('is-loading');
+    _hlBox.style.pointerEvents = 'none';
+  }
   if (reveal === false) {
     /* v5-fix：优先用调用方在关抽屉/页面变形前存下的位置（否则捕到的是已钳位后的值） */
     _keepSy = (_HL.keepSy != null) ? _HL.keepSy : window.scrollY;
@@ -16699,10 +16712,6 @@ async function _doHuangli(offset, reveal, spokenWord) {
      * 浏览器钳位直接吃掉滚动位，恢复 scrollTo 落在已塌缩坐标系上必然归零。
      * 根治：原位刷新不换占位——旧结果保持可见只加 loading 态（页面高度
      * 全程不变，钳位/锚定无从发生），数据到达后一次性替换。 */
-    if (_hlBox) {
-      _hlBox.classList.add('is-loading');
-      _hlBox.style.pointerEvents = 'none';
-    }
   } else {
     busy('hlResult', '翻黄历…');   /* 首查/显式查询：占位+滚到结果，行为不变 */
   }
@@ -17280,7 +17289,12 @@ async function _doHuangli(offset, reveal, spokenWord) {
     if (_hlBox) { _hlBox.classList.remove('is-loading'); _hlBox.style.pointerEvents = ''; }   /* v5-fix：释放 loading 态 */
     /* v5（用户反馈）：chip 快选/场景选择/问一嘴复查一律原位刷新；
      * 只有显式点「查这一天」或首查才滚动到结果。 */
-    if (reveal !== false) revealResult('hlResult');
+    /* R206：用户已显式点「7天速览」时，晚到的黄历结果不许再把
+     * 页面抢回结果卡；周历就绪后由 toc 直达负责带路。 */
+    if (reveal !== false) {
+      var _weekJumping = _HL.weekJumpUntil && Date.now() < _HL.weekJumpUntil;
+      if (!_weekJumping) revealResult('hlResult');
+    }
     else if (_keepSy != null) {
       /* v5-fix：原位恢复同样用双重确认（同帧锚定会吞掉第一次滚动，见 revealResult 注） */
       var _t = Math.max(0, _keepSy);
@@ -17356,7 +17370,9 @@ async function _doHuangli(offset, reveal, spokenWord) {
     box.dataset.v3bound = '1';
     box.addEventListener('click', function (ev) {
       var btn = ev.target.closest('.hl-chip');
-      if (!btn || btn.id === 'hlPickBtn') return;
+      /* R206：7天速览也坐在日期行里，但它是页内跳转不是翻日；
+       * 交给 page-toc-chip 自己的直达处理器。 */
+      if (!btn || btn.id === 'hlPickBtn' || btn.hasAttribute('data-toc-target')) return;
       /* R230v（R34-#6）：在途不再拦——doHuangli 取最新排队，点中的
        * chip 立即高亮，旧响应落地即被新查询覆盖。 */
       _HL.keepSy = window.scrollY;   /* v5-fix：关抽屉会压短页面发生钳位，先把滚动位存下来 */
@@ -19560,9 +19576,22 @@ function initViews() {
           var drawer = el(openId);
           if (drawer && drawer.tagName === 'DETAILS') drawer.open = true;
         }
-        var target = el(btn.getAttribute('data-toc-target') || '');
-        if (!target || target.hidden) {
-          if (attempt < 40) {
+        if ((btn.getAttribute('data-toc-target') || '') === 'hlWeek' &&
+            typeof _HL !== 'undefined') {
+          _HL.weekJumpUntil = Date.now() + 8000;
+        }
+        var targetId = btn.getAttribute('data-toc-target') || '';
+        var target = el(targetId);
+        /* R206：hlWeek 在 hlResult 后面。结果卡仍在原位 loading 时，
+         * 周历虽然已渲染，但它上方随时会长高；此时先跳只会停在旧坐标。
+         * 等结果落定再跳，用户看到的就是真实目的地。 */
+        var waitAbove = targetId === 'hlWeek' &&
+          !!(el('hlResult') && el('hlResult').classList.contains('is-loading'));
+        if (!target || target.hidden || waitAbove) {
+          /* 7天要等上方结果落定，慢网可能超过旧 6s 窗口；
+           * 仍是用户显式直达，延到 12s 后诚实地停在原处。 */
+          var maxAttempt = targetId === 'hlWeek' ? 80 : 40;
+          if (attempt < maxAttempt) {
             window.setTimeout(function () { _tocJump(attempt + 1); }, 150);
           }
           return;
@@ -19573,7 +19602,11 @@ function initViews() {
         var _cueHost = target;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '') &&
             target.closest) _cueHost = target.closest('.card') || target;
-        _flashScrollTarget(_cueHost, '↓ 在这里');
+        /* R206：7天速览仍在结果/接口之后异步落位。用户已经点了
+         * 直达，自动结果锚定不许把它再顶走；短窗内只在用户没
+         * 自己滚动时把目标首段补回视口。 */
+        _flashScrollTarget(_cueHost, '↓ 在这里', null,
+          (btn.getAttribute('data-toc-target') || '') === 'hlWeek');
         var wait = (window.matchMedia &&
           window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 30 : 360;
         window.setTimeout(function () {

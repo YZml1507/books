@@ -4089,11 +4089,6 @@ html[data-theme="dark"] .tarot-more-btn:hover{background:rgba(255,255,255,.045);
   .page-toc-chip{font-size:12px; padding:4px 4px; gap:4px;}
   .page-toc-chip .ui-icon{width:13.5px; height:13.5px;}
 }
-@media (max-width:560px){
-  /* R72：黄历目录只有两枚目的地，560px 内与短标签同一行；
-   * 不为说明文字额外占一整行，把结果首屏再往下压。 */
-  .hl-toc .page-toc-label{flex:0 0 auto;}
-}
 /* R3249i（UX-AUDIT D）：五行人格小卡——大字型名+暖行，轻测试结果页 */
 .renge-card{margin-top:6px; text-align:center; padding:18px 14px;}
 .renge-nick{font-size:28px; line-height:1.15; font-weight:800;
@@ -4957,6 +4952,9 @@ html[data-theme="dark"] #ckAcctCareGo{border-color:var(--rose); color:var(--rose
 .hl-chips{display:flex;gap:5px;flex-wrap:wrap;margin:0;}
 .hl-chip{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer;transition:all .15s ease;min-height:var(--tap);}   /* R228d：34→44 */
 #hlChips .hl-chip{margin:0;padding-inline:9px;min-width:44px;white-space:nowrap;}
+/* R206：7天速览不是“七天后”的翻日chip——保留目录chip的较小字号
+ * 和日历图标，视觉上与今天/明天/后天区分开。 */
+#hlChips .hl-chip-week{font-size:12.5px;padding-inline:8px;}
 .hl-chip-pick{display:inline-flex;align-items:center;gap:7px;}
 .hl-chip-pick::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);}
 .hl-chip-pick[aria-expanded="true"]::after{transform:translateY(2px) rotate(225deg);}

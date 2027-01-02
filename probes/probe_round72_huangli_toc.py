@@ -3,9 +3,9 @@
 """probe_round72_huangli_toc.py — 第七十二轮黄历深层功能目录回归。
 
 判据：
-1. 黄历日期快选后出现明确页内目录「查事吉凶 / 7天速览」，四视口可见且 44px 触控。
-2. 320×568 下目录完整落在底部导航前，不造成横向溢出。
-3. 动态结果尚未渲染时点击「查事吉凶」不静默失效；目标出现后真实滚动并聚焦 `#hlScenes`。
+1. R206 后独立「快速直达」条退役；7天入口并入日期 chip 行，四视口可见且 44px 触控。
+2. 320×568 下入口完整落在底部导航前，不造成横向溢出；低频「昨天」chip不回流。
+3. 动态结果尚未渲染时点击「7天」不静默失效；目标出现后真实滚动并聚焦 `#hlWeek`。
 4. 场景 chip、自由问事和 7 天速览格子链路不回归。
 
 退出码：0 全绿；1 有回归；2 环境不可用。
@@ -94,19 +94,19 @@ def main() -> int:
                     return {x:r.x,y:r.y,b:r.bottom,w:r.width,h:r.height,vis:n.checkVisibility(),txt:(n.innerText||'').trim().replace(/\n/g,'/').slice(0,35)}};
                   const nav=q('.bottom-nav')?.getBoundingClientRect();
                   return {ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
-                    toc:R(q('.hl-toc')),label:R(q('.hl-toc .page-toc-label')),
-                    chips:[...document.querySelectorAll('.hl-toc .page-toc-chip')].map(R),
+                    toc:!!q('.hl-toc'),weekBtn:R(q('.hl-chip-week')),
+                    chipTexts:[...document.querySelectorAll('#hlChips button')].map(n=>n.innerText.trim()),
                     scenes:R(q('#hlScenes')),ask:R(q('#hlAskInput')),week:R(q('#hlWeek')),
                     navY:nav?nav.top:0};
                 }""")
-                if not state["toc"] or not state["toc"]["vis"] or "快速直达" not in state["label"]["txt"]:
-                    failures.append(f"{label} 黄历页内目录缺失：{state}")
-                if len(state["chips"]) != 2 or any((not x["vis"]) or x["h"] < 43.5 for x in state["chips"]):
-                    failures.append(f"{label} 黄历目录触控/可见性回归：{state}")
-                if "查事吉凶" not in state["chips"][0]["txt"] or "7天速览" not in state["chips"][1]["txt"]:
-                    failures.append(f"{label} 黄历目录命名回归：{state}")
-                if label == "narrow320" and state["toc"]["b"] >= state["navY"]:
-                    failures.append(f"窄屏黄历目录未完整落在底部导航前：{state}")
+                if state["toc"]:
+                    failures.append(f"{label} 独立快速直达条未退役：{state}")
+                if not state["weekBtn"] or not state["weekBtn"]["vis"] or state["weekBtn"]["h"] < 43.5:
+                    failures.append(f"{label} 7天入口触控/可见性回归：{state}")
+                if state["chipTexts"] != ["今天", "明天", "后天", "选日期", "7天速览"]:
+                    failures.append(f"{label} 黄历日期行构成回归：{state}")
+                if label == "narrow320" and state["weekBtn"]["b"] >= state["navY"]:
+                    failures.append(f"窄屏7天入口未完整落在底部导航前：{state}")
                 if not all([state["scenes"]["vis"], state["ask"]["vis"], state["week"]["vis"]]):
                     failures.append(f"{label} 黄历深层目标未渲染：{state}")
                 if state["ox"] > 0:
@@ -119,25 +119,34 @@ def main() -> int:
             ctx.add_init_script(expanded_seed())
             page = ctx.new_page()
 
+            # R206：只拖慢首个结果请求，周历 7 个并行请求先到。
+            # 这复现“目标已在但上方结果卡还没落定”的真竞态；
+            # 目录必须等上方布局稳定后再跳，不能停在旧坐标。
+            hl_reqs = {"n": 0}
+
             def delay_huangli(route):
                 if "/api/huangli?" in route.request.url:
-                    time.sleep(0.8)
+                    hl_reqs["n"] += 1
+                    if hl_reqs["n"] == 1:
+                        time.sleep(1.2)
                 route.continue_()
 
             page.route("**/api/huangli?*", delay_huangli)
             page.goto(base + "/?view=huangli", wait_until="domcontentloaded")
-            page.evaluate("document.querySelector('[data-toc-target=\"hlScenes\"]').click()")
+            page.evaluate("document.querySelector('.hl-chip-week').click()")
             try:
                 page.wait_for_function(
-                    "() => document.querySelector('#hlScenes') && scrollY > 150 && document.activeElement === document.querySelector('#hlScenes')",
+                    "() => document.querySelector('#hlWeek') && scrollY > 100 && document.activeElement === document.querySelector('#hlWeek')",
                     timeout=12000)
             except Exception:
-                failures.append("动态目标未渲染时点击查事吉凶后未等待/滚动/聚焦")
+                failures.append("动态目标未渲染时点击7天后未等待/滚动/聚焦")
             page.unroute("**/api/huangli?*", delay_huangli)
-            page.wait_for_selector("#hlScenes .hl-scene", timeout=12000)
-            before = page.evaluate("() => document.querySelector('#hlScenes').getBoundingClientRect().top")
-            if before < -40 or before > 120:
-                failures.append(f"查事吉凶跳转位置异常：top={before}")
+            if hl_reqs["n"] < 8:
+                failures.append(f"周历竞态测试未形成结果+7天并行请求：{hl_reqs['n']}")
+            page.wait_for_selector("#hlWeek .hl-week-cell", timeout=12000)
+            before = page.evaluate("() => document.querySelector('#hlWeek').getBoundingClientRect().top")
+            if before < -40 or before > 680:
+                failures.append(f"7天跳转位置异常：top={before}")
             page.evaluate("document.querySelector('[data-scene=\"搬家\"]').click()")
             page.wait_for_selector("#hlVerdict", timeout=12000)
             verdict = page.evaluate("() => ({txt:document.querySelector('#hlVerdict')?.innerText||'',vis:document.querySelector('#hlVerdict')?.checkVisibility()})")
