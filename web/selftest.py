@@ -9403,6 +9403,24 @@ def _run_inner() -> list[str]:
     ), "R197首屏性能：app.js head defer/隐藏资源懒加载钉扎缺一"
     ok.append("frontend.round197_first_screen_performance")
 
+    # R198：慢网自适应加载——装饰字体/海报预热不能再凭粗糙的
+    # effectiveType 抢首次互动带宽。slow4G 可能仍报 4g，所以
+    # index/app.js 必须同看 saveData/effectiveType/downlink/rtt；
+    # 3g 不许再被旧正则漏掉。省流量/极慢网跳过装饰字体，慢网延迟
+    # 注入；海报预热只在非受限网络进行，用户真点分享仍按需加载。
+    assert (
+        'window.__xmNet' in _idxsrc and
+        '_down < 2' in _idxsrc and
+        'rtt >= 250' in _idxsrc and
+        'if (_verySlow) return;' in _idxsrc and
+        'var _delay = _constrained ? 4000 : 800;' in _idxsrc and
+        'var _netOk = !_xn.constrained;' in _appsrc2 and
+        '_down < 2' in _appsrc2 and
+        'rtt >= 250' in _appsrc2 and
+        '/(^|-)2g/.test' not in _appsrc2
+    ), "R198慢网自适应：字体/海报预热网络闸钉扎缺一"
+    ok.append("frontend.round198_adaptive_network_loading")
+
     return ok
 
 

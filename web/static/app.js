@@ -22448,15 +22448,30 @@ function init() {
   /* R219b（P0-4）：loadRecent 随历史记录功能删除（不再有 /api/history）。 */
   loadFavorites();
   /* R208b：loadNews 随「今日关注」面板移除 */
-  /* R3338（审-中）：warmPoster 启动即拉 app_poster.js（~100KB）与
-   * 首屏关键资源争带——挪进 requestIdleCallback/setTimeout 空闲窗，
-   * 省流量/慢网（saveData、effectiveType≤3g）直接放弃预热（真点画布
-   * 时再拉，代价只是那一次点击多等一会儿）。 */
+  /* R3338（审-中）→R198：warmPoster 启动即拉 app_poster.js（~62KB
+   * 压缩）与首屏关键资源争带——挪进 requestIdleCallback/setTimeout 空闲窗，
+   * 省流量/慢网直接放弃预热（真点画布时再拉，代价只是那一次点击多等
+   * 一会儿）。R198 修正原实现只匹配 2g、漏掉 3g；slow4G 常报
+   * effectiveType=4g 但 downlink/rtt 已很差，因此与 index.html 的
+   * __xmNet 同一组判断。 */
   try {
-    var _conn = navigator.connection || navigator.mozConnection ||
-                navigator.webkitConnection;
-    var _netOk = !(_conn && (_conn.saveData ||
-                 /(^|-)2g/.test(_conn.effectiveType || '')));
+    var _xn = window.__xmNet;
+    if (!_xn) {
+      var _conn = navigator.connection || navigator.mozConnection ||
+                  navigator.webkitConnection;
+      var _et = (_conn && _conn.effectiveType) || '';
+      var _down = (_conn && typeof _conn.downlink === 'number') ? _conn.downlink : 0;
+      var _rtt = (_conn && typeof _conn.rtt === 'number') ? _conn.rtt : 0;
+      var _verySlow = !!(_conn && _conn.saveData) ||
+                      _et === 'slow-2g' || _et === '2g' ||
+                      (_down > 0 && _down < 0.8) || _rtt >= 500;
+      _xn = {
+        verySlow: _verySlow,
+        constrained: _verySlow || _et === '3g' ||
+                     (_down > 0 && _down < 2) || _rtt >= 250
+      };
+    }
+    var _netOk = !_xn.constrained;
     var _warm = function () {
       try { warmPoster(); } catch (eWP) {}
     };

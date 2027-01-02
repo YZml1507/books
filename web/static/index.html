@@ -251,9 +251,32 @@ try {
    R3338（审-高）：daily 落地即翻仍太早——26 个 woff2 分片（~1.4MB）与
    app.js（~1MB）争带，弱网实测 DCL 被拖到 32.5s。改为等 window load
    事件（首屏全部关键资源到位）后再延迟放行；8s 绝对兜底防 load 挂起。
-   font-display:swap 让系统字体兜首屏，LXGW 到齐自然换上。 */
+   font-display:swap 让系统字体兜首屏，LXGW 到齐自然换上。
+   R198：字体是装饰增强，不该让省流量/慢网用户在首次互动窗口付
+   ~385KB。Network Information API 的 effectiveType 对 slow4G
+   仍可能报 4g，所以同时看 downlink/rtt；同一组判断暴露给
+   app.js，海报预热与字体不会各算各的。 */
 try {
   (function () {
+    var _conn = navigator.connection || navigator.mozConnection ||
+                navigator.webkitConnection;
+    var _et = (_conn && _conn.effectiveType) || '';
+    var _down = (_conn && typeof _conn.downlink === 'number') ? _conn.downlink : 0;
+    var _rtt = (_conn && typeof _conn.rtt === 'number') ? _conn.rtt : 0;
+    var _save = !!(_conn && _conn.saveData);
+    var _verySlow = _save || _et === 'slow-2g' || _et === '2g' ||
+                    (_down > 0 && _down < 0.8) || _rtt >= 500;
+    var _constrained = _verySlow || _et === '3g' ||
+                       (_down > 0 && _down < 2) || _rtt >= 250;
+    window.__xmNet = {
+      saveData: _save,
+      verySlow: _verySlow,
+      constrained: _constrained,
+      effectiveType: _et,
+      downlink: _down,
+      rtt: _rtt
+    };
+    if (_verySlow) return;
     var _done = false;
     var _go = function () {
       if (_done) return; _done = true;
@@ -269,11 +292,12 @@ try {
       }
       l.media = 'all';
     };
+    var _delay = _constrained ? 4000 : 800;
     try {
       if (document.readyState === 'complete') {
-        setTimeout(_go, 800);
+        setTimeout(_go, _delay);
       } else {
-        window.addEventListener('load', function () { setTimeout(_go, 800); });
+        window.addEventListener('load', function () { setTimeout(_go, _delay); });
       }
       setTimeout(_go, 8000);
     } catch (eF) { _go(); }
