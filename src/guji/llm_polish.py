@@ -178,8 +178,12 @@ _SYSTEM = (
     "3) 语气像善解人意的朋友：温暖、鼓励、不说教、不恐吓、不用宿命式表述"
     "（禁止：注定/孤独/没戏/克夫克妻/必离，事实里算好的相克/相冲/相刑"
     "是盘面判词，可以直说，不许软成「看你们自己」）；"
-    "4) 不给现实决策指令；"
-    "5) 输出 2–3 句中文，总长不超过 90 字，不要分点、不要标题、不要 emoji。"
+    "4) 不给新的现实决策指令；事实里已经算好的处方/观察信号可以复述成"
+    "可执行或可观察的话；"
+    "5) 输出 2–3 句中文，总长不超过 90 字，不要分点、不要标题、不要 emoji；"
+    "6) 这段是补充层：至少用上一个事实里的具体坐标或生活场景，不许只复读"
+    "高层感受，更不许用空话收尾（禁止：用心经营/耐心磨合/顺其自然/"
+    "未来可期/相信自己/积极面对/珍惜缘分/共同成长）。"
 )
 
 _TEMPLATE = (
@@ -362,28 +366,45 @@ def _polish_node(facts: list[str], question: str | None, cfg: dict,
                 break
             continue                                  # D-244a 静默降级 + 重试
         out = _sanitize(text)
+        _retry_hint = None
+        # R191c（连续优化 Round191）：空话收尾闸。生产实测同一盘两次生成都以
+        # 「只要愿意耐心经营/磨合……」收尾——有坐标也难掩套话感。
+        # 这类句子不提供新信息，还会把前面的直判重新软化；命中按
+        # 失败重试，仍犯则 None 降级（AI 块隐藏，确定性判词不受影响）。
+        _vfacts = [f for f in facts if str(f).startswith("判词")]
+        if out and _GENERIC_CLOSER_PAT.search(_scan_form(out)):
+            _retry_hint = ("（系统提醒：上一次回复用空话收尾。请保留具体"
+                           "坐标/场景，把结尾换成事实里已有的处方或观察信号；"
+                           "不要写用心经营、耐心磨合、顺其自然、未来可期这类套话。）")
+            out = None
+        # R191c：润色至少带回一个本盘锚点（干支/相冲/桃花/分数/候选名
+        # 等；facts 提不出锚点时不乱杀）。否则即使不空泛收尾，也可能只是放到谁身上
+        # 都成立的安慰话；这类稿宁可隐藏，不稀释确定性判词。
+        if out and not _has_fact_anchor(out, facts):
+            _retry_hint = ("（系统提醒：上一次回复太泛，没有带回这张盘里的"
+                           "具体坐标。请至少自然提到一个给定事实中的干支、"
+                           "相冲/相克、桃花、分数或候选名，再说感受。）")
+            out = None
         # R3132（specs/012-P0 同构）：polish 出稿过判词方向闸——facts 里
         # 有判词行时，润色与判词唱反调按失败处理（重试带纠正提示）；
         # 三次仍犯返回 None 降级——卡面 warm.reply 本来就是判词原句，
         # 缺省渲染即一致，矛盾稿绝不落屏。
         if out:
-            _vfacts = [f for f in facts if str(f).startswith("判词")]
             if _vfacts and _chat_verdict_contra(out, _vfacts):
-                payload["messages"] = payload["messages"] + [{
-                    "role": "user",
-                    "content": "（系统提醒：上一次回复与判词方向相反。"
+                _retry_hint = ("（系统提醒：上一次回复与判词方向相反。"
                                "判词是算好的结论只能顺着说，请按判词口径"
-                               "重答，保持纯文本口语。）"}]
+                               "重答，保持纯文本口语。）")
                 out = None
-            if out:
-                return out
+        if out:
+            return out
         # R230t（R32-P1-6）：输出被拦（禁语/引文/过短）时给重试一句改正线索，
         # 同参盲烧三轮是三倍 quota。
         payload["messages"] = payload["messages"] + [{
             "role": "user",
-            "content": "（系统提醒：上一次回复因措辞不合规被拦"
-                       "（禁语/引文/过短），请换一种说法重答，"
-                       "保持纯文本口语。）"}]
+            "content": _retry_hint or
+                       ("（系统提醒：上一次回复因措辞不合规被拦"
+                        "（禁语/引文/过短），请换一种说法重答，"
+                        "保持纯文本口语。）")}]
     return None
 
 
@@ -399,6 +420,16 @@ _LEAK_PAT_KEEP_BOOK = re.compile(
 # 对齐（注定/孤独/没戏/必离/克… + 指令式措辞）。此前只有 chat 有一条
 # 偏窄的拦截表，polish/review 失守文本可原样落屏。命中 → 该次调用
 # 按失败处理（重试/降级），不落历史不渲染。
+# R191c（连续优化 Round191）：AI 补充层空话收尾表。只拦「句尾收口」——
+# 「磨合」本身可以是事实，空话是把它变成无信息量祝福。扫描用
+# _scan_form 的归一形态，标点/零宽绕闸不生效。
+_GENERIC_CLOSER_PAT = re.compile(
+    r"(只要愿意)?(用心|耐心)(经营|磨合)[^。！？!?]*[。！？!?]?$|"
+    r"(依然|仍然|都)?值得(用心对待|珍惜)[^。！？!?]*[。！？!?]?$|"
+    r"顺其自然[^。！？!?]*[。！？!?]?$|未来可期[^。！？!?]*[。！？!?]?$|"
+    r"相信自己[^。！？!?]*[。！？!?]?$|积极面对[^。！？!?]*[。！？!?]?$|"
+    r"珍惜缘分[^。！？!?]*[。！？!?]?$|共同成长[^。！？!?]*[。！？!?]?$")
+
 _BANNED_OUT_PAT = re.compile(
     # R3087（specs/010）：相克|相刑 移出禁表——它们是盘面算出的技术词，
     # 用户明确要求「相克就是相克」直说。判死语义由「注定/必离/克夫克妻/
@@ -642,6 +673,40 @@ _BOOT_ID = f"{int(time.time())}-{secrets.token_hex(3)}"
 
 _tasks: dict[str, dict] = {}
 _tasks_lock = threading.Lock()
+# R191c（连续优化 Round191）：同 facts+question 的 polish 结果在进程内复用。
+# 生产实测同一张合婚盘连算两次 AI 文案不同且都滑向空话收尾——
+# 用户会把它理解成“连小满自己都没定论”。缓存只放内存、只存 task_id，
+# AI 文本仍不落库；进程重启自然失效。测试注入 transport 时键带对象 id，
+# 不让不同打桩互相串稿。
+_ai_cache: dict[str, str] = {}
+
+
+def _ai_cache_key(facts: list[str], question: str | None,
+                  cfg: dict, _transport=None) -> str:
+    marker = "prod" if _transport is None else "test:%x" % id(_transport)
+    raw = json.dumps([
+        marker,
+        cfg.get("base_url") or "", cfg.get("model") or "",
+        question or "", list(facts or []),
+    ], ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _cached_ai_task(ckey: str) -> str | None:
+    """返回仍可交付的缓存 task_id；调用方必须已持有 _tasks_lock。"""
+    tid = _ai_cache.get(ckey)
+    if not tid:
+        return None
+    rec = _tasks.get(tid)
+    if rec is None:
+        _ai_cache.pop(ckey, None)
+        return None
+    if rec.get("status") == "pending" or (
+            rec.get("status") == "done" and rec.get("text")):
+        return tid
+    # 失败不黏住：同一张盘稍后允许重新试；只复用 pending/成功成稿。
+    _ai_cache.pop(ckey, None)
+    return None
 
 
 def _rate_ok(key: str, limit: int) -> bool:
@@ -683,6 +748,9 @@ def _gc_tasks() -> None:
               and now - t.get("created", 0) > _TASK_TTL_S * 2]
     for tid in stale:
         _tasks.pop(tid, None)
+    for _ck, _tid in list(_ai_cache.items()):
+        if _tid not in _tasks:
+            _ai_cache.pop(_ck, None)
 
 
 def spawn_ai_task(facts: list[str], question: str | None = None,
@@ -703,6 +771,12 @@ def spawn_ai_task(facts: list[str], question: str | None = None,
     facts = [f for f in (facts or []) if f]
     if not facts:
         return None
+    _ckey = _ai_cache_key(facts, question, cfg, _transport=_transport)
+    with _tasks_lock:
+        _gc_tasks()
+        _hit = _cached_ai_task(_ckey)
+        if _hit:
+            return _hit
     # R230t（R32-P0-4）：AI 解读限速——同一盘重进页面重调的场景常见，
     # 每键一分钟 60 次足够正常使用，洪泛按降级处理。
     # R3157（审-拥塞）：分享重放/合盘 GET 这类爬虫可达路径用小桶——
@@ -712,6 +786,9 @@ def spawn_ai_task(facts: list[str], question: str | None = None,
     tid = secrets.token_urlsafe(16)
     with _tasks_lock:
         _gc_tasks()
+        _hit = _cached_ai_task(_ckey)
+        if _hit:
+            return _hit
         if len(_tasks) >= _MAX_TASK_ROWS:
             return None
         pending = sum(1 for t in _tasks.values() if t["status"] == "pending")
@@ -719,6 +796,7 @@ def spawn_ai_task(facts: list[str], question: str | None = None,
             return None
         _tasks[tid] = {"status": "pending", "text": None,
                        "created": time.monotonic()}
+        _ai_cache[_ckey] = tid
 
     def _run() -> None:
         with _tasks_lock:
@@ -1284,6 +1362,46 @@ def _scan_flat(s: str) -> str:
     禁语词（注定/必离/孤独）内插装饰符拼回真词。只用于
     _BANNED_OUT_PAT/_BANNED_QUOTE_PAT/_CHAT_BANNED_PAT 判定。"""
     return _WEAK_SEP.sub("", _scan_form(s))
+
+
+_ANCHOR_TERMS = (
+    "相冲", "相克", "相生", "比和", "日支", "年支", "月支", "时支",
+    "夫妻宫", "桃花", "红鸾", "天喜", "大运", "流年", "流月",
+    "日主", "四柱", "合拍指数", "用神", "世爻", "应爻", "本命",
+    "五行", "星座", "正位", "逆位", "桃花位",
+    # R191c：生活场景也算锚点。否则模型把处方翻译成人话
+    # 「消息回慢先离屏十分钟」反而会被误判成泛泛安慰。
+    "回复速度", "语气", "面子", "消息", "争吵", "离屏", "复述",
+    "暗号", "批评", "自由", "规矩")
+_GZ_PAIR_PAT = re.compile(r"[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]")
+_ZZ_PAIR_PAT = re.compile(
+    r"(?<![子丑寅卯辰巳午未申酉戌亥])[子丑寅卯辰巳午未申酉戌亥]{2}"
+    r"(?![子丑寅卯辰巳午未申酉戌亥])")
+_ZH_MEASURE_PAT = re.compile(
+    r"[一二三四五六七八九十两]{1,3}(?:分钟|小时|天|周|个月|月|年|次|句|步)")
+
+
+def _fact_anchor_tokens(facts: list[str]) -> set[str]:
+    """从确定性 facts 提取可校验锚点（只用于判 AI 是否贴着这张盘说）。"""
+    text = "\n".join(str(f) for f in (facts or []))
+    tokens = set(_GZ_PAIR_PAT.findall(text))
+    tokens.update(_ZZ_PAIR_PAT.findall(text))
+    tokens.update(t for t in _ANCHOR_TERMS if t in text)
+    tokens.update(re.findall(r"(?<!\d)\d{2,4}(?!\d)", text))
+    tokens.update(_ZH_MEASURE_PAT.findall(text))
+    tokens.update(x for x in re.findall(r"「([^」\n]{1,10})」", text)
+                  if len(x) >= 2)
+    # 标签/泛词不是锚点：它们出现在每条 facts 里，命中不等于具体。
+    tokens.difference_update({"判词", "细节", "处方", "观察", "事实", "大运"})
+    return {t for t in tokens if len(str(t)) >= 2}
+
+
+def _has_fact_anchor(out: str, facts: list[str]) -> bool:
+    tokens = _fact_anchor_tokens(facts)
+    if not tokens:
+        return True                     # 没有可校验锚点时不乱杀
+    flat = _scan_form(out)
+    return any(str(t) in flat for t in tokens)
 
 
 def _fact_line(f) -> str:
@@ -3559,7 +3677,23 @@ def facts_hehun(h: dict, warm: dict | None = None,
     # 时口径必须与判词层一致，不然 warm 判「磕绊偏多」小满却说「挺好的」。
     if isinstance(h.get("match_score"), int):
         facts.append("合拍指数：{}/99".format(h["match_score"]))
+    # R191c（连续优化 Round191）：AI 补充层此前只拿到判词首行，结果只能在
+    # 「相克/相冲」外圈复读并补一句「用心经营」。把已算好的档位、
+    # 三句快读、冲突戏路与处方都给它——模型只负责翻译人话，
+    # 不许再添新断言。
+    if h.get("match_band_label"):
+        facts.append("合拍档位：" + str(h.get("match_band_label")))
     _wr = (warm or {}).get("reply") or []
+    _qr = (warm or {}).get("quick_read") or {}
+    if _qr.get("base"):
+        facts.append("快读摘要：" + _fact_line(_qr["base"]))
+    if _qr.get("watch"):
+        facts.append("快读留神：" + _fact_line(_qr["watch"]))
+    if _qr.get("action"):
+        facts.append("快读先做：" + _fact_line(_qr["action"]))
+    for _dl in _wr[1:]:
+        if any(k in _dl for k in ("典型戏路", "戏路基本", "磨在", "处方三段")):
+            facts.append("细节：" + _fact_line(_dl))
     if _wr:
         facts.append("判词：" + _fact_line(_wr[0]))
     # R204b（D-257b）：天干五合 + 十神互见进事实行（yinyuan skill 融入）
@@ -3848,11 +3982,11 @@ if __name__ == "__main__":
     def _ok(payload, headers, url, timeout):
         assert payload["messages"][0]["role"] == "system"
         return {"choices": [{"message": {"content":
-                 "「《滴天髓》第3页」说你的盘很稳。  对的人正在慢慢走向你，别急。"}}]}
+                 "「《滴天髓》第3页」说戊寅年的盘土木相撑。对的人会在你节奏稳的时候靠近。"}}]}
     out = polish(["四柱：戊寅年"], question="感情运怎么样？",
                  config=dict(_DEFAULTS, api_key="k"), _transport=_ok)
     assert out is not None and "《" not in out and "第3页" not in out, out
-    assert "对的人" in out
+    assert "对的人" in out and "戊寅" in out
     print("PASS 正常路径 + 引用外观净化:", out)
 
     # 5. 空事实 → None

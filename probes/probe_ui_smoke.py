@@ -234,7 +234,7 @@ class _MockLLMHandler(BaseHTTPRequestHandler):
         self.rfile.read(n)
         body = json.dumps({
             "choices": [{"message": {"content":
-                        "今天的盘面给你留了呼吸的空间，慢慢来，一切都有它的节奏。"
+                        "今天四柱里的土气给你留了呼吸的空间，慢慢来，找到自己的节奏。"
                         "仅供娱乐"}}]}).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "application/json")

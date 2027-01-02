@@ -4227,7 +4227,7 @@ def _run_inner() -> list[str]:
     def _stub_ok(payload, headers, url, timeout):
         _time.sleep(0.2)
         return {"choices": [{"message": {"content":
-                "打桩文本：温柔的离线验收句，用于异步链路自测。"}}]}
+                "打桩文本：戊寅这柱土木相撑，先稳住节奏再靠近。"}}]}
 
     _cfg = dict(_L._DEFAULTS, api_key="k")
     _tid = _L.spawn_ai_task(["四柱：戊寅"], "感情？", config=_cfg,
@@ -6441,6 +6441,28 @@ def _run_inner() -> list[str]:
         '日期看起来不太对，检查一下年月日再试～' not in _appsrc2
     ), "R190生辰数字校验：失焦贴字段/提交具体化/首用生日inline错误钉扎缺一"
     ok.append("frontend.round190_birth_numeric_validation")
+
+    # R191：AI 补充层具体化 + 同盘同稿。空话收尾只许被拦/重试/隐藏，
+    # 不许稀释确定性判词；同 facts+question 在进程内复用同一成稿。
+    _llmsrc191 = open(os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "src", "guji", "llm_polish.py"), encoding="utf-8").read()
+    assert (
+        '具体坐标或生活场景' in _llmsrc191 and
+        '空话收尾' in _llmsrc191 and
+        '_GENERIC_CLOSER_PAT' in _llmsrc191 and
+        '_has_fact_anchor(out, facts)' in _llmsrc191 and
+        '_ZH_MEASURE_PAT' in _llmsrc191 and
+        '回复速度' in _llmsrc191 and
+        '快读先做：' in _llmsrc191 and
+        '细节：' in _llmsrc191 and
+        '_ai_cache_key(facts, question, cfg' in _llmsrc191 and
+        '_cached_ai_task(_ckey)' in _llmsrc191 and
+        'AI 生成 · 仅供娱乐 · 同盘短时不换说法' in _appsrc2 and
+        'AI 生成 · 仅供娱乐 · 每次生成可能不一样' not in _appsrc2 and
+        'AI 文本仍不落库' in _llmsrc191
+    ), "R191 AI补充层：具体素材/空话闸/锚点闸/同盘同稿缓存钉扎缺一"
+    ok.append("backend.round191_ai_specific_consistency")
 
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
