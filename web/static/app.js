@@ -1398,8 +1398,14 @@ function buildTaohuaResult(j) {
   html += renderDecoration('taohua');
   // R193b：分享海报入口（对齐排盘 shareBazi，T3.1 同款零依赖 Canvas）
   /* R4944：动作区先攒着，等人话结论出现后再放。
-   * R42：画像是真正的读后下一步，放第一位；分享降为次级。 */
+   * R42：画像是桃花专属的读后下一步，排在分享前；R218 把全站一致的
+   * 聊天入口放在更前的通用位。 */
   var thActionHtml = '<div class="result-actions th-result-actions">' +
+    /* R218：桃花与塔罗/六爻/八字/合婚同一读后动作模式——聊天
+     * 显式进动作排，不再由 attachChatEntry 埋到整份结果页尾。 */
+    '<button class="chat-entry th-chat-primary" type="button" data-chat-entry ' +
+    'aria-label="打开小满聊天，聊聊这件事">' + _uiSvg('i-chat') +
+    '<span>聊聊这件事</span></button>' +
     '<button class="ghost fav-btn sm-open-btn" type="button" id="shareSoulmate" ' +
     'title="按你的盘推出 TA 的气质画像">' + _uiSvg('i-heart') +
     '<span>看看 TA 的气质画像</span></button>' +
@@ -1564,6 +1570,10 @@ function buildTaohuaResult(j) {
     html += '<p class="warn">' + esc(j.warn.join('；')) + '</p>';
   }
   html += tailHook('taohua');
+  /* R218：显式聊天入口抑制了 attachChatEntry 的自动追加，品牌水印
+   * 因此也要手动补回（同 R49/R216 口径），卡尾出处不丢。 */
+  html += '<div class="card-brand">' + _uiSvg('i-bear') +
+    '<span>小满的解忧铺</span></div>';
   html += '</div>';
   return html;
 }

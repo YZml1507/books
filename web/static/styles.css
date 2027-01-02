@@ -3193,7 +3193,11 @@ details.warm-pro-fold > summary{
 .th-do-line{margin-top:8px;padding:7px 9px;border-radius:10px;
   background:var(--accent-soft);color:var(--primary-ink);
   font-size:14px;line-height:1.65;font-weight:600;}
-.th-result-actions{margin:10px 0 6px;}
+.th-result-actions{align-items:center;justify-content:flex-start;margin:10px 0 6px;}
+/* R218：聊天位置与塔罗/六爻/八字/合婚一致，但视觉仍让桃花专属的
+ * 气质画像保持最重；聊天用原浅暖入口，不再落到卡尾。 */
+.th-result-actions .chat-entry{width:auto;flex:0 1 168px;margin:0;}
+.th-result-actions .chat-entry .ui-icon{width:15px;height:15px;flex:none;}
 .th-result-actions .fav-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;}
 .th-result-actions .fav-btn .ui-icon{width:15px;height:15px;flex:none;}
 .th-why-fold{margin-top:8px;}
@@ -3229,8 +3233,9 @@ details.warm-pro-fold > summary{
 }
 @media (max-width:560px){
   .th-key-grid{grid-template-columns:1fr;gap:8px;}
-  /* R42：桃花这两个读后动作是一对「先看画像、顺手分享」，390px 实测
-   * 可同一行；不再套用 result-actions 首钮独占整行的通用规则。 */
+  /* R42/R218：聊天先独占一行；桃花专属的「先看画像、顺手分享」
+   * 仍在下一行成对出现，不套用 result-actions 首枚 fav 独占整行的通用规则。 */
+  .th-result-actions.result-actions .chat-entry{flex:1 1 100%;min-width:0;margin:0 0 2px;}
   .th-result-actions.result-actions .fav-btn:first-child{flex-basis:auto;}
   .th-result-actions.result-actions .fav-btn.sm-open-btn{flex:1 1 140px;min-width:0;}
   .th-result-actions.result-actions .fav-btn.share-secondary{flex:0 0 auto;padding-left:9px;padding-right:9px;font-size:11.5px;}

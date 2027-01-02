@@ -3,7 +3,7 @@
 """probe_round103_taohua_reading_axis.py — 第一百零三轮桃花桌面阅读轴回归。
 
 判据：
-1. ≥900px 桃花 hit-cite/横幅/warm/坐标与节奏折叠/提示/交叉引用/尾钩/聊天/品牌尾 ≤640px 且居中。
+1. ≥900px 桃花 hit-cite/横幅/warm/坐标与节奏折叠/提示/交叉引用/尾钩/品牌尾 ≤640px 且居中；R218 后聊天在 warm 内动作排，不再单独落卡尾。
 2. 899px 以下、移动和深色窄屏保持原流体布局，真实桃花无横向溢出/JS 错误。
 3. 判词双卡、气质画像/分享/聊聊行动仍可见可达，轻量技术折叠展开不溢出。
 """
@@ -32,7 +32,7 @@ MEASURE = r"""() => {
  const s=q=>R(document.querySelector(q));
  const read={};
  ['.hit-cite','.deco-banner','.warm-wrap','.warm-pro-fold','.th-rhythm-fold',
-  '.th-notes','.cross-ref','.tail-hook','.th-result-card > .chat-entry','.card-brand']
+  '.th-notes','.cross-ref','.tail-hook','.th-result-actions','.card-brand']
   .forEach(q=>read[q]=s('#thResult '+q));
  return {vw:innerWidth,ox:document.documentElement.scrollWidth-document.documentElement.clientWidth,
   card:s('#thResult .th-result-card'),read,

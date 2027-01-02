@@ -9812,6 +9812,21 @@ def _run_inner() -> list[str]:
     ), "R217星座个性化：focus接口/AI事实/主卡分层/聊天海报/样式缺一"
     ok.append("frontend.round217_xingzuo_personal_focus")
 
+    # R218：桃花与塔罗/六爻/八字/合婚保持同一读后动作模式。
+    # 聊天显式进动作排且唯一，气质画像仍排分享前并保持专属 primary；
+    # 自动补挂被抑制后，卡尾品牌水印必须手动补回。
+    assert (
+        'chat-entry th-chat-primary' in _appsrc2 and
+        'data-chat-entry' in _appsrc2 and
+        'R218：桃花与塔罗/六爻/八字/合婚同一读后动作模式' in _appsrc2 and
+        'R218：显式聊天入口抑制了 attachChatEntry 的自动追加' in _appsrc2 and
+        ".th-result-actions{align-items:center;justify-content:flex-start;" in _css71 and
+        '.th-result-actions .chat-entry{' in _css71 and
+        '.th-result-actions.result-actions .chat-entry{flex:1 1 100%;' in _css71 and
+        '.th-result-actions button.fav-btn.sm-open-btn{' in _css71
+    ), "R218桃花聊天主行动：显式入口/品牌补回/窄屏布局/主次样式缺一"
+    ok.append("frontend.round218_taohua_chat_action")
+
     return ok
 
 

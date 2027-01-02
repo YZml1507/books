@@ -4,8 +4,9 @@
   1. 桃花表单/结果标题、动作、折叠、注记、cross-ref 不再依赖系统 emoji。
   2. warm.reply 不再以一整段长文压下动作：前二行拆成「判词 / 缘分入口」，
      中段默认收进「为什么这样说」，末行交权收口仍可见。
-  3. 「看看 TA 的气质画像」是第一读后动作并恢复一级视觉权重，分享图为次级；
-     390px 下两钮同一行，320px 允许自然换行。
+  3. 「看看 TA 的气质画像」是第一枚桃花专属读后动作并恢复一级视觉权重，
+     分享图为次级；R218 后全站一致的聊天入口排在这组专属动作前，
+     390px 下画像/分享同一行，320px 允许自然换行。
   4. 「为什么这样说 / 桃花坐标 / 桃花节奏表」默认折叠但事实完整，展开可读。
   5. 画像与分享图动作链路不回归，四视口无横向溢出、无 JS 错误。
 """
@@ -149,11 +150,13 @@ def main() -> int:
                 if not (0 < order[0] < order[1] < order[2] < order[3] < order[4]):
                     failures.append(f"{label} 桃花结果层级顺序回归：{order}")
                 mobile_like = label in ("mobile844", "mobile667")
-                if mobile_like and (res["actions"]["y"] >= 600 or res["actions"]["h"] >= 50):
+                # R218 后动作排多一整行聊天入口；R42 只继续钉专属
+                # 画像/分享仍成组、动作排仍在结论附近，行高上限随之有意调整。
+                if mobile_like and (res["actions"]["y"] >= 600 or res["actions"]["h"] >= 105):
                     failures.append(f"{label} 读后动作未提前/未同行走回归：{res['actions']}")
                 if label == "desktop" and (res["actions"]["y"] >= 480 or res["actions"]["h"] >= 50):
                     failures.append(f"{label} 桌面读后动作层级回归：{res['actions']}")
-                if label == "narrow568" and res["actions"]["h"] >= 105:
+                if label == "narrow568" and res["actions"]["h"] >= 160:
                     failures.append(f"{label} 窄屏读后动作行数失控：{res['actions']}")
                 if res["whyOpen"] or res["whyParas"] != 2 or "桃花位" not in res["whyText"] or \
                         "慢炖" not in res["whyText"]:
