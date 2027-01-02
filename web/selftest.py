@@ -9493,7 +9493,7 @@ def _run_inner() -> list[str]:
         "content:attr(data-scroll-cue)" in _css201 and
         "@keyframes scrollTargetGlow" in _css201 and
         "@media (prefers-reduced-motion:reduce)" in _css201
-    ), "R201页内带路落点提示：助手/展开/details/补偿/CSS/入口接线缺一"
+    ), "R201页内带路位置提示：助手/展开/details/补偿/CSS/入口接线缺一"
     ok.append("frontend.round201_scroll_target_cue")
 
     return ok
