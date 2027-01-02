@@ -85,6 +85,9 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base + "/?view=huangli", wait_until="domcontentloaded")
                 page.wait_for_selector("#hlScenes", timeout=12000)
+                # R205：结果卡变轻后渲染更快，入口仍有一次 550ms 入场
+                # scale 动画；等动画落地再量 44px，不测中间帧。
+                page.wait_for_timeout(650)
                 state = page.evaluate(r"""() => {
                   const q=s=>document.querySelector(s);
                   const R=n=>{if(!n)return null;const r=n.getBoundingClientRect();

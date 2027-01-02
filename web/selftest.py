@@ -9562,6 +9562,25 @@ def _run_inner() -> list[str]:
     ), "R204小测渐进披露：入口/展开接线/深链/目录/样式缺一"
     ok.append("frontend.round204_oracle_quiz_progressive")
 
+    # R205：黄历首层先服务“我要办什么事”，传统宜忌不再用整张双列
+    # 长表把场景入口推出首屏。全量宜忌词留在紧凑索引，每项白话解释
+    # 收进同级 details；展开状态随原位翻日/点场景保留。
+    assert (
+        'function _hlProgressiveResult(box, yi, ji, keepOpen)' in _asrc and
+        "var _hlYijiOpen = !!document.querySelector('#hlResult .hl-yiji-detail[open]');" in _asrc and
+        "_hlProgressiveResult(el('hlResult'), yi, ji, _hlYijiOpen);" in _asrc and
+        '点场景，或直接问一句' in _asrc and
+        '白话宜忌' in _asrc and
+        'hl-yiji-detail' in _asrc and
+        'hl-yiji-index' in _asrc and
+        '点一个场景，看看' not in _asrc and
+        '.hl-yiji-detail>summary' in _css71 and
+        '.hl-yiji-index' in _css71 and
+        '.hl-scene{margin:0;' in _css71 and
+        'flex:1 1 calc(33.333% - 6px)' in _css71
+    ), "R205黄历化繁为简：任务前移/索引/白话折叠/状态保留/紧凑样式缺一"
+    ok.append("frontend.round205_huangli_simplification")
+
     return ok
 
 

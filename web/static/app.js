@@ -16571,6 +16571,41 @@ function _hlShowNeutral() {
  * 在途锁放进函数本身（submitBazi 的 _submitBaziBusy 先例）。 */
 var _hlBusy = false;
 var _hlQueued = null;   /* R230v（R34-#6）：取最新排队 */
+/* R205：黄历先让用户说“要办什么”，传统宜忌长表收成索引+白话折叠。
+ * DOM 顺序与视觉顺序一致：场景/问一嘴在前，紧凑索引其次，完整解释
+ * 仍在同一页展开；refresh 后由调用处恢复用户已展开状态。 */
+function _hlProgressiveResult(box, yi, ji, keepOpen) {
+  if (!box) return;
+  var yj = box.querySelector('.hl-yiji');
+  var inter = box.querySelector('.hl-interactive');
+  if (!yj || !inter || box.querySelector('.hl-yiji-detail')) return;
+  var nodes = [yj], n = yj.nextSibling;
+  while (n && !(n.nodeType === 1 && n.classList.contains('hl-interactive'))) {
+    nodes.push(n);
+    n = n.nextSibling;
+  }
+  var det = document.createElement('details');
+  det.className = 'hl-yiji-detail';
+  if (keepOpen) det.open = true;
+  var sm = document.createElement('summary');
+  sm.innerHTML = '<svg class="ui-icon" aria-hidden="true"><use href="#i-scroll"/></svg>' +
+    '<span class="hl-yiji-title">白话宜忌</span>' +
+    '<span class="hl-yiji-count">宜' + yi.length + ' · 忌' + ji.length + '</span>' +
+    '<span class="hl-yiji-chev" aria-hidden="true">›</span>';   // esc-reviewed：数量为数组长度
+  det.appendChild(sm);
+  nodes.forEach(function (nd) { det.appendChild(nd); });
+  box.insertBefore(det, inter);
+  box.insertBefore(inter, det);
+  var idx = document.createElement('div');
+  idx.className = 'hl-yiji-index';
+  var yiTxt = yi.length ? yi.map(function (w) { return esc(w); }).join('、') : '没什么特别适宜的';
+  var jiTxt = ji.length ? ji.map(function (w) { return esc(w); }).join('、') : '没有特别要避开的';
+  idx.innerHTML =
+    '<div class="hl-yiji-line hl-yiji-line-yi"><b>宜 ' + yi.length + ' 件</b><span>' + yiTxt + '</span></div>' +
+    '<div class="hl-yiji-line hl-yiji-line-ji"><b>忌 ' + ji.length + ' 件</b><span>' + jiTxt + '</span></div>';   // esc-reviewed：yi/ji 已逐项 esc
+  box.insertBefore(idx, det);
+}
+
 async function doHuangli(offset, reveal, spokenWord) {
   /* R230v（R34-#6）：在途期间不再静默丢弃——记最新一次请求，当前
    * 查询完成后立即补跑（连点 chip/场景只会看到最后一次意图生效）。 */
@@ -16653,6 +16688,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
   var _askKeep = ((document.getElementById('hlAskInput') || {}).value || '');
   /* R34：原位刷新不把用户展开过的「老黄历细节」又合上。 */
   var _hlMoreOpen = !!document.querySelector('#hlResult .hl-more[open]');
+  var _hlYijiOpen = !!document.querySelector('#hlResult .hl-yiji-detail[open]');
   var _keepSy = null;
   var _hlBox = el('hlResult');
   if (reveal === false) {
@@ -16813,7 +16849,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
     var HL_SCENE_ART = { '搬家': 'scene-move', '开业': 'scene-open',
       '约会': 'scene-date', '面试': 'scene-interview',
       '出行': 'scene-travel', '签约': 'scene-sign' };
-    html += '<div class="hl-interactive" style="margin-top:14px;"><div style="font-size:13px;color:var(--secondary);margin-bottom:6px;">我打算：</div><div style="display:flex;flex-wrap:wrap;gap:6px;" id="hlScenes">';
+    html += '<div class="hl-interactive" style="margin-top:14px;"><div class="hl-intent-label">我打算：<span>点场景，或直接问一句</span></div><div style="display:flex;flex-wrap:wrap;gap:6px;" id="hlScenes">';
     html += SCENES.map(function (s) {
       /* R2349n（R77-P0-4）：chip ✓ 与判词同口径——别名命中宜侧、
        * 不命中忌侧、命中词不在冲突集里才亮 ✓（原先白话描述串当
@@ -16885,7 +16921,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
       '</div>' +
       /* R230z（R36-P2-5）：问一嘴足迹——问过的问题收在这里可复点 */
       '<div id="hlAskHist" class="fav-row"></div>';
-    html += '<div style="font-size:12px;color:var(--muted);margin-top:6px;">点一个场景，看看' + esc(_dayWord) + '合不合适（✓ = 宜项里有它）</div></div>';
+    html += '</div>';
     /* 冲煞（R228a TYPE 修复）：后端给的是 {chong, chong_animal, sha_fang}
      * dict，整个 esc() 会渲染成 [object Object]——拼成「冲虎煞南」人话。 */
     var _csTxt = '';
@@ -17031,6 +17067,7 @@ async function _doHuangli(offset, reveal, spokenWord) {
     html += '<button class="chat-entry" type="button" data-chat-entry ' +
       'aria-label="打开小满聊天，聊聊这件事"><svg class="ui-icon" aria-hidden="true"><use href="#i-chat"/></svg><span>聊聊这件事</span></button>';
     paint('hlResult', html);
+    _hlProgressiveResult(el('hlResult'), yi, ji, _hlYijiOpen);
     pollAiPolish('hlResult', j.ai_task_id);   /* R3189 */
     /* R228x：判词落地「挑吉日」——场景已选时异步查近期宜它的日子
      * （后端 affair+days 区间查，含口语词归一），chip 点击直接翻

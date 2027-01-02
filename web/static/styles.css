@@ -4970,10 +4970,42 @@ html[data-theme="dark"] #ckAcctCareGo{border-color:var(--rose); color:var(--rose
 #shareHuangli{text-align:center;}
 .hl-chip:hover{border-color:var(--primary-ink);}
 .hl-chip.active{background:linear-gradient(120deg,#FFE4E9,#E4D4FF);border-color:var(--accent);font-weight:700;color:var(--primary-ink);}
+/* R205：黄历首层先给“我打算”和全量宜忌索引；每项白话解释按请求展开。 */
+.hl-intent-label{font-size:13px;color:var(--secondary);margin-bottom:6px;}
+.hl-intent-label span{margin-left:4px;font-size:11px;color:var(--muted);}
+.hl-yiji-index{margin:10px 0 0;padding:8px 10px;border:1px solid var(--border);
+  border-radius:12px;background:color-mix(in srgb,var(--card) 84%,transparent);}
+.hl-yiji-line{display:flex;gap:6px;align-items:flex-start;font-size:12px;
+  line-height:1.5;color:var(--secondary);}
+.hl-yiji-line+.hl-yiji-line{margin-top:4px;}
+.hl-yiji-line b{flex:none;font-size:12px;color:#3E7A52;}
+.hl-yiji-line-ji b{color:var(--rose-soft);}
+.hl-yiji-line span{min-width:0;}
+.hl-yiji-detail{margin-top:8px;border:1px dashed var(--border);border-radius:14px;
+  background:color-mix(in srgb,var(--card) 82%,transparent);}
+.hl-yiji-detail>summary{min-height:44px;display:flex;align-items:center;gap:7px;
+  padding:9px 12px;cursor:pointer;list-style:none;color:var(--secondary);
+  font-size:13px;border-radius:14px;}
+.hl-yiji-detail>summary::-webkit-details-marker{display:none;}
+.hl-yiji-detail>summary .ui-icon{width:15px;height:15px;flex:none;}
+.hl-yiji-detail>summary:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.hl-yiji-detail .hl-yiji{margin:0 10px 10px;}
+.hl-yiji-title{font-weight:600;color:var(--text);}
+.hl-yiji-count{margin-left:auto;font-size:11px;color:var(--muted);
+  padding:2px 8px;border-radius:999px;background:var(--accent-soft);}
+.hl-yiji-chev{font-size:18px;line-height:1;color:var(--muted);transition:transform .15s ease;}
+.hl-yiji-detail[open] .hl-yiji-chev{transform:rotate(90deg);}
+html[data-theme="dark"] .hl-yiji-line-yi b{color:#9BD6A8;}
+html[data-theme="dark"] .hl-yiji-detail{background:rgba(255,255,255,.035);}
 .hl-pill{background:rgba(255,255,255,.75);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;color:#2E6B44;border:1px solid rgba(95,167,119,.3);}
 .hl-pill.hl-hot{background:#5FA777;color:#fff;box-shadow:0 2px 10px rgba(95,167,119,.4);}
 .hl-pill-ji{color:#8E2F4C;border-color:rgba(226,98,138,.3);}   /* R2514：3.2:1→达标；R3324 再加深 */
-.hl-scene{border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;min-height:var(--tap);min-width:44px;transition:all .15s ease;}   /* R129-P2-19 */   /* R228d：33→44；R229z续23：宽也守44 */
+.hl-scene{margin:0;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;min-height:var(--tap);min-width:44px;transition:all .15s ease;}   /* R129-P2-19 */   /* R228d：33→44；R229z续23：宽也守44 */
+@media (max-width:640px){
+  /* R205：移动端六个场景固定 3×2，不随字体晚到从 3 列塌成 2 列；
+   * 文字都只有两字，77px 仍是充足触控宽度。 */
+  .hl-scene{flex:1 1 calc(33.333% - 6px);min-width:0;justify-content:center;white-space:nowrap;}
+}
 .hl-scene:hover{border-color:var(--accent);}
 .hl-scene.active{background:linear-gradient(120deg,#FFE4E9,#E4D4FF);border-color:var(--accent);font-weight:700;color:var(--text);}
 /* R2349j（R70-P0-2/5）：黄历头与宜忌卡从内联收编为类。 */
