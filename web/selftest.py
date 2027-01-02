@@ -6490,6 +6490,18 @@ def _run_inner() -> list[str]:
     ), "R193 AI补充层：幸运点缀接地/今日可做 facts 钉扎缺一"
     ok.append("backend.round193_ai_lucky_grounding")
 
+    # R194：起名用字五行是可验证实体属性——facts 给 `字=五行`，
+    # 出侧闸拦“悠=土被说成带木意”式矛盾，不让模型凭语感猜。
+    assert (
+        '用字五行只能照事实里的「字=五行」' in _llmsrc191 and
+        '事实没给就不能自己判断' in _llmsrc191 and
+        '_QM_CHAR_ELEMENT_CLAIM_PAT' in _llmsrc191 and
+        'def _has_qiming_element_conflict' in _llmsrc191 and
+        '用字五行：' in _llmsrc191 and
+        '用字五行说错' in _llmsrc191
+    ), "R194 起名AI：逐字五行 facts/矛盾闸钉扎缺一"
+    ok.append("backend.round194_qiming_element_truth")
+
     # R128：回访入口渐进披露——装桌面/日历提醒收进一行折叠区，
     # 且折叠区留在功能组内跟随 Round79 前置；已有提醒偏好只在这一行
     # 摘要里显性露出，不每次把设置块整块撑开；游客进铺不再用结果冗余

@@ -182,7 +182,8 @@ _SYSTEM = (
     "是盘面判词，可以直说，不许软成「看你们自己」）；"
     "4) 不给新的现实决策指令；事实里已经算好的处方/观察信号可以复述成"
     "可执行或可观察的话；幸运色/幸运数字只是趣味点缀，不得写成化解方法、"
-    "观察信号或现实因果；"
+    "观察信号或现实因果；起名候选的用字五行只能照事实里的「字=五行」"
+    "复述，事实没给就不能自己判断；"
     "5) 最多两句中文，总长不超过 90 字，不要分点、不要标题、不要 emoji；"
     "第一句只抓一个具体坐标/场景，第二句只给一个事实里已有的处方或"
     "观察信号，不复述全部细节；"
@@ -397,6 +398,13 @@ def _polish_node(facts: list[str], question: str | None, cfg: dict,
                            "观察、化解或转运信号；它们只是趣味点缀，不能承担因果。"
                            "请改用事实里已有的今日可做/处方/观察信号，若没有就只写"
                            "盘面场景，不要编化解方法。）")
+            out = None
+        # R194a：实体属性矛盾闸。比起泛泛“注意准确性”，纠偏直接告诉
+        # 模型只能照 facts 的「字=五行」复述；这是可机械验证的硬事实。
+        if out and _has_qiming_element_conflict(out, facts):
+            _retry_hint = ("（系统提醒：上一次回复把候选名的用字五行说错了。"
+                           "只能照事实里的「字=五行」复述，事实没给就不要判断；"
+                           "请改正后重答。）")
             out = None
         # R3132（specs/012-P0 同构）：polish 出稿过判词方向闸——facts 里
         # 有判词行时，润色与判词唱反调按失败处理（重试带纠正提示）；
@@ -1463,6 +1471,41 @@ def _has_lucky_advice(out: str, facts: list[str]) -> bool:
         if any(c and (c in flat or c + "色" in flat) for c in colors):
             return True
         if "数字" in flat and any(n and n in flat for n in numbers):
+            return True
+    return False
+
+
+# R194a（连续优化 Round194）：起名候选的“字=五行”是可验证实体属性，
+# 不是模型可凭语感猜的文化常识。生产实测 facts 给了「悠=土」，模型却
+# 写成「悠字带着木意」。这里只校验输出显式给某个候选用字定五行的句子；
+# facts 没建映射时不乱杀，未提到映射中的字也不在出侧硬猜。
+_QM_CHAR_ELEMENT_CLAIM_PAT = re.compile(
+    r"(?P<char>[\u4e00-\u9fff])(?:这个字|字)?(?:里|中|上)?(?:五行)?"
+    r"(?:带着|带|有|含|属|为|是)(?P<element>[金木水火土])"
+    r"(?:意|气|性|行|之力)?")
+
+
+def _qiming_element_map(facts: list[str]) -> dict[str, set[str]]:
+    mapping: dict[str, set[str]] = {}
+    for f in facts or []:
+        line = str(f)
+        if "用字五行：" not in line:
+            continue
+        tail = line.split("用字五行：", 1)[1]
+        for ch, el in re.findall(r"([\u4e00-\u9fff])=([金木水火土])", tail):
+            mapping.setdefault(ch, set()).add(el)
+    return mapping
+
+
+def _has_qiming_element_conflict(out: str, facts: list[str]) -> bool:
+    mapping = _qiming_element_map(facts)
+    if not mapping:
+        return False
+    flat = _scan_form(out)
+    for m in _QM_CHAR_ELEMENT_CLAIM_PAT.finditer(flat):
+        ch = m.group("char")
+        el = m.group("element")
+        if ch in mapping and el not in mapping[ch]:
             return True
     return False
 
@@ -3825,6 +3868,16 @@ def facts_qiming(q: dict, gender: str | None = None,
         if not isinstance(_n, dict):
             continue
         _fn = _n.get("full_name") or ""
+        # R194a：逐字五行是后端已算出的结构化属性。此前只喂完整名，
+        # 模型只能凭字形/语感猜（生产把「悠=土」错成“带木意”）。
+        # 用机器可解析的 `字=行` 形式喂入，出侧闸门同表校验。
+        _given = str(_n.get("given") or "")
+        _elems = [str(x) for x in (_n.get("elements") or [])
+                  if str(x) in ("金", "木", "水", "火", "土")]
+        _pairs = ["{}={}".format(ch, el)
+                  for ch, el in zip(_given, _elems) if ch.strip()]
+        if _fn and _pairs:
+            facts.append("「{}」用字五行：{}".format(_fn, "；".join(_pairs)))
         _og = (_n.get("origin") or "").strip()
         _st = (_n.get("story") or "").strip()
         if _fn and _og:
