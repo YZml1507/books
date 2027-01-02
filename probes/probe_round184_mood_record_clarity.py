@@ -118,7 +118,12 @@ try:
             # 补记昨天复用同款按钮，但嵌在更窄的心情历工具行；带文字后
             # 必须显式 2×2。补记钮消失后焦点应落到同档今日钮，不回 body。
             if label == "320":
-                page.evaluate("document.getElementById('moodHistory').open = true")
+                # R202：心情历/补记收进「更多手账」。测试仍走真实
+                # 用户路径：先展开手账与更多，再打开心情历。
+                page.evaluate(
+                    "document.getElementById('dailyJournal').open = true;"
+                    "document.getElementById('djMoreFold').open = true;"
+                    "document.getElementById('moodHistory').open = true")
                 page.click(".mood-backfill")
                 page.wait_for_timeout(250)
                 bf = page.evaluate("""() => ({

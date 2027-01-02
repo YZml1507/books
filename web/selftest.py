@@ -6022,7 +6022,7 @@ def _run_inner() -> list[str]:
     assert (
         'var _weekGoal = 0, _hasGoal = false, _goalOff = false;' in _appsrc2 and
         '_goalV === 0' in _appsrc2 and
-        '未定；选一个，小满帮你记着' in _appsrc2 and
+        '未定；选一个' in _appsrc2 and
         '_hasGoal && g === _weekGoal' in _appsrc2 and
         'if (_hasGoal && _goalGap <= 0)' in _appsrc2 and
         '_goalNextHtml' in _appsrc2 and
@@ -6192,9 +6192,9 @@ def _run_inner() -> list[str]:
         "var _djSub = el('dailyJournalSub');" in _appsrc2 and
         "_djSub.textContent = _subParts.join(' · ');" in _appsrc2 and
         "_subHead = '明天' + tm.festival[0] +" in _appsrc2 and
-        "_subParts.push('穿' + tm.lucky.color);" in _appsrc2 and
-        "_subParts.push('宜' + _subFirst);" in _appsrc2
-    ), "R145明日钩子：折叠态副标题必须补水为具体摘要"
+        "_subParts.push('穿' + tm.lucky.color);" not in _appsrc2 and
+        "_subParts.push('宜' + _subFirst);" not in _appsrc2
+    ), "R145/R202明日钩子：折叠态副标题只保留一个具体回访钩"
     ok.append("frontend.round145_tomorrow_scent")
 
     # R127/R172：生辰表单保持按需展开，但生日不再挡住第一份今日价值。
@@ -6378,7 +6378,7 @@ def _run_inner() -> list[str]:
         'var _tmrPersonal = (j.personal && j.personal.tomorrow_energy' in _appsrc2 and
         "var _tmHead = '明天通用「' + _tmLevel + '」';" in _appsrc2 and
         "_tmHead = '明天' + _tmPersonalBit + '｜通用「' + _tmLevel + '」';" in _appsrc2 and
-        'var _subPersonalOnly = !!_tmPersonalBit;' in _appsrc2 and
+        'var _subPersonalOnly = !!_tmPersonalBit;' not in _appsrc2 and
         "var _tmp = api('/api/daily?date=' + _isoShift(_today, 1), { silent: true })" in _appsrc2 and
         "postJSON('/api/daily', Object.assign({}, _bdayPost, {date:_isoShift" not in _appsrc2
     ), "R187个性化来源透明：能量标签/明日分层/零新增请求钉扎缺一"
@@ -7242,12 +7242,11 @@ def _run_inner() -> list[str]:
     # R23：按钮状态分层与手账抽屉层级。默认 button 不再继承粉影/跳动；
     # 抽屉三组标签与 flex order 同时缺失，就说明只改了文案没改信息架构。
     assert "button:hover{transform:none; box-shadow:none;}" in _csssrc2 and \
-        "ck-group-rhythm" in _appsrc2 and "ck-group-journal" in _appsrc2 and \
-        "ck-group-share" in _appsrc2 and "ck-group-label" in _csssrc2 and \
-        ".ck-group-journal{order:10;}" in _csssrc2 and \
-        ".ck-group-share{order:20;}" in _csssrc2 and \
+        "ck-week-simple" in _appsrc2 and "ck-journal-more" in _appsrc2 and \
+        "ck-group-rhythm" not in _appsrc2 and "ck-group-journal" not in _appsrc2 and \
+        "ck-group-share" not in _appsrc2 and \
         ".ck-album > summary:hover" in _csssrc2, \
-        "R23交互层级：按钮收口/抽屉分组排序/summary反馈缺一"
+        "R23/R202交互层级：按钮收口/首层简化/低频收纳/summary反馈缺一"
     ok.append("frontend.round23_interaction_hierarchy")
     # R24：结果页手账化——日主人设接本地 cream 插画；八字先结论/四柱，
     # 分享与专业细节后置分组；塔罗分享和异步 AI 不再飞出结果卡。
@@ -9497,6 +9496,37 @@ def _run_inner() -> list[str]:
         "@media (prefers-reduced-motion:reduce)" in _css201
     ), "R201页内带路位置提示：助手/展开/details/补偿/CSS/入口接线缺一"
     ok.append("frontend.round201_scroll_target_cue")
+
+    # R202：用户直报最严重问题——首页两块手账不能再把二三十个
+    # 小功能/解释句平铺出来。静态钉住：今日手账首层只留心情、
+    # 今日贵人/宜忌、明天一句话；签册/许愿/报告/提醒统一进一个
+    # 明确二级入口。功能 id/事件保留，旧分组说明不得回潮。
+    assert (
+        'id="djMoreFold"' in _idxsrc and
+        'id="djMoreBody"' in _idxsrc and
+        _idxsrc.find('id="djTodayMore"') < _idxsrc.find('id="djPersonalFold"') and
+        '周记、线索、开运和分享' in _idxsrc and
+        'ck-week-simple' in _appsrc2 and
+        'ck-journal-more' in _appsrc2 and
+        '_ckJournalMoreOpen' in _appsrc2 and
+        '手账件与仪式' in _appsrc2 and
+        '签册、许愿、报告和提醒' in _appsrc2 and
+        'ck-group-rhythm' not in _appsrc2 and
+        'ck-group-share' not in _appsrc2 and
+        'ck-group-journal' not in _appsrc2 and
+        "var _personalBox = el('djTodayBody')" in _appsrc2 and
+        "var _recHome = el('djTodayMoreBody')" in _appsrc2 and
+        'var _mhHome202' in _appsrc2 and
+        '_mh.dataset.toolsBound' in _appsrc2 and
+        '_tmrEl.title = _tmHead + _tmc' in _appsrc2 and
+        '.ck-week-simple .ck-goal' in _css71 and
+        '.ck-journal-more .ck-album>summary' in _css71 and
+        '#djMoreBody .dj-fold>summary' in _css71 and
+        '#djTodayBody>.daily-meta' in ''.join(_css71.split()) and
+        '#djTodayTitle{display:none;}' in ''.join(_css71.split()) and
+        '#dailyJournal[open] .daily-journal-sub' in _css71
+    ), "R202首页化繁为简：更多手账/手账件入口/首层三件事/扁平化样式缺一"
+    ok.append("frontend.round202_journal_simplification")
 
     return ok
 

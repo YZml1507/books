@@ -7106,7 +7106,11 @@ function _wapBannerBind(j) {
     if (!d || d.tagName !== 'DETAILS' || !d.open) return;
     var root = null;
     if (d.classList.contains('ck-album')) {
-      root = d.closest('.ck-journal-body');
+      /* R202：手账件多收进一层「手账件与仪式」。排他展开仍按
+       * 真实同级 DOM 判定：外层只和外层互斥，签册/寄语册/许愿瓶
+       * 在它们自己的父容器里互斥，不因嵌套层级失效。 */
+      root = d.classList.contains('ck-journal-more')
+        ? d.closest('.ck-journal-body') : d.parentElement;
       if (root) {
         Array.prototype.forEach.call(
           root.querySelectorAll(':scope > details.ck-album[open]'),
@@ -9694,7 +9698,9 @@ async function loadDaily() {
       _tmrEl.addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); _tmrGo(); }
       });
-      var _personalBox = el('djPersonalMain') || el('djPersonalBody');
+      /* R202：明天一句话钩子是手账首层三件正事之一，不再跟
+       * 专属提醒/铺子动态一起埋进“更多手账”。 */
+      var _personalBox = el('djTodayBody') || el('djPersonalMain') || el('djPersonalBody');
       var _metaBox = document.querySelector('#dailyCard .daily-meta');
       if (_personalBox) {
         _personalBox.appendChild(_tmrEl);
@@ -9719,7 +9725,7 @@ async function loadDaily() {
     /* R145：刷新/跨天时先回到诚实的类别摘要；明天接口回来后，
      * 再把抽屉标题升级成具体明日钩子。 */
     var _djSub0 = el('dailyJournalSub');
-    if (_djSub0) _djSub0.textContent = '心情、贵人、明日和开运小物都收在这里';
+    if (_djSub0) _djSub0.textContent = '先看今天，再看明天';
     if (typeof _dailyMetaCap === 'function') _dailyMetaCap();
     /* R144：明天预告是独立补水任务。它慢时只影响自己这一行，
      * 不再反拖十二宫、昨天接续或日卡聊天入口。 */
@@ -9761,18 +9767,8 @@ async function loadDaily() {
             _subHead = '明天' + _tmPersonalBit;
           }
           var _subParts = [_subHead];
-          /* 个人分本身就是足够具体的钩子；若继续无标注地接通用色/宜忌，
-           * 用户会把后两件也误读成按生日算。游客/无个人分仍保留原来的
-           * 色彩与宜做 scent。 */
-          var _subPersonalOnly = !!_tmPersonalBit;
-          if (!_subPersonalOnly && tm.lucky && tm.lucky.color) {
-            _subParts.push('穿' + tm.lucky.color);
-          }
-          /* 节日头的钩子已经足够强；节日宜忌常是成年礼/祭祖这类
-           * 仪式项，塞进 11px 摘要反而像误配。普通日再带第一件宜做。 */
-          if (!_subPersonalOnly && _subFirst && !_subFest) {
-            _subParts.push('宜' + _subFirst);
-          }
+          /* R202：折叠摘要只保留“明天是什么”这一个钩子。颜色和宜做
+           * 在展开后的明日行里看，不在标题下再复制一遍。 */
           _djSub.textContent = _subParts.join(' · ');
         }
         if (_tmrEl) {
@@ -9799,10 +9795,13 @@ async function loadDaily() {
              * 理由（玄学穿搭博主验证过的内容型），预告行带上它。 */
             var _tmc = (tm.lucky && tm.lucky.color)
               ? ' · 穿' + tm.lucky.color : '';
-            _tmrEl.textContent = _tmHead + _tmc + ' · 宜 ' + _tdo + ' ' +
-              /* R2349g（R68-P1-1）：明天预告导引 3→6。 */
-              _dayPick(['点我看明天', '记得来拆明天的礼物', '明天再来找我玩',
-                        '明天的运先睹为快', '明天也请多关照', '提前看看明天'], 'tmr') + ' →';
+            /* R202：预告首层只回答“明天值不值得回来”。颜色、宜做
+             * 与完整节日说明放 title/黄历页；不再把一行钩子写成说明文。 */
+            _tmrEl.textContent = _tmHead + ' · ' +
+              _dayPick(['看看明天', '明天再来', '先睹为快',
+                        '拆明天的', '明天见', '提前看看'], 'tmr') + ' →';
+            _tmrEl.title = _tmHead + _tmc + ' · 宜' + _tdo;
+            _tmrEl.setAttribute('aria-label', _tmrEl.title + '，点我看明天');
             _tmrEl.hidden = false;
           } else { _tmrEl.hidden = true; }
         }
@@ -9824,7 +9823,12 @@ async function loadDaily() {
                              'daily-outfit');
             }
           });
-          if (_tmrRow) _tmrRow.appendChild(_tmsEl);
+          /* R202：晒明天穿搭是低频分享件，归进「更多手账 >
+           * 开运小物与分享」；明日主行只保留回访钩子本身。 */
+          var _tmsHome = el('djLuckyBody');
+          if (_tmsHome) {
+            _tmsHome.insertBefore(_tmsEl, _tmsHome.querySelector('.daily-ghost-grid'));
+          } else if (_tmrRow) _tmrRow.appendChild(_tmsEl);
           else _tmrEl.parentNode.insertBefore(_tmsEl, _tmrEl.nextSibling);
         }
         if (_tmsEl) {
@@ -9857,7 +9861,12 @@ async function loadDaily() {
           showView('huangli');
         }
       });
-      if (_tmrEl && _tmrEl.parentNode) {
+      /* R202：昨天问过的事是续聊线索，不是每天必看的第三件事；
+       * 收进「更多手账 > 今日线索」，首层不为它多抢一条。 */
+      var _recHome = el('djTodayMoreBody') || el('djMoreBody');
+      if (_recHome) {
+        _recHome.appendChild(_recEl);
+      } else if (_tmrEl && _tmrEl.parentNode) {
         var _tmrAnchor = el('dailyTomorrowRow') || _tmrEl;
         var _recHost = _tmrAnchor.parentNode || _tmrEl.parentNode;
         _recHost.insertBefore(_recEl, _tmrAnchor);
@@ -27579,11 +27588,16 @@ function _renderMoodRow(lv) {
   var _moodFocusPlan = null;
   try {
     var _aeMood = document.activeElement;
-    if (_aeMood && row.contains(_aeMood) && _aeMood.dataset &&
-        _aeMood.dataset.m != null) {
+    if (_aeMood && (row.contains(_aeMood) ||
+        (_aeMood.closest && _aeMood.closest('#moodHistory'))) &&
+        _aeMood.dataset && _aeMood.dataset.m != null) {
       _moodFocusPlan = {
         m: String(_aeMood.dataset.m), d: _aeMood.dataset.d || '' };
     }
+    /* R202：心情历搬进「更多手账」后，旧节点在 row.innerHTML
+     * 替换范围外；先摘掉再重建，避免双 id。 */
+    var _oldMhOut = document.getElementById('moodHistory');
+    if (_oldMhOut && !row.contains(_oldMhOut)) _oldMhOut.remove();
   } catch (eMF) {}
   row.innerHTML = html;
   /* 心情历：近 14 天由远到近色点 */
@@ -27633,6 +27647,12 @@ function _renderMoodRow(lv) {
   var mc = el('moodCal');
   var _mh = el('moodHistory');
   if (_mh) {
+    /* R202：周记/补记是回看工具，不与“记今天”抢首层。整条
+     * details 迁进「更多手账」开头；id、存储、点阵和周复盘不变。 */
+    var _mhHome202 = el('djMoreBody');
+    if (_mhHome202 && _mh.parentNode !== _mhHome202) {
+      _mhHome202.insertBefore(_mh, el('djTodayMore'));
+    }
     /* R55：零记录也保入口——用户看不见就学不会这个功能；
      * 用空态 scent 教学，而不是把入口整行藏掉。 */
     _mh.hidden = false;
@@ -27766,6 +27786,44 @@ function _renderMoodRow(lv) {
       try { renderCheckin(todayIso()); } catch (eRC126) {}
       /* R184：回执 span 在按钮下一行；320px 底栏会盖住大半段文字。 */
       _ensureNodeAboveNavSoon('moodAns');
+    });
+  }
+  /* R202：迁出心情行后，row 的点击委托收不到周记/补记；
+   * 给搬迁后的 details 自己补同一条轻委托。主心情钮仍只走 row。 */
+  if (_mh && !row.contains(_mh) && !_mh.dataset.toolsBound) {
+    _mh.dataset.toolsBound = '1';
+    _mh.addEventListener('click', function (ev) {
+      var _wl2 = ev.target.closest && ev.target.closest('.mood-week-link');
+      if (_wl2) { try { showView('moodweek'); } catch (eWL2) {} return; }
+      var _bf2 = ev.target.closest && ev.target.closest('.mood-backfill');
+      if (_bf2) {
+        var _bw2 = _bf2.closest('.mood-week-link-wrap');
+        if (_bw2) {
+          var _bh2 = '<span class="mood-backfill-grid">' +
+            '<span class="mood-q">昨天呢？</span>';
+          _MOOD_META.forEach(function (mm, i) {
+            _bh2 += '<button type="button" class="mood-b mood-bf-b" ' +
+              'data-m="' + i + '" data-d="' + _bf2.dataset.d +
+              '" aria-label="' + mm.t + '">' + _moodBtnFace(i) + '</button>';
+          });
+          _bh2 += '</span>';
+          _bw2.classList.add('has-mood-grid');
+          var _btools2 = _bw2.closest('.mood-tools');
+          if (_btools2) _btools2.classList.add('has-mood-grid');
+          _bw2.innerHTML = _bh2;
+        }
+        return;
+      }
+      var _bfb2 = ev.target.closest && ev.target.closest('.mood-bf-b');
+      if (_bfb2) {
+        try {
+          localStorage.setItem('mood:' + _bfb2.dataset.d,
+            String(_bfb2.dataset.m));
+          _mdYBump(_bfb2.dataset.d, String(_bfb2.dataset.m));
+        } catch (eB3) {}
+        showToast('昨天的心情也补上啦', 'ok');
+        _renderMoodRow();
+      }
     });
   }
   try {
@@ -28563,7 +28621,7 @@ function renderCheckin(dateKey) {
   } catch (eW) {}
   var _goalGap = _hasGoal ? _weekGoal - _weekHits : 0;
   var _goalTxt = !_hasGoal
-    ? '未定；选一个，小满帮你记着'
+    ? '未定；选一个'
     : (_goalGap <= 0
       ? _weekGoal + ' 天 · 已达成'
       : _weekGoal + ' 天 · 已完成 ' + _weekHits + '/' + _weekGoal);
@@ -29284,12 +29342,12 @@ function renderCheckin(dateKey) {
   /* R124：在目标抽屉里点选项会引发整卡重渲；用户已亲手摊开的状态
    * 必须跟过去，否则刚选完抽屉当场合上，退出钮也被埋回去。 */
   var _ckJournalOpen = false;
-  var _ckShareMoreOpen = false;
+  var _ckJournalMoreOpen = false;
   try {
     var _oldCj = box.querySelector('.ck-journal');
     _ckJournalOpen = !!(_oldCj && _oldCj.open);
-    var _oldShareMore = box.querySelector('.ck-share-more');
-    _ckShareMoreOpen = !!(_oldShareMore && _oldShareMore.open);
+    var _oldJournalMore = box.querySelector('.ck-journal-more');
+    _ckJournalMoreOpen = !!(_oldJournalMore && _oldJournalMore.open);
   } catch (eCJ) {}
   /* R181：loadDaily 等异步刷新会触发本函数重渲；innerHTML 会把
    * 正被键盘/读屏使用的节点替换掉。重渲前先记住等价目标，渲完
@@ -29357,24 +29415,30 @@ function renderCheckin(dateKey) {
     '<details class="ck-journal"' + (_ckJournalOpen ? ' open' : '') + '><summary>' +
     _uiSvg('i-scroll', 'disclosure-icon') +
     '<span>目标、签册与分享' +
-    '<span class="ck-journal-sub">功课、许愿、未来信和分享都收在这里</span>' +
+    '<span class="ck-journal-sub">' +
+    (_hasGoal ? ('本周 ' + _weekGoal + ' 天 · 已完成 ' + _weekHits + '/' + _weekGoal)
+              : '先定个小目标') +
+    '</span>' +
     '</span></summary><div class="ck-journal-body">' +
-    '<div class="ck-group-label ck-group-rhythm">本周节奏</div>' +
+    /* R202：首层不是功能仓库。本周两件小事和一个主分享动作直接
+     * 露出；报告/提醒/收藏/仪式件统一收进一个明确入口。 */
+    '<div class="ck-simple ck-week-simple">' +
+    '<div class="ck-simple-title">这周</div>' +
     _goalHtml + _wqHtml +
-    _ckPattern(dateKey) +
-    /* R12：打卡小钮 2 列网格容器——inline-block 空白符致逐枚换行，
-     * 右侧拉三条空带（详见 styles.css .ck-share-row 注释）。 */
-    '<div class="ck-group-label ck-group-share">分享与提醒</div>' +
+    _ckPattern(dateKey) + '</div>' +
     (_ckSharePrimaryHtml
-      ? '<div class="ck-share-row ck-share-primary">' +
-        _ckSharePrimaryHtml + '</div>'
+      ? '<div class="ck-simple ck-share-simple">' +
+        '<div class="ck-share-row ck-share-primary">' +
+        _ckSharePrimaryHtml + '</div></div>'
       : '') +
-    '<details class="ck-album ck-share-more"' +
-    (_ckShareMoreOpen ? ' open' : '') + '><summary>' +
-    _uiSvg('i-camera', 'subfeature-icon') +
-    '<span>提醒与报告' +
-    '<span class="ck-share-more-sub">周期报告和打开提醒</span>' +
+    '<details class="ck-album ck-journal-more"' +
+    (_ckJournalMoreOpen ? ' open' : '') + '><summary>' +
+    _uiSvg('i-jar', 'subfeature-icon') +
+    '<span>手账件与仪式' +
+    '<span class="ck-journal-more-sub">签册、许愿、报告和提醒</span>' +
     '</span></summary><div class="ck-album-body">' +
+    '<div class="ck-share-more ck-plain-subsection">' +
+    '<div class="ck-subtle-label">提醒与报告</div>' +
     '<div class="ck-share-row ck-share-secondary">' +
     /* R3542：连签对擂——链上带自己的天数，喊 TA 来比（群排名
      * 玩法的轻量版：无服务端，受邀方读自己的本机天数对决）。 */
@@ -29424,12 +29488,12 @@ function renderCheckin(dateKey) {
         try { return localStorage.getItem('remind:1') === '1'; }
         catch (e) { return false; }
       })() ? '打开提醒已开' : '打开铺子时提醒我') + '</button></div>' +
-    _ckReportNoteHtml + '</div></details>' +
+    _ckReportNoteHtml + '</div>' +
+    '<div class="ck-subtle-label">手账件</div>' +
     /* R233p（R47-P2）：签册——存量 checkin:* 渲成可回看的迷你签墙
      * （details 懒渲染，点开才算 DOM；集齐感是小红书留存钩子）。
      * R2350f（R102-P2-9）：零打卡用户也渲染——集齐线首日就得亮相，
      * 否则新客不知道有这条收集线在等她。 */
-    '<div class="ck-group-label ck-group-journal">我的手账件</div>' +
     /* R170：要紧日子是低频个人设置，不是每周打卡动作；放到
      *「我的手账件」开头，与收藏/回看类内容同组。 */
     _ddayHtml +
@@ -29464,7 +29528,7 @@ function renderCheckin(dateKey) {
        * 前面，等于拿最短路径放最不常用的件。移到打卡区收尾：日活在
        * 前，入口不消失，且与它真正的「回访时机」（信到日）分开。 */
       _flEntryHtml + _flDoneHtml +
-      '</div></details>';
+      '</div></details></div></details>';
   try {
     var _ckFocusBack = null;
     if (_ckFocusPlan && _ckFocusPlan.id) {

@@ -9343,3 +9343,87 @@ html[data-theme="dark"] .mantra-book-link:hover,html[data-theme="dark"] .qw-nav:
    * 信息 scent，副标让给可点宽度。 */
   .dj-fold-sub{display:none;}
 }
+
+/* ── R202：首页手账化繁为简 ──
+ * 首层只留三件事：记心情、看今天、看明天。其它功能仍在，但收纳层
+ * 不再用一串同权重小卡抢注意力；可点的下一步保留按钮，其余降为
+ * 安静分组行。 */
+.ck-simple-title{margin:8px 0 2px;color:var(--secondary);font-size:12px;
+  font-weight:650;letter-spacing:.02em;}
+.ck-week-simple .ck-goal,.ck-week-simple .ck-quest{
+  margin:0;padding:7px 0;border:0;border-radius:0;background:transparent;
+}
+.ck-week-simple .ck-quest{border-top:1px dashed var(--border);}
+.ck-share-simple{margin-top:8px;}
+.ck-journal-more{margin-top:10px;}
+.ck-journal-more-sub{display:block;margin-top:1px;color:var(--muted);
+  font-size:11px;font-weight:400;line-height:1.35;}
+.ck-subtle-label{margin:9px 0 4px;color:var(--muted);font-size:11px;
+  font-weight:650;letter-spacing:.03em;}
+.ck-plain-subsection{padding-bottom:7px;border-bottom:1px dashed var(--border);}
+.ck-plain-subsection .ck-report-note{text-align:left;}
+/* 二级入口内部是清单，不是一墙小卡片。保留下拉 chevron、44px
+ * 命中和原有 id/事件，只降低视觉噪声。 */
+.ck-journal-more .ck-album>summary,.ck-journal-more .fl-done>summary,
+#djMoreBody .dj-fold>summary,#djMoreBody .mood-history>summary{
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  padding:7px 28px 7px 0;margin:0;
+}
+.ck-journal-more .ck-album,.ck-journal-more .fl-done,#djMoreBody .dj-fold,
+#djMoreBody .mood-history{
+  border-top:1px dashed var(--border);margin-top:0;
+}
+.ck-journal-more .ck-album>summary>.ui-icon.subfeature-icon,
+.ck-journal-more .fl-done>summary>.ui-icon.subfeature-icon,
+#djMoreBody .dj-fold>summary>.ui-icon.disclosure-icon,
+#djMoreBody .mood-history>summary>.ui-icon.disclosure-icon{
+  width:20px;height:20px;padding:1px;background:transparent;border:0;
+}
+.ck-journal-more .ck-fl-sum{border:0;border-radius:0;background:transparent;
+  padding-left:0;padding-right:0;}
+.ck-journal-more .ck-fl-sum:hover,#djMoreBody .dj-fold>summary:hover,
+#djMoreBody .mood-history>summary:hover,
+.ck-journal-more .ck-album>summary:hover,.ck-journal-more .fl-done>summary:hover{
+  background:transparent;color:var(--primary-ink);
+}
+.ck-journal-more .ck-dday{border:0;background:transparent;padding-left:0;padding-right:0;}
+/* 今日贵人/宜忌是同一块“今天”，不再拆成三四粒互不相干的药丸。 */
+#djTodayBody>.daily-meta{
+  display:block;margin-top:8px;padding:5px 11px;border:1px solid var(--border);
+  border-radius:14px;background:var(--card);box-sizing:border-box;
+}
+#djTodayBody>.daily-meta .daily-meta-item{
+  width:100%;min-width:0;margin:0;padding:5px 0;border:0;border-radius:0;
+  background:transparent;box-shadow:none;
+}
+#djTodayBody>.daily-meta .daily-meta-item+.daily-meta-item{
+  border-top:1px dashed var(--border);
+}
+#djTodayBody>.daily-meta .dm-pair{justify-content:flex-start;}
+#djTodayBody .daily-tomorrow-row{margin-top:8px;}
+#djTodayBody .daily-tomorrow{margin-top:0;}
+/* 心情历史是顺手入口，不是和四个心情钮同级的一张卡。 */
+#djTodayBody .mood-history>summary{
+  min-height:36px;padding:3px 22px 3px 0;border:0;border-radius:8px;
+  background:transparent;box-shadow:none;
+}
+#djTodayBody .mood-history>summary:hover{background:rgba(122,86,56,.045);}
+#djTodayBody .mood-history>summary>.ui-icon.disclosure-icon{
+  width:18px;height:18px;padding:0;background:transparent;border:0;
+}
+#djTodayBody .mood-history[open]>summary{margin-bottom:2px;}
+html[data-theme="dark"] .ck-journal-more .ck-album>summary,
+html[data-theme="dark"] .ck-journal-more .fl-done>summary,
+html[data-theme="dark"] #djMoreBody .dj-fold>summary,
+html[data-theme="dark"] #djMoreBody .mood-history>summary,
+html[data-theme="dark"] .ck-journal-more .ck-fl-sum,
+html[data-theme="dark"] #djTodayBody .mood-history>summary{
+  background:transparent;border-color:transparent;
+}
+html[data-theme="dark"] #djTodayBody>.daily-meta{background:rgba(255,255,255,.035);
+  border-color:#453C42;}
+/* R202：展开后摘要让位给正文，避免同一句明天预告读两遍。 */
+#dailyJournal[open] .daily-journal-sub,#dailyCheckin .ck-journal[open] .ck-journal-sub{display:none;}
+/* R202：首层不读栏目名/教学句；内容本身已经说明用途。 */
+#djTodayTitle{display:none;}
+#djTodayBody .mood-history-sub{display:none;}

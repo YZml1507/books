@@ -681,6 +681,11 @@ def main() -> int:
         # 同型豁免。真实链路已 Playwright 手验（点选→回复→14 色点）。
         "moodRow": "心情打卡容器委托——.mood-b 本地 on 态+localStorage"
                    "+文案池回复，零请求；手验已覆盖",
+        # R202：心情历迁进「更多手账」后，周记/补记不再在 moodRow
+        # 委托范围内；details 自己挂同型本地委托。打开真实路径、
+        # 2×2 补记盘、落盘与焦点归还由 Round184 专项探针覆盖。
+        "moodHistory": "心情周记/补记容器委托——本地展开+localStorage"
+                       "零请求；Round184 专项探针覆盖真实路径",
         # R125：提醒时间 chips 是底部提醒卡容器委托——纯本地
         # notify:time 写读+按钮文案/pressed 同步，零请求；真实链路
         #（选时/.ics/跨 tab/深档）由 probe_round125_calendar_reminder 覆盖。
@@ -1077,6 +1082,8 @@ def main() -> int:
                 page.evaluate(
                     "var j=document.getElementById('dailyJournal');"
                     "if(j)j.open=true;"
+                    "var mf=document.getElementById('djMoreFold');"
+                    "if(mf)mf.open=true;"
                     "var c=document.getElementById('djTodayMore');"
                     "if(c)c.open=true")
                 page.wait_for_selector('#dailyMood', state='visible', timeout=8000)
@@ -1797,6 +1804,8 @@ def main() -> int:
                 page.evaluate(
                     "var j=document.getElementById('dailyJournal');"
                     "if(j)j.open=true;"
+                    "var mf=document.getElementById('djMoreFold');"
+                    "if(mf)mf.open=true;"
                     "var pf=document.getElementById('djPersonalFold');"
                     "if(pf)pf.open=true;"
                     "var sf=document.getElementById('djShopFold');"

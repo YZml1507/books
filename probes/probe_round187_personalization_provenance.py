@@ -61,10 +61,10 @@ def open_revealed(page, base, label):
 
 
 def open_nested(page):
+    # R202 后明天一句话钩子回到手账首层；外层展开即可验证，
+    # 专属提醒仍收在「更多手账」里，不再为了明日行点开它。
     page.click("#dailyJournal summary")
-    page.wait_for_timeout(120)
-    page.click("#djPersonalFold summary")
-    page.wait_for_timeout(160)
+    page.wait_for_timeout(180)
 
 
 def run_case(browser, base, personal, width, height, dark, label):

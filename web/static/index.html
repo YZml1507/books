@@ -764,7 +764,7 @@ try {
     <!-- R21：拆开后先给今日结论与抽卡仪式；心情、贵人、明日预告、
          开运图和分享钮全部收成一层手账抽屉，不再垂成信息瀑布。 -->
     <details class="daily-journal" id="dailyJournal">
-      <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-book"/></svg><span>今日手账小卡<span class="daily-journal-sub" id="dailyJournalSub">心情、贵人、明日和开运小物都收在这里</span></span></summary>
+      <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-book"/></svg><span>今日手账小卡<span class="daily-journal-sub" id="dailyJournalSub">先看今天，再看明天</span></span></summary>
       <div class="daily-journal-body" id="dailyJournalBody">
         <!-- R25：抽屉内部也给 mini-IA——今天状态 / 专属提醒 / 开运分享，
              不再把十二个异构块平铺成一屏多的杂物瀑布。 -->
@@ -776,20 +776,26 @@ try {
               <div class="daily-meta-item dm-pair" data-group="yiji" title="天乙贵人按今天的天干推成属相；合拍是今天最合得来的属相"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-leaf"/></svg><span>今日贵人</span><strong id="dailyNoble">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-heart"/></svg><span>合拍</span><strong id="dailyPal">—</strong></span></div>
               <div class="daily-meta-item dm-yiji" data-group="yiji" title="生活彩蛋提示，不是老黄历宜忌"><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-check"/></svg><span>宜试试</span><strong id="dailyDo">—</strong></span><span class="dm-kv"><svg class="ui-icon" aria-hidden="true"><use href="#i-alert"/></svg><span>先缓缓</span><strong id="dailyDont">—</strong></span></div>
             </div>
-            <!-- R170：卦签、值宫和情绪接应是今日线索，不该和心情/宜忌
-                 同时抢首层；标题直接说明内容，不用空泛“更多”。 -->
-            <details class="dj-today-more dj-fold" id="djTodayMore">
-              <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="dj-inline-title">今日线索</span><span class="dj-fold-sub">卦签、值宫和聊聊</span></summary>
-              <div class="dj-today-more-body" id="djTodayMoreBody">
-                <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
-                <div class="daily-xingzuo" id="dailyXingzuo" hidden>
-                  <span class="dx-label" id="dxLabel">—</span>
-                  <span class="dx-note" id="dxNote">—</span>
-                </div>
-              </div>
-            </details>
           </div>
         </section>
+        <!-- R202：手账首层只留“记心情/看今天/看明天”。线索、专属提醒、
+             铺子动态和开运分享不删，统一收进一个明确的二级入口；
+             不再三四张同权重小卡同时抢注意力。 -->
+        <details class="dj-section dj-fold dj-more-fold" id="djMoreFold" aria-labelledby="djMoreTitle">
+          <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-book"/></svg><span class="dj-section-title" id="djMoreTitle">更多手账</span><span class="dj-fold-sub">周记、线索、开运和分享</span></summary>
+          <div class="dj-section-body" id="djMoreBody">
+              <!-- R170：卦签、值宫和情绪接应是今日线索，不该和心情/宜忌
+                 同时抢首层；标题直接说明内容，不用空泛“更多”。 -->
+              <details class="dj-today-more dj-fold" id="djTodayMore">
+                <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-scroll"/></svg><span class="dj-inline-title">今日线索</span><span class="dj-fold-sub">卦签、值宫和聊聊</span></summary>
+                <div class="dj-today-more-body" id="djTodayMoreBody">
+                    <!-- 004 M2 T2.4：今日值宫（十二宫日运聚合入口） -->
+                  <div class="daily-xingzuo" id="dailyXingzuo" hidden>
+                    <span class="dx-label" id="dxLabel">—</span>
+                    <span class="dx-note" id="dxNote">—</span>
+                  </div>
+                </div>
+              </details>
         <details class="dj-section dj-fold" id="djPersonalFold" aria-labelledby="djPersonalTitle">
           <summary><svg class="ui-icon disclosure-icon" aria-hidden="true"><use href="#i-bell"/></svg><span class="dj-section-title" id="djPersonalTitle">给你的专属提醒</span><span class="dj-fold-sub">能量、明天和铺子动态</span></summary>
           <div class="dj-section-body" id="djPersonalBody">
@@ -827,6 +833,8 @@ try {
               <button class="ghost" type="button" id="shareLucky"
                       title="生成今日护身符" aria-label="生成今日护身符分享图"><svg class="ui-icon" aria-hidden="true"><use href="#i-gem"/></svg><span>护身符</span></button>
             </div>
+          </div>
+        </details>
           </div>
         </details>
         <!-- R229z续23（R11-每日免责缺口）：首页卡面此前无免责；R25 置底，做整张手账卡的底注。 -->

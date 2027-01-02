@@ -92,7 +92,7 @@ def main() -> int:
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base, wait_until="domcontentloaded")
                 page.wait_for_timeout(1300)
-                page.evaluate("() => { document.querySelector('#dailyJournal').open = true; document.querySelector('#djPersonalFold').open = true; document.querySelector('#djLuckyFold').open = true; document.querySelector('.ck-journal').open = true; }")
+                page.evaluate("() => { document.querySelector('#dailyJournal').open = true; document.querySelector('#djMoreFold').open = true; document.querySelector('#djPersonalFold').open = true; document.querySelector('#djLuckyFold').open = true; document.querySelector('.ck-journal').open = true; document.querySelector('.ck-journal-more').open = true; }")
                 page.wait_for_timeout(300)
                 info = page.evaluate("""() => {
                   const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
@@ -118,10 +118,10 @@ def main() -> int:
                     sections:qa('.dj-section-title').map(n=>n.textContent.trim()),
                     kids, journalH:r(dj).height,
                     moodIn:inhost('#moodRow','#djTodayBody'), metaIn:inhost('#dailyCard .daily-meta','#djTodayBody'),
-                    xzIn:inhost('#dailyXingzuo','#djTodayBody'),
+                    xzIn:inhost('#dailyXingzuo','#djTodayMoreBody'),
                     personalIn:inhost('#dailyPersonal','#djPersonalBody'),
-                    recallIn:inhost('#dailyRecall','#djPersonalBody'),
-                    tomorrowIn:!!(trow&&trow.closest('#djPersonalBody')&&q('#dailyTomorrow')&&q('#dailyTomorrow').parentElement===trow&&q('#dailyTomorrowShare')&&q('#dailyTomorrowShare').parentElement===trow),
+                    recallIn:inhost('#dailyRecall','#djTodayMoreBody'),
+                    tomorrowIn:!!(trow&&trow.closest('#djTodayBody')&&q('#dailyTomorrow')&&q('#dailyTomorrow').parentElement===trow&&q('#dailyTomorrowShare')&&q('#dailyTomorrowShare').closest('#djLuckyBody')),
                     bannerIn:inhost('#wapBanner','#djLuckyBody'), wapIn:!!(wap&&wap.closest('#wapBanner')),
                     noOldGo:!q('#wapBannerGo'), ghostIds:ghost?[...ghost.querySelectorAll('button')].map(b=>b.id):[],
                     disclaimerLast:!!(body&&body.lastElementChild&&body.lastElementChild.classList.contains('daily-disclaimer')),
@@ -138,7 +138,7 @@ def main() -> int:
                   };
                 }""")
                 print(label, info)
-                want_sections = ["今天心情与宜忌", "给你的专属提醒", "开运小物与分享"]
+                want_sections = ["今天心情与宜忌", "更多手账", "给你的专属提醒", "开运小物与分享"]
                 if info["sections"] != want_sections:
                     failures.append(f"{label} 今日手账三段标题错误：{info['sections']}")
                 for key in ("moodIn","metaIn","xzIn","personalIn","recallIn","tomorrowIn","bannerIn","wapIn","noOldGo","disclaimerLast"):
