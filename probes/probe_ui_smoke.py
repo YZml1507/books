@@ -1626,7 +1626,9 @@ def main() -> int:
                 page.wait_for_selector('.checkin-opt', timeout=15000)
                 _first_promise = page.evaluate(
                     "((document.querySelector('#dailyCheckin .ck-hint') || {})"
-                    ".textContent || '').includes('挑一张，攒下第一颗小星星')")
+                    ".textContent || '').includes('牌背扣着呢——默念心愿') && "
+                    "((document.querySelector('#dailyCheckin .ck-hint') || {})"
+                    ".textContent || '').includes('抽一张攒第一颗星')")
                 _xw_zero = page.evaluate("""(() => {
                     const sum = (document.querySelector('#dailyCheckin .ck-xmwords summary') || {}).textContent || '';
                     const need = (document.querySelector('#dailyCheckin .ck-xmword.is-lock span') || {}).textContent || '';

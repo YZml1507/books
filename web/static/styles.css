@@ -3883,7 +3883,10 @@ button:active{transform:scale(.96);}
 .checkin-opt b{display:block; font-size:14px; font-weight:600;
   line-height:1.3;}
 .checkin-opt i{display:block; font-style:normal; font-size:11px;
-  opacity:.72; line-height:1.35; margin-top:2px; font-weight:400;}
+  opacity:.72; line-height:1.35; margin-top:2px; font-weight:400;
+  /* R196：副标只有一两行，默认贪心换行会把「壮」这类单字
+     孤吊到末行；pretty 只优化尾部换行，不用 balance 把词拦腰拆开。 */
+  text-wrap:pretty;}
 /* R3249e（UX-AUDIT C·塔罗）：三档快捷抽牌钮——新客零思考入口，
  * 每个都带「什么时候用它」副标。 */
 .tr-quick{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;}

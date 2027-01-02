@@ -9369,6 +9369,26 @@ def _run_inner() -> list[str]:
     ), "R171开运图/解读去重/排他折叠/唯一头像/分享降噪钉扎缺一"
     ok.append("frontend.round171_mobile_clarity")
 
+    # R196：扣牌首签是“默念心愿后抽一张”，不是看着主题卡选择；
+    # 首访也必须看到牌背机制。签面副标用 pretty 避免单字孤行，
+    # 不用 balance 把中文词拦腰拆开。
+    assert (
+        '心里默念今天想要的事：' in _appsrc2 and
+        '默念一个小愿望：' in _appsrc2 and
+        '许个愿，翻一张签：' in _appsrc2 and
+        '今天的签藏在牌背里：' in _appsrc2 and
+        '闭眼一秒，挑一张：' in _appsrc2 and
+        '今天的幸运签躲在哪张：' in _appsrc2 and
+        '今天想求点什么：' not in _appsrc2 and
+        '挑一个今天想要的：' not in _appsrc2 and
+        '牌背扣着呢——默念心愿，' in _appsrc2 and
+        '抽一张攒第一颗星' in _appsrc2 and
+        '牌背都扣着呢——心里想着' in _appsrc2 and
+        '.checkin-opt i{display:block' in _css71 and
+        'text-wrap:pretty;' in _css71
+    ), "R196首签仪式：牌背心智/首访说明/副标孤字换行钉扎缺一"
+    ok.append("frontend.round196_checkin_mystery_copy")
+
     return ok
 
 
