@@ -9718,6 +9718,20 @@ def _run_inner() -> list[str]:
     ), "R212合婚已知信息自动化：摘要/匹配/邀请侧/样式缺一"
     ok.append("frontend.round212_hehun_known_self")
 
+    # R213：指针失焦校验不能抢在 click 前改布局；重贴字段错也不能
+    # 顺走结果顶部副本。迟到的同值 change 不算用户新的修正。
+    assert (
+        'function _afterValidationPointerClick(fn)' in _appsrc2 and
+        "document.addEventListener('pointerdown', _noteValidationPointerDown, true)" in _appsrc2 and
+        'Date.now() - _lastPointerDownAt < 900' in _appsrc2 and
+        'function _fieldErrSnapshot(f)' in _appsrc2 and
+        '_clearFieldError(f, k, true)' in _appsrc2 and
+        '!preserveResult && f.dataset' in _appsrc2 and
+        '_fieldErrSnapshot(f) === _errSnap' in _appsrc2 and
+        '_fieldErrSnapshot(f) === _errResSnap' in _appsrc2
+    ), "R213校验点击稳定性：指针延迟/结果副本保护/迟到change Guard 缺一"
+    ok.append("frontend.round213_validation_click_stability")
+
     return ok
 
 

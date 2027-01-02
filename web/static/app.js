@@ -593,12 +593,12 @@ function _fieldErrKey(f, key) {
   }
   return 'field';
 }
-function _clearFieldError(f, key) {
+function _clearFieldError(f, key, preserveResult) {
   if (!f) return;
   var k = _fieldErrKey(f, key);
   /* 提交校验会在结果区留一份同文案副本；字段错一撤，副本也撤，
    * 否则用户已经改对后还会看见过期错误。 */
-  if (f.dataset && f.dataset.errBox && f.dataset.errText) {
+  if (!preserveResult && f.dataset && f.dataset.errBox && f.dataset.errText) {
     var _vbox = el(f.dataset.errBox);
     if (_vbox) {
       Array.prototype.forEach.call(
@@ -623,10 +623,14 @@ function _clearFieldError(f, key) {
 }
 /* R190：失焦 inline 校验和提交校验共用同一个贴字段错误器。
  * 它只标记/清除，不滚屏不抢焦点；提交路径再由 _failField 负责定位。 */
+function _fieldErrSnapshot(f) {
+  return String(f && f.value == null ? '' : f.value) + '|' + String(!!(f && f.checked));
+}
 function _markFieldError(f, text, key) {
   if (!f) return null;
   var k = _fieldErrKey(f, key);
-  _clearFieldError(f, k);
+  /* 重贴同一个字段错不是“用户已修正”：不能顺走结果顶部副本。 */
+  _clearFieldError(f, k, true);
   f.setAttribute('aria-invalid', 'true');
   var fieldHost = f.closest('.field');
   var daCell = f.closest('.da-cell');
@@ -654,7 +658,11 @@ function _markFieldError(f, text, key) {
     if (desc.indexOf(msg.id) < 0) desc.push(msg.id);
     f.setAttribute('aria-describedby', desc.join(' '));
   }
+  var _errSnap = _fieldErrSnapshot(f);
   var _clr = function () {
+    /* R213：blur 导致的 change 可能在提交校验后才派发；值没变就不是
+     * 用户新的修正，不能顺手把刚贴上的错误清掉。 */
+    if (_fieldErrSnapshot(f) === _errSnap) return;
     _clearFieldError(f, k);
     f.removeEventListener('input', _clr);
     f.removeEventListener('change', _clr);
@@ -680,9 +688,12 @@ function _failField(fId, boxId, text) {
       f.dataset.errBox = boxId;
       f.dataset.errText = _humanizeErr(text);
     }
+    var _errResSnap = _fieldErrSnapshot(f);
     var _clrRes = function () {
       /* R9：结果顶部的同文案错误也是“这一条字段错”的副本——
-       * 用户一开始修正就撤掉，不让过期警告压在看好的结果卡上。 */
+       * 用户一开始修正就撤掉，不让过期警告压在看好的结果卡上。
+       * R213：同一次 blur 的迟到 change 不算修正，先比对值。 */
+      if (_fieldErrSnapshot(f) === _errResSnap) return;
       if (boxId) {
         var _bn = el(boxId);
         var _fl = _bn && _bn.querySelector('.fail-line');
@@ -913,8 +924,38 @@ function _liveNumericCheck(f) {
     }
   }
 }
+/* R213：触摸/鼠标按下会先触发 focusout；若这时立刻插入错误行，
+ * 布局会在 pointerup/click 前移动，第一下提交可能点到别的元素。
+ * 指针路径把校验延后到本次 click 序列收尾后，键盘路径仍即时。 */
+var _lastPointerDownAt = -10000;
+function _noteValidationPointerDown() {
+  _lastPointerDownAt = Date.now();
+}
+document.addEventListener('pointerdown', _noteValidationPointerDown, true);
+if (!window.PointerEvent) {
+  document.addEventListener('mousedown', _noteValidationPointerDown, true);
+  document.addEventListener('touchstart', _noteValidationPointerDown, true);
+}
+function _afterValidationPointerClick(fn) {
+  var done = false;
+  var go = function () {
+    if (done) return;
+    done = true;
+    fn();
+  };
+  var onClick = function () {
+    document.removeEventListener('click', onClick, true);
+    setTimeout(go, 0);
+  };
+  document.addEventListener('click', onClick, true);
+  setTimeout(go, 380);
+}
 document.addEventListener('focusout', function (ev) {
-  try { _liveNumericCheck(ev.target); } catch (eL) {}
+  var run = function () {
+    try { _liveNumericCheck(ev.target); } catch (eL) {}
+  };
+  if (Date.now() - _lastPointerDownAt < 900) _afterValidationPointerClick(run);
+  else run();
 }, true);
 
 /** R228i：Pydantic 422 的 detail 是 [{loc:[...,field],msg}] 数组，
