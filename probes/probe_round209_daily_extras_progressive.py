@@ -116,6 +116,15 @@ def main() -> int:
                 })""")
                 if not fav["got"] or fav["n"] < 1:
                     failures.append(f"{label} 咒语收藏链路回退：{fav}")
+                page.click('#dailyCardDraw')
+                page.wait_for_timeout(160)
+                draw = page.evaluate(r"""() => ({
+                  active:!!document.querySelector('#view-tarot.active'),
+                  spread:(document.getElementById('tr_spread')||{}).value,
+                  n:(document.getElementById('tr_n')||{}).value
+                })""")
+                if not draw["active"] or draw["spread"] != "time" or str(draw["n"]) != "3":
+                    failures.append(f"{label} 今日牌抽三张链路回退：{draw}")
                 if errors:
                     failures.append(f"{label} 页面 JS 错误：" + " | ".join(errors[:3]))
                 ctx.close()
